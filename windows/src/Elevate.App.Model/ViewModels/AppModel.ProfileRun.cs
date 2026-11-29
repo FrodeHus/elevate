@@ -189,11 +189,14 @@ public sealed partial class AppModel
 
             if (unread.RowResults.Values.Any(r => r is ActivationResult.Failed))
             {
-                // An unread failure is still news: only the rows that no longer hold go blank.
+                // An unread failure is still news: only the rows that no longer hold are planned afresh.
+                var fresh = Plan(staleId);
                 foreach (var key in stale)
                 {
                     unread.MutableRowResults.Remove(key);
                 }
+
+                unread.Items = [.. unread.Items.Select(i => stale.Contains(i.RoleKey) ? fresh.FirstOrDefault(f => f.RoleKey == i.RoleKey) ?? i : i)];
 
                 ClearProgress(stale);
             }
@@ -224,8 +227,8 @@ public sealed partial class AppModel
     }
 
     /// <summary>
-    /// An activated or scheduled result that no longer holds: its window has ended, or the role was
-    /// deactivated early and has left <see cref="Active"/>.
+    /// A result that no longer holds: its window has ended, or the role has left <see cref="Active"/>
+    /// because it was deactivated early or its request was denied or withdrawn.
     /// </summary>
     private bool ResultIsStale(ActivationResult result)
     {
@@ -233,6 +236,7 @@ public sealed partial class AppModel
         {
             ActivationResult.Activated r => r.Assignment,
             ActivationResult.Scheduled r => r.Assignment,
+            ActivationResult.PendingApproval r => r.Assignment,
             _ => null,
         };
         if (a is null)
@@ -246,9 +250,20 @@ public sealed partial class AppModel
             return true;
         }
 
+        if (Active.ContainsKey(a.RoleKey))
+        {
+            return false;
+        }
+
+        // Deactivate profile records what it ended, so that is known at once.
+        if (ProfileAssignmentCompleted(a))
+        {
+            return true;
+        }
+
         // shortcut: a fresh activation the service does not list yet also leaves Active on a refresh,
         // so absence counts only after five minutes; track deactivations explicitly if that proves too coarse.
-        return !Active.ContainsKey(a.RoleKey) && a.StartDateTime.AddMinutes(5) <= now;
+        return a.StartDateTime.AddMinutes(5) <= now;
     }
 
     /// <summary>Drops the session and the selection of a profile that no longer exists.</summary>

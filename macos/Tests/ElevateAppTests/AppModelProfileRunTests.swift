@@ -180,6 +180,60 @@ struct AppModelProfileRunTests {
         cleanup(model)
     }
 
+    @Test func aSelectedFailureSessionShowsItsStaleRowsAsTheyAreNow() async {
+        let (model, id) = await loadedModel()
+        model.showProfile(id)
+        let session = model.runSession(for: id)
+        session.finished = true
+        session.rowResults[Sample.entraKey] = expiredActivation()
+        session.rowResults[Sample.azureKey] = .failed(.consentRequired)
+        model.active[Sample.entraKey] = liveResult(startedAgo: 60)   // activated again since
+        model.panelClosed()
+        model.panelOpened()
+        #expect(model.panelSelection == .profile(id))
+        #expect(session.finished)
+        #expect(session.items.map(\.disposition) == [.alreadyActive])
+        cleanup(model)
+    }
+
+    @Test func anUnselectedSessionOfARoleDeactivatedEarlyIsDropped() async {
+        let (model, id) = await loadedModel()
+        let session = model.runSession(for: id)
+        session.finished = true
+        session.rowResults[Sample.entraKey] = .activated(liveResult())
+        model.select(.allTenants)
+        model.panelOpened()
+        #expect(model.panelSelection == .allTenants)
+        #expect(model.runSessions[id] == nil)
+        cleanup(model)
+    }
+
+    @Test func aPendingRequestThatLeftTheActiveListReplansOnReopen() async {
+        let (model, id) = await loadedModel()
+        model.showProfile(id)
+        let session = model.runSession(for: id)
+        session.finished = true
+        session.rowResults[Sample.entraKey] = .pendingApproval(liveResult(.pendingApproval))
+        model.panelClosed()
+        model.panelOpened()
+        #expect(session.finished == false)
+        cleanup(model)
+    }
+
+    @Test func aRoleEndedByDeactivateProfileIsStaleAtOnce() async {
+        let (model, id) = await loadedModel()
+        model.showProfile(id)
+        let session = model.runSession(for: id)
+        session.finished = true
+        let fresh = liveResult(startedAgo: 30)
+        session.rowResults[Sample.entraKey] = .activated(fresh)
+        model.state.profileRuns = [ProfileRun(profileId: id, profileName: "Ops", entries: [.init(assignment: fresh, displayName: "Reader", completed: true)])]
+        model.panelClosed()
+        model.panelOpened()
+        #expect(session.finished == false)
+        cleanup(model)
+    }
+
     @Test func seenResultsDoNotReopen() async {
         let (model, id) = await loadedModel()
         model.panelOpened()
