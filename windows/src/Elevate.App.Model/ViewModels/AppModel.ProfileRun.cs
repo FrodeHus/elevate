@@ -178,6 +178,19 @@ public sealed partial class AppModel
     /// </summary>
     private void ReopenProfileSelection()
     {
+        // Unread results outlived by their activations are no news: the selected profile plans afresh, others go.
+        foreach (var (stale, _) in _runSessions.Where(p => p.Value.ResultsExpired(DateTimeOffset.Now) && !p.Value.ResultsSeen && !RunWindowsOpen.Contains(p.Key)).ToList())
+        {
+            if (SelectedProfile == stale)
+            {
+                ResetRunSession(stale);
+            }
+            else
+            {
+                _runSessions.Remove(stale);
+            }
+        }
+
         if (SelectedProfile is { } id && _runSessions.TryGetValue(id, out var session))
         {
             // A run window still showing the results keeps them until it closes.

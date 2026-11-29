@@ -104,6 +104,10 @@ extension AppModel {
     /// The reopen rule: results already seen are dropped; a draft stays; otherwise the panel
     /// comes back on a run that is still going or whose results nobody has read.
     func reopenProfileSelection() {
+        // Unread results outlived by their activations are no news: the selected profile plans afresh, others go.
+        for (id, session) in runSessions where session.resultsExpired && !session.resultsSeen && !runWindowsOpen.contains(id) {
+            if selectedProfile == id { resetRunSession(id) } else { runSessions[id] = nil }
+        }
         if let id = selectedProfile, let session = runSessions[id] {
             // A run window still showing the results keeps them until it closes.
             if session.finished && session.resultsSeen && !runWindowsOpen.contains(id) {

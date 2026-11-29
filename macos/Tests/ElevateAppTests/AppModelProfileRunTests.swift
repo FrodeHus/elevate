@@ -86,6 +86,40 @@ struct AppModelProfileRunTests {
         cleanup(model)
     }
 
+    private func expiredActivation() -> ActivationOutcome.Result {
+        .activated(ActiveAssignment(roleKey: Sample.entraKey, assignmentId: nil, startDateTime: .now.addingTimeInterval(-7200),
+                                    endDateTime: .now.addingTimeInterval(-3600), status: .active))
+    }
+
+    @Test func unseenResultsOfExpiredActivationsReplanOnReopen() async {
+        let (model, id) = await loadedModel()
+        model.showProfile(id)
+        let session = model.runSession(for: id)
+        session.finished = true
+        session.rowResults[Sample.entraKey] = expiredActivation()
+        // Still in `active`: the lapse sweep has a grace period and may not have run yet.
+        if case .activated(let lapsed) = expiredActivation() { model.active[Sample.entraKey] = lapsed }
+        model.panelClosed()
+        model.panelOpened()
+        #expect(model.panelSelection == .profile(id))
+        #expect(session.finished == false)
+        #expect(session.items.map(\.disposition) == [.activate])
+        #expect(session.rowResults.isEmpty)
+        cleanup(model)
+    }
+
+    @Test func expiredUnseenResultsDoNotPullThePanelBackToTheProfile() async {
+        let (model, id) = await loadedModel()
+        let session = model.runSession(for: id)
+        session.finished = true
+        session.rowResults[Sample.entraKey] = expiredActivation()
+        model.select(.allTenants)
+        model.panelOpened()
+        #expect(model.panelSelection == .allTenants)
+        #expect(model.runSessions[id] == nil)
+        cleanup(model)
+    }
+
     @Test func seenResultsDoNotReopen() async {
         let (model, id) = await loadedModel()
         model.panelOpened()

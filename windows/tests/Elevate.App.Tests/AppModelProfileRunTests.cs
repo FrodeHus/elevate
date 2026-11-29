@@ -107,6 +107,41 @@ public class AppModelProfileRunTests
         test.Model.SelectedProfile.Should().Be(id);
     }
 
+    private static ActivationResult ExpiredActivation() => new ActivationResult.Activated(
+        new ActiveAssignment(Sample.EntraKey, null, DateTimeOffset.Now.AddHours(-2), DateTimeOffset.Now.AddHours(-1), AssignmentStatus.Active));
+
+    [Fact]
+    public async Task UnseenResultsOfExpiredActivationsReplanOnReopen()
+    {
+        var (test, id) = await ModelAsync();
+        using var _ = test;
+        test.Model.ShowProfile(id);
+        var session = test.Model.RunSession(id);
+        session.Finished = true;
+        session.MutableRowResults[Sample.EntraKey] = ExpiredActivation();
+        // Still in Active: the lapse sweep has a grace period and may not have run yet.
+        test.Model.Active[Sample.EntraKey] = ((ActivationResult.Activated)ExpiredActivation()).Assignment;
+        test.Model.PanelClosed();
+        test.Model.PanelOpened();
+        test.Model.SelectedProfile.Should().Be(id);
+        session.Finished.Should().BeFalse();
+        session.Items.Select(i => i.Disposition).Should().Equal(ProfilePlanDisposition.Activate);
+        session.RowResults.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ExpiredUnseenResultsDoNotPullThePanelBackToTheProfile()
+    {
+        var (test, id) = await ModelAsync();
+        using var _ = test;
+        var session = test.Model.RunSession(id);
+        session.Finished = true;
+        session.MutableRowResults[Sample.EntraKey] = ExpiredActivation();
+        test.Model.PanelOpened();
+        test.Model.SelectedProfile.Should().BeNull();
+        test.Model.RunSessions.Should().BeEmpty();
+    }
+
     [Fact]
     public async Task SeenResultsDoNotReopen()
     {
@@ -415,6 +450,8 @@ public class AppModelProfileRunTests
         model.RunSession(id);
         model.RunWindowsOpen.Add(id);
         await model.SubmitRunAsync(id);
+        // The fixture's activation ended in 2026-09; expired results would not reopen the flyout.
+        model.RunSession(id).MutableRowResults[Sample.EntraKey] = new ActivationResult.Activated(Sample.Assignment(Sample.EntraKey));
 
         model.RunWindowClosed(id);
 

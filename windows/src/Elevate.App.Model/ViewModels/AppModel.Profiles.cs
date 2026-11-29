@@ -325,7 +325,9 @@ public sealed partial class AppModel
         // A tenant counts as loaded once it has a roles entry and is not mid-refresh; entries of a
         // tenant that is not loaded yet plan as NotLoaded rather than a wrong "not eligible".
         var loadedTenants = Roles.Keys.Where(k => !Busy.Contains(k)).ToHashSet();
-        return ProfilePlanner.Plan(p, rolesByKey, Active, memoryByKey, loadedTenants);
+        // Active keeps an ended activation for a grace period; a plan must not call it already active.
+        var live = Active.Where(a => !a.Value.HasLapsed(DateTimeOffset.Now)).ToDictionary(a => a.Key, a => a.Value);
+        return ProfilePlanner.Plan(p, rolesByKey, live, memoryByKey, loadedTenants);
     }
 
     /// <summary>

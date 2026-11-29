@@ -76,6 +76,10 @@ public sealed class ProfileRunSession : ObservableObject
 
     internal Dictionary<RoleKey, ActivationResult> MutableRowResults => _rowResults;
 
+    /// <summary>A finished run whose activations have since ended: its rows would show roles as active that no longer are.</summary>
+    public bool ResultsExpired(DateTimeOffset now) =>
+        Finished && _rowResults.Values.Any(r => r is ActivationResult.Activated { Assignment.EndDateTime: { } end } && end <= now);
+
     public void SetDuration(RoleKey key, TimeSpan duration) =>
         Items = [.. _items.Select(i => i.RoleKey == key ? i with { Duration = duration } : i)];
 
