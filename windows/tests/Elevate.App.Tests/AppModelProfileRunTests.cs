@@ -142,6 +142,117 @@ public class AppModelProfileRunTests
         test.Model.RunSessions.Should().BeEmpty();
     }
 
+    private static ActiveAssignment Result(AssignmentStatus status, double startedMinutesAgo, double endsInMinutes) =>
+        new(Sample.EntraKey, null, DateTimeOffset.Now.AddMinutes(-startedMinutesAgo), DateTimeOffset.Now.AddMinutes(endsInMinutes), status);
+
+    private static ProfileRunSession ReopenedWith(TestModel test, Guid id, ActivationResult result)
+    {
+        test.Model.ShowProfile(id);
+        var session = test.Model.RunSession(id);
+        session.Finished = true;
+        session.MutableRowResults[Sample.EntraKey] = result;
+        test.Model.PanelClosed();
+        test.Model.PanelOpened();
+        return session;
+    }
+
+    [Fact]
+    public async Task UnseenResultsOfARoleDeactivatedEarlyReplanOnReopen()
+    {
+        var (test, id) = await ModelAsync();
+        using var _ = test;
+        // An hour old and not in Active any more.
+        var session = ReopenedWith(test, id, new ActivationResult.Activated(Result(AssignmentStatus.Active, 60, 60)));
+        session.Finished.Should().BeFalse();
+        session.RowResults.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task FreshResultsNotYetListedAsActiveAreKept()
+    {
+        var (test, id) = await ModelAsync();
+        using var _ = test;
+        var session = ReopenedWith(test, id, new ActivationResult.Activated(Result(AssignmentStatus.Active, 0.5, 60)));
+        session.Finished.Should().BeTrue();
+        session.RowResults.Should().HaveCount(1);
+    }
+
+    [Fact]
+    public async Task ScheduledResultsPastTheirWindowReplanOnReopen()
+    {
+        var (test, id) = await ModelAsync();
+        using var _ = test;
+        var session = ReopenedWith(test, id, new ActivationResult.Scheduled(Result(AssignmentStatus.Scheduled, 120, -60)));
+        session.Finished.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task AnUnreadFailureOutlivesTheStaleRowsBesideIt()
+    {
+        var (test, id) = await ModelAsync();
+        using var _ = test;
+        var session = test.Model.RunSession(id);
+        session.Finished = true;
+        session.MutableRowResults[Sample.EntraKey] = ExpiredActivation();
+        session.MutableRowResults[Sample.AzureKey] = new ActivationResult.Failed(new PimException(PimErrorKind.Unexpected, "x"));
+        test.Model.PanelOpened();
+        test.Model.SelectedProfile.Should().Be(id);
+        session.Finished.Should().BeTrue();
+        session.RowResults.Keys.Should().Equal(Sample.AzureKey);
+    }
+
+    [Fact]
+    public async Task ASelectedFailureSessionShowsItsStaleRowsAsTheyAreNow()
+    {
+        var (test, id) = await ModelAsync();
+        using var _ = test;
+        test.Model.ShowProfile(id);
+        var session = test.Model.RunSession(id);
+        session.Finished = true;
+        session.MutableRowResults[Sample.EntraKey] = ExpiredActivation();
+        session.MutableRowResults[Sample.AzureKey] = new ActivationResult.Failed(new PimException(PimErrorKind.Unexpected, "x"));
+        // Activated again since.
+        test.Model.Active[Sample.EntraKey] = Result(AssignmentStatus.Active, 1, 60);
+        test.Model.PanelClosed();
+        test.Model.PanelOpened();
+        test.Model.SelectedProfile.Should().Be(id);
+        session.Finished.Should().BeTrue();
+        session.Items.Select(i => i.Disposition).Should().Equal(ProfilePlanDisposition.AlreadyActive);
+    }
+
+    [Fact]
+    public async Task AnUnselectedSessionOfARoleDeactivatedEarlyIsDropped()
+    {
+        var (test, id) = await ModelAsync();
+        using var _ = test;
+        var session = test.Model.RunSession(id);
+        session.Finished = true;
+        session.MutableRowResults[Sample.EntraKey] = new ActivationResult.Activated(Result(AssignmentStatus.Active, 60, 60));
+        test.Model.PanelOpened();
+        test.Model.SelectedProfile.Should().BeNull();
+        test.Model.RunSessions.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task APendingRequestThatLeftTheActiveListReplansOnReopen()
+    {
+        var (test, id) = await ModelAsync();
+        using var _ = test;
+        var session = ReopenedWith(test, id, new ActivationResult.PendingApproval(Result(AssignmentStatus.PendingApproval, 60, 60)));
+        session.Finished.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ARoleEndedByDeactivateProfileIsStaleAtOnce()
+    {
+        var (test, id) = await ModelAsync();
+        using var _ = test;
+        var fresh = Result(AssignmentStatus.Active, 0.5, 60);
+        test.Model.State.ProfileRuns.Add(new ProfileRun(Guid.NewGuid(), id, "Ops", DateTimeOffset.UtcNow, [new(fresh, "Reader", true)]));
+        var session = ReopenedWith(test, id, new ActivationResult.Activated(fresh));
+        session.Finished.Should().BeFalse();
+    }
+
     [Fact]
     public async Task SeenResultsDoNotReopen()
     {

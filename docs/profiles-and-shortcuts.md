@@ -73,7 +73,9 @@ Click a profile in the sidebar. The main view shows it, ready to run, without op
 Closing the panel does not cancel a run or lose what you typed. Elevate keeps the profile view
 for you: when you reopen the panel it shows the profile again if you left a draft, if a run is
 still going, or if a run finished and you have not seen its results yet. The usual notification
-reports the outcome when a run ends while the panel is closed.
+reports the outcome when a run ends while the panel is closed. Results that no longer hold are not
+kept: once an activation from that run has expired or been deactivated, the profile shows its
+current state instead, and only a failure you have not seen is still shown.
 
 **Option-click** a profile in the sidebar to run it without looking, using the remembered reason
 and durations. If anything needs input, such as a missing reason or an MFA step, the profile

@@ -29,14 +29,6 @@ final class ProfileRunSession {
         self.justification = justification
     }
 
-    /// A finished run whose activations have since ended: its rows would show roles as active that no longer are.
-    var resultsExpired: Bool {
-        finished && rowResults.values.contains {
-            if case .activated(let a) = $0, let end = a.endDateTime { return end <= .now }
-            return false
-        }
-    }
-
     var toActivate: [ProfilePlanItem] { items.filter { $0.disposition == .activate && !excluded.contains($0.roleKey) } }
     var needsTicket: Bool { toActivate.contains { $0.role?.policy.requiresTicket == true } }
     var justificationRequired: Bool { toActivate.contains { $0.role?.policy.requiresJustification == true } }

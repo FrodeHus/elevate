@@ -105,8 +105,20 @@ extension AppModel {
     /// comes back on a run that is still going or whose results nobody has read.
     func reopenProfileSelection() {
         // Unread results outlived by their activations are no news: the selected profile plans afresh, others go.
-        for (id, session) in runSessions where session.resultsExpired && !session.resultsSeen && !runWindowsOpen.contains(id) {
-            if selectedProfile == id { resetRunSession(id) } else { runSessions[id] = nil }
+        for (id, session) in runSessions where session.finished && !session.resultsSeen && !runWindowsOpen.contains(id) {
+            let stale = session.rowResults.filter { resultIsStale($0.value) }.map(\.key)
+            guard !stale.isEmpty else { continue }
+            if session.rowResults.values.contains(where: { if case .failed = $0 { true } else { false } }) {
+                // An unread failure is still news: only the rows that no longer hold are planned afresh.
+                let fresh = plan(for: id)
+                for key in stale {
+                    session.rowResults[key] = nil
+                    if let index = session.items.firstIndex(where: { $0.roleKey == key }), let item = fresh.first(where: { $0.roleKey == key }) {
+                        session.items[index] = item
+                    }
+                }
+                clearProgress(stale)
+            } else if selectedProfile == id { resetRunSession(id) } else { runSessions[id] = nil }
         }
         if let id = selectedProfile, let session = runSessions[id] {
             // A run window still showing the results keeps them until it closes.
@@ -117,6 +129,23 @@ extension AppModel {
         } else {
             selectedProfile = runSessions.first { $0.value.running || ($0.value.finished && !$0.value.resultsSeen) }?.key
         }
+    }
+
+    /// A result that no longer holds: its window has ended, or the role has left `active` because it
+    /// was deactivated early or its request was denied or withdrawn.
+    func resultIsStale(_ result: ActivationOutcome.Result) -> Bool {
+        let a: ActiveAssignment
+        switch result {
+        case .activated(let assignment), .scheduled(let assignment), .pendingApproval(let assignment): a = assignment
+        case .failed: return false
+        }
+        if let end = a.endDateTime, end <= .now { return true }
+        guard active[a.roleKey] == nil else { return false }
+        // Deactivate profile records what it ended, so that is known at once.
+        if state.profileRuns.contains(where: { $0.entries.contains { $0.completed && $0.assignment == a } }) { return true }
+        // shortcut: a fresh activation the service does not list yet also leaves `active` on a refresh,
+        // so absence counts only after five minutes; track deactivations explicitly if that proves too coarse.
+        return a.startDateTime.addingTimeInterval(300) <= .now
     }
 
     /// Drops the session and the selection of a profile that no longer exists.

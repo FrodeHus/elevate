@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - macOS and Windows: reopening the panel on a profile whose run finished while it was closed no
   longer shows roles as activated after those activations have expired; the profile shows its
   current state.
+- macOS and Windows: the same holds for roles that were deactivated early and for scheduled
+  activations whose window has passed. A failure you have not seen stays on the profile.
+- macOS and Windows: a request that was awaiting approval and has since been denied or withdrawn
+  no longer brings the profile back as pending.
 
 ## [1.12.1] - 2026-11-28
 
