@@ -342,6 +342,14 @@ public sealed partial class AppModel
         var generation = ConfigGeneration;
         var preflightFailures = new List<ActivationOutcome>();
         var unavailable = new HashSet<RoleKey>();
+        // Active keeps an ended activation for a grace period; it must not make this run skip the role.
+        foreach (var item in items.Where(i => i.Disposition == ProfilePlanDisposition.Activate
+            && Active.TryGetValue(i.RoleKey, out var known) && known.HasLapsed(DateTimeOffset.Now)))
+        {
+            Active.Remove(item.RoleKey);
+            StopWatchingPropagation(item.RoleKey);
+        }
+
         // A plan may have been open while another client activated one of its entries.
         foreach (var group in items.Where(i => i.Disposition == ProfilePlanDisposition.Activate)
             .GroupBy(i => (i.RoleKey.TenantKey, i.RoleKey.Scope.Kind)))

@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   activations whose window has passed. A failure you have not seen stays on the profile.
 - macOS and Windows: a request that was awaiting approval and has since been denied or withdrawn
   no longer brings the profile back as pending.
+- macOS and Windows: running a profile in the first minute or so after one of its roles expired
+  no longer skips that role as already active.
 
 ## [1.12.1] - 2026-11-28
 

@@ -205,6 +205,11 @@ extension AppModel {
     @discardableResult
     func runProfile(id: UUID, items: [ProfilePlanItem], justification: String, ticket: TicketInfo?,
                     startDateTime: Date? = nil) async -> [ActivationOutcome] {
+        // `active` keeps an ended activation for a grace period; it must not make this run skip the role.
+        for item in items where item.disposition == .activate && active[item.roleKey]?.hasLapsed(at: .now) == true {
+            active[item.roleKey] = nil
+            stopWatchingPropagation(item.roleKey)
+        }
         let requests = items.filter { item in
             guard item.disposition == .activate, !inFlight.contains(item.roleKey) else { return false }
             if let current = active[item.roleKey] {

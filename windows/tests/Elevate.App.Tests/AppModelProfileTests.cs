@@ -26,6 +26,24 @@ public class AppModelProfileTests
     }
 
     [Fact]
+    public async Task AnEndedActivationStillInTheActiveListDoesNotBlockTheRun()
+    {
+        var http = new StubHttpClient();
+        http.On("GET", "roleAssignmentSchedule", """{"value":[]}""");
+        http.On("GET", "/me", """{"id":"principal-1"}""");
+        http.On("POST", "roleAssignmentScheduleRequests", Fixtures.Text("entra-activate-response"), 201);
+        using var test = await ModelAsync(http);
+        var model = test.Model;
+        var profile = model.SaveProfile("Ops", [Sample.EntraKey])!;
+        // Ended 30 s ago: inside the grace period the lapse sweep leaves it in Active.
+        model.Active[Sample.EntraKey] = Sample.Assignment(Sample.EntraKey, DateTimeOffset.UtcNow.AddSeconds(-30));
+        var plan = model.Plan(profile.Id);
+        plan.Select(i => i.Disposition).Should().Equal(ProfilePlanDisposition.Activate);
+        (await model.RunProfileAsync(profile.Id, plan, "reason", null)).Should().HaveCount(1);
+        test.Http.Requests.Where(r => r.Method != "GET").Should().HaveCount(1);
+    }
+
+    [Fact]
     public async Task StalePlanNeverExtendsAnAssignmentCreatedAfterPlanning()
     {
         using var test = await ModelAsync();
