@@ -97,10 +97,13 @@ struct AppModelProfileRunTests {
         let session = model.runSession(for: id)
         session.finished = true
         session.rowResults[Sample.entraKey] = expiredActivation()
+        // Still in `active`: the lapse sweep has a grace period and may not have run yet.
+        if case .activated(let lapsed) = expiredActivation() { model.active[Sample.entraKey] = lapsed }
         model.panelClosed()
         model.panelOpened()
         #expect(model.panelSelection == .profile(id))
         #expect(session.finished == false)
+        #expect(session.items.map(\.disposition) == [.activate])
         #expect(session.rowResults.isEmpty)
         cleanup(model)
     }

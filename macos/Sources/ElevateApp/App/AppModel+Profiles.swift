@@ -195,7 +195,8 @@ extension AppModel {
         // A tenant counts as loaded once it has a roles entry and is not mid-refresh; entries of a
         // tenant that is not loaded yet plan as `.notLoaded` rather than a wrong "not eligible".
         let loadedTenants = Set(roles.keys).subtracting(busy)
-        return ProfilePlanner.plan(p, roles: rolesByKey, active: active, memory: memoryByKey,
+        // `active` keeps an ended activation for a grace period; a plan must not call it already active.
+        return ProfilePlanner.plan(p, roles: rolesByKey, active: active.filter { !$0.value.hasLapsed(at: .now) }, memory: memoryByKey,
                                    loadedTenants: loadedTenants)
     }
 

@@ -119,10 +119,13 @@ public class AppModelProfileRunTests
         var session = test.Model.RunSession(id);
         session.Finished = true;
         session.MutableRowResults[Sample.EntraKey] = ExpiredActivation();
+        // Still in Active: the lapse sweep has a grace period and may not have run yet.
+        test.Model.Active[Sample.EntraKey] = ((ActivationResult.Activated)ExpiredActivation()).Assignment;
         test.Model.PanelClosed();
         test.Model.PanelOpened();
         test.Model.SelectedProfile.Should().Be(id);
         session.Finished.Should().BeFalse();
+        session.Items.Select(i => i.Disposition).Should().Equal(ProfilePlanDisposition.Activate);
         session.RowResults.Should().BeEmpty();
     }
 
