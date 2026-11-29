@@ -56,6 +56,26 @@ struct ProfileDeactivationTests {
         #expect(model.active[Sample.entraKey] != nil)
     }
 
+    @Test func anEndedActivationStillInTheActiveListDoesNotBlockTheRun() async {
+        let http = StubHTTPClient()
+        await http.on("GET", "/me?", body: Data(#"{"id":"principal"}"#.utf8))
+        await http.on("GET", "roleAssignmentScheduleInstances", body: Data(#"{"value":[]}"#.utf8))
+        await http.on("GET", "roleAssignmentScheduleRequests", body: Data(#"{"value":[]}"#.utf8))
+        await http.on("POST", "roleAssignmentScheduleRequests", status: 201,
+            body: Data(#"{"id":"created-request","targetScheduleId":"created-schedule","roleDefinitionId":"role-def","directoryScopeId":"/","status":"Provisioned"}"#.utf8))
+        let model = await setup(http)
+        defer { cleanup(model) }
+        let profile = model.saveProfile(name: "Ops", keys: [Sample.entraKey])!
+        // Ended 30 s ago: inside the grace period the lapse sweep leaves it in `active`.
+        model.active[Sample.entraKey] = ActiveAssignment(roleKey: Sample.entraKey, assignmentId: "old", startDateTime: .now.addingTimeInterval(-3600),
+                                                         endDateTime: .now.addingTimeInterval(-30), status: .active)
+        let plan = model.plan(for: profile.id)
+        #expect(plan.map(\.disposition) == [.activate])
+        let outcomes = await model.runProfile(id: profile.id, items: plan, justification: "test", ticket: nil)
+        #expect(outcomes.count == 1)
+        #expect(await http.requests.filter { $0.method == "POST" }.count == 1)
+    }
+
     @Test func profileExecutionPersistsOnlyAssignmentsItCreated() async {
         let http = StubHTTPClient()
         await http.on("GET", "/me?", body: Data(#"{"id":"principal"}"#.utf8))
