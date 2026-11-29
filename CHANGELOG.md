@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.12.2] - 2026-11-29
+
 ### Fixed
 
 - macOS and Windows: reopening the panel on a profile whose run finished while it was closed no
@@ -963,7 +965,8 @@ activation.
 - Distribution: ad-hoc signed DMG published by the tag-driven release workflow, and a Homebrew
   cask served from this repository as a tap.
 
-[Unreleased]: https://github.com/FrodeHus/elevate/compare/v1.12.1...HEAD
+[Unreleased]: https://github.com/FrodeHus/elevate/compare/v1.12.2...HEAD
+[1.12.2]: https://github.com/FrodeHus/elevate/compare/v1.12.1...v1.12.2
 [1.12.1]: https://github.com/FrodeHus/elevate/compare/v1.12.0...v1.12.1
 [1.12.0]: https://github.com/FrodeHus/elevate/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/FrodeHus/elevate/compare/v1.10.2...v1.11.0
