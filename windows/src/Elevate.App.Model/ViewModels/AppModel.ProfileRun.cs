@@ -179,15 +179,31 @@ public sealed partial class AppModel
     private void ReopenProfileSelection()
     {
         // Unread results outlived by their activations are no news: the selected profile plans afresh, others go.
-        foreach (var (stale, _) in _runSessions.Where(p => p.Value.ResultsExpired(DateTimeOffset.Now) && !p.Value.ResultsSeen && !RunWindowsOpen.Contains(p.Key)).ToList())
+        foreach (var (staleId, unread) in _runSessions.Where(p => p.Value.Finished && !p.Value.ResultsSeen && !RunWindowsOpen.Contains(p.Key)).ToList())
         {
-            if (SelectedProfile == stale)
+            var stale = unread.RowResults.Where(r => ResultIsStale(r.Value)).Select(r => r.Key).ToList();
+            if (stale.Count == 0)
             {
-                ResetRunSession(stale);
+                continue;
+            }
+
+            if (unread.RowResults.Values.Any(r => r is ActivationResult.Failed))
+            {
+                // An unread failure is still news: only the rows that no longer hold go blank.
+                foreach (var key in stale)
+                {
+                    unread.MutableRowResults.Remove(key);
+                }
+
+                ClearProgress(stale);
+            }
+            else if (SelectedProfile == staleId)
+            {
+                ResetRunSession(staleId);
             }
             else
             {
-                _runSessions.Remove(stale);
+                _runSessions.Remove(staleId);
             }
         }
 
@@ -205,6 +221,34 @@ public sealed partial class AppModel
             var next = _runSessions.FirstOrDefault(p => p.Value.Running || (p.Value.Finished && !p.Value.ResultsSeen));
             SetSelectedProfile(next.Value is null ? null : next.Key);
         }
+    }
+
+    /// <summary>
+    /// An activated or scheduled result that no longer holds: its window has ended, or the role was
+    /// deactivated early and has left <see cref="Active"/>.
+    /// </summary>
+    private bool ResultIsStale(ActivationResult result)
+    {
+        var a = result switch
+        {
+            ActivationResult.Activated r => r.Assignment,
+            ActivationResult.Scheduled r => r.Assignment,
+            _ => null,
+        };
+        if (a is null)
+        {
+            return false;
+        }
+
+        var now = DateTimeOffset.Now;
+        if (a.EndDateTime is { } end && end <= now)
+        {
+            return true;
+        }
+
+        // shortcut: a fresh activation the service does not list yet also leaves Active on a refresh,
+        // so absence counts only after five minutes; track deactivations explicitly if that proves too coarse.
+        return !Active.ContainsKey(a.RoleKey) && a.StartDateTime.AddMinutes(5) <= now;
     }
 
     /// <summary>Drops the session and the selection of a profile that no longer exists.</summary>

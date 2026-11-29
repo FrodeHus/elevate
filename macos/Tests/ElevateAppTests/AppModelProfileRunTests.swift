@@ -120,6 +120,66 @@ struct AppModelProfileRunTests {
         cleanup(model)
     }
 
+    private func liveResult(_ status: ActiveAssignment.Status = .active, startedAgo: TimeInterval = 3600, endsIn: TimeInterval = 3600) -> ActiveAssignment {
+        ActiveAssignment(roleKey: Sample.entraKey, assignmentId: nil, startDateTime: .now.addingTimeInterval(-startedAgo),
+                         endDateTime: .now.addingTimeInterval(endsIn), status: status)
+    }
+
+    @Test func unseenResultsOfARoleDeactivatedEarlyReplanOnReopen() async {
+        let (model, id) = await loadedModel()
+        model.showProfile(id)
+        let session = model.runSession(for: id)
+        session.finished = true
+        session.rowResults[Sample.entraKey] = .activated(liveResult())   // an hour old, not in `active` any more
+        model.panelClosed()
+        model.panelOpened()
+        #expect(session.finished == false)
+        #expect(session.rowResults.isEmpty)
+        cleanup(model)
+    }
+
+    @Test func freshResultsNotYetListedAsActiveAreKept() async {
+        let (model, id) = await loadedModel()
+        model.showProfile(id)
+        let session = model.runSession(for: id)
+        session.finished = true
+        session.rowResults[Sample.entraKey] = .activated(liveResult(startedAgo: 30))
+        model.panelClosed()
+        model.panelOpened()
+        #expect(session.finished)
+        #expect(session.rowResults.count == 1)
+        cleanup(model)
+    }
+
+    @Test func scheduledResultsPastTheirWindowReplanOnReopen() async {
+        let (model, id) = await loadedModel()
+        model.showProfile(id)
+        let session = model.runSession(for: id)
+        session.finished = true
+        session.rowResults[Sample.entraKey] = .scheduled(liveResult(.scheduled, startedAgo: 7200, endsIn: -3600))
+        model.panelClosed()
+        model.panelOpened()
+        #expect(session.finished == false)
+        cleanup(model)
+    }
+
+    @Test func anUnreadFailureOutlivesTheStaleRowsBesideIt() async {
+        let (model, id) = await loadedModel()
+        let failedKey = Sample.azureKey
+        let session = model.runSession(for: id)
+        session.finished = true
+        session.rowResults[Sample.entraKey] = expiredActivation()
+        session.rowResults[failedKey] = .failed(.consentRequired)
+        model.progress[Sample.entraKey] = expiredActivation()
+        model.select(.allTenants)
+        model.panelOpened()
+        #expect(model.panelSelection == .profile(id))
+        #expect(session.finished)
+        #expect(session.rowResults.keys.map { $0 } == [failedKey])
+        #expect(model.progress[Sample.entraKey] == nil)
+        cleanup(model)
+    }
+
     @Test func seenResultsDoNotReopen() async {
         let (model, id) = await loadedModel()
         model.panelOpened()
