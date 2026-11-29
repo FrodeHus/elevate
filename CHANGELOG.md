@@ -15,6 +15,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - macOS and Windows: roles that are already active can be ticked in selection mode, so they can be
   saved to a profile. **Activate** skips them.
 
+### Fixed
+
+- macOS and Windows: reopening the panel on a profile whose run finished while it was closed no
+  longer shows roles as activated after those activations have expired; the profile shows its
+  current state.
+
 ## [1.12.0] - 2026-11-25
 
 ### Added
