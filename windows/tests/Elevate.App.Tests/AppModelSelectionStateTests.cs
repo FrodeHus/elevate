@@ -366,6 +366,21 @@ public class AppModelSelectionStateTests
     }
 
     [Fact]
+    public async Task ThePanelWidthIsRememberedAndClamped()
+    {
+        using var test = await TestModel.BootstrappedAsync();
+        test.Model.Settings.PanelWidth.Should().Be(AppSettings.MinPanelWidth);
+
+        test.Model.Settings.PanelWidth = 700;
+        new AppSettings(test.Directory, ManagedConfiguration.None).PanelWidth.Should().Be(700);
+
+        test.Model.Settings.PanelWidth = 5000;
+        test.Model.Settings.PanelWidth.Should().Be(AppSettings.MaxPanelWidth);
+        test.Model.Settings.PanelWidth = 10;
+        new AppSettings(test.Directory, ManagedConfiguration.None).PanelWidth.Should().Be(AppSettings.MinPanelWidth);
+    }
+
+    [Fact]
     public async Task TenantsNeedAttentionWhenAnAccountNeedsSignInOrATenantFailed()
     {
         using var test = await TwoTenantsAsync();

@@ -17,12 +17,12 @@ namespace Elevate.App.Shell;
 /// </summary>
 internal static class DialogWindows
 {
-    public static void Configure(Window window, string title, int width, int height, FrameworkElement root, bool autoHeight = false)
+    public static void Configure(Window window, string title, int width, int height, FrameworkElement root, bool autoHeight = false, bool resizable = false)
     {
         window.Title = title;
         window.SystemBackdrop = new MicaBackdrop { Kind = MicaKind.Base };
         var presenter = OverlappedPresenter.CreateForDialog();
-        presenter.IsResizable = false;
+        presenter.IsResizable = resizable;
         presenter.IsMinimizable = false;
         presenter.IsMaximizable = false;
         window.AppWindow.SetPresenter(presenter);
@@ -36,17 +36,32 @@ internal static class DialogWindows
         var hwnd = new HWND(WindowNative.GetWindowHandle(window));
         var scale = PInvoke.GetDpiForWindow(hwnd) / 96.0;
         Place(window, (int)Math.Round(width * scale), (int)Math.Round(height * scale));
+        if (resizable)
+        {
+            // Wider only: narrower than the design width would clip the fixed columns.
+            presenter.PreferredMinimumWidth = (int)Math.Round(width * scale);
+        }
 
         if (autoHeight)
         {
             root.SizeChanged += (_, _) =>
             {
-                root.Measure(new Windows.Foundation.Size(width, double.PositiveInfinity));
+                // A resizable window is measured at the width the user gave it; its height still follows the content.
+                root.Measure(new Windows.Foundation.Size(resizable && root.ActualWidth > 0 ? root.ActualWidth : width, double.PositiveInfinity));
                 var wanted = (int)Math.Round((root.DesiredSize.Height + TitleBarHeight) * scale);
                 // Never taller than the work area: a tall window (Settings) scrolls instead of losing its buttons.
                 PInvoke.GetCursorPos(out var cursor);
                 var work = WindowPlacement.WorkAreaAt(cursor);
                 wanted = Math.Min(wanted, work.bottom - work.top - (int)Math.Round(24 * scale));
+                if (resizable)
+                {
+                    // Only the width is the user's: with the height free, a drag of the top or bottom
+                    // edge fought this handler on every pointer move.
+                    presenter.PreferredMinimumHeight = null;
+                    presenter.PreferredMaximumHeight = wanted;
+                    presenter.PreferredMinimumHeight = wanted;
+                }
+
                 var size = window.AppWindow.Size;
                 if (Math.Abs(size.Height - wanted) > 2)
                 {

@@ -61,12 +61,45 @@ extension AppModel {
     /// a tenant that then needs a sign-in keeps its known rows and joins `tenantsAwaitingSignIn`.
     func refresh(_ key: TenantKey, kinds requestedKinds: Set<RoleScopeKind>? = nil, interactive: Bool = true) async {
         let generation = configGeneration
-        guard let identity = self.identity(key.identityId), var tenant = self.tenant(key) else { return }
+        guard let identity = self.identity(key.identityId), let tenant = self.tenant(key) else { return }
         // An account without a saved sign-in would only prompt on every refresh; it waits for "Sign in again".
         guard !signInNeeded.contains(identity.id) else { return }
         guard !busy.contains(key) else { return }
         busy.insert(key)
-        defer { busy.remove(key) }
+        defer { busy.remove(key); replanUnloadedRows(key) }
+        // The read races a deadline: a call that never returns (a sign-in nobody answers, a list that
+        // never ends) would otherwise leave the tenant busy, and every later refresh a no-op, for good.
+        // A stream, not a task group: a group would still wait for the read it gave up on.
+        let (outcome, finish) = AsyncStream.makeStream(of: Bool.self)
+        let work = Task {
+            await self.refreshCore(key, identity: identity, tenant: tenant, kinds: requestedKinds, interactive: interactive, generation: generation)
+            finish.yield(false)
+        }
+        let deadline = refreshDeadline
+        // Only a read that got nowhere for a whole deadline is stuck: a large tenant's first load
+        // can take longer than that and still be reading.
+        let timer = Task {
+            var seen = self.refreshProgress[key]
+            while (try? await Task.sleep(for: deadline)) != nil {
+                let now = self.refreshProgress[key]
+                if now == seen { finish.yield(true); return }
+                seen = now
+            }
+        }
+        var outcomes = outcome.makeAsyncIterator()
+        let timedOut = await outcomes.next() ?? false
+        timer.cancel()
+        // Also when the caller itself was cancelled: the read is no longer its child.
+        if timedOut || Task.isCancelled { work.cancel() }
+        guard timedOut, generation == configGeneration, self.tenant(key) != nil else { return }
+        let message = "Refresh timed out: nothing was read for \(Countdown.label(deadline)). Try again."
+        tenantErrors[key] = message
+        logError("\(tenant.displayName): \(message)")
+    }
+
+    private func refreshCore(_ key: TenantKey, identity: Identity, tenant initial: TenantContext, kinds requestedKinds: Set<RoleScopeKind>?,
+                             interactive: Bool, generation: Int) async {
+        var tenant = initial
         // A kinds-restricted refresh re-reads only some providers, so it must not clear errors it cannot re-earn.
         if requestedKinds == nil { tenantErrors[key] = nil }
 
@@ -127,6 +160,7 @@ extension AppModel {
                     let found = try await acquire(provider.scopes) { @Sendable in
                         try await provider.eligibleRoles(identity: identity, tenant: tenantSnapshot)
                     }
+                    refreshProgress[key, default: 0] += 1
                     let withPolicies = await applyPolicies(to: found, identity: identity)
                     guard generation == configGeneration else { return }
                     discoveredByKind[kind] = withPolicies
@@ -187,6 +221,7 @@ extension AppModel {
                     }
                 }
                 guard generation == configGeneration else { return }
+                refreshProgress[key, default: 0] += 1
                 current += found
                 kindsWithActive.insert(kind)
             } catch PIMError.interactionRequired where isEntra && consentBlocked {
@@ -222,10 +257,12 @@ extension AppModel {
             if let found = try? await acquire(provider.scopes, { @Sendable in
                 try await provider.pendingApprovals(identity: identity, tenant: snapshot)
             }) {
+                refreshProgress[key, default: 0] += 1
                 readApprovals[kind] = found
             }
         }
-        guard generation == configGeneration else { return }
+        // Given up on: the approvals reads above swallow the cancellation, and a half-read must not land.
+        guard generation == configGeneration, !Task.isCancelled else { return }
         if self.tenant(key) != nil, !readApprovals.isEmpty {
             for (kind, list) in readApprovals { approvals[key, default: [:]][kind] = list }
             await announceNewApprovals()
@@ -324,6 +361,7 @@ extension AppModel {
             var out: [RoleKey: RolePolicy] = [:]
             for await (roleKey, policy) in group {
                 if let policy { out[roleKey] = policy }
+                self.refreshProgress[roleKey.tenantKey, default: 0] += 1
                 if let (role, provider) = nextRunnable() {
                     group.addTask { (role.key, try? await provider.policy(for: role, identity: identity)) }
                 }

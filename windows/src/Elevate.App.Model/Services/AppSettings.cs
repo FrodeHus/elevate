@@ -61,6 +61,7 @@ public sealed class AppSettings : ObservableObject
     private TenantKey? _panelTenant;
     private bool _collapsedProfiles;
     private bool _collapsedTenants;
+    private double _panelWidth = MinPanelWidth;
 
     /// <param name="managed">
     /// The organization's managed configuration; the platform default source (Windows policy) when
@@ -102,7 +103,8 @@ public sealed class AppSettings : ObservableObject
         DateTimeOffset? ManagedProfilesFetchedAt = null,
         TenantKey? PanelTenant = null,
         bool? CollapsedProfiles = null,
-        bool? CollapsedTenants = null);
+        bool? CollapsedTenants = null,
+        double? PanelWidth = null);
 
     public string Directory { get; }
 
@@ -205,6 +207,26 @@ public sealed class AppSettings : ObservableObject
         set
         {
             if (SetProperty(ref _collapsedProfiles, value))
+            {
+                Save();
+            }
+        }
+    }
+
+    /// <summary>The sidebar plus the 380 px main column, up to a width that still fits a small display.</summary>
+    public const double MinPanelWidth = 516;
+    public const double MaxPanelWidth = 900;
+
+    /// <summary>
+    /// The flyout's width as the user last dragged it. Clamped on the way in and out, so a stale or
+    /// hand-edited value cannot break the layout.
+    /// </summary>
+    public double PanelWidth
+    {
+        get => _panelWidth;
+        set
+        {
+            if (SetProperty(ref _panelWidth, Math.Clamp(value, MinPanelWidth, MaxPanelWidth)))
             {
                 Save();
             }
@@ -420,6 +442,7 @@ public sealed class AppSettings : ObservableObject
             _panelTenant = model.PanelTenant;
             _collapsedProfiles = model.CollapsedProfiles ?? false;
             _collapsedTenants = model.CollapsedTenants ?? false;
+            _panelWidth = Math.Clamp(model.PanelWidth ?? MinPanelWidth, MinPanelWidth, MaxPanelWidth);
         }
         catch (JsonException)
         {
@@ -435,7 +458,8 @@ public sealed class AppSettings : ObservableObject
             _seenApprovalIds.Count == 0 ? null : [.. _seenApprovalIds.Order(StringComparer.Ordinal)],
             _hotKey, _hotKeyProfileId, _lastUpdateCheck, _dismissedUpdateVersion,
             _dismissedTokenHintAccounts.Count == 0 ? null : [.. _dismissedTokenHintAccounts.Order(StringComparer.Ordinal)],
-            _managedProfilesFetchedAt, _panelTenant, _collapsedProfiles, _collapsedTenants);
+            _managedProfilesFetchedAt, _panelTenant, _collapsedProfiles, _collapsedTenants,
+            _panelWidth == MinPanelWidth ? null : _panelWidth);
         var temp = _path + ".tmp";
         File.WriteAllBytes(temp, JsonSerializer.SerializeToUtf8Bytes(model, FileOptions));
         File.Move(temp, _path, overwrite: true);

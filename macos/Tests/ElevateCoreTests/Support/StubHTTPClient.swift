@@ -24,6 +24,14 @@ actor StubHTTPClient: HTTPClient {
         })
     }
 
+    /// A route that answers, but only after `delay`: many of them make a read slow without making it stuck.
+    func slow(_ method: String, _ urlContains: String, delay: Duration, body: Data) {
+        routes.append(Route(method: method, urlContains: urlContains) { _ in
+            try await Task.sleep(for: delay)
+            return HTTPResponse(status: 200, body: body)
+        })
+    }
+
     func send(_ request: HTTPRequest) async throws -> HTTPResponse {
         requests.append(request)
         guard let route = routes.last(where: { $0.method == request.method && request.url.absoluteString.contains($0.urlContains) }) else {

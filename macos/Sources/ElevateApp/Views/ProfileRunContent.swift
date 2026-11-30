@@ -174,6 +174,9 @@ struct ProfileRunContent: View {
         case .alreadyActive: Text("already active · skipped").font(.caption).foregroundStyle(.secondary)
         case .pending: Text("pending · skipped").font(.caption).foregroundStyle(.secondary)
         case .notEligible: Text("not eligible · skipped").font(.caption).foregroundStyle(.orange)
+        // The run went ahead without it: nothing is being waited for any more.
+        case .notLoaded where session.running || session.finished:
+            Text("not loaded · skipped").font(.caption).foregroundStyle(.secondary)
         case .notLoaded:
             HStack(spacing: 4) {
                 ProgressView().controlSize(.small)

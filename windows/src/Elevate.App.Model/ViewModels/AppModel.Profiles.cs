@@ -300,6 +300,27 @@ public sealed partial class AppModel
         Touch();
     }
 
+    /// <summary>
+    /// A draft's plan is a snapshot: rows with no role, planned while <paramref name="key"/> was
+    /// still being read, are planned again once it is not, or they would say "loading…" until the
+    /// form is reopened.
+    /// </summary>
+    internal void ReplanUnloadedRows(TenantKey key)
+    {
+        foreach (var (id, session) in RunSessions)
+        {
+            if (session.Running || session.Finished || !session.Items.Any(i => i.RoleKey.TenantKey == key && i.Role is null))
+            {
+                continue;
+            }
+
+            var fresh = Plan(id);
+            session.Items = [.. session.Items.Select(old => old.RoleKey.TenantKey == key && old.Role is null
+                ? fresh.FirstOrDefault(f => f.RoleKey == old.RoleKey) ?? old
+                : old)];
+        }
+    }
+
     public IReadOnlyList<ProfilePlanItem> Plan(Guid profileId)
     {
         if (Profile(profileId) is not { } p)
@@ -322,9 +343,9 @@ public sealed partial class AppModel
             memoryByKey[m.RoleKey] = m;
         }
 
-        // A tenant counts as loaded once it has a roles entry and is not mid-refresh; entries of a
-        // tenant that is not loaded yet plan as NotLoaded rather than a wrong "not eligible".
-        var loadedTenants = Roles.Keys.Where(k => !Busy.Contains(k)).ToHashSet();
+        // Only a refresh in flight is "loading": a tenant nothing is reading — signed out, removed,
+        // unknown here — would otherwise load forever.
+        var loadedTenants = p.Entries.Select(e => e.RoleKey.TenantKey).Where(k => !Busy.Contains(k)).ToHashSet();
         // Active keeps an ended activation for a grace period; a plan must not call it already active.
         var live = Active.Where(a => !a.Value.HasLapsed(DateTimeOffset.Now)).ToDictionary(a => a.Key, a => a.Value);
         return ProfilePlanner.Plan(p, rolesByKey, live, memoryByKey, loadedTenants);

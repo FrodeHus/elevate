@@ -24,6 +24,54 @@ struct AppModelProfileRunTests {
         cleanup(model)
     }
 
+    @Test func rowsPlannedDuringARefreshArePlannedAgainWhenItEnds() async {
+        let (model, id) = await loadedModel()
+        let known = model.roles[Sample.tenantKey]
+        model.roles[Sample.tenantKey] = nil
+        model.busy.insert(Sample.tenantKey)
+        let session = model.runSession(for: id)
+        #expect(session.items.map(\.disposition) == [.notLoaded])
+        #expect(!session.canSubmit)
+        model.busy.remove(Sample.tenantKey)
+        model.roles[Sample.tenantKey] = known
+        model.replanUnloadedRows(Sample.tenantKey)
+        #expect(session.items.map(\.disposition) == [.activate])
+        cleanup(model)
+    }
+
+    @Test func aRefreshEndingLeavesNoRowLoading() async {
+        let (model, id) = await loadedModel()
+        model.roles[Sample.tenantKey] = nil
+        model.busy.insert(Sample.tenantKey)
+        let session = model.runSession(for: id)
+        model.busy.remove(Sample.tenantKey)
+        await model.refresh(Sample.tenantKey, interactive: false)
+        #expect(!session.items.contains { $0.disposition == .notLoaded })
+        cleanup(model)
+    }
+
+    @Test func aTenantNothingIsReadingIsNotLoading() async {
+        let (model, id) = await loadedModel()
+        model.roles[Sample.tenantKey] = nil
+        #expect(model.plan(for: id).map(\.disposition) == [.notEligible])
+        cleanup(model)
+    }
+
+    @Test func aShortcutRunOpensTheDialogWhenATenantWasNeverRead() async {
+        var state = AppState()
+        state.identities = [Sample.identity()]
+        state.tenants = [Sample.tenant()]
+        let model = await makeModel(state: state, online: true)
+        model.roles[Sample.tenantKey] = [Sample.role(Sample.entraKey, name: "Global Reader")]
+        let unread = Sample.key(.entraDirectory(roleDefinitionId: "other", directoryScopeId: "/"), tenantId: "tenant-2")
+        var profile = model.saveProfile(name: "Ops", keys: [Sample.entraKey, unread])!
+        profile.lastJustification = "INC-1"
+        model.state.upsertProfile(profile)
+        #expect(await model.quickRun(profileId: profile.id) == false)
+        #expect(model.active.isEmpty)
+        cleanup(model)
+    }
+
     @Test func uncheckingAnEntryRemovesItFromToActivate() async {
         let (model, id) = await loadedModel()
         let session = model.runSession(for: id)

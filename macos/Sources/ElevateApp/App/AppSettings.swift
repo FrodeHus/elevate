@@ -32,6 +32,7 @@ final class AppSettings {
     static let hotKeyKey = "hotKey"
     static let hotKeyProfileKey = "hotKeyProfileId"
     static let lastUpdateCheckKey = "lastUpdateCheck"
+    static let panelWidthKey = "panelWidth"
     static let dismissedUpdateVersionKey = "dismissedUpdateVersion"
     static let dismissedTokenHintAccountsKey = "dismissedTokenHintAccounts"
     static let managedProfilesFetchedAtKey = "managedProfilesFetchedAt"
@@ -147,6 +148,22 @@ final class AppSettings {
         }
     }
 
+    /// The sidebar plus the 380 pt main column, up to a width that still fits a small display.
+    static let panelWidthRange: ClosedRange<Double> = 516...900
+    static func clampedPanelWidth(_ width: Double) -> Double {
+        min(max(width, panelWidthRange.lowerBound), panelWidthRange.upperBound)
+    }
+
+    /// The panel's width as the user last dragged it. Clamped on the way in and out, so a stale or
+    /// hand-edited value cannot break the layout.
+    var panelWidth: Double {
+        didSet {
+            let clamped = Self.clampedPanelWidth(panelWidth)
+            if clamped != panelWidth { panelWidth = clamped; return }
+            defaults.set(panelWidth, forKey: Self.panelWidthKey)
+        }
+    }
+
     /// When the automatic update check last ran, so it can be throttled to once a day.
     /// Nil until the first check completes.
     var lastUpdateCheck: Date? {
@@ -221,6 +238,7 @@ final class AppSettings {
         hotKey = (defaults.data(forKey: Self.hotKeyKey)).flatMap { try? JSONDecoder().decode(HotKeyBinding.self, from: $0) }
         hotKeyProfileId = (defaults.string(forKey: Self.hotKeyProfileKey)).flatMap(UUID.init(uuidString:))
         lastUpdateCheck = defaults.object(forKey: Self.lastUpdateCheckKey) as? Date
+        panelWidth = Self.clampedPanelWidth(defaults.double(forKey: Self.panelWidthKey))
         dismissedUpdateVersion = defaults.string(forKey: Self.dismissedUpdateVersionKey)
         dismissedTokenHintAccounts = Set(defaults.stringArray(forKey: Self.dismissedTokenHintAccountsKey) ?? [])
         managedProfilesFetchedAt = defaults.object(forKey: Self.managedProfilesFetchedAtKey) as? Date

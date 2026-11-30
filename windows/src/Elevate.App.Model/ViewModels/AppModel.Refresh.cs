@@ -2,6 +2,7 @@ using Elevate.Core.Auth;
 using Elevate.Core.Catalogue;
 using Elevate.Core.Models;
 using Elevate.Core.Providers;
+using Elevate.Core.Support;
 
 namespace Elevate.App.ViewModels;
 
@@ -94,7 +95,45 @@ public sealed partial class AppModel
         Touch();
         try
         {
-            await RefreshCoreAsync(key, identity, tenant, requestedKinds, interactive, generation);
+            // The read races a deadline: a call that never returns (a sign-in nobody answers, a list
+            // that never ends) would otherwise leave the tenant busy, and every later refresh a no-op, for good.
+            // One source for both ends of the race: it stops the timer when the read wins, and tells
+            // the read it was given up on when the timer does.
+            var settled = new CancellationTokenSource();
+            var work = RefreshCoreAsync(key, identity, tenant, requestedKinds, interactive, generation, settled.Token);
+            // Only a read that got nowhere for a whole deadline is stuck: a large tenant's first load
+            // can take longer than that and still be reading.
+            var seen = _refreshProgress.GetValueOrDefault(key);
+            var finished = false;
+            while (!(finished = await Task.WhenAny(work, Task.Delay(RefreshDeadline, settled.Token)) == work))
+            {
+                var now = _refreshProgress.GetValueOrDefault(key);
+                if (now == seen)
+                {
+                    break;
+                }
+
+                seen = now;
+            }
+
+            await settled.CancelAsync();
+            if (finished)
+            {
+                await work;
+            }
+            else
+            {
+                // shortcut: the read is abandoned, not cancelled: no token runs through the providers,
+                // so its requests run on. It checks the token before its final write, so nothing it
+                // reads late lands on top of a newer refresh; plumb the token further if such reads pile up.
+                _ = work.ContinueWith(t => _ = t.Exception, TaskScheduler.Default);
+                if (generation == ConfigGeneration && Tenant(key) is not null)
+                {
+                    var message = $"Refresh timed out: nothing was read for {Countdown.Label(RefreshDeadline)}. Try again.";
+                    TenantErrors[key] = message;
+                    LogError($"{tenant.DisplayName}: {message}");
+                }
+            }
         }
         catch (OperationCanceledException)
         {
@@ -103,11 +142,12 @@ public sealed partial class AppModel
         finally
         {
             Busy.Remove(key);
+            ReplanUnloadedRows(key);
             Touch();
         }
     }
 
-    private async Task RefreshCoreAsync(TenantKey key, Identity identity, TenantContext tenant, IReadOnlySet<RoleScopeKind>? requestedKinds, bool interactive, int generation)
+    private async Task RefreshCoreAsync(TenantKey key, Identity identity, TenantContext tenant, IReadOnlySet<RoleScopeKind>? requestedKinds, bool interactive, int generation, CancellationToken abandoned)
     {
         // A kinds-restricted refresh re-reads only some providers, so it must not clear errors it cannot re-earn.
         if (requestedKinds is null)
@@ -188,6 +228,7 @@ public sealed partial class AppModel
                 try
                 {
                     var found = await Acquire(provider.Scopes, () => provider.EligibleRolesAsync(identity, tenantSnapshot));
+                    NoteRefreshProgress(key);
                     var withPolicies = await ApplyPoliciesAsync(found, identity);
                     if (generation != ConfigGeneration)
                     {
@@ -293,6 +334,7 @@ public sealed partial class AppModel
                 var found = isEntra && consentBlocked
                     ? await provider.ActiveAssignmentsAsync(identity, snapshot)
                     : await Acquire(provider.Scopes, () => provider.ActiveAssignmentsAsync(identity, snapshot));
+                NoteRefreshProgress(key);
                 if (generation != ConfigGeneration)
                 {
                     return;
@@ -366,6 +408,7 @@ public sealed partial class AppModel
             try
             {
                 var found = await Acquire(approvalProvider.Scopes, () => approvalProvider.PendingApprovalsAsync(identity, snapshot));
+                NoteRefreshProgress(key);
                 readApprovals[kind] = [.. found];
             }
             catch (OperationCanceledException)
@@ -400,7 +443,8 @@ public sealed partial class AppModel
             await AnnounceNewApprovalsAsync();
         }
 
-        if (generation != ConfigGeneration)
+        // Given up on: a newer refresh may have run since, and a late result must not land on top of it.
+        if (generation != ConfigGeneration || abandoned.IsCancellationRequested)
         {
             return;
         }
@@ -599,7 +643,9 @@ public sealed partial class AppModel
                 await gate.WaitAsync().ConfigureAwait(false);
                 try
                 {
-                    return (role.Key, await provider.PolicyAsync(role, identity).ConfigureAwait(false));
+                    var policy = await provider.PolicyAsync(role, identity).ConfigureAwait(false);
+                    NoteRefreshProgress(role.Key.TenantKey);
+                    return (role.Key, policy);
                 }
                 catch (Exception e) when (e is not OperationCanceledException)
                 {

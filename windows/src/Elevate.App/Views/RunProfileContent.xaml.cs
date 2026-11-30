@@ -363,7 +363,8 @@ public sealed partial class RunProfileContent : UserControl
                 status.Foreground = (Brush)resources["SystemFillColorCautionBrush"];
                 return;
             case ProfilePlanDisposition.NotLoaded:
-                status.Text = "loading…";
+                // Once the run went ahead without it, nothing is being waited for any more.
+                status.Text = session.Running || session.Finished ? "not loaded · skipped" : "loading…";
                 return;
             default:
                 break;

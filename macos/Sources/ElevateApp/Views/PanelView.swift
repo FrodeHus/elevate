@@ -4,8 +4,6 @@ import ElevateCore
 
 enum PanelMetrics {
     static let sidebarWidth: CGFloat = 136
-    static let mainWidth: CGFloat = 380
-    static let width: CGFloat = sidebarWidth + mainWidth
     static let maxHeight: CGFloat = 720
     static let headerInset: CGFloat = 12      // account row, tenant header
     static let roleInset: CGFloat = 28        // role rows: status-dot column
@@ -19,13 +17,21 @@ struct PanelView: View {
     @State private var topHeight: CGFloat = 0
     @State private var bottomHeight: CGFloat = 0
     @FocusState private var searchFocused: Bool
+    /// The width while the grip is being dragged; the setting is written once, when the drag ends.
+    @State private var dragWidth: Double?
+    /// Where the drag began: the pointer, and the window edge that must not move, both in screen coordinates.
+    @State private var dragStart: (mouseX: CGFloat, fixedEdge: CGFloat)?
+
+    private var panelWidth: CGFloat { CGFloat(dragWidth ?? model.settings.panelWidth) }
 
     var body: some View {
         HStack(spacing: 0) {
             PanelSidebar().frame(width: PanelMetrics.sidebarWidth)
-            mainColumn.frame(width: PanelMetrics.mainWidth)
+            mainColumn.frame(width: panelWidth - PanelMetrics.sidebarWidth)
         }
-        .frame(width: PanelMetrics.width)
+        .frame(width: panelWidth)
+        .overlay(alignment: .leading) { resizeGrip(leading: true) }
+        .overlay(alignment: .trailing) { resizeGrip(leading: false) }
         // A key equivalent, not `.onExitCommand`: that one only fires while a view inside has keyboard focus,
         // so Escape did nothing after a click on a tab or a button.
         .background {
@@ -38,6 +44,64 @@ struct PanelView: View {
                 .accessibilityHidden(true)
         }
         .onAppear { searchFocused = true }
+    }
+
+    /// Either side edge drags the panel wider or narrower, as a window's edges do: no visible
+    /// handle, the pointer says so. The edge that is not being dragged stays where it is.
+    private func resizeGrip(leading: Bool) -> some View {
+        // The trailing grip is thinner: the role list's scroller lies along that edge and must stay draggable.
+        Color.clear.frame(width: leading ? 6 : 3).contentShape(Rectangle())
+            // The system's own resize pointer: a pushed NSCursor stayed on screen when the panel
+            // closed under the pointer, since no hover-ended ever came to pop it.
+            .pointerStyle(.frameResize(position: leading ? .leading : .trailing))
+            // Screen coordinates from AppKit: the window moves under the pointer during the drag,
+            // so the gesture's own translation would feed back into itself.
+            .gesture(DragGesture(minimumDistance: 1).onChanged { _ in
+                let mouseX = NSEvent.mouseLocation.x
+                let frame = NSApp.keyWindow?.frame ?? .zero
+                let start = dragStart ?? (mouseX, leading ? frame.maxX : frame.minX)
+                dragStart = start
+                let wanted = model.settings.panelWidth + Double(leading ? start.mouseX - mouseX : mouseX - start.mouseX)
+                // Never past the screen: the fixed edge leaves only so much room on the dragged side.
+                let screen = NSApp.keyWindow?.screen?.visibleFrame
+                let room = screen.map { Double(leading ? start.fixedEdge - $0.minX : $0.maxX - start.fixedEdge) } ?? wanted
+                // Whole points only: a sub-point change would lay the whole panel out again for nothing.
+                let width = AppSettings.clampedPanelWidth(min(wanted, room)).rounded()
+                guard width != dragWidth else { return }
+                // The window takes its final frame first, in one step and unanimated. Left to itself
+                // SwiftUI resizes it after the next layout and from its own corner, and the panel
+                // visibly jumps between the two frames on every pointer move.
+                if let window = NSApp.keyWindow {
+                    let x = leading ? start.fixedEdge - width : start.fixedEdge
+                    window.setFrame(NSRect(x: x, y: window.frame.minY, width: width, height: window.frame.height), display: true, animate: false)
+                }
+                withTransaction(Transaction(animation: nil)) { dragWidth = width }
+                pin(start.fixedEdge, isRightEdge: leading)
+            }.onEnded { _ in
+                if let dragWidth { model.settings.panelWidth = dragWidth }
+                let fixedEdge = dragStart?.fixedEdge
+                dragWidth = nil
+                dragStart = nil
+                if let fixedEdge { pin(fixedEdge, isRightEdge: leading) }
+            })
+            .accessibilityElement()
+            .accessibilityLabel("Panel width")
+            .accessibilityValue("\(Int(panelWidth)) points")
+            .accessibilityAdjustableAction { direction in
+                model.settings.panelWidth += direction == .increment ? 40 : -40
+            }
+            // One adjustable element is enough for an assistive tool; the other edge is the same control.
+            .accessibilityHidden(!leading)
+    }
+
+    /// SwiftUI resizes the panel's window on its own terms; once it has, the window is moved so
+    /// the edge that is not being dragged is back where it was.
+    private func pin(_ edge: CGFloat, isRightEdge: Bool) {
+        DispatchQueue.main.async {
+            guard let window = NSApp.keyWindow else { return }
+            let x = isRightEdge ? edge - window.frame.width : edge
+            if window.frame.origin.x != x { window.setFrameOrigin(NSPoint(x: x, y: window.frame.origin.y)) }
+        }
     }
 
     private var mainColumn: some View {

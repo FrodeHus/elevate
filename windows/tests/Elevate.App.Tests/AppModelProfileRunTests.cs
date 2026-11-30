@@ -36,6 +36,47 @@ public class AppModelProfileRunTests
     }
 
     [Fact]
+    public async Task RowsPlannedDuringARefreshArePlannedAgainWhenItEnds()
+    {
+        var (test, id) = await ModelAsync();
+        using var _ = test;
+        var model = test.Model;
+        var known = model.Roles[Sample.TenantKey];
+        model.Roles.Remove(Sample.TenantKey);
+        model.Busy.Add(Sample.TenantKey);
+        var session = model.RunSession(id);
+        session.Items.Select(i => i.Disposition).Should().Equal(ProfilePlanDisposition.NotLoaded);
+        session.CanSubmit(DateTimeOffset.Now).Should().BeFalse();
+        model.Busy.Remove(Sample.TenantKey);
+        model.Roles[Sample.TenantKey] = known;
+        model.ReplanUnloadedRows(Sample.TenantKey);
+        session.Items.Select(i => i.Disposition).Should().Equal(ProfilePlanDisposition.Activate);
+    }
+
+    [Fact]
+    public async Task ARefreshEndingLeavesNoRowLoading()
+    {
+        var (test, id) = await ModelAsync();
+        using var _ = test;
+        var model = test.Model;
+        model.Roles.Remove(Sample.TenantKey);
+        model.Busy.Add(Sample.TenantKey);
+        var session = model.RunSession(id);
+        model.Busy.Remove(Sample.TenantKey);
+        await model.RefreshAsync(Sample.TenantKey, interactive: false);
+        session.Items.Should().NotContain(i => i.Disposition == ProfilePlanDisposition.NotLoaded);
+    }
+
+    [Fact]
+    public async Task ATenantNothingIsReadingIsNotLoading()
+    {
+        var (test, id) = await ModelAsync();
+        using var _ = test;
+        test.Model.Roles.Remove(Sample.TenantKey);
+        test.Model.Plan(id).Select(i => i.Disposition).Should().Equal(ProfilePlanDisposition.NotEligible);
+    }
+
+    [Fact]
     public async Task ASessionPlansTheProfileAndPrefillsTheReason()
     {
         var (test, id) = await ModelAsync();

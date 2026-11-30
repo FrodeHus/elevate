@@ -5,6 +5,18 @@ import ElevateCore
 
 @MainActor
 struct AppModelUpdatesTests {
+    @Test func thePanelWidthIsRememberedAndClamped() {
+        let defaults = UserDefaults(suiteName: "elevate-tests-\(UUID().uuidString)")!
+        let settings = AppSettings(defaults: defaults, managed: .none)
+        #expect(settings.panelWidth == AppSettings.panelWidthRange.lowerBound)
+        settings.panelWidth = 700
+        #expect(AppSettings(defaults: defaults, managed: .none).panelWidth == 700)
+        settings.panelWidth = 5000
+        #expect(settings.panelWidth == AppSettings.panelWidthRange.upperBound)
+        settings.panelWidth = 10
+        #expect(AppSettings(defaults: defaults, managed: .none).panelWidth == AppSettings.panelWidthRange.lowerBound)
+    }
+
     @Test func automaticCheckIsThrottledToOnceADay() async {
         let http = StubHTTPClient()
         await http.on("GET", "api.github.com", status: 404)

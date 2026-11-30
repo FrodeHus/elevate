@@ -30,6 +30,32 @@ struct AppModelSilentRefreshTests {
         }
     }
 
+    @Test func aRefreshThatNeverAnswersEndsWithAnErrorInsteadOfSpinning() async {
+        let http = StubHTTPClient()
+        await http.hang("GET", "https://")
+        // Offline at launch: bootstrap must not refresh against the default deadline first.
+        let model = await makeModel(state: Self.stateWithTenant(), http: http)
+        model.refreshDeadline = .milliseconds(100)
+        await model.refresh(Sample.tenantKey, interactive: false)
+        #expect(model.busy.isEmpty)
+        #expect(model.tenantErrors[Sample.tenantKey]?.contains("timed out") == true)
+        cleanup(model)
+    }
+
+    @Test func aSlowRefreshThatKeepsReadingIsNotTimedOut() async {
+        let http = StubHTTPClient()
+        await http.slow("GET", "https://", delay: .milliseconds(20), body: Data(#"{"value":[]}"#.utf8))
+        let model = await makeModel(state: Self.stateWithTenant(), http: http)
+        model.refreshDeadline = .milliseconds(200)
+        let started = ContinuousClock.now
+        await model.refresh(Sample.tenantKey, interactive: false)
+        // Longer than the deadline in all, yet never a whole deadline without something read.
+        #expect(ContinuousClock.now - started > model.refreshDeadline)
+        #expect(model.tenantErrors[Sample.tenantKey]?.contains("timed out") != true)
+        #expect(model.roles[Sample.tenantKey] != nil)
+        cleanup(model)
+    }
+
     @Test func backgroundRefreshNeverPromptsWhenSilentAcquisitionFails() async {
         let tokens = FakeTokenProvider()
         await tokens.setSilentError(.interactionRequired)
