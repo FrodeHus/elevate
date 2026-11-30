@@ -21,6 +21,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the read ends, and a tenant nobody is reading shows as not eligible instead of loading forever.
 - macOS and Windows: a refresh that never finishes is given up on after five minutes and reported
   on the tenant, instead of leaving the spinner running and every later refresh doing nothing.
+
+## [1.12.2] - 2026-11-29
+
+### Fixed
+
 - macOS and Windows: reopening the panel on a profile whose run finished while it was closed no
   longer shows roles as activated after those activations have expired; the profile shows its
   current state.
@@ -975,7 +980,8 @@ activation.
 - Distribution: ad-hoc signed DMG published by the tag-driven release workflow, and a Homebrew
   cask served from this repository as a tap.
 
-[Unreleased]: https://github.com/FrodeHus/elevate/compare/v1.12.1...HEAD
+[Unreleased]: https://github.com/FrodeHus/elevate/compare/v1.12.2...HEAD
+[1.12.2]: https://github.com/FrodeHus/elevate/compare/v1.12.1...v1.12.2
 [1.12.1]: https://github.com/FrodeHus/elevate/compare/v1.12.0...v1.12.1
 [1.12.0]: https://github.com/FrodeHus/elevate/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/FrodeHus/elevate/compare/v1.10.2...v1.11.0
