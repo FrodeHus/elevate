@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.12.3] - 2026-11-30
+
 ### Added
 
 - macOS and Windows: the panel can be made wider, up to 900 points, by dragging a side edge (either
@@ -981,7 +983,8 @@ activation.
 - Distribution: ad-hoc signed DMG published by the tag-driven release workflow, and a Homebrew
   cask served from this repository as a tap.
 
-[Unreleased]: https://github.com/FrodeHus/elevate/compare/v1.12.2...HEAD
+[Unreleased]: https://github.com/FrodeHus/elevate/compare/v1.12.3...HEAD
+[1.12.3]: https://github.com/FrodeHus/elevate/compare/v1.12.2...v1.12.3
 [1.12.2]: https://github.com/FrodeHus/elevate/compare/v1.12.1...v1.12.2
 [1.12.1]: https://github.com/FrodeHus/elevate/compare/v1.12.0...v1.12.1
 [1.12.0]: https://github.com/FrodeHus/elevate/compare/v1.11.0...v1.12.0
