@@ -19,8 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - macOS and Windows: a profile opened while its tenant was still being read no longer shows its
   roles as "loading…" with **Activate** disabled until the profile is reopened. The rows update when
   the read ends, and a tenant nobody is reading shows as not eligible instead of loading forever.
-- macOS and Windows: a refresh that never finishes is given up on after five minutes and reported
-  on the tenant, instead of leaving the spinner running and every later refresh doing nothing.
+- macOS and Windows: a refresh that reads nothing for five minutes is given up on and reported on
+  the tenant, instead of leaving the spinner running and every later refresh doing nothing. A slow
+  refresh that is still reading is left to finish.
 
 ## [1.12.2] - 2026-11-29
 

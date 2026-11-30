@@ -158,10 +158,18 @@ public sealed partial class AppModel : ObservableObject, IDisposable
     internal bool Bootstrapped { get; private set; }
 
     /// <summary>
-    /// How long one tenant's refresh may take before it is given up on and reported. Generous: an
-    /// interactive refresh can include a sign-in in the browser. Settable for tests.
+    /// How long one tenant's refresh may go without reading anything before it is given up on and
+    /// reported. Generous: an interactive refresh can include a sign-in in the browser. Settable for tests.
     /// </summary>
     internal TimeSpan RefreshDeadline { get; set; } = TimeSpan.FromMinutes(5);
+
+    /// <summary>
+    /// Bumped whenever a tenant's refresh reads something, so a slow read is told from a stuck one.
+    /// Concurrent: the policy reads report from the thread pool.
+    /// </summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<TenantKey, int> _refreshProgress = new();
+
+    private void NoteRefreshProgress(TenantKey key) => _refreshProgress.AddOrUpdate(key, 1, (_, n) => n + 1);
 
     internal DateTimeOffset LastRefresh { get; set; } = DateTimeOffset.MinValue;
 

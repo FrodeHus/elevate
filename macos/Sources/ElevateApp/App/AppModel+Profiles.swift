@@ -192,9 +192,9 @@ extension AppModel {
         var rolesByKey: [RoleKey: EligibleRole] = [:]
         for list in roles.values { for r in list { rolesByKey[r.key] = r } }
         let memoryByKey = Dictionary(state.memory.map { ($0.roleKey, $0) }, uniquingKeysWith: { _, b in b })
-        // Only a refresh in flight (or a launch still reading its state) is "loading": a tenant
-        // nothing is reading — signed out, removed, unknown here — would otherwise load forever.
-        let loadedTenants = bootstrapped ? Set(p.entries.map(\.roleKey.tenantKey)).subtracting(busy) : []
+        // Only a refresh in flight is "loading": a tenant nothing is reading — signed out, removed,
+        // unknown here — would otherwise load forever.
+        let loadedTenants = Set(p.entries.map(\.roleKey.tenantKey)).subtracting(busy)
         // `active` keeps an ended activation for a grace period; a plan must not call it already active.
         return ProfilePlanner.plan(p, roles: rolesByKey, active: active.filter { !$0.value.hasLapsed(at: .now) }, memory: memoryByKey,
                                    loadedTenants: loadedTenants)

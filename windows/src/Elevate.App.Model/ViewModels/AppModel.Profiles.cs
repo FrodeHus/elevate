@@ -343,11 +343,9 @@ public sealed partial class AppModel
             memoryByKey[m.RoleKey] = m;
         }
 
-        // Only a refresh in flight (or a launch still reading its state) is "loading": a tenant
-        // nothing is reading — signed out, removed, unknown here — would otherwise load forever.
-        var loadedTenants = Bootstrapped
-            ? p.Entries.Select(e => e.RoleKey.TenantKey).Where(k => !Busy.Contains(k)).ToHashSet()
-            : [];
+        // Only a refresh in flight is "loading": a tenant nothing is reading — signed out, removed,
+        // unknown here — would otherwise load forever.
+        var loadedTenants = p.Entries.Select(e => e.RoleKey.TenantKey).Where(k => !Busy.Contains(k)).ToHashSet();
         // Active keeps an ended activation for a grace period; a plan must not call it already active.
         var live = Active.Where(a => !a.Value.HasLapsed(DateTimeOffset.Now)).ToDictionary(a => a.Key, a => a.Value);
         return ProfilePlanner.Plan(p, rolesByKey, live, memoryByKey, loadedTenants);

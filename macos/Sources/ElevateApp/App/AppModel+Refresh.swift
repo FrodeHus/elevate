@@ -76,9 +76,15 @@ extension AppModel {
             finish.yield(false)
         }
         let deadline = refreshDeadline
+        // Only a read that got nowhere for a whole deadline is stuck: a large tenant's first load
+        // can take longer than that and still be reading.
         let timer = Task {
-            try? await Task.sleep(for: deadline)
-            finish.yield(true)
+            var seen = self.refreshProgress[key]
+            while (try? await Task.sleep(for: deadline)) != nil {
+                let now = self.refreshProgress[key]
+                if now == seen { finish.yield(true); return }
+                seen = now
+            }
         }
         var outcomes = outcome.makeAsyncIterator()
         let timedOut = await outcomes.next() ?? false
@@ -86,7 +92,7 @@ extension AppModel {
         // Also when the caller itself was cancelled: the read is no longer its child.
         if timedOut || Task.isCancelled { work.cancel() }
         guard timedOut, generation == configGeneration, self.tenant(key) != nil else { return }
-        let message = "Refresh timed out after \(Countdown.label(deadline)). Try again."
+        let message = "Refresh timed out: nothing was read for \(Countdown.label(deadline)). Try again."
         tenantErrors[key] = message
         logError("\(tenant.displayName): \(message)")
     }
@@ -154,6 +160,7 @@ extension AppModel {
                     let found = try await acquire(provider.scopes) { @Sendable in
                         try await provider.eligibleRoles(identity: identity, tenant: tenantSnapshot)
                     }
+                    refreshProgress[key, default: 0] += 1
                     let withPolicies = await applyPolicies(to: found, identity: identity)
                     guard generation == configGeneration else { return }
                     discoveredByKind[kind] = withPolicies
@@ -214,6 +221,7 @@ extension AppModel {
                     }
                 }
                 guard generation == configGeneration else { return }
+                refreshProgress[key, default: 0] += 1
                 current += found
                 kindsWithActive.insert(kind)
             } catch PIMError.interactionRequired where isEntra && consentBlocked {
@@ -249,6 +257,7 @@ extension AppModel {
             if let found = try? await acquire(provider.scopes, { @Sendable in
                 try await provider.pendingApprovals(identity: identity, tenant: snapshot)
             }) {
+                refreshProgress[key, default: 0] += 1
                 readApprovals[kind] = found
             }
         }
@@ -352,6 +361,7 @@ extension AppModel {
             var out: [RoleKey: RolePolicy] = [:]
             for await (roleKey, policy) in group {
                 if let policy { out[roleKey] = policy }
+                self.refreshProgress[roleKey.tenantKey, default: 0] += 1
                 if let (role, provider) = nextRunnable() {
                     group.addTask { (role.key, try? await provider.policy(for: role, identity: identity)) }
                 }

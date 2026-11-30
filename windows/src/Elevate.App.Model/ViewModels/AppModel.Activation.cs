@@ -357,6 +357,13 @@ public sealed partial class AppModel
         }
 
         var items = Plan(profileId);
+        // A tenant that was never read (its account needs a sign-in) plans as not eligible. The dialog
+        // has to show that; a shortcut must not quietly run the rest of the profile.
+        if (items.Any(i => i.Role is null && !Roles.ContainsKey(i.RoleKey.TenantKey)))
+        {
+            return false;
+        }
+
         if (QuickActivate.Decide(items, profile.LastJustification) is not QuickActivateDecision.Ready ready)
         {
             return false;

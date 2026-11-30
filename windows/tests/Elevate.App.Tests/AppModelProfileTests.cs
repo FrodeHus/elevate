@@ -328,6 +328,22 @@ public class AppModelProfileTests
     }
 
     [Fact]
+    public async Task AShortcutRunOpensTheDialogWhenATenantWasNeverRead()
+    {
+        var state = new AppState { Identities = [Sample.Identity()], Tenants = [Sample.Tenant()] };
+        using var test = await TestModel.BootstrappedAsync(state, online: true);
+        var model = test.Model;
+        model.Roles[Sample.TenantKey] = [Sample.Role(Sample.EntraKey, "Global Reader")];
+        var unread = Sample.EntraKey with { TenantId = "tenant-2", Scope = new EntraDirectoryScope("other", "/") };
+        var profile = model.SaveProfile("Ops", [Sample.EntraKey, unread])!;
+        profile.LastJustification = "INC-1";
+        model.State.UpsertProfile(profile);
+
+        (await model.QuickRunAsync(profile.Id)).Should().BeFalse();
+        model.Active.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task QuickActivateUsesTheRememberedReasonOrAsksForTheDialog()
     {
         var http = new StubHttpClient();

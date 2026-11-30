@@ -116,9 +116,11 @@ final class AppModel {
     /// signs it in, or a later silent refresh succeeds on its own. Session only.
     var tenantsAwaitingSignIn: Set<TenantKey> = []   // internal for AppModel+Refresh
     var bootstrapped = false                          // internal for AppModel+Refresh
-    /// How long one tenant's refresh may take before it is given up on and reported. Generous: an
-    /// interactive refresh can include a sign-in in the browser. var for tests.
+    /// How long one tenant's refresh may go without reading anything before it is given up on and
+    /// reported. Generous: an interactive refresh can include a sign-in in the browser. var for tests.
     var refreshDeadline: Duration = .seconds(300)
+    /// Bumped whenever a tenant's refresh reads something, so a slow read is told from a stuck one.
+    var refreshProgress: [TenantKey: Int] = [:]                 // internal for AppModel+Refresh
     var lastRefresh: Date = .distantPast              // internal for AppModel+Refresh
     /// Policies are stable per role; fetching them again on every refresh is wasted quota.
     var policyCache: [RoleKey: RolePolicy] = [:]      // internal for AppModel+Refresh, AppModel+Activation

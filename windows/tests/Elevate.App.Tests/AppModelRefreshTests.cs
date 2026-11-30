@@ -55,6 +55,28 @@ public class AppModelRefreshTests
     }
 
     [Fact]
+    public async Task ASlowRefreshThatKeepsReadingIsNotTimedOut()
+    {
+        var http = new StubHttpClient();
+        http.On("GET", "https://", async (_, ct) =>
+        {
+            await Task.Delay(20, ct);
+            return new HttpResponseData(200, new Dictionary<string, string>(), "{\"value\":[]}"u8.ToArray());
+        });
+        var state = new AppState { Identities = [Sample.Identity()], Tenants = [Sample.Tenant()] };
+        using var test = await TestModel.BootstrappedAsync(state, http: http);
+        test.Model.RefreshDeadline = TimeSpan.FromMilliseconds(200);
+
+        var started = System.Diagnostics.Stopwatch.StartNew();
+        await test.Model.RefreshAsync(Sample.TenantKey, interactive: false);
+
+        // Longer than the deadline in all, yet never a whole deadline without something read.
+        started.Elapsed.Should().BeGreaterThan(test.Model.RefreshDeadline);
+        test.Model.TenantErrors.GetValueOrDefault(Sample.TenantKey, string.Empty).Should().NotContain("timed out");
+        test.Model.Roles.Should().ContainKey(Sample.TenantKey);
+    }
+
+    [Fact]
     public async Task ManualRolesAreListedOffline()
     {
         using var test = await TestModel.BootstrappedAsync(ManualState());

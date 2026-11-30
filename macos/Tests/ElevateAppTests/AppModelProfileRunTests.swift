@@ -57,6 +57,21 @@ struct AppModelProfileRunTests {
         cleanup(model)
     }
 
+    @Test func aShortcutRunOpensTheDialogWhenATenantWasNeverRead() async {
+        var state = AppState()
+        state.identities = [Sample.identity()]
+        state.tenants = [Sample.tenant()]
+        let model = await makeModel(state: state, online: true)
+        model.roles[Sample.tenantKey] = [Sample.role(Sample.entraKey, name: "Global Reader")]
+        let unread = Sample.key(.entraDirectory(roleDefinitionId: "other", directoryScopeId: "/"), tenantId: "tenant-2")
+        var profile = model.saveProfile(name: "Ops", keys: [Sample.entraKey, unread])!
+        profile.lastJustification = "INC-1"
+        model.state.upsertProfile(profile)
+        #expect(await model.quickRun(profileId: profile.id) == false)
+        #expect(model.active.isEmpty)
+        cleanup(model)
+    }
+
     @Test func uncheckingAnEntryRemovesItFromToActivate() async {
         let (model, id) = await loadedModel()
         let session = model.runSession(for: id)

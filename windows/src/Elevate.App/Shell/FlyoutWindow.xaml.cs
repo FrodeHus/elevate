@@ -100,6 +100,7 @@ public sealed partial class FlyoutWindow : Window
         Panel.Refresh();
         _shown = true;
         _shownAt = DateTimeOffset.UtcNow;
+        FitWidthToScreen(anchor);
         Root.UpdateLayout();
         Place(anchor);
         AppWindow.Show(true);
@@ -122,6 +123,20 @@ public sealed partial class FlyoutWindow : Window
     }
 
     private double Scale => PInvoke.GetDpiForWindow(Handle) / 96.0;
+
+    /// <summary>
+    /// A width remembered on a larger display must still fit the one the flyout opens on, or its
+    /// left edge, where the grip is, ends up off-screen. The setting itself is left alone.
+    /// </summary>
+    private void FitWidthToScreen(RECT? anchor)
+    {
+        PInvoke.GetCursorPos(out var cursor);
+        var at = anchor is { } a ? new System.Drawing.Point((a.left + a.right) / 2, (a.top + a.bottom) / 2) : cursor;
+        var work = WindowPlacement.WorkAreaAt(at);
+        var room = (work.right - work.left) / Scale - 24;
+        _width = Math.Max(AppSettings.MinPanelWidth, Math.Min(Model.Settings.PanelWidth, room));
+        Root.Width = _width;
+    }
 
     private void Place(RECT? anchor)
     {
