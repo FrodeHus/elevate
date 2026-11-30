@@ -53,6 +53,15 @@ internal static class DialogWindows
                 PInvoke.GetCursorPos(out var cursor);
                 var work = WindowPlacement.WorkAreaAt(cursor);
                 wanted = Math.Min(wanted, work.bottom - work.top - (int)Math.Round(24 * scale));
+                if (resizable)
+                {
+                    // Only the width is the user's: with the height free, a drag of the top or bottom
+                    // edge fought this handler on every pointer move.
+                    presenter.PreferredMinimumHeight = null;
+                    presenter.PreferredMaximumHeight = wanted;
+                    presenter.PreferredMinimumHeight = wanted;
+                }
+
                 var size = window.AppWindow.Size;
                 if (Math.Abs(size.Height - wanted) > 2)
                 {

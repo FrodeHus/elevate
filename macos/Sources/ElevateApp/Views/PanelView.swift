@@ -51,7 +51,9 @@ struct PanelView: View {
     private func resizeGrip(leading: Bool) -> some View {
         // The trailing grip is thinner: the role list's scroller lies along that edge and must stay draggable.
         Color.clear.frame(width: leading ? 6 : 3).contentShape(Rectangle())
-            .onHover { inside in if inside { NSCursor.resizeLeftRight.push() } else { NSCursor.pop() } }
+            // The system's own resize pointer: a pushed NSCursor stayed on screen when the panel
+            // closed under the pointer, since no hover-ended ever came to pop it.
+            .pointerStyle(.frameResize(position: leading ? .leading : .trailing))
             // Screen coordinates from AppKit: the window moves under the pointer during the drag,
             // so the gesture's own translation would feed back into itself.
             .gesture(DragGesture(minimumDistance: 1).onChanged { _ in
