@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- macOS and Windows: the panel can be made wider, up to 900 points, by dragging a side edge (either
+  one on macOS, the left one on Windows, where the right edge sits by the tray); the width is
+  remembered. The edge can also be moved from the keyboard or an assistive tool.
+- macOS and Windows: the Run profile window can be made wider.
+
 ### Fixed
 
 - macOS and Windows: a profile opened while its tenant was still being read no longer shows its

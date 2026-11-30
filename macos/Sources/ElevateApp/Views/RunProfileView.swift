@@ -12,7 +12,8 @@ struct RunProfileView: View {
 
     var body: some View {
         ProfileRunContent(profileId: profileId, compact: false, onDone: { dismiss() })
-            .padding(16).frame(width: 560)
+            // Wider on request: a role or tenant known only by its id needs the room.
+            .padding(16).frame(minWidth: 560, idealWidth: 560, maxWidth: 1000)
             .navigationTitle(finished ? "Ran \"\(profile?.name ?? "profile")\"" : "Run \"\(profile?.name ?? "profile")\"")
             .onAppear { model.runWindowsOpen.insert(profileId); replan() }
             .onDisappear { model.runWindowClosed(profileId) }

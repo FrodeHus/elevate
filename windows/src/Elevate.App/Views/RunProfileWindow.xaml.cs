@@ -19,7 +19,7 @@ public sealed partial class RunProfileWindow : Window
         InitializeComponent();
         _model = model;
         _profileId = profileId;
-        DialogWindows.Configure(this, "Run profile", 600, 560, Root, autoHeight: true);
+        DialogWindows.Configure(this, "Run profile", 600, 560, Root, autoHeight: true, resizable: true);
         _seenRunRequest = model.RunRequests.GetValueOrDefault(profileId);
         // The session exists before the control binds; one that already ran starts over. The flyout's selection is not touched.
         if (model.RunSession(profileId).Finished)
