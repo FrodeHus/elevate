@@ -192,12 +192,25 @@ extension AppModel {
         var rolesByKey: [RoleKey: EligibleRole] = [:]
         for list in roles.values { for r in list { rolesByKey[r.key] = r } }
         let memoryByKey = Dictionary(state.memory.map { ($0.roleKey, $0) }, uniquingKeysWith: { _, b in b })
-        // A tenant counts as loaded once it has a roles entry and is not mid-refresh; entries of a
-        // tenant that is not loaded yet plan as `.notLoaded` rather than a wrong "not eligible".
-        let loadedTenants = Set(roles.keys).subtracting(busy)
+        // Only a refresh in flight (or a launch still reading its state) is "loading": a tenant
+        // nothing is reading — signed out, removed, unknown here — would otherwise load forever.
+        let loadedTenants = bootstrapped ? Set(p.entries.map(\.roleKey.tenantKey)).subtracting(busy) : []
         // `active` keeps an ended activation for a grace period; a plan must not call it already active.
         return ProfilePlanner.plan(p, roles: rolesByKey, active: active.filter { !$0.value.hasLapsed(at: .now) }, memory: memoryByKey,
                                    loadedTenants: loadedTenants)
+    }
+
+    /// A draft's plan is a snapshot: rows with no role, planned while `key` was still being read,
+    /// are planned again once it is not, or they would say "loading…" until the form is reopened.
+    func replanUnloadedRows(_ key: TenantKey) {
+        for (id, session) in runSessions where !session.running && !session.finished {
+            guard session.items.contains(where: { $0.roleKey.tenantKey == key && $0.role == nil }) else { continue }
+            let fresh = plan(for: id)
+            session.items = session.items.map { old in
+                guard old.roleKey.tenantKey == key, old.role == nil else { return old }
+                return fresh.first { $0.roleKey == old.roleKey } ?? old
+            }
+        }
     }
 
     /// Activates the plan's `.activate` items, then remembers the reason and each duration on the profile.

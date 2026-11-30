@@ -61,12 +61,39 @@ extension AppModel {
     /// a tenant that then needs a sign-in keeps its known rows and joins `tenantsAwaitingSignIn`.
     func refresh(_ key: TenantKey, kinds requestedKinds: Set<RoleScopeKind>? = nil, interactive: Bool = true) async {
         let generation = configGeneration
-        guard let identity = self.identity(key.identityId), var tenant = self.tenant(key) else { return }
+        guard let identity = self.identity(key.identityId), let tenant = self.tenant(key) else { return }
         // An account without a saved sign-in would only prompt on every refresh; it waits for "Sign in again".
         guard !signInNeeded.contains(identity.id) else { return }
         guard !busy.contains(key) else { return }
         busy.insert(key)
-        defer { busy.remove(key) }
+        defer { busy.remove(key); replanUnloadedRows(key) }
+        // The read races a deadline: a call that never returns (a sign-in nobody answers, a list that
+        // never ends) would otherwise leave the tenant busy, and every later refresh a no-op, for good.
+        // A stream, not a task group: a group would still wait for the read it gave up on.
+        let (outcome, finish) = AsyncStream.makeStream(of: Bool.self)
+        let work = Task {
+            await self.refreshCore(key, identity: identity, tenant: tenant, kinds: requestedKinds, interactive: interactive, generation: generation)
+            finish.yield(false)
+        }
+        let deadline = refreshDeadline
+        let timer = Task {
+            try? await Task.sleep(for: deadline)
+            finish.yield(true)
+        }
+        var outcomes = outcome.makeAsyncIterator()
+        let timedOut = await outcomes.next() ?? false
+        timer.cancel()
+        // Also when the caller itself was cancelled: the read is no longer its child.
+        if timedOut || Task.isCancelled { work.cancel() }
+        guard timedOut, generation == configGeneration, self.tenant(key) != nil else { return }
+        let message = "Refresh timed out after \(Countdown.label(deadline)). Try again."
+        tenantErrors[key] = message
+        logError("\(tenant.displayName): \(message)")
+    }
+
+    private func refreshCore(_ key: TenantKey, identity: Identity, tenant initial: TenantContext, kinds requestedKinds: Set<RoleScopeKind>?,
+                             interactive: Bool, generation: Int) async {
+        var tenant = initial
         // A kinds-restricted refresh re-reads only some providers, so it must not clear errors it cannot re-earn.
         if requestedKinds == nil { tenantErrors[key] = nil }
 
@@ -225,7 +252,8 @@ extension AppModel {
                 readApprovals[kind] = found
             }
         }
-        guard generation == configGeneration else { return }
+        // Given up on: the approvals reads above swallow the cancellation, and a half-read must not land.
+        guard generation == configGeneration, !Task.isCancelled else { return }
         if self.tenant(key) != nil, !readApprovals.isEmpty {
             for (kind, list) in readApprovals { approvals[key, default: [:]][kind] = list }
             await announceNewApprovals()

@@ -24,6 +24,39 @@ struct AppModelProfileRunTests {
         cleanup(model)
     }
 
+    @Test func rowsPlannedDuringARefreshArePlannedAgainWhenItEnds() async {
+        let (model, id) = await loadedModel()
+        let known = model.roles[Sample.tenantKey]
+        model.roles[Sample.tenantKey] = nil
+        model.busy.insert(Sample.tenantKey)
+        let session = model.runSession(for: id)
+        #expect(session.items.map(\.disposition) == [.notLoaded])
+        #expect(!session.canSubmit)
+        model.busy.remove(Sample.tenantKey)
+        model.roles[Sample.tenantKey] = known
+        model.replanUnloadedRows(Sample.tenantKey)
+        #expect(session.items.map(\.disposition) == [.activate])
+        cleanup(model)
+    }
+
+    @Test func aRefreshEndingLeavesNoRowLoading() async {
+        let (model, id) = await loadedModel()
+        model.roles[Sample.tenantKey] = nil
+        model.busy.insert(Sample.tenantKey)
+        let session = model.runSession(for: id)
+        model.busy.remove(Sample.tenantKey)
+        await model.refresh(Sample.tenantKey, interactive: false)
+        #expect(!session.items.contains { $0.disposition == .notLoaded })
+        cleanup(model)
+    }
+
+    @Test func aTenantNothingIsReadingIsNotLoading() async {
+        let (model, id) = await loadedModel()
+        model.roles[Sample.tenantKey] = nil
+        #expect(model.plan(for: id).map(\.disposition) == [.notEligible])
+        cleanup(model)
+    }
+
     @Test func uncheckingAnEntryRemovesItFromToActivate() async {
         let (model, id) = await loadedModel()
         let session = model.runSession(for: id)

@@ -30,6 +30,18 @@ struct AppModelSilentRefreshTests {
         }
     }
 
+    @Test func aRefreshThatNeverAnswersEndsWithAnErrorInsteadOfSpinning() async {
+        let http = StubHTTPClient()
+        await http.hang("GET", "https://")
+        // Offline at launch: bootstrap must not refresh against the default deadline first.
+        let model = await makeModel(state: Self.stateWithTenant(), http: http)
+        model.refreshDeadline = .milliseconds(100)
+        await model.refresh(Sample.tenantKey, interactive: false)
+        #expect(model.busy.isEmpty)
+        #expect(model.tenantErrors[Sample.tenantKey]?.contains("timed out") == true)
+        cleanup(model)
+    }
+
     @Test func backgroundRefreshNeverPromptsWhenSilentAcquisitionFails() async {
         let tokens = FakeTokenProvider()
         await tokens.setSilentError(.interactionRequired)

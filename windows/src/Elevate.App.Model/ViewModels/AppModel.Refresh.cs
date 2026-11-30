@@ -2,6 +2,7 @@ using Elevate.Core.Auth;
 using Elevate.Core.Catalogue;
 using Elevate.Core.Models;
 using Elevate.Core.Providers;
+using Elevate.Core.Support;
 
 namespace Elevate.App.ViewModels;
 
@@ -94,7 +95,25 @@ public sealed partial class AppModel
         Touch();
         try
         {
-            await RefreshCoreAsync(key, identity, tenant, requestedKinds, interactive, generation);
+            // The read races a deadline: a call that never returns (a sign-in nobody answers, a list
+            // that never ends) would otherwise leave the tenant busy, and every later refresh a no-op, for good.
+            var work = RefreshCoreAsync(key, identity, tenant, requestedKinds, interactive, generation);
+            if (await Task.WhenAny(work, Task.Delay(RefreshDeadline)) == work)
+            {
+                await work;
+            }
+            else
+            {
+                // shortcut: the read is abandoned, not cancelled, so it may still finish and write
+                // late; run a CancellationToken through the providers if abandoned reads ever pile up.
+                _ = work.ContinueWith(t => _ = t.Exception, TaskScheduler.Default);
+                if (generation == ConfigGeneration && Tenant(key) is not null)
+                {
+                    var message = $"Refresh timed out after {Countdown.Label(RefreshDeadline)}. Try again.";
+                    TenantErrors[key] = message;
+                    LogError($"{tenant.DisplayName}: {message}");
+                }
+            }
         }
         catch (OperationCanceledException)
         {
@@ -103,6 +122,7 @@ public sealed partial class AppModel
         finally
         {
             Busy.Remove(key);
+            ReplanUnloadedRows(key);
             Touch();
         }
     }

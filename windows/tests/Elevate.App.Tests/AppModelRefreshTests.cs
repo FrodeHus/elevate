@@ -2,6 +2,7 @@ using Elevate.App.Services;
 using Elevate.App.Tests.Support;
 using Elevate.Core.Catalogue;
 using Elevate.Core.Models;
+using Elevate.Core.Networking;
 using Elevate.Core.Storage;
 using Elevate.Core.Tests.Support;
 using FluentAssertions;
@@ -32,6 +33,25 @@ public class AppModelRefreshTests
         model.RolesFor(Sample.TenantKey, PanelTab.Azure).Select(r => r.DisplayName).Should().Equal("Contributor");
         model.TenantErrors.Should().ContainKey(Sample.TenantKey);
         model.Busy.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ARefreshThatNeverAnswersEndsWithAnErrorInsteadOfSpinning()
+    {
+        var http = new StubHttpClient();
+        http.On("GET", "https://", async (_, ct) =>
+        {
+            await Task.Delay(Timeout.Infinite, ct);
+            return new HttpResponseData(599, new Dictionary<string, string>(), []);
+        });
+        var state = new AppState { Identities = [Sample.Identity()], Tenants = [Sample.Tenant()] };
+        using var test = await TestModel.BootstrappedAsync(state, http: http);
+        test.Model.RefreshDeadline = TimeSpan.FromMilliseconds(100);
+
+        await test.Model.RefreshAsync(Sample.TenantKey, interactive: false);
+
+        test.Model.Busy.Should().BeEmpty();
+        test.Model.TenantErrors[Sample.TenantKey].Should().Contain("timed out");
     }
 
     [Fact]
