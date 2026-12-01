@@ -2,6 +2,7 @@ using Elevate.App.Tests.Support;
 using Elevate.App.ViewModels;
 using Elevate.Core.Coordination;
 using Elevate.Core.Models;
+using Elevate.Core.Networking;
 using Elevate.Core.Storage;
 using Elevate.Core.Tests.Support;
 using FluentAssertions;
@@ -358,5 +359,38 @@ public class AppModelActivationSessionTests
         test.Model.ExpandedActivation.Should().BeNull();
         test.Model.ActivationSessions[A].Failed.Should().BeTrue();
         test.Notifier.Posted.Should().BeEmpty();
+    }
+
+    // Review fixes
+
+    /// <summary>
+    /// Extend deactivates first. When the re-activation then fails the role is no longer active, so the
+    /// "Active now" row that hosted the card is gone: the card must not count as on screen.
+    /// </summary>
+    [Fact]
+    public async Task AFailedExtendWhoseRowIsGoneClosesTheCardAndNotifies()
+    {
+        var http = new StubHttpClient();
+        http.On("GET", "roleAssignmentSchedule", """{"value":[]}""");
+        http.On("GET", "/me", """{"id":"principal-1"}""");
+        http.On("POST", "roleAssignmentScheduleRequests", request =>
+        {
+            var body = System.Text.Encoding.UTF8.GetString(request.Body ?? []);
+            return body.Contains("selfDeactivate", StringComparison.Ordinal)
+                ? new HttpResponseData(201, new Dictionary<string, string>(), System.Text.Encoding.UTF8.GetBytes("""{"id":"req-2","status":"Revoked","action":"selfDeactivate"}"""))
+                : new HttpResponseData(400, new Dictionary<string, string>(), System.Text.Encoding.UTF8.GetBytes("""{"error":{"code":"BadRequest","message":"no"}}"""));
+        });
+        var state = new AppState { Identities = [Sample.Identity()], Tenants = [Sample.Tenant()] };
+        using var test = await TestModel.BootstrappedAsync(state, http: http, online: true);
+        test.Model.Roles[Sample.TenantKey] = [Role(A, "Global Reader")];
+        test.Model.LastRefresh = DateTimeOffset.UtcNow;
+        test.Model.Active[A] = Sample.Assignment(A);
+        test.Model.PanelOpened();
+        test.Model.ExpandActivation(A, ActivationCardPlace.ActiveNow);
+        await test.Model.SubmitActivationAsync(A);
+        test.Model.Assignment(A).Should().BeNull();
+        test.Model.ActivationSessions[A].Failed.Should().BeTrue();
+        test.Model.ExpandedActivation.Should().BeNull();
+        test.Notifier.Posted.Should().ContainSingle();
     }
 }

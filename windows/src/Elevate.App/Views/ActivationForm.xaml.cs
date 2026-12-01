@@ -35,6 +35,9 @@ public sealed partial class ActivationForm : UserControl
 
     private bool _inRow;
 
+    /// <summary>The card that was last scrolled into view and focused; one card is open at a time.</summary>
+    private static ActivationCardHost? s_revealed;
+
     /// <summary>Raised after a submit that ended the session, and after Cancel; the window closes on it.</summary>
     public event EventHandler? Done;
 
@@ -81,16 +84,25 @@ public sealed partial class ActivationForm : UserControl
         var row = DataContext as RoleRow ?? (DataContext as HeroRow)?.Role;
         if (row is null)
         {
+            // A recycled container has no row: it must not keep listening to the model.
+            if (_inRow)
+            {
+                Unbind();
+            }
+
             return;
         }
 
         _inRow = true;
         if (Visibility == Visibility.Visible && IsLoaded && App.Current.Model is { } model && row.Expanded)
         {
-            var fresh = _key != row.RoleKey || _session is null;
+            // Once per opening, not each time a virtualized row comes back into view while scrolling.
+            var host = new ActivationCardHost(row.RoleKey, row.Place);
+            var fresh = s_revealed != host;
             Bind(model, row.RoleKey, compact: true);
             if (fresh && _session is not null)
             {
+                s_revealed = host;
                 // After layout, when the card has its height: the whole card comes into view.
                 DispatcherQueue.TryEnqueue(() =>
                 {
@@ -103,6 +115,10 @@ public sealed partial class ActivationForm : UserControl
         {
             // A recycled or collapsed container must never keep another role's form.
             Unbind();
+            if (App.Current.Model?.ExpandedActivation is null)
+            {
+                s_revealed = null;
+            }
         }
     }
 

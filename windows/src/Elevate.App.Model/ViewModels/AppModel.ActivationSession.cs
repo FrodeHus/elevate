@@ -172,6 +172,14 @@ public sealed partial class AppModel
             session.Running = false;
         }
 
+        // An Extend deactivates first. If the re-activation then failed the role is no longer active, so
+        // the "Active now" row or hero card that hosted the form is gone: the card is not on screen,
+        // and the user, who just lost the access, must be told.
+        if (session.Failed && ExpandedActivation is { } host && host.Key == key && host.Place != ActivationCardPlace.RoleList && Assignment(key) is null)
+        {
+            ExpandedActivation = null;
+        }
+
         var onScreen = ActivationIsOnScreen(key);
         if (session.Result is ActivationResult.Activated or ActivationResult.Scheduled or ActivationResult.PendingApproval)
         {

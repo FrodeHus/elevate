@@ -344,4 +344,30 @@ struct AppModelActivationSessionTests {
         #expect(await notifier.notifications.isEmpty)
         cleanup(model)
     }
+
+    // MARK: Review fixes
+
+    /// Extend deactivates first. When the re-activation then fails the role is no longer active, so
+    /// the "Active now" row that hosted the card is gone: the card must not count as on screen.
+    @Test func aFailedExtendWhoseRowIsGoneClosesTheCardAndNotifies() async {
+        let notifier = RecordingNotifier()
+        let http = StubHTTPClient()
+        await http.on("GET", "/me?", body: Data(#"{"id":"user-obj-1"}"#.utf8))
+        await http.on("POST", "roleAssignmentScheduleRequests") { request in
+            let body = String(decoding: request.body ?? Data(), as: UTF8.self)
+            return body.contains("selfDeactivate")
+                ? HTTPResponse(status: 201, body: Data(#"{"id":"req-2","targetScheduleId":"s-1","status":"Revoked","action":"selfDeactivate","principalId":"user-obj-1","roleDefinitionId":"role-def","directoryScopeId":"/","createdDateTime":"2026-09-04T09:00:00Z","scheduleInfo":{"startDateTime":"2026-09-04T09:00:00Z","expiration":{"type":"afterDuration","duration":"PT1H","endDateTime":null}}}"#.utf8))
+                : HTTPResponse(status: 400, body: Data(#"{"error":{"code":"BadRequest","message":"no"}}"#.utf8))
+        }
+        let model = await loadedModel(notifier: notifier, http: http, online: true)
+        model.active[a] = Sample.assignment(a)
+        model.panelOpened()
+        model.expandActivation(a, in: .activeNow)
+        await model.submitActivation(a, reduceMotion: true)
+        #expect(model.assignment(for: a) == nil)
+        #expect(model.activationSessions[a]?.failed == true)
+        #expect(model.expandedActivation == nil)
+        #expect(await notifier.notifications.count == 1)
+        cleanup(model)
+    }
 }

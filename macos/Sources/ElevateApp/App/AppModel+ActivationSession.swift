@@ -85,6 +85,12 @@ extension AppModel {
             if inEffect { try? await Task.sleep(for: .seconds(0.5)) }
         }
         session.running = false
+        // An Extend deactivates first. If the re-activation then failed the role is no longer active, so
+        // the "Active now" row or hero card that hosted the form is gone: the card is not on screen,
+        // and the user, who just lost the access, must be told.
+        if session.failed, let host = expandedActivation, host.key == key, host.place != .roleList, assignment(for: key) == nil {
+            expandedActivation = nil
+        }
         let onScreen = activationIsOnScreen(key)
         switch session.result {
         case .activated, .scheduled, .pendingApproval: dropActivationSession(key)
