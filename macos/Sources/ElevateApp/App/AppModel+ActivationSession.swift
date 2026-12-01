@@ -22,6 +22,7 @@ extension AppModel {
         guard !selectMode, !activationWindowsOpen.contains(key), let session = activationSession(for: key) else { return }
         // A draft can sit collapsed for hours: a start that has passed moves forward, as a fresh form's would.
         if session.startAt <= .now { session.startAt = Date.now.addingTimeInterval(3600) }
+        session.wantsFocus = true
         expandedActivation = ActivationCardHost(key: key, place: place)
     }
 
@@ -41,7 +42,7 @@ extension AppModel {
     func activationWindowOpened(_ key: RoleKey) {
         activationWindowsOpen.insert(key)
         if expandedActivation?.key == key { expandedActivation = nil }
-        _ = activationSession(for: key)
+        activationSession(for: key)?.wantsFocus = true
     }
 
     /// The window went away, and a draft goes with it as it always has; a run under way finishes.
@@ -64,6 +65,7 @@ extension AppModel {
         // Return in the reason field and the default button can both land here.
         guard isOnline, let session = activationSessions[key], session.canSubmit(isExtend: isExtend(key)) else { return }
         session.result = nil
+        session.extending = isExtend(key) ? assignment(for: key) : nil
         session.running = true
         let ticket = session.needsTicket && !session.ticketNumber.isEmpty
             ? TicketInfo(number: session.ticketNumber, system: session.ticketSystem) : nil
@@ -89,6 +91,7 @@ extension AppModel {
             if inEffect { try? await Task.sleep(for: .seconds(0.5)) }
         }
         session.running = false
+        session.extending = nil
         // An Extend deactivates first. If the re-activation then failed the role is no longer active, so
         // the "Active now" row or hero card that hosted the form is gone: the card is not on screen,
         // and the user, who just lost the access, must be told.
@@ -114,11 +117,19 @@ extension AppModel {
     /// was still showing moves to the panel's notice, since "no longer eligible" is itself what
     /// triggers the refresh that removes the role.
     func pruneActivationSessions(reportingFailures: Bool = false) {
-        for (key, session) in activationSessions where role(for: key) == nil && !session.running {
-            if reportingFailures, case .failed(let error) = session.result {
-                notice = "\(session.role.displayName): \(error.userMessage)"
+        for (key, session) in activationSessions where !session.running {
+            guard let current = role(for: key) else {
+                if reportingFailures, case .failed(let error) = session.result {
+                    notice = "\(session.role.displayName): \(error.userMessage)"
+                }
+                dropActivationSession(key)
+                continue
             }
-            dropActivationSession(key)
+            // A kept draft follows the role: its policy may have changed since the draft was made.
+            if session.role != current {
+                session.role = current
+                session.duration = min(session.duration, current.policy.maximumDuration)
+            }
         }
     }
 }

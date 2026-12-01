@@ -879,7 +879,7 @@ public static class PanelListBuilder
         };
         if (group.Expanded)
         {
-            foreach (var assignment in active)
+            foreach (var assignment in model.ActiveRows(scope))
             {
                 var row = SummaryRow(model, assignment, now);
                 group.Add(hero is { } h && h == assignment.RoleKey ? new HeroRow(row) : row);

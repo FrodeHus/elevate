@@ -138,6 +138,7 @@ public sealed partial class AppModel
 
         session.Result = null;
         session.Failure = null;
+        session.Extending = IsExtend(key) ? Assignment(key) : null;
         session.Running = true;
         Touch();
         var ticket = session.NeedsTicket && !string.IsNullOrWhiteSpace(session.TicketNumber)
@@ -156,6 +157,8 @@ public sealed partial class AppModel
             // Progress first: activation rewrites some failures there that the outcomes do not carry.
             // A manual Azure role is rekeyed by its activation; the session stays under the key it was asked for.
             session.Result = Progress.TryGetValue(key, out var shown) ? shown : outcomes.FirstOrDefault()?.Result;
+            // The form redraws on Changed: the result must show for the dwell that follows.
+            Touch();
             if (session.Result is ActivationResult.Activated { Assignment: var assignment })
             {
                 await Task.Delay(TimeSpan.FromSeconds(animationsEnabled ? ActivationIconPlayback.MorphDuration + .15 : .4));
@@ -182,6 +185,7 @@ public sealed partial class AppModel
         {
             session.Checking = false;
             session.Running = false;
+            session.Extending = null;
         }
 
         if (session.Result is null && session.Failure is null)
@@ -234,14 +238,28 @@ public sealed partial class AppModel
     /// </summary>
     public void PruneActivationSessions(bool reportingFailures = false)
     {
-        foreach (var (key, session) in _activationSessions.Where(p => Role(p.Key) is null && !p.Value.Running).ToList())
+        foreach (var (key, session) in _activationSessions.Where(p => !p.Value.Running).ToList())
         {
-            if (reportingFailures && session.FailureMessage is { } message)
+            if (Role(key) is not { } current)
             {
-                Notice = $"{session.Role.DisplayName}: {message}";
+                if (reportingFailures && session.FailureMessage is { } message)
+                {
+                    Notice = $"{session.Role.DisplayName}: {message}";
+                }
+
+                DropActivationSession(key);
+                continue;
             }
 
-            DropActivationSession(key);
+            // A kept draft follows the role: its policy may have changed since the draft was made.
+            if (session.Role != current)
+            {
+                session.Role = current;
+                if (session.Duration > current.Policy.MaximumDuration)
+                {
+                    session.Duration = current.Policy.MaximumDuration;
+                }
+            }
         }
     }
 }

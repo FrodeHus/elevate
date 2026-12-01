@@ -82,7 +82,13 @@ struct ActivationForm: View {
         }
         // One switch for every input; the buttons carry their own rule.
         .disabled(session.running)
-        .onAppear { reasonFocused = true }
+        // Once per opening: a row that scrolls back into the lazy list must not pull focus again.
+        .onAppear {
+            if session.wantsFocus {
+                session.wantsFocus = false
+                reasonFocused = true
+            }
+        }
     }
 
     private func submitButton(_ session: ActivationSession, isExtend: Bool) -> some View {

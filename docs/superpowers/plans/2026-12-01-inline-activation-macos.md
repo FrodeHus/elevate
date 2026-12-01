@@ -247,7 +247,7 @@ git commit -m "Activation window: the single-role form is shared and session-bac
 
 - [ ] **Step 6: Full suite PASS; build SUCCEEDED.**
 
-- [ ] **Step 7: See it.** Render the role list with a card expanded, and with a running and a failed session, using the offscreen harness (`~/.claude/elevate-tools/ZZDocShots.swift`: copy into `Tests/ElevateAppTests/`, set `outDir`, add the three states, run with `-only-testing:ElevateAppTests/ZZDocShots`, then delete the copy and regenerate). Compare with the mockup artboards "A · Row expands" and the spec's running-state text. Check by eye: one card at a time; Home's active row and hero card each expand under themselves; the Activate button is replaced by the chevron; an Extend hides "Start at" and Deactivate.
+- [ ] **Step 7: See it.** Render the role list with a card expanded, and with a running and a failed session, from a temporary Swift Testing test in `Tests/ElevateAppTests/` that hosts `PanelView` in an `NSHostingView` over a fixture model with fictional data and writes PNGs (run it with `-only-testing`, then delete it and regenerate the project). Compare with the mockup artboards "A · Row expands" and the spec's running-state text. Check by eye: one card at a time; Home's active row and hero card each expand under themselves; the Activate button is replaced by the chevron; an Extend hides "Start at" and Deactivate.
 
 - [ ] **Step 8: Commit**
 

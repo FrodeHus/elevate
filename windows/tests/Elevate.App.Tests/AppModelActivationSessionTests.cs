@@ -152,6 +152,7 @@ public class AppModelActivationSessionTests
         using var __ = test;
         test.Model.SearchQuery = "x";
         test.Model.ExpandActivation(A, ActivationCardPlace.RoleList);
+        test.Model.ActivationCardOnScreen = test.Model.ExpandedActivation;
         test.Model.HandleEscape().Should().BeTrue();
         test.Model.ExpandedActivation.Should().BeNull();
         test.Model.ActivationSessions.Should().NotContainKey(A);
@@ -440,5 +441,48 @@ public class AppModelActivationSessionTests
         session.StartAt = DateTimeOffset.Now.AddMinutes(-1);
         test.Model.ExpandActivation(A, ActivationCardPlace.RoleList);
         session.StartAt.Should().BeAfter(DateTimeOffset.Now);
+    }
+
+    // Code review
+
+    [Fact]
+    public async Task EscapeLeavesAFormThatIsNotOnScreen()
+    {
+        var (test, _) = await ModelAsync();
+        using var __ = test;
+        test.Model.SearchQuery = "x";
+        test.Model.ExpandActivation(A, ActivationCardPlace.RoleList);
+        test.Model.ActivationSessions[A].Justification = "typed"; // the form is open elsewhere, not drawn here
+        test.Model.HandleEscape().Should().BeTrue();
+        test.Model.SearchQuery.Should().BeEmpty();
+        test.Model.ActivationSessions[A].Justification.Should().Be("typed");
+    }
+
+    /// <summary>Extend deactivates first, which takes the role out of Active: its row must stay while the form runs.</summary>
+    [Fact]
+    public async Task ARunningExtendKeepsItsRowInActiveNow()
+    {
+        var (test, _) = await ModelAsync();
+        using var __ = test;
+        var session = test.Model.ActivationSessionFor(A)!;
+        session.Extending = Sample.Assignment(A);
+        session.Running = true;
+        test.Model.ActiveRows(null).Should().Contain(a => a.RoleKey == A);
+        session.Running = false;
+        test.Model.ActiveRows(null).Should().NotContain(a => a.RoleKey == A);
+    }
+
+    [Fact]
+    public async Task ARefreshGivesADraftTheRolesNewPolicy()
+    {
+        var (test, _) = await ModelAsync();
+        using var __ = test;
+        var session = test.Model.ActivationSessionFor(A)!;
+        session.Duration = TimeSpan.FromHours(4);
+        var stricter = new RolePolicy(TimeSpan.FromHours(1), TimeSpan.FromHours(2), true, true, false, false);
+        test.Model.Roles[Sample.TenantKey] = [Role(A, "Global Reader", stricter)];
+        test.Model.PruneActivationSessions();
+        session.NeedsTicket.Should().BeTrue();
+        session.Duration.Should().Be(TimeSpan.FromHours(2));
     }
 }

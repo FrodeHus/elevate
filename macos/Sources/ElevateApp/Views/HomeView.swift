@@ -19,9 +19,9 @@ struct HomeView: View {
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
             }
             .frame(height: min(max(contentHeight, 44), max(availableHeight, 44)))
-            // After this pass, when the card exists; anchored so the whole card shows.
+            // After this pass, when the card exists. No anchor: scroll only as far as needed.
             .onChange(of: model.expandedActivation) { _, host in
-                if let host { DispatchQueue.main.async { proxy.scrollTo(host, anchor: .bottom) } }
+                if let host { DispatchQueue.main.async { proxy.scrollTo(host) } }
             }
         }
     }

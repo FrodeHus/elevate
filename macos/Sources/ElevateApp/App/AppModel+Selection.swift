@@ -98,7 +98,7 @@ extension AppModel {
             closeAccessPackages()
         } else if case .profile = content {
             selectedProfile = nil   // the filter field is hidden on a profile view
-        } else if let host = expandedActivation {
+        } else if let host = expandedActivation, activationCardOnScreen == host {   // a form drawn elsewhere keeps its draft
             cancelActivation(host.key)
         } else if !searchQuery.isEmpty {
             searchQuery = ""

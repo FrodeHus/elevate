@@ -30,6 +30,12 @@ final class ActivationSession {
     /// True while the form is holding for the first propagation probe.
     var checking = false
     var result: ActivationOutcome.Result?
+    /// The assignment an Extend is replacing. Activation deactivates it first, which takes the role
+    /// out of the active list: "Active now" keeps its row from this while the form runs.
+    var extending: ActiveAssignment?
+    /// Set when the form is opened; the form takes the keyboard once and clears it, so a row that
+    /// scrolls back into the lazy list does not pull focus again.
+    var wantsFocus = false
 
     init(role: EligibleRole, duration: Duration, justification: String) {
         self.roleKey = role.key

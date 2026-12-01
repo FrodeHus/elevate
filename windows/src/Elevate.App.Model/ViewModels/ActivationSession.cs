@@ -25,6 +25,7 @@ public readonly record struct ActivationCardHost(RoleKey Key, ActivationCardPlac
 /// </summary>
 public sealed class ActivationSession : ObservableObject
 {
+    private EligibleRole _role;
     private TimeSpan _duration;
     private string _justification;
     private string _ticketNumber = string.Empty;
@@ -39,14 +40,32 @@ public sealed class ActivationSession : ObservableObject
     public ActivationSession(EligibleRole role, TimeSpan duration, string justification)
     {
         ArgumentNullException.ThrowIfNull(role);
-        Role = role;
+        _role = role;
         _duration = duration;
         _justification = justification ?? string.Empty;
     }
 
     public RoleKey RoleKey => Role.Key;
 
-    public EligibleRole Role { get; }
+    /// <summary>Follows the role list: a kept draft takes the role's current policy after a refresh.</summary>
+    public EligibleRole Role
+    {
+        get => _role;
+        internal set
+        {
+            if (SetProperty(ref _role, value))
+            {
+                OnPropertyChanged(nameof(NeedsTicket));
+                OnPropertyChanged(nameof(JustificationRequired));
+            }
+        }
+    }
+
+    /// <summary>
+    /// The assignment an Extend is replacing. Activation deactivates it first, which takes the role
+    /// out of the active list: "Active now" keeps its row from this while the form runs.
+    /// </summary>
+    public ActiveAssignment? Extending { get; internal set; }
 
     public TimeSpan Duration { get => _duration; set => SetProperty(ref _duration, value); }
 

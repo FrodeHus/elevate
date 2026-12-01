@@ -111,6 +111,7 @@ struct AppModelActivationSessionTests {
         let model = await loadedModel()
         model.searchQuery = "x"
         model.expandActivation(a, in: .roleList)
+        model.activationCardOnScreen = model.expandedActivation
         #expect(model.handleEscape())
         #expect(model.expandedActivation == nil)
         #expect(model.activationSessions[a] == nil)
@@ -421,6 +422,52 @@ struct AppModelActivationSessionTests {
         #expect(await http.requests(matching: "roleAssignmentScheduleRequests").filter { $0.method == "POST" }.isEmpty)
         #expect(model.activationSessions[a]?.result == nil)
         #expect(model.activationSessions[a]?.running == false)
+        cleanup(model)
+    }
+
+    // MARK: Code review
+
+    @Test func escapeLeavesAFormThatIsNotOnScreen() async {
+        let model = await loadedModel()
+        model.searchQuery = "x"
+        model.expandActivation(a, in: .roleList)
+        model.activationSessions[a]?.justification = "typed"   // the form is open elsewhere, not drawn here
+        #expect(model.handleEscape())
+        #expect(model.searchQuery.isEmpty)
+        #expect(model.activationSessions[a]?.justification == "typed")
+        cleanup(model)
+    }
+
+    /// Extend deactivates first, which takes the role out of `active`: its row must stay while the form runs.
+    @Test func aRunningExtendKeepsItsRowInActiveNow() async {
+        let model = await loadedModel()
+        let assignment = Sample.assignment(a)
+        let session = model.activationSession(for: a)
+        session?.extending = assignment
+        session?.running = true
+        #expect(model.activeRows(in: nil).contains { $0.roleKey == a })
+        session?.running = false
+        #expect(!model.activeRows(in: nil).contains { $0.roleKey == a })
+        cleanup(model)
+    }
+
+    @Test func openingAFormAsksForFocusOnce() async {
+        let model = await loadedModel()
+        model.expandActivation(a, in: .roleList)
+        #expect(model.activationSessions[a]?.wantsFocus == true)
+        cleanup(model)
+    }
+
+    @Test func aRefreshGivesADraftTheRolesNewPolicy() async {
+        let model = await loadedModel()
+        let session = model.activationSession(for: a)
+        session?.duration = .seconds(4 * 3600)
+        let stricter = RolePolicy(defaultDuration: .seconds(3600), maximumDuration: .seconds(2 * 3600), requiresJustification: true,
+                                  requiresTicket: true, requiresMFA: false, requiresApproval: false)
+        model.roles[Sample.tenantKey] = [EligibleRole(key: a, displayName: "Global Reader", source: .discovered, policy: stricter)]
+        model.pruneActivationSessions()
+        #expect(session?.needsTicket == true)
+        #expect(session?.duration == .seconds(2 * 3600))
         cleanup(model)
     }
 }

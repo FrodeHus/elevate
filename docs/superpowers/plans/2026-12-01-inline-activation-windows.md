@@ -19,7 +19,7 @@
 - Model and tests build on the Mac (run from a directory outside the repo; only SDK 11 is installed and `global.json` pins 10):
 
 ```bash
-cd /tmp && DOTNET_ROLL_FORWARD=Major dotnet test /Users/frode.hus/src/github.com/frodehus/pimtray/windows/tests/Elevate.App.Tests -p:EnableWindowsTargeting=true --filter FullyQualifiedName~AppModelActivationSessionTests
+cd /tmp && DOTNET_ROLL_FORWARD=Major dotnet test <repo>/windows/tests/Elevate.App.Tests -p:EnableWindowsTargeting=true --filter FullyQualifiedName~AppModelActivationSessionTests
 ```
 
 - `Elevate.App` (WinUI) builds and runs only on the Parallels VM: use the project's `windows-vm` skill for Tasks 3–5. Full suite there: `dotnet test Elevate.sln`.

@@ -26,6 +26,8 @@ struct AssignmentControls: View {
                 if phase != .working && phase != .succeeded { forStatus }
             } else if model.inFlight.contains(key) {
                 ProgressView().controlSize(.small).help("Request in progress")
+                // The form hides Cancel while it runs; this is the way to put it away.
+                if expandedHere { collapseButton }
             } else {
                 forStatus
             }

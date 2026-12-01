@@ -156,12 +156,6 @@ public sealed partial class ActivationForm : UserControl
         Reason.Text = session.Justification;
         TicketNumber.Text = session.TicketNumber;
         TicketSystem.Text = session.TicketSystem;
-        TicketRow.Visibility = session.NeedsTicket ? Visibility.Visible : Visibility.Collapsed;
-        ApprovalNotice.Visibility = policy.RequiresApproval ? Visibility.Visible : Visibility.Collapsed;
-        MfaNotice.Visibility = policy.RequiresMfa ? Visibility.Visible : Visibility.Collapsed;
-        ConditionalAccessNotice.Visibility = policy.AuthenticationContext is null ? Visibility.Collapsed : Visibility.Visible;
-        ConditionalAccessText.Text = $"Conditional Access applies (context {policy.AuthenticationContext}); a step-up sign-in may follow";
-        SubmitButton.Content = PolicyNotes.ActionTitle(policy);
         _loading = false;
     }
 
@@ -174,6 +168,14 @@ public sealed partial class ActivationForm : UserControl
             return;
         }
 
+        // Read on every refresh, not once: a kept draft follows its role's policy.
+        var current = session.Role.Policy;
+        TicketRow.Visibility = session.NeedsTicket ? Visibility.Visible : Visibility.Collapsed;
+        ApprovalNotice.Visibility = current.RequiresApproval ? Visibility.Visible : Visibility.Collapsed;
+        MfaNotice.Visibility = current.RequiresMfa ? Visibility.Visible : Visibility.Collapsed;
+        ConditionalAccessNotice.Visibility = current.AuthenticationContext is null ? Visibility.Collapsed : Visibility.Visible;
+        ConditionalAccessText.Text = $"Conditional Access applies (context {current.AuthenticationContext}); a step-up sign-in may follow";
+        SubmitButton.Content = PolicyNotes.ActionTitle(current);
         var isExtend = model.IsExtend(key);
         // Extend re-activates by deactivating first, so a scheduled start would revoke access now.
         ScheduleRow.Visibility = isExtend ? Visibility.Collapsed : Visibility.Visible;
