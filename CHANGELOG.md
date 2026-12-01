@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- macOS and Windows: a role deactivated before its end no longer comes back a moment later with its
+  "expires in 5 minutes" and "expired" notifications. A refresh that read the tenant just before the
+  deactivation, or was answered by a service that had not caught up, could restore it; that also
+  applies to an Extend whose re-activation fails.
+- macOS: a reopened panel no longer shows a deactivated role as "Deactivated" again before the
+  **Activate** button returns, and an old "could not deactivate" message does not stay on the row.
+
 ## [1.12.3] - 2026-11-30
 
 ### Added
