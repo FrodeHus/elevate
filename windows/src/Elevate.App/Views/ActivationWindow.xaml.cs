@@ -37,13 +37,6 @@ public sealed partial class ActivationWindow : Window
     /// <summary>True while the dialog is holding for the first propagation probe.</summary>
     private bool _checking;
 
-    /// <summary>
-    /// How long the dialog waits for the probe before closing anyway. A little over the watcher's
-    /// first interval, so the common case — a role that is already in effect — ends on "Ready"
-    /// rather than on a word that only means PIM wrote the assignment down.
-    /// </summary>
-    private static readonly TimeSpan InEffectHold = TimeSpan.FromSeconds(6);
-
     public ActivationWindow(AppModel model, IReadOnlyList<RoleKey> keys)
     {
         InitializeComponent();
@@ -51,11 +44,43 @@ public sealed partial class ActivationWindow : Window
         _keys = keys;
         var isBulk = keys.Count > 1;
         DialogWindows.Configure(this, isBulk ? $"Activate {keys.Count} roles" : "Activate role", isBulk ? 600 : 420, isBulk ? 520 : 440, Root, autoHeight: true);
+        if (!isBulk)
+        {
+            LoadSingle(keys[0]);
+            return;
+        }
+
         DialogWindows.DefaultButton(Root, SubmitButton);
         DialogWindows.ReasonFirst(Reason, SubmitButton);
         Load();
         _model.Changed += OnModelChanged;
         Closed += (_, _) => _model.Changed -= OnModelChanged;
+    }
+
+    /// <summary>One role: the heading, then the shared form over the model's session. A role's form is in one place at a time.</summary>
+    private void LoadSingle(RoleKey key)
+    {
+        var role = _model.Role(key);
+        Heading.Text = role?.DisplayName ?? "Activate role";
+        Scope.Text = role?.Detail ?? string.Empty;
+        Scope.Visibility = role?.Detail is null ? Visibility.Collapsed : Visibility.Visible;
+        ToolTipService.SetToolTip(Scope, key.Scope is AzureResourceScope azure ? azure.Scope : role?.Detail);
+        Subtitle.Text = $"{_model.Tenant(key.TenantKey)?.DisplayName ?? key.TenantId} · {_model.Identity(key.IdentityId)?.Upn ?? key.IdentityId}";
+        foreach (var child in Root.Children.OfType<FrameworkElement>().Where(c => Grid.GetRow(c) >= 1))
+        {
+            child.Visibility = Visibility.Collapsed;
+        }
+
+        SingleForm.Visibility = Visibility.Visible;
+        _model.ActivationWindowOpened(key);
+        SingleForm.Bind(_model, key, compact: false);
+        DialogWindows.DefaultButton(Root, SingleForm.Submit);
+        SingleForm.Done += (_, _) => Close();
+        Closed += (_, _) =>
+        {
+            SingleForm.Unbind();
+            _model.ActivationWindowClosed(key);
+        };
     }
 
     public IReadOnlyList<RoleKey> Keys => _keys;
@@ -108,8 +133,7 @@ public sealed partial class ActivationWindow : Window
                 duration = role.Policy.MaximumDuration;
             }
 
-            var picker = IsBulk ? new DurationPicker { Maximum = role.Policy.MaximumDuration } : SingleDuration;
-            picker.Maximum = role.Policy.MaximumDuration;
+            var picker = new DurationPicker { Maximum = role.Policy.MaximumDuration };
             picker.Duration = remembered ?? role.Policy.DefaultDuration;
             _items.Add(new Item { Role = role, Duration = picker, Status = new TextBlock { FontSize = 12, VerticalAlignment = VerticalAlignment.Center }, Ring = new ActivationStatusIcon() });
         }
@@ -132,22 +156,8 @@ public sealed partial class ActivationWindow : Window
         SubmitButton.Content = SubmitTitle;
         _model.ClearProgress(_keys);
 
-        if (IsBulk)
-        {
-            SinglePane.Visibility = Visibility.Collapsed;
-            BulkPane.Visibility = Visibility.Visible;
-            BuildBulkRows(tenantKeys);
-        }
-        else if (_items.Count > 0)
-        {
-            SinglePane.Children.Add(TenantGroupBox.StatusCell(_items[0].Ring, _items[0].Status!, HorizontalAlignment.Left));
-            var policy = _items[0].Role.Policy;
-            ApprovalNotice.Visibility = policy.RequiresApproval ? Visibility.Visible : Visibility.Collapsed;
-            MfaNotice.Visibility = policy.RequiresMfa ? Visibility.Visible : Visibility.Collapsed;
-            ConditionalAccessNotice.Visibility = policy.AuthenticationContext is null ? Visibility.Collapsed : Visibility.Visible;
-            ConditionalAccessText.Text = $"Conditional Access applies (context {policy.AuthenticationContext}); a step-up sign-in may follow";
-        }
-
+        BulkPane.Visibility = Visibility.Visible;
+        BuildBulkRows(tenantKeys);
         UpdateSubmit();
     }
 
@@ -283,7 +293,7 @@ public sealed partial class ActivationWindow : Window
                 item.Status.Foreground = (Microsoft.UI.Xaml.Media.Brush)resources["SystemFillColorCautionBrush"];
                 break;
             case ActivationResult.Failed failed:
-                item.Status.Text = IsBulk ? failed.Error.UserMessage : string.Empty; // SingleError shows the full message.
+                item.Status.Text = failed.Error.UserMessage;
                 item.Status.Foreground = (Microsoft.UI.Xaml.Media.Brush)resources["SystemFillColorCriticalBrush"];
                 item.Status.TextTrimming = TextTrimming.CharacterEllipsis;
                 ToolTipService.SetToolTip(item.Status, failed.Error.UserMessage);
@@ -323,12 +333,6 @@ public sealed partial class ActivationWindow : Window
             ActivationProgressBar.Update(Segments, ProgressText, _items.Select(i => i.Result).ToList(), _running);
         }
 
-        if (!IsBulk && _items.Count > 0 && _model.Progress.GetValueOrDefault(_items[0].Role.Key) is ActivationResult.Failed failed)
-        {
-            SingleError.Message = failed.Error.UserMessage;
-            SingleError.IsOpen = true;
-        }
-
         UpdateSubmit();
     }
 
@@ -362,7 +366,6 @@ public sealed partial class ActivationWindow : Window
         foreach (var item in _items) item.Result = null;
         _model.ClearProgress(_keys);
         _running = true;
-        SingleError.IsOpen = false;
         Failure.IsOpen = false;
         UpdateSubmit();
         OnModelChanged(this, EventArgs.Empty);
@@ -399,7 +402,7 @@ public sealed partial class ActivationWindow : Window
             // the dialog closes: a role still propagating after this is the panel row's business.
             _checking = true;
             OnModelChanged(this, EventArgs.Empty);
-            var inEffect = await _model.SettledInEffectAsync(activated, InEffectHold);
+            var inEffect = await _model.SettledInEffectAsync(activated, _model.ActivationInEffectHold);
             _checking = false;
             OnModelChanged(this, EventArgs.Empty);
             if (inEffect)

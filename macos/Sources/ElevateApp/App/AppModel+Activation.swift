@@ -107,6 +107,8 @@ extension AppModel {
                 if a.roleKey != request.roleKey { rekey(from: request.roleKey, to: a.roleKey) }
                 active[a.roleKey] = a
                 state.remember(roleKey: a.roleKey, justification: request.justification, duration: request.duration)
+                // Activated some other way (quick activate, a profile run, the window): a draft for it is moot.
+                dropActivationSession(request.roleKey)
             case .failed(let error):
                 active[request.roleKey] = nil
                 logError("\(summaryName(for: request.roleKey)): \(error.userMessage)")

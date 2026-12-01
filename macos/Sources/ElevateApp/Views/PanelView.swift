@@ -132,9 +132,10 @@ struct PanelView: View {
                             .onKeyPress(.upArrow) { model.moveHighlight(-1); return .handled }
                             .onSubmit {
                                 guard let key = model.returnTarget else { return }
+                                // The card opens under the highlighted row; the window is for bulk only.
                                 if NSEvent.modifierFlags.contains(.option) {
-                                    Task { if await !model.quickActivate(key) { open(.activate([key])) } }
-                                } else { open(.activate([key])) }
+                                    Task { if await !model.quickActivate(key) { model.expandActivation(key, in: .roleList) } }
+                                } else { model.expandActivation(key, in: .roleList) }
                             }
                         if !model.searchQuery.isEmpty {
                             Button { model.searchQuery = "" } label: { Image(systemName: "xmark.circle.fill") }

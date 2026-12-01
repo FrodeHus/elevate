@@ -22,15 +22,10 @@ struct ActivationView: View {
     /// True while the sheet is holding for the first propagation probe.
     @State private var checking = false
 
-    /// How long the sheet waits for the probe before closing anyway. A little over the watcher's
-    /// first interval, so the common case — a role that is already in effect — ends on "Ready"
-    /// rather than on a word that only means PIM wrote the assignment down.
-    private static let inEffectHold: TimeInterval = 6
     @State private var rowResults: [RoleKey: ActivationOutcome.Result] = [:]
     @State private var scheduleStart = false
     @State private var startAt = Date.now.addingTimeInterval(3600)
 
-    private var isBulk: Bool { keys.count > 1 }
     /// Extend re-activates by deactivating first, so a scheduled start would revoke access now and
     /// hand it back later. The row is hidden — and scheduling forced off — whenever anything in the
     /// sheet is already active.
@@ -46,23 +41,26 @@ struct ActivationView: View {
     }
 
     var body: some View {
+        // One role: the form the panel's card shows, over the same session.
+        if keys.count == 1, let key = keys.first {
+            // A stack, not the bare form: the form draws nothing until its session exists, and a view
+            // that draws nothing never appears, so the session would never be made.
+            VStack(spacing: 0) { ActivationForm(key: key, onDone: { dismiss() }) }
+                .padding(16)
+                .frame(width: 380)
+                .navigationTitle(model.role(for: key)?.displayName ?? "Activate role")
+                .onAppear { model.activationWindowOpened(key) }
+                .onDisappear { model.activationWindowClosed(key) }
+        } else {
+            bulk
+        }
+    }
+
+    private var bulk: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if !isBulk, let detail = items.first?.role.detail {
-                Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                    .help(scopeTooltip(items.first?.role.key) ?? detail)
-            }
-            if isBulk {
-                bulkTable
-                if (running || !rowResults.isEmpty) && items.count >= 3 {
-                    ActivationProgressBar(results: items.map { result(for: $0.role.key) }, running: running)
-                }
-            } else {
-                singleDuration
-                if let key = items.first?.role.key {
-                    // singleDuration already presents the full, selectable failure message.
-                    if case .failed = result(for: key) { EmptyView() }
-                    else { ActivationProgressLabel(result: result(for: key), running: running) }
-                }
+            bulkTable
+            if (running || !rowResults.isEmpty) && items.count >= 3 {
+                ActivationProgressBar(results: items.map { result(for: $0.role.key) }, running: running)
             }
             startAtRow
             TextField("Reason", text: $justification, axis: .vertical).lineLimit(2...4)
@@ -82,8 +80,8 @@ struct ActivationView: View {
             }
         }
         .padding(16)
-        .frame(width: isBulk ? 560 : 380)
-        .navigationTitle(isBulk ? "Activate \(keys.count) roles" : (items.first?.role.displayName ?? "Activate role"))
+        .frame(width: 560)
+        .navigationTitle("Activate \(keys.count) roles")
         .onAppear(perform: load)
         .onChange(of: model.progress) { _, progress in
             for key in keys { if let result = progress[key] { rowResults[key] = result } }
@@ -93,8 +91,7 @@ struct ActivationView: View {
     /// "Request" when every role in the sheet waits for an approver; otherwise the plain verb.
     private var submitTitle: String {
         let allApproval = !items.isEmpty && items.allSatisfy { $0.role.policy.requiresApproval }
-        let verb = allApproval ? "Request" : "Activate"
-        return isBulk ? "\(verb) all" : verb
+        return allApproval ? "Request all" : "Activate all"
     }
 
     /// The picker's lower bound is "now", so it is recomputed on every render rather than captured once.
@@ -113,31 +110,6 @@ struct ActivationView: View {
 
     /// The toggle's value only counts while the row is offered.
     private var isScheduling: Bool { scheduleStart && !hasActiveItem }
-
-    private var singleDuration: some View {
-        Group {
-            if let item = items.first {
-                if case .failed(let error)? = model.progress[item.role.key] {
-                    Label(error.userMessage, systemImage: "exclamationmark.triangle")
-                        .font(.caption).foregroundStyle(.red).textSelection(.enabled)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                DurationPicker(duration: Binding(get: { items[0].duration }, set: { items[0].duration = $0 }), maximum: item.role.policy.maximumDuration)
-                if item.role.policy.requiresApproval {
-                    Label("Requires approval before it becomes active", systemImage: "person.badge.clock")
-                        .font(.caption).fixedSize(horizontal: false, vertical: true)
-                }
-                if item.role.policy.requiresMFA {
-                    Label("Requires MFA; you may be asked to sign in again", systemImage: "lock.shield")
-                        .font(.caption).fixedSize(horizontal: false, vertical: true)
-                }
-                if let ctx = item.role.policy.authenticationContext {
-                    Label("Conditional Access applies (context \(ctx)); a step-up sign-in may follow", systemImage: "checkmark.shield")
-                        .font(.caption).fixedSize(horizontal: false, vertical: true)
-                }
-            }
-        }
-    }
 
     /// A grid per tenant: the name column takes whatever the other three do not need, so a long
     /// role name is not truncated beside empty fixed-width columns. Every row emits all four cells
@@ -249,7 +221,7 @@ struct ActivationView: View {
             // Hold for the first probe rather than closing on the service's word. Whatever it says
             // the sheet closes: a role still propagating after this is the panel row's business.
             checking = true
-            let inEffect = await model.settledInEffect(activated, within: Self.inEffectHold)
+            let inEffect = await model.settledInEffect(activated, within: model.activationInEffectHold)
             checking = false
             if inEffect { try? await Task.sleep(for: .seconds(0.5)) }
         }

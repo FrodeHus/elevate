@@ -19,6 +19,22 @@ public sealed partial class AppModel
     /// "Active now": every kind whatever the tab, soonest first, narrowed by the panel search and
     /// optionally to one tenant; null is every tenant.
     /// </summary>
+    /// <summary>
+    /// The rows of "Active now": the active assignments, plus any an Extend is replacing right now.
+    /// Activation deactivates first, which takes the role out of <see cref="Active"/>; its row stays
+    /// while the form under it is still running.
+    /// </summary>
+    public IReadOnlyList<ActiveAssignment> ActiveRows(TenantKey? tenant)
+    {
+        var items = ActiveAssignments(tenant);
+        var extending = _activationSessions.Values
+            .Where(s => s.Running && s.Extending is { } a && (tenant is not { } t || a.RoleKey.TenantKey == t)
+                && items.All(i => i.RoleKey != a.RoleKey))
+            .Select(s => s.Extending!)
+            .ToList();
+        return extending.Count == 0 ? items : [.. items, .. extending];
+    }
+
     public IReadOnlyList<ActiveAssignment> ActiveAssignments(TenantKey? tenant)
     {
         var ordered = ActiveSummary.Order(Active.Values.Where(a => tenant is not { } t || a.RoleKey.TenantKey == t));

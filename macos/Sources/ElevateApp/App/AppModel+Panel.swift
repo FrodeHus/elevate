@@ -175,7 +175,9 @@ extension AppModel {
     /// the confirmation before it leaves.
     func activeRows(in tenant: TenantKey?) -> [ActiveAssignment] {
         let items = activeAssignments(in: tenant)
-        let lingering = recentlyDeactivated.values.filter { a in !items.contains { $0.roleKey == a.roleKey } }
+        // An Extend deactivates first: its row stays while the form under it is still running.
+        let extending = activationSessions.values.compactMap { $0.running ? $0.extending : nil }
+        let lingering = (Array(recentlyDeactivated.values) + extending).filter { a in !items.contains { $0.roleKey == a.roleKey } }
         return items + summaryOrdered(lingering, in: tenant)
     }
 

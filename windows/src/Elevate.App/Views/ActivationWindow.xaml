@@ -23,29 +23,8 @@
             <TextBlock x:Name="Subtitle" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
         </StackPanel>
 
-        <!-- Single role: one duration picker; bulk: a table with one row per role -->
-        <StackPanel Grid.Row="1" x:Name="SinglePane" Spacing="8">
-            <InfoBar x:Name="SingleError" IsOpen="False" IsClosable="False" Severity="Error" />
-            <StackPanel Orientation="Horizontal" Spacing="12">
-                <TextBlock Text="Duration" VerticalAlignment="Center" FontSize="13" />
-                <views:DurationPicker x:Name="SingleDuration" />
-            </StackPanel>
-            <!-- What the policy will ask for, one line each; shared wording with the flyout's policy notes. -->
-            <StackPanel Spacing="4">
-                <StackPanel x:Name="ApprovalNotice" Orientation="Horizontal" Spacing="6" Visibility="Collapsed">
-                    <FontIcon Glyph="&#xE823;" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
-                    <TextBlock Text="Requires approval before it becomes active" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" />
-                </StackPanel>
-                <StackPanel x:Name="MfaNotice" Orientation="Horizontal" Spacing="6" Visibility="Collapsed">
-                    <FontIcon Glyph="&#xE72E;" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
-                    <TextBlock Text="Requires MFA; you may be asked to sign in again" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" />
-                </StackPanel>
-                <StackPanel x:Name="ConditionalAccessNotice" Orientation="Horizontal" Spacing="6" Visibility="Collapsed">
-                    <FontIcon Glyph="&#xEA18;" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
-                    <TextBlock x:Name="ConditionalAccessText" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" />
-                </StackPanel>
-            </StackPanel>
-        </StackPanel>
+        <!-- Single role: the form the flyout's card shows, over the same session. Bulk: the rows below. -->
+        <views:ActivationForm Grid.Row="1" Grid.RowSpan="7" x:Name="SingleForm" Visibility="Collapsed" />
 
         <!-- Bulk: a column header, then one boxed group per tenant. -->
         <StackPanel Grid.Row="2" x:Name="BulkPane" Visibility="Collapsed" Spacing="6">

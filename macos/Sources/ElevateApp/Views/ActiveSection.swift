@@ -58,12 +58,13 @@ struct ActiveRow: View {
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
             }
             Spacer()
-            AssignmentControls(key: key, assignment: assignment, policy: model.role(for: key)?.policy ?? .manualDefault, allowActivate: false)
+            AssignmentControls(key: key, assignment: assignment, policy: model.role(for: key)?.policy ?? .manualDefault, allowActivate: false, place: .activeNow)
         }
         .frame(minHeight: 28)
         .padding(.vertical, 3)
         .padding(.leading, PanelMetrics.roleInset)
         .padding(.trailing, PanelMetrics.trailingInset)
+        .activationCard(for: key, place: .activeNow)
     }
 
     private var statusDot: some View {
@@ -91,11 +92,12 @@ struct ActiveHeroCard: View {
             }
             Spacer(minLength: 4)
             AssignmentControls(key: key, assignment: assignment, policy: model.role(for: key)?.policy ?? .manualDefault,
-                               allowActivate: false, hero: true)
+                               allowActivate: false, hero: true, place: .activeNow)
         }
         .padding(10)
         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.orange, lineWidth: 1.5))
         .padding(.horizontal, PanelMetrics.headerInset).padding(.vertical, 6)
+        .activationCard(for: key, place: .activeNow)
     }
 }
 

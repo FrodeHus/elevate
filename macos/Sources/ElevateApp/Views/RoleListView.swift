@@ -37,6 +37,10 @@ struct RoleListView: View {
                 .id(listGeneration)
                 .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.screensDidWakeNotification)) { _ in listGeneration += 1 }
                 .onChange(of: model.highlightedRole) { _, key in if let key { proxy.scrollTo(key) } }
+                // After this pass, when the card exists. No anchor: scroll only as far as needed.
+                .onChange(of: model.expandedActivation) { _, host in
+                    if let host { DispatchQueue.main.async { proxy.scrollTo(host) } }
+                }
             }
         }
     }

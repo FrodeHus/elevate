@@ -190,6 +190,8 @@ public sealed partial class AppModel
 
                     Active[a.RoleKey] = a;
                     State.Remember(a.RoleKey, request.Justification, request.Duration);
+                    // Activated some other way (quick activate, a profile run, the window): a draft for it is moot.
+                    DropActivationSession(request.RoleKey);
                     break;
                 case ActivationResult.Failed { Error: var error }:
                     Active.Remove(request.RoleKey);

@@ -177,6 +177,10 @@ public sealed partial class AppModel
             // Before the filter: its box is hidden on a profile, so a stored query is not what the user sees.
             SetSelectedProfile(null);
         }
+        else if (ExpandedActivation is { } host && ActivationCardOnScreen == host)
+        {
+            CancelActivation(host.Key);
+        }
         else if (SearchQuery.Length > 0)
         {
             SearchQuery = string.Empty;

@@ -16,6 +16,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - macOS: a reopened panel no longer shows a deactivated role as "Deactivated" again before the
   **Activate** button returns, and an old "could not deactivate" message does not stay on the row.
 
+## [1.13.0] - 2026-12-01
+
+### Changed
+
+- macOS and Windows: activating or extending a single role now happens in the panel. The row opens
+  in place with the duration, reason and policy notes under it, instead of a separate window. What
+  you typed survives the panel closing, as does an activation waiting for a sign-in, and a
+  notification reports an activation that ends while its row is not on screen. Activating several
+  roles at once and the Extend action on an expiry notification still open a window.
+
 ## [1.12.3] - 2026-11-30
 
 ### Added
@@ -992,7 +1002,8 @@ activation.
 - Distribution: ad-hoc signed DMG published by the tag-driven release workflow, and a Homebrew
   cask served from this repository as a tap.
 
-[Unreleased]: https://github.com/FrodeHus/elevate/compare/v1.12.3...HEAD
+[Unreleased]: https://github.com/FrodeHus/elevate/compare/v1.13.0...HEAD
+[1.13.0]: https://github.com/FrodeHus/elevate/compare/v1.12.3...v1.13.0
 [1.12.3]: https://github.com/FrodeHus/elevate/compare/v1.12.2...v1.12.3
 [1.12.2]: https://github.com/FrodeHus/elevate/compare/v1.12.1...v1.12.2
 [1.12.1]: https://github.com/FrodeHus/elevate/compare/v1.12.0...v1.12.1
