@@ -9,15 +9,21 @@ struct HomeView: View {
 
     var body: some View {
         // Sized from the measured content, as in the role list: a ScrollView reports no ideal height here.
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
-                ApprovalsSection()
-                ActiveSection(showsHero: true)
-                browseRow
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+                    ApprovalsSection()
+                    ActiveSection(showsHero: true)
+                    browseRow
+                }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
             }
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+            .frame(height: min(max(contentHeight, 44), max(availableHeight, 44)))
+            // After this pass, when the card exists. No anchor: scroll only as far as needed.
+            .onChange(of: model.expandedActivation) { _, host in
+                if let host { DispatchQueue.main.async { proxy.scrollTo(host) } }
+            }
         }
-        .frame(height: min(max(contentHeight, 44), max(availableHeight, 44)))
     }
 
     private var browseRow: some View {

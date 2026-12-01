@@ -5,7 +5,6 @@ import ElevateCore
 /// Trailing controls for one assignment, shared by the role rows and the "Active now" summary.
 struct AssignmentControls: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.openWindow) private var openWindow
     let key: RoleKey
     let assignment: ActiveAssignment?
     var viewOnlyReason: String? = nil
@@ -15,6 +14,8 @@ struct AssignmentControls: View {
     var allowActivate: Bool = true
     /// Drawn inside the expiring-soon card: the card shows the time left, and Extend is the prominent button.
     var hero = false
+    /// Which of the role's rows this is: the activation card opens under the one that was clicked.
+    var place: ActivationCardPlace = .roleList
 
     @State private var successVisible = true
 
@@ -25,6 +26,8 @@ struct AssignmentControls: View {
                 if phase != .working && phase != .succeeded { forStatus }
             } else if model.inFlight.contains(key) {
                 ProgressView().controlSize(.small).help("Request in progress")
+                // The form hides Cancel while it runs; this is the way to put it away.
+                if expandedHere { collapseButton }
             } else {
                 forStatus
             }
@@ -36,6 +39,16 @@ struct AssignmentControls: View {
                 if !Task.isCancelled { successVisible = false }
             }
         }
+    }
+
+    /// This row hosts the open activation card.
+    private var expandedHere: Bool { model.expandedActivation == ActivationCardHost(key: key, place: place) }
+
+    /// Stands in for Activate or Extend while the card is open.
+    private var collapseButton: some View {
+        Button { model.collapseActivation() } label: { Image(systemName: "chevron.up") }
+            .buttonStyle(.borderless).controlSize(.small)
+            .accessibilityLabel("Collapse").help("Collapse; what you typed is kept")
     }
 
     @ViewBuilder private var forStatus: some View {
@@ -58,13 +71,22 @@ struct AssignmentControls: View {
                         Text(note).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                             .help(model.propagationTooltip(for: key) ?? "")
                     }
-                    if model.canExtendNow(key, now: ctx.date) {
-                        if hero { extendButton(key).buttonStyle(.borderedProminent) } else { extendButton(key) }
+                    if expandedHere {
+                        // Deactivate steps aside while the Extend card is open.
+                        collapseButton
+                    } else {
+                        // A collapsed Extend that failed: the row says so, as an eligible row does.
+                        if model.activationSessions[key]?.failed == true {
+                            Text("failed").font(.caption).foregroundStyle(.red)
+                        }
+                        if model.canExtendNow(key, now: ctx.date) {
+                            if hero { extendButton(key).buttonStyle(.borderedProminent) } else { extendButton(key) }
+                        }
+                        Button("Deactivate") { Task { await model.deactivate(key) } }
+                            .controlSize(.small)
+                            .disabled(lockedFor > 0 || !model.isOnline)
+                            .help(lockedFor > 0 ? "Can be deactivated in \(Int(lockedFor.rounded(.up))) s (Entra enforces 5 minutes)" : "Deactivate this role now")
                     }
-                    Button("Deactivate") { Task { await model.deactivate(key) } }
-                        .controlSize(.small)
-                        .disabled(lockedFor > 0 || !model.isOnline)
-                        .help(lockedFor > 0 ? "Can be deactivated in \(Int(lockedFor.rounded(.up))) s (Entra enforces 5 minutes)" : "Deactivate this role now")
                 }
             }
         case .scheduled:
@@ -88,12 +110,18 @@ struct AssignmentControls: View {
         case nil:
             if let viewOnlyReason {
                 Text("cannot activate").font(.caption).foregroundStyle(.secondary).help(viewOnlyReason)
+            } else if expandedHere {
+                collapseButton
             } else if allowActivate && !model.selectMode {
+                // A collapsed card whose activation failed: the row says so; opening it shows why.
+                if model.activationSessions[key]?.failed == true {
+                    Text("failed").font(.caption).foregroundStyle(.red)
+                }
                 // The primary action is the one prominent control in a row; Deactivate stays quiet.
                 Button(PolicyNotes.actionTitle(for: policy)) {
                     if NSEvent.modifierFlags.contains(.option) {
-                        Task { if await !model.quickActivate(key) { open(.activate([key])) } }
-                    } else { open(.activate([key])) }
+                        Task { if await !model.quickActivate(key) { model.expandActivation(key, in: place) } }
+                    } else { model.expandActivation(key, in: place) }
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.small).disabled(!model.isOnline)
@@ -107,16 +135,11 @@ struct AssignmentControls: View {
     private func extendButton(_ key: RoleKey) -> some View {
         Button("Extend") {
             if NSEvent.modifierFlags.contains(.option) {
-                Task { if await !model.quickActivate(key) { open(.activate([key])) } }
-            } else { open(.activate([key])) }
+                Task { if await !model.quickActivate(key) { model.expandActivation(key, in: place) } }
+            } else { model.expandActivation(key, in: place) }
         }
         .controlSize(.small)
         .disabled(!model.isOnline)
         .help("Extend by activating again; Option-click to extend with the last reason")
-    }
-
-    private func open(_ route: PanelRoute) {
-        openWindow(value: route)
-        NSApp.activate(ignoringOtherApps: true)
     }
 }

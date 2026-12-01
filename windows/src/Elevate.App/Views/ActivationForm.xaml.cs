@@ -1,0 +1,292 @@
+using Elevate.App.Shell;
+using Elevate.App.ViewModels;
+using Elevate.Core.Coordination;
+using Elevate.Core.Models;
+using Elevate.Core.Support;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+
+namespace Elevate.App.Views;
+
+/// <summary>
+/// The single-role activation form over the model's <see cref="ActivationSession"/>: every field is
+/// read from and written to the session, so the flyout hiding loses nothing. Hosted by the card
+/// under a role row and by <see cref="ActivationWindow"/>. Port of <c>ActivationForm.swift</c>.
+/// </summary>
+public sealed partial class ActivationForm : UserControl
+{
+    private AppModel? _model;
+    private RoleKey? _key;
+    private ActivationSession? _session;
+
+    /// <summary>True while the controls are being filled from the session, so their change events do not write back.</summary>
+    private bool _loading;
+
+    public ActivationForm()
+    {
+        InitializeComponent();
+        DialogWindows.ReasonFirst(Reason, SubmitButton);
+        // In a row template nobody calls Bind: the form binds itself to its row while its card shows.
+        DataContextChanged += (_, _) => SyncWithRow();
+        RegisterPropertyChangedCallback(VisibilityProperty, (_, _) => SyncWithRow());
+        Unloaded += (_, _) => { if (_inRow) { Unbind(); NoLongerShown(); } };
+        Loaded += (_, _) => SyncWithRow();
+    }
+
+    private bool _inRow;
+
+    /// <summary>The card this form told the model it is drawing.</summary>
+    private ActivationCardHost? _shown;
+
+    private void NoLongerShown()
+    {
+        if (_shown is { } shown && App.Current.Model is { } model && model.ActivationCardOnScreen == shown)
+        {
+            model.ActivationCardOnScreen = null;
+        }
+
+        _shown = null;
+    }
+
+    /// <summary>The card that was last scrolled into view and focused; one card is open at a time.</summary>
+    private static ActivationCardHost? s_revealed;
+
+    /// <summary>Raised after a submit that ended the session, and after Cancel; the window closes on it.</summary>
+    public event EventHandler? Done;
+
+    public Button Submit => SubmitButton;
+
+    /// <summary>Shows the role's session. The caller has made sure one exists.</summary>
+    public void Bind(AppModel model, RoleKey key, bool compact)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        if (ReferenceEquals(_model, model) && _key == key && _session is not null && model.ActivationSessions.GetValueOrDefault(key) == _session)
+        {
+            return;
+        }
+
+        Unbind();
+        if (!model.ActivationSessions.TryGetValue(key, out var session))
+        {
+            return;
+        }
+
+        _model = model;
+        _key = key;
+        _session = session;
+        Root.Spacing = compact ? 6 : 10;
+        Fill(session);
+        model.Changed += OnModelChanged;
+        Refresh();
+    }
+
+    public void Unbind()
+    {
+        if (_model is not null)
+        {
+            _model.Changed -= OnModelChanged;
+        }
+
+        _model = null;
+        _key = null;
+        _session = null;
+    }
+
+    private void SyncWithRow()
+    {
+        var row = DataContext as RoleRow ?? (DataContext as HeroRow)?.Role;
+        if (row is null)
+        {
+            // A recycled container has no row: it must not keep listening to the model.
+            if (_inRow)
+            {
+                Unbind();
+                NoLongerShown();
+            }
+
+            return;
+        }
+
+        _inRow = true;
+        if (Visibility == Visibility.Visible && IsLoaded && App.Current.Model is { } model && row.Expanded)
+        {
+            // Once per opening, not each time a virtualized row comes back into view while scrolling.
+            var host = new ActivationCardHost(row.RoleKey, row.Place);
+            var fresh = s_revealed != host;
+            Bind(model, row.RoleKey, compact: true);
+            if (_session is not null)
+            {
+                // The model asks whether the card is drawn before deciding to notify.
+                _shown = host;
+                model.ActivationCardOnScreen = host;
+            }
+
+            if (fresh && _session is not null)
+            {
+                s_revealed = host;
+                // After layout, when the card has its height: the whole card comes into view.
+                DispatcherQueue.TryEnqueue(() =>
+                {
+                    StartBringIntoView();
+                    Reason.Focus(FocusState.Programmatic);
+                });
+            }
+        }
+        else
+        {
+            // A recycled or collapsed container must never keep another role's form.
+            Unbind();
+            NoLongerShown();
+            if (App.Current.Model?.ExpandedActivation is null)
+            {
+                s_revealed = null;
+            }
+        }
+    }
+
+    private void Fill(ActivationSession session)
+    {
+        _loading = true;
+        var policy = session.Role.Policy;
+        Duration.Maximum = policy.MaximumDuration;
+        Duration.Duration = session.Duration;
+        ScheduleToggle.IsOn = session.ScheduleStart;
+        StartDate.Date = session.StartAt;
+        StartTime.Time = new TimeSpan(session.StartAt.Hour, session.StartAt.Minute - session.StartAt.Minute % 5, 0);
+        Reason.Text = session.Justification;
+        TicketNumber.Text = session.TicketNumber;
+        TicketSystem.Text = session.TicketSystem;
+        _loading = false;
+    }
+
+    private void OnModelChanged(object? sender, EventArgs e) => Refresh();
+
+    private void Refresh()
+    {
+        if (_model is not { } model || _key is not { } key || _session is not { } session)
+        {
+            return;
+        }
+
+        // Read on every refresh, not once: a kept draft follows its role's policy.
+        var current = session.Role.Policy;
+        TicketRow.Visibility = session.NeedsTicket ? Visibility.Visible : Visibility.Collapsed;
+        ApprovalNotice.Visibility = current.RequiresApproval ? Visibility.Visible : Visibility.Collapsed;
+        MfaNotice.Visibility = current.RequiresMfa ? Visibility.Visible : Visibility.Collapsed;
+        ConditionalAccessNotice.Visibility = current.AuthenticationContext is null ? Visibility.Collapsed : Visibility.Visible;
+        ConditionalAccessText.Text = $"Conditional Access applies (context {current.AuthenticationContext}); a step-up sign-in may follow";
+        SubmitButton.Content = PolicyNotes.ActionTitle(current);
+        var isExtend = model.IsExtend(key);
+        // Extend re-activates by deactivating first, so a scheduled start would revoke access now.
+        ScheduleRow.Visibility = isExtend ? Visibility.Collapsed : Visibility.Visible;
+        StartDate.Visibility = StartTime.Visibility = session.ScheduleStart ? Visibility.Visible : Visibility.Collapsed;
+        var running = session.Running;
+        Duration.IsEnabled = ScheduleToggle.IsEnabled = StartDate.IsEnabled = StartTime.IsEnabled = !running;
+        Reason.IsEnabled = TicketNumber.IsEnabled = TicketSystem.IsEnabled = !running;
+        CancelButton.Visibility = running ? Visibility.Collapsed : Visibility.Visible;
+        SubmitButton.IsEnabled = session.CanSubmit(isExtend, DateTimeOffset.Now) && model.IsOnline;
+
+        Error.Message = session.FailureMessage ?? string.Empty;
+        Error.IsOpen = session.FailureMessage is not null;
+
+        // While running the model's progress is the news; afterwards the session holds the result.
+        var result = session.Result ?? (running ? model.Progress.GetValueOrDefault(key) : null);
+        Ring.SetPhase(result switch
+        {
+            ActivationResult.Activated => ActivationIconPhase.Success,
+            null when running => ActivationIconPhase.Working,
+            _ => ActivationIconPhase.Hidden,
+        });
+        var settled = model.Propagation.TryGetValue(key, out var state) ? state : (PropagationState?)null;
+        Status.Text = result switch
+        {
+            // "Active" is the service's own word; the form says what it can stand behind.
+            ActivationResult.Activated when session.Checking && settled == PropagationState.Propagating => "Checking it is in effect…",
+            ActivationResult.Activated => settled == PropagationState.Ready ? "Ready" : "Activated",
+            ActivationResult.Scheduled => "Scheduled",
+            ActivationResult.PendingApproval => "Pending approval",
+            null when running => "Activating…",
+            _ => string.Empty,
+        };
+    }
+
+    private void OnDurationChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_loading && _session is { } session)
+        {
+            session.Duration = Duration.Duration;
+        }
+    }
+
+    private void OnScheduleChanged(object sender, RoutedEventArgs e) => WriteStart();
+
+    private void OnStartDateChanged(object? sender, DatePickerValueChangedEventArgs e) => WriteStart();
+
+    private void OnStartTimeChanged(object? sender, TimePickerValueChangedEventArgs e) => WriteStart();
+
+    private void WriteStart()
+    {
+        if (_loading || _session is not { } session)
+        {
+            return;
+        }
+
+        // A start that passed while the form sat open is no start: begin an hour out again.
+        if (ScheduleToggle.IsOn && !session.ScheduleStart && session.StartAt <= DateTimeOffset.Now)
+        {
+            session.ScheduleStart = true;
+            session.StartAt = DateTimeOffset.Now.AddHours(1);
+            Fill(session);
+            Refresh();
+            return;
+        }
+
+        session.ScheduleStart = ScheduleToggle.IsOn;
+        var date = StartDate.Date;
+        session.StartAt = new DateTimeOffset(date.Year, date.Month, date.Day, StartTime.Time.Hours, StartTime.Time.Minutes, 0, DateTimeOffset.Now.Offset);
+        Refresh();
+    }
+
+    private void OnReasonChanged(object sender, TextChangedEventArgs e)
+    {
+        if (!_loading && _session is { } session)
+        {
+            session.Justification = Reason.Text;
+            Refresh();
+        }
+    }
+
+    private void OnTicketChanged(object sender, TextChangedEventArgs e)
+    {
+        if (!_loading && _session is { } session)
+        {
+            session.TicketNumber = TicketNumber.Text;
+            session.TicketSystem = TicketSystem.Text;
+            Refresh();
+        }
+    }
+
+    private void OnCancel(object sender, RoutedEventArgs e)
+    {
+        if (_model is { } model && _key is { } key)
+        {
+            model.CancelActivation(key);
+        }
+
+        Done?.Invoke(this, EventArgs.Empty);
+    }
+
+    private async void OnSubmit(object sender, RoutedEventArgs e)
+    {
+        if (_model is not { } model || _key is not { } key)
+        {
+            return;
+        }
+
+        await model.SubmitActivationAsync(key, new Windows.UI.ViewManagement.UISettings().AnimationsEnabled);
+        if (!model.ActivationSessions.ContainsKey(key))
+        {
+            Done?.Invoke(this, EventArgs.Empty);
+        }
+    }
+}

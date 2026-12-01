@@ -767,8 +767,11 @@ public sealed partial class PanelView : UserControl
             return;
         }
 
-        App.Current.OpenActivation((RoleKey[])[row.RoleKey]);
+        // The card opens under the row that was clicked; the window is for bulk and the toast's Extend.
+        _model?.ExpandActivation(row.RoleKey, row.Place);
     }
+
+    private void OnCollapseClick(object sender, RoutedEventArgs e) => _model?.CollapseActivation();
 
     private void OnExtendClick(object sender, RoutedEventArgs e) => OnActivateClick(sender, e);
 
