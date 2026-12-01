@@ -29,12 +29,15 @@ private struct ActivationCardModifier: ViewModifier {
                     .accessibilityElement(children: .contain)
                     .accessibilityLabel("Activate \(model.summaryName(for: host.key))")
                     .id(host) // the list scrolls the card into view
-                    .transition(.opacity.combined(with: .move(edge: .top)))
+                    // A fade only: a move from the top slides the form across the rows above it.
+                    .transition(.opacity)
             }
         }
         // One flat band behind the row and its form, square like the list around it: two rounded
         // shapes of different sizes stacked on each other read as disorder.
         .background(open ? Color.accentColor.opacity(0.1) : .clear)
+        // The form never draws outside its own row while the list makes room for it.
+        .clipped()
         .animation(reduceMotion ? nil : .snappy, value: open)
     }
 }
