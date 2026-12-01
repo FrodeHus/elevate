@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.13.1] - 2026-12-01
+
 ### Fixed
 
 - macOS and Windows: a role deactivated before its end no longer comes back a moment later with its
@@ -1002,7 +1004,8 @@ activation.
 - Distribution: ad-hoc signed DMG published by the tag-driven release workflow, and a Homebrew
   cask served from this repository as a tap.
 
-[Unreleased]: https://github.com/FrodeHus/elevate/compare/v1.13.0...HEAD
+[Unreleased]: https://github.com/FrodeHus/elevate/compare/v1.13.1...HEAD
+[1.13.1]: https://github.com/FrodeHus/elevate/compare/v1.13.0...v1.13.1
 [1.13.0]: https://github.com/FrodeHus/elevate/compare/v1.12.3...v1.13.0
 [1.12.3]: https://github.com/FrodeHus/elevate/compare/v1.12.2...v1.12.3
 [1.12.2]: https://github.com/FrodeHus/elevate/compare/v1.12.1...v1.12.2
