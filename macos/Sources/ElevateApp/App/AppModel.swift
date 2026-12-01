@@ -63,7 +63,7 @@ final class AppModel {
 
     // MARK: Panel — AppModel+Panel
 
-    var selectMode = false { didSet { if !selectMode { selection.removeAll() } } }
+    var selectMode = false { didSet { if selectMode { collapseActivation() } else { selection.removeAll() } } }
     /// Panel search. Not persisted; changing it drops the bulk selection since rows may disappear.
     var searchQuery = "" { didSet { if searchQuery != oldValue { selection.removeAll(); highlightedRole = nil } } }
     /// The row the arrow keys are on; nil while the keyboard is still in the filter field.
@@ -91,6 +91,12 @@ final class AppModel {
     }
     /// Profile runs in progress or just finished. Never persisted; lives here so a run survives the panel closing.
     var runSessions: [UUID: ProfileRunSession] = [:]
+    /// Single-role activation forms, by role. Never persisted; a draft or a run survives the panel closing.
+    var activationSessions: [RoleKey: ActivationSession] = [:]
+    /// The row whose activation card is open. One at a time.
+    var expandedActivation: ActivationCardHost?
+    /// Roles whose activation window is open: their form is there, not under a row.
+    var activationWindowsOpen: Set<RoleKey> = []
     var panelIsOpen = false
     /// Profiles whose run window is open: their results are on screen with the panel closed too.
     var runWindowsOpen: Set<UUID> = []

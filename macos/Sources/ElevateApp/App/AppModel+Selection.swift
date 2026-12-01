@@ -98,6 +98,8 @@ extension AppModel {
             closeAccessPackages()
         } else if case .profile = content {
             selectedProfile = nil   // the filter field is hidden on a profile view
+        } else if let host = expandedActivation {
+            cancelActivation(host.key)
         } else if !searchQuery.isEmpty {
             searchQuery = ""
         } else if selectMode {

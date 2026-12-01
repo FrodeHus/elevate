@@ -1,0 +1,51 @@
+import Foundation
+import Observation
+import ElevateCore
+
+/// Which row hosts a role's activation card: a role can be on screen twice (its "Active now" row or
+/// the hero card, and its row in the eligible list), and the card opens only under the one clicked.
+enum ActivationCardPlace: Hashable { case roleList, activeNow, hero }
+
+struct ActivationCardHost: Hashable {
+    let key: RoleKey
+    let place: ActivationCardPlace
+}
+
+/// One role's activation form, kept in the app model rather than a view: the panel closes whenever
+/// it loses focus (an MFA step opens the browser) and neither a typed reason nor a result may go
+/// with it. Never persisted.
+@MainActor @Observable
+final class ActivationSession {
+    let roleKey: RoleKey
+    var role: EligibleRole
+    var duration: Duration
+    var justification: String
+    var ticketNumber = ""
+    var ticketSystem = ""
+    var scheduleStart = false
+    var startAt = Date.now.addingTimeInterval(3600)
+    var running = false
+    /// True while the form is holding for the first propagation probe.
+    var checking = false
+    var result: ActivationOutcome.Result?
+
+    init(role: EligibleRole, duration: Duration, justification: String) {
+        self.roleKey = role.key
+        self.role = role
+        self.duration = duration
+        self.justification = justification
+    }
+
+    var needsTicket: Bool { role.policy.requiresTicket }
+    var justificationRequired: Bool { role.policy.requiresJustification }
+    var failed: Bool { if case .failed = result { true } else { false } }
+
+    /// An Extend deactivates first, so a scheduled start would revoke access now: scheduling is ignored there.
+    func canSubmit(isExtend: Bool, now: Date = .now) -> Bool {
+        !running
+            && (!justificationRequired || !justification.trimmingCharacters(in: .whitespaces).isEmpty)
+            && (!needsTicket || !ticketNumber.trimmingCharacters(in: .whitespaces).isEmpty)
+            // A start that has slipped into the past while the panel sat closed is not submittable.
+            && !(scheduleStart && !isExtend && startAt <= now)
+    }
+}
