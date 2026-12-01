@@ -43,7 +43,9 @@ struct ActivationView: View {
     var body: some View {
         // One role: the form the panel's card shows, over the same session.
         if keys.count == 1, let key = keys.first {
-            ActivationForm(key: key, onDone: { dismiss() })
+            // A stack, not the bare form: the form draws nothing until its session exists, and a view
+            // that draws nothing never appears, so the session would never be made.
+            VStack(spacing: 0) { ActivationForm(key: key, onDone: { dismiss() }) }
                 .padding(16)
                 .frame(width: 380)
                 .navigationTitle(model.role(for: key)?.displayName ?? "Activate role")

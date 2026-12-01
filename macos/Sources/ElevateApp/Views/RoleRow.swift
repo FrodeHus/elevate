@@ -48,13 +48,13 @@ struct RoleRow: View {
                 }
             }
             Spacer()
-            AssignmentControls(key: role.key, assignment: assignment, viewOnlyReason: viewOnlyReason, policy: role.policy)
+            AssignmentControls(key: role.key, assignment: assignment, viewOnlyReason: viewOnlyReason, policy: role.policy, place: .roleList)
         }
         .frame(minHeight: 28)
         .padding(.vertical, 3)
         .padding(.leading, PanelMetrics.roleInset)
         .padding(.trailing, PanelMetrics.trailingInset)
-        .background(Color.accentColor.opacity(highlighted ? 0.25 : model.isNewRole(role.key) ? 0.08 : 0), in: RoundedRectangle(cornerRadius: 6))
+        .background(Color.accentColor.opacity(highlighted ? 0.25 : expanded ? 0.15 : model.isNewRole(role.key) ? 0.08 : 0), in: RoundedRectangle(cornerRadius: 6))
         .accessibilityAddTraits(highlighted ? .isSelected : [])
         .id(role.key) // the arrow keys scroll the highlighted row into view
         .contentShape(Rectangle())
@@ -65,9 +65,11 @@ struct RoleRow: View {
                 model.setFavorite(role.key, name: role.detail.map { "\(role.displayName) · \($0)" } ?? role.displayName, !favorite)
             }
         }
+        .activationCard(for: role.key, place: .roleList)
     }
 
     private var highlighted: Bool { model.highlightedRole == role.key }
+    private var expanded: Bool { model.expandedActivation == ActivationCardHost(key: role.key, place: .roleList) }
 
     private var statusDot: some View {
         RoleStatusIndicator(status: assignment?.status, deactivation: model.deactivationProgress[role.key],
