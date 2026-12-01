@@ -33,6 +33,21 @@ extension AppModel {
 
     func isExtend(_ key: RoleKey) -> Bool { assignment(for: key)?.status == .active }
 
+    // MARK: Window
+
+    /// The role's form moves to its window: a role's form is in one place at a time.
+    func activationWindowOpened(_ key: RoleKey) {
+        activationWindowsOpen.insert(key)
+        if expandedActivation?.key == key { expandedActivation = nil }
+        _ = activationSession(for: key)
+    }
+
+    /// The window went away, and a draft goes with it as it always has; a run under way finishes.
+    func activationWindowClosed(_ key: RoleKey) {
+        activationWindowsOpen.remove(key)
+        dropActivationSession(key)
+    }
+
     // MARK: Submit
 
     /// The card is visible, or the role's window is. A card whose row is filtered or tabbed away
@@ -57,7 +72,9 @@ extension AppModel {
                                         startDateTime: start)
         let outcomes = await activate([request])
         // A manual Azure role is rekeyed by its activation; the session stays under the key it was asked for.
-        session.result = outcomes.first?.result
+        // `progress` first: activate rewrites some failures there (a failed deactivate-before-extend,
+        // lost eligibility) that the outcomes do not carry.
+        session.result = progress[key] ?? outcomes.first?.result
         if case .activated(let assignment) = session.result {
             try? await Task.sleep(for: .seconds(reduceMotion ? 0.4 : ActivationIconPlayback.morphDuration + 0.15))
             // Hold for the first probe rather than ending on the service's word. Whatever it says

@@ -296,4 +296,52 @@ struct AppModelActivationSessionTests {
         #expect(model.expandedActivation?.key == a)
         cleanup(model)
     }
+
+    // MARK: Window
+
+    @Test func openingTheWindowCollapsesTheCardAndKeepsTheSession() async {
+        let model = await loadedModel()
+        model.expandActivation(a, in: .roleList)
+        model.activationSessions[a]?.justification = "typed"
+        model.activationWindowOpened(a)
+        #expect(model.expandedActivation == nil)
+        #expect(model.activationSessions[a]?.justification == "typed")
+        #expect(model.activationWindowsOpen.contains(a))
+        cleanup(model)
+    }
+
+    @Test func openingTheWindowLeavesAnotherRolesCardAlone() async {
+        let model = await loadedModel()
+        model.expandActivation(b, in: .roleList)
+        model.activationWindowOpened(a)
+        #expect(model.expandedActivation?.key == b)
+        cleanup(model)
+    }
+
+    @Test func closingTheWindowDropsADraftButNotARunningSession() async {
+        let model = await loadedModel()
+        model.activationWindowOpened(a)
+        _ = model.activationSession(for: a)
+        model.activationSessions[a]?.running = true
+        model.activationWindowClosed(a)
+        #expect(!model.activationWindowsOpen.contains(a))
+        #expect(model.activationSessions[a] != nil)
+        model.activationSessions[a]?.running = false
+        model.activationWindowOpened(a)
+        model.activationWindowClosed(a)
+        #expect(model.activationSessions[a] == nil)
+        cleanup(model)
+    }
+
+    @Test func aFailureInTheWindowDoesNotExpandACardOrNotify() async {
+        let notifier = RecordingNotifier()
+        let model = await loadedModel(notifier: notifier, online: true)
+        model.activationWindowOpened(a)
+        _ = model.activationSession(for: a)
+        await model.submitActivation(a, reduceMotion: true)
+        #expect(model.expandedActivation == nil)
+        #expect(model.activationSessions[a]?.failed == true)
+        #expect(await notifier.notifications.isEmpty)
+        cleanup(model)
+    }
 }
