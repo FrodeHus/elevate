@@ -94,5 +94,16 @@ struct ActiveNowTests {
         #expect(AppModel.isStaleRead(assignment(start: 900, schedule: "s1"), deactivated: old))
         #expect(!AppModel.isStaleRead(assignment(start: 60, schedule: "s2"), deactivated: old))
         #expect(!AppModel.isStaleRead(assignment(start: -600), deactivated: nil))
+        // Past five minutes the service is believed again.
+        #expect(!AppModel.isStaleRead(assignment(start: -600, schedule: "s1"), deactivated: old, now: now.addingTimeInterval(301)))
+    }
+
+    @Test func reopeningThePanelDropsAnOldDeactivationOutcome() async {
+        let model = await modelWithActiveRole()
+        defer { cleanup(model) }
+        model.deactivationProgress[Sample.entraKey] = .blocked("Connect to the internet to deactivate this role")
+        model.deactivationProgress[Sample.azureKey] = .working
+        model.panelOpened()
+        #expect(model.deactivationProgress == [Sample.azureKey: .working])
     }
 }

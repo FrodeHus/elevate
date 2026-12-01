@@ -51,6 +51,24 @@ public class ProfileDeactivationTests
     }
 
     [Fact]
+    public async Task ADeactivatedRoleStaysGoneWhileTheServiceStillListsIt()
+    {
+        var original = Assignment();
+        using var test = await ModelAsync(original);
+        var model = test.Model;
+        model.Active[original.RoleKey] = original;
+
+        await model.DeactivateAsync(original.RoleKey);
+        await model.RefreshAsync(Sample.TenantKey, interactive: false);
+        model.Active.Should().NotContainKey(original.RoleKey);
+
+        // Past the window the service is believed again.
+        model.Deactivated[original.RoleKey] = (original, DateTimeOffset.UtcNow.AddMinutes(-6));
+        await model.RefreshAsync(Sample.TenantKey, interactive: false);
+        model.Active.Should().ContainKey(original.RoleKey);
+    }
+
+    [Fact]
     public async Task PendingRunCannotDeactivateAnUnverifiableInterval()
     {
         var active = Assignment();

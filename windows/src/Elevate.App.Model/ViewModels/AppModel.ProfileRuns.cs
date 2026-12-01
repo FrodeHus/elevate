@@ -15,10 +15,13 @@ public sealed partial class AppModel
     /// <summary>
     /// Whether a freshly read assignment is the one deactivated here: the same schedule, or one that
     /// began before the deactivation. A read started earlier, or served by a replica that has not
-    /// caught up, still lists it, and would re-arm its expiry toasts.
+    /// caught up, still lists it, and would re-arm its expiry toasts. The record counts for five
+    /// minutes only: past that the service is believed, so a deactivation that did not take, or an
+    /// activation made elsewhere while this clock ran fast, cannot stay hidden.
     /// </summary>
-    internal static bool IsStaleRead(ActiveAssignment a, (ActiveAssignment Assignment, DateTimeOffset At)? deactivated) =>
+    internal static bool IsStaleRead(ActiveAssignment a, (ActiveAssignment Assignment, DateTimeOffset At)? deactivated, DateTimeOffset? now = null) =>
         deactivated is { } d
+        && (now ?? DateTimeOffset.UtcNow) - d.At < TimeSpan.FromMinutes(5)
         && ((!string.IsNullOrEmpty(a.ScheduleId) && a.ScheduleId == d.Assignment.ScheduleId) || a.StartDateTime <= d.At);
 
     public IReadOnlyList<ProfileRun> ProfileRuns(Guid profileId) =>
@@ -132,7 +135,8 @@ public sealed partial class AppModel
         {
             // Cached state is a preview only. Re-read the exact instance before every write,
             // including each retry, so another client cannot leave a replacement vulnerable.
-            var fresh = await provider.ActiveAssignmentsAsync(identity, tenant, ct);
+            var fresh = (await provider.ActiveAssignmentsAsync(identity, tenant, ct))
+                .Where(a => !IsStaleRead(a, Deactivated.TryGetValue(a.RoleKey, out var d) ? d : null)).ToList();
             if (generation != ConfigGeneration) return "Account configuration changed";
             var visible = fresh.FirstOrDefault(a => a.RoleKey == key);
             if (visible is not null) Active[key] = visible;

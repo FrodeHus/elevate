@@ -103,7 +103,7 @@ public sealed partial class AppModel
     private async Task<IReadOnlyList<ActivationOutcome>> ActivateCoreAsync(IReadOnlyList<ActivationRequest> requests, int generation, CancellationToken ct, Guid? profileRunId)
     {
         if (profileRunId is not null) requests = requests.Where(r => !Active.ContainsKey(r.RoleKey)).ToList();
-        var deactivated = new HashSet<RoleKey>();
+        var extended = new Dictionary<RoleKey, ActiveAssignment>();
         var skipped = new HashSet<RoleKey>();
         foreach (var r in requests)
         {
@@ -123,7 +123,7 @@ public sealed partial class AppModel
                 }
 
                 Active.Remove(r.RoleKey);
-                deactivated.Add(r.RoleKey);
+                extended[r.RoleKey] = existing;
             }
             catch (OperationCanceledException)
             {
@@ -194,8 +194,10 @@ public sealed partial class AppModel
                 case ActivationResult.Failed { Error: var error }:
                     Active.Remove(request.RoleKey);
                     LogError($"{SummaryName(request.RoleKey)}: {error.UserMessage}");
-                    if (deactivated.Contains(request.RoleKey))
+                    if (extended.TryGetValue(request.RoleKey, out var old))
                     {
+                        // The role is off now, whatever a read begun before the deactivation says.
+                        Deactivated[request.RoleKey] = (old, DateTimeOffset.UtcNow);
                         Progress[request.RoleKey] = new ActivationResult.Failed(new PimException(
                             PimErrorKind.Unexpected, $"Deactivated, but re-activation failed: {error.UserMessage}"));
                     }

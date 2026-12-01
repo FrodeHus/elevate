@@ -61,5 +61,7 @@ public class AppModelLapsedAssignmentTests
         AppModel.IsStaleRead(Read(15, "s1"), old).Should().BeTrue();
         AppModel.IsStaleRead(Read(1, "s2"), old).Should().BeFalse();
         AppModel.IsStaleRead(Read(-10), null).Should().BeFalse();
+        // Past five minutes the service is believed again.
+        AppModel.IsStaleRead(Read(-10, "s1"), old, now.AddMinutes(5.1)).Should().BeFalse();
     }
 }

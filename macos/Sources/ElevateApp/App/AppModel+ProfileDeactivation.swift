@@ -60,7 +60,7 @@ extension AppModel {
             do {
                 let assignments = try await provider.activeAssignments(identity: identity, tenant: tenant)
                 guard generation == configGeneration else { inFlight.remove(key); return }
-                let candidates = assignments.filter { $0.roleKey == key }
+                let candidates = assignments.filter { $0.roleKey == key && !Self.isStaleRead($0, deactivated: deactivated[key]) }
                 let current = candidates.first { entry.matches($0) } ?? candidates.first
                 let disposition = entry.disposition(current: current, now: .now)
                 switch disposition {
