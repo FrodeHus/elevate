@@ -32,6 +32,12 @@ and section links. With JavaScript disabled all four feature stories remain visi
 motion enabled the entrance animation and smooth scrolling are disabled. Download and setup links
 always work without JavaScript. The countdown is an illustration, not a live role or timer.
 
+The scroll story ("A morning with Elevate") pins its stage and splits the scroll distance into six
+steps; scroll through all six and check the step ticks and the macOS, Windows and Terminal
+switch. Its panel is an illustration drawn in markup after the app's own renders, so update it
+with the screenshots when the panel changes. With JavaScript disabled the story is not pinned:
+the six steps are a plain list beside the Home view. With reduced motion the panel does not tilt.
+
 ## Publish
 
 1. In the repository, open **Settings → Pages → Build and deployment** and select **GitHub Actions**.
