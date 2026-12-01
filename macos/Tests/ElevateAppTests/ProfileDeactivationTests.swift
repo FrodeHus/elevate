@@ -96,6 +96,38 @@ struct ProfileDeactivationTests {
         #expect(await http.requests.filter { $0.method == "POST" }.count == 1)
     }
 
+    @Test func aDeactivatedRoleStaysGoneWhileTheServiceStillListsIt() async throws {
+        let http = StubHTTPClient()
+        await http.on("GET", "", body: Data(#"{"value":[]}"#.utf8))
+        await http.on("GET", "/me?", body: Data(#"{"id":"principal"}"#.utf8))
+        let start = Date.now.addingTimeInterval(-600), end = Date.now.addingTimeInterval(3600)
+        let instances: [String: Any] = ["value": [
+            ["id": "instance", "roleAssignmentScheduleId": "schedule", "roleDefinitionId": "role-def", "directoryScopeId": "/",
+             "assignmentType": "Activated", "startDateTime": GraphJSON.encoderDateString(start), "endDateTime": GraphJSON.encoderDateString(end)],
+        ]]
+        await http.on("GET", "roleAssignmentScheduleInstances", body: try JSONSerialization.data(withJSONObject: instances))
+        await http.on("GET", "roleAssignmentScheduleRequests", body: Data(#"{"value":[]}"#.utf8))
+        await http.on("POST", "roleAssignmentScheduleRequests", status: 201, body: Data(#"{"id":"deactivation","status":"Provisioned","roleDefinitionId":"role-def"}"#.utf8))
+        let model = await setup(http)
+        defer { cleanup(model) }
+        let assignment = ActiveAssignment(roleKey: Sample.entraKey, assignmentId: "instance", startDateTime: start,
+                                          endDateTime: end, status: .active, scheduleId: "schedule")
+        // Coming online started a refresh of its own; while it runs, the ones below would be no-ops.
+        while model.lastRefresh == .distantPast || !model.busy.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        model.active[Sample.entraKey] = assignment
+        #expect(await model.deactivate(Sample.entraKey) == .succeeded)
+        await model.refresh(Sample.tenantKey, interactive: false)
+        #expect(model.active[Sample.entraKey] == nil)
+        // Past the window the service is believed again.
+        model.deactivated[Sample.entraKey] = (assignment, .now.addingTimeInterval(-301))
+        await model.refresh(Sample.tenantKey, interactive: false)
+        #expect(model.active[Sample.entraKey] != nil)
+        // Activating from here forgets the deactivation at once.
+        model.deactivated[Sample.entraKey] = (assignment, .now)
+        _ = await model.activate([ActivationRequest(roleKey: Sample.entraKey, duration: .seconds(3600), justification: "test")])
+        #expect(model.deactivated[Sample.entraKey] == nil)
+    }
+
     @Test func failedRoleRetriesButCompletedRoleNeverWritesAgain() async throws {
         let http = StubHTTPClient()
         await http.on("GET", "/me?", body: Data(#"{"id":"principal"}"#.utf8))

@@ -61,11 +61,11 @@ extension AppModel {
         }
         let generation = configGeneration
         for r in requests {
-            progress[r.roleKey] = nil; deactivationProgress[r.roleKey] = nil; recentlyDeactivated[r.roleKey] = nil
+            progress[r.roleKey] = nil; deactivationProgress[r.roleKey] = nil; recentlyDeactivated[r.roleKey] = nil; deactivated[r.roleKey] = nil
             inFlight.insert(r.roleKey)
         }
         defer { for r in requests { inFlight.remove(r.roleKey) } }
-        var deactivated: Set<RoleKey> = []
+        var extended: [RoleKey: ActiveAssignment] = [:]
         var skipped: Set<RoleKey> = []
         for r in requests {
             guard let existing = active[r.roleKey], existing.status == .active,
@@ -74,7 +74,7 @@ extension AppModel {
                 try await coordinator.deactivate(existing, identity: identity)
                 guard generation == configGeneration else { return [] }
                 active[r.roleKey] = nil
-                deactivated.insert(r.roleKey)
+                extended[r.roleKey] = existing
             } catch {
                 guard generation == configGeneration else { return [] }
                 let message = (error as? PIMError)?.userMessage ?? error.localizedDescription
@@ -112,7 +112,9 @@ extension AppModel {
             case .failed(let error):
                 active[request.roleKey] = nil
                 logError("\(summaryName(for: request.roleKey)): \(error.userMessage)")
-                if deactivated.contains(request.roleKey) {
+                if let old = extended[request.roleKey] {
+                    // The role is off now, whatever a read begun before the deactivation says.
+                    deactivated[request.roleKey] = (old, .now)
                     progress[request.roleKey] = .failed(.unexpected(status: 0, body: "Deactivated, but re-activation failed: \(error.userMessage)"))
                 }
                 // Typically a row from the launch cache for a role the user has since lost: say so, and re-read the list.
@@ -329,6 +331,7 @@ extension AppModel {
             }
             guard generation == configGeneration else { return .blocked("Configuration changed during deactivation") }
             active[key] = nil
+            deactivated[key] = (a, .now)
             stopWatchingPropagation(key)
             deactivationProgress[key] = .succeeded
             retainDeactivatedRow(a)

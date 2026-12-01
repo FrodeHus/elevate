@@ -382,7 +382,8 @@ public sealed partial class AppModel
             {
                 var current = await provider.ActiveAssignmentsAsync(identity, tenant, ct);
                 if (generation != ConfigGeneration) return [];
-                foreach (var assignment in current) Active[assignment.RoleKey] = assignment;
+                foreach (var assignment in current.Where(a => !IsStaleRead(a, Deactivated.TryGetValue(a.RoleKey, out var d) ? d : null)))
+                    Active[assignment.RoleKey] = assignment;
             }
             catch (OperationCanceledException) { throw; }
             catch (Exception ex)
