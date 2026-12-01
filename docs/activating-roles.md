@@ -49,6 +49,11 @@ in place, with the form directly under it; the rest of the list stays where it w
 
 ![A role row opened in the panel, with duration, Start at, the reason field and an MFA note under it](images/tutorials/activate-single.png)
 
+On Windows the row opens the same way in the flyout, where the scheduling switch reads **Start
+later**:
+
+![A role row opened in the Windows flyout, with duration, Start later and the reason field under it](images/tutorials/windows-activate-single.png)
+
 1. **Duration** defaults to what the policy allows, in 30-minute steps up to the policy maximum.
 2. **Reason** is remembered per role, so the next activation is pre-filled. Change it when the
    reason changed.
