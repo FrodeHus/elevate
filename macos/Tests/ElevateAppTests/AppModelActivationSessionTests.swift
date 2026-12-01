@@ -154,4 +154,146 @@ struct AppModelActivationSessionTests {
         session.running = true
         #expect(!session.canSubmit(isExtend: false, now: now))
     }
+
+    // MARK: Submit
+
+    /// A Graph that accepts the self-activation of `a`.
+    private func acceptingHTTP(delay: Duration? = nil) async -> StubHTTPClient {
+        let http = StubHTTPClient()
+        let now = ISO8601DateFormatter().string(from: .now)
+        let body = Data("""
+        {"id":"req-1","targetScheduleId":"s-1","status":"Provisioned","action":"selfActivate","principalId":"user-obj-1",
+         "roleDefinitionId":"role-def","directoryScopeId":"/","createdDateTime":"\(now)",
+         "scheduleInfo":{"startDateTime":"\(now)","expiration":{"type":"afterDuration","duration":"PT1H","endDateTime":null}}}
+        """.utf8)
+        await http.on("GET", "/me?", body: Data(#"{"id":"user-obj-1"}"#.utf8))
+        if let delay { await http.slow("POST", "roleAssignmentScheduleRequests", delay: delay, body: body) }
+        else { await http.on("POST", "roleAssignmentScheduleRequests", status: 201, body: body) }
+        return http
+    }
+
+    private func succeedingModel(notifier: any ExpiryNotifying = NoopNotifier(), delay: Duration? = nil) async -> (AppModel, StubHTTPClient) {
+        let http = await acceptingHTTP(delay: delay)
+        let model = await loadedModel(notifier: notifier, http: http, online: true)
+        model.activationInEffectHold = 0
+        return (model, http)
+    }
+
+    @Test func aSuccessfulActivationDropsTheSessionAndCollapsesTheCard() async {
+        let (model, _) = await succeedingModel()
+        model.panelOpened()
+        model.expandActivation(a, in: .roleList)
+        await model.submitActivation(a, reduceMotion: true)
+        #expect(model.activationSessions[a] == nil)
+        #expect(model.expandedActivation == nil)
+        #expect(model.assignment(for: a)?.status == .active)
+        cleanup(model)
+    }
+
+    @Test func aFailureKeepsTheCardOpenWithTheDraftAndTheError() async {
+        let model = await loadedModel(online: true)
+        model.panelOpened()
+        model.expandActivation(a, in: .roleList)
+        model.activationSessions[a]?.justification = "typed"
+        await model.submitActivation(a, reduceMotion: true)
+        let session = model.activationSessions[a]
+        #expect(session?.failed == true)
+        #expect(session?.running == false)
+        #expect(session?.justification == "typed")
+        #expect(model.expandedActivation?.key == a)
+        cleanup(model)
+    }
+
+    @Test func aCollapsedActivationThatFailsDoesNotReExpandOrDisturbAnotherCard() async {
+        let model = await loadedModel(online: true)
+        model.panelOpened()
+        model.expandActivation(a, in: .roleList)
+        model.expandActivation(b, in: .roleList)
+        await model.submitActivation(a, reduceMotion: true)
+        #expect(model.expandedActivation == ActivationCardHost(key: b, place: .roleList))
+        #expect(model.activationSessions[a]?.failed == true)
+        cleanup(model)
+    }
+
+    @Test func finishingOffScreenNotifiesSuccessIncluded() async {
+        let notifier = RecordingNotifier()
+        let (model, _) = await succeedingModel(notifier: notifier)
+        model.expandActivation(a, in: .roleList)
+        model.panelClosed()
+        await model.submitActivation(a, reduceMotion: true)
+        #expect(await notifier.notifications.map(\.title) == ["Global Reader"])
+        cleanup(model)
+    }
+
+    @Test func finishingOnScreenDoesNotNotify() async {
+        let notifier = RecordingNotifier()
+        let (model, _) = await succeedingModel(notifier: notifier)
+        model.panelOpened()
+        model.expandActivation(a, in: .roleList)
+        await model.submitActivation(a, reduceMotion: true)
+        #expect(await notifier.notifications.isEmpty)
+        cleanup(model)
+    }
+
+    @Test func aSecondSubmitWhileRunningMakesNoSecondRequest() async {
+        let (model, http) = await succeedingModel()
+        model.panelOpened()
+        model.expandActivation(a, in: .roleList)
+        async let first: Void = model.submitActivation(a, reduceMotion: true)
+        async let second: Void = model.submitActivation(a, reduceMotion: true)
+        _ = await (first, second)
+        let posts = await http.requests(matching: "roleAssignmentScheduleRequests").filter { $0.method == "POST" }
+        #expect(posts.count == 1)
+        cleanup(model)
+    }
+
+    @Test func submitIsIgnoredWhenNotSubmittable() async {
+        let (model, http) = await succeedingModel()
+        model.roles[Sample.tenantKey] = [EligibleRole(key: a, displayName: "Global Reader", source: .discovered, policy: policy(justification: true))]
+        model.expandActivation(a, in: .roleList)
+        await model.submitActivation(a, reduceMotion: true)
+        // The launch refresh reads the same collection; only a POST is an activation.
+        #expect(await http.requests(matching: "roleAssignmentScheduleRequests").filter { $0.method == "POST" }.isEmpty)
+        #expect(model.activationSessions[a]?.result == nil)
+        cleanup(model)
+    }
+
+    @Test func aRoleActivatedAnotherWayDropsItsDraft() async {
+        let (model, _) = await succeedingModel()
+        model.expandActivation(a, in: .roleList)
+        model.activationSessions[a]?.justification = "typed"
+        await model.activate([ActivationRequest(roleKey: a, duration: .seconds(3600), justification: "elsewhere")])
+        #expect(model.assignment(for: a) != nil)
+        #expect(model.activationSessions[a] == nil)
+        #expect(model.expandedActivation == nil)
+        cleanup(model)
+    }
+
+    @Test func aRoleThatLeftTheListLosesItsCardButARunningOneSurvives() async {
+        let model = await loadedModel()
+        model.expandActivation(a, in: .roleList)
+        _ = model.activationSession(for: b)
+        model.activationSessions[b]?.running = true
+        model.roles[Sample.tenantKey] = []
+        model.pruneActivationSessions()
+        #expect(model.activationSessions[a] == nil)
+        #expect(model.expandedActivation == nil)
+        #expect(model.activationSessions[b] != nil)
+        cleanup(model)
+    }
+
+    @Test func anAbandonedRunLeavesTheCardUsable() async throws {
+        let (model, _) = await succeedingModel(delay: .milliseconds(200))
+        model.panelOpened()
+        model.expandActivation(a, in: .roleList)
+        async let run: Void = model.submitActivation(a, reduceMotion: true)
+        try await Task.sleep(for: .milliseconds(50))
+        model.configGeneration += 1   // the configuration changed under the run: activate returns nothing
+        await run
+        let session = model.activationSessions[a]
+        #expect(session?.running == false)
+        #expect(session?.result == nil)
+        #expect(model.expandedActivation?.key == a)
+        cleanup(model)
+    }
 }

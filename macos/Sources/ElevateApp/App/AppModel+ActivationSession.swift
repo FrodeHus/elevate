@@ -32,4 +32,59 @@ extension AppModel {
     }
 
     func isExtend(_ key: RoleKey) -> Bool { assignment(for: key)?.status == .active }
+
+    // MARK: Submit
+
+    /// The card is visible, or the role's window is. A card whose row is filtered or tabbed away
+    /// still counts. shortcut: no notification for that case, upgrade by having the card report its visibility.
+    func activationIsOnScreen(_ key: RoleKey) -> Bool {
+        activationWindowsOpen.contains(key) || (panelIsOpen && expandedActivation?.key == key)
+    }
+
+    /// Activates from the role's session. Success ends the session and its card; a failure keeps
+    /// both, with the draft, and never opens a card that was collapsed.
+    func submitActivation(_ key: RoleKey, reduceMotion: Bool = false) async {
+        // Return in the reason field and the default button can both land here.
+        guard let session = activationSessions[key], session.canSubmit(isExtend: isExtend(key)) else { return }
+        session.result = nil
+        session.running = true
+        let ticket = session.needsTicket && !session.ticketNumber.isEmpty
+            ? TicketInfo(number: session.ticketNumber, system: session.ticketSystem) : nil
+        // Two minutes of headroom: a start the service sees as "now" would activate immediately.
+        let start: Date? = session.scheduleStart && !isExtend(key) ? max(session.startAt, Date.now.addingTimeInterval(120)) : nil
+        let request = ActivationRequest(roleKey: key, duration: session.duration, justification: session.justification,
+                                        ticket: ticket, authenticationContext: session.role.policy.authenticationContext,
+                                        startDateTime: start)
+        let outcomes = await activate([request])
+        // A manual Azure role is rekeyed by its activation; the session stays under the key it was asked for.
+        session.result = outcomes.first?.result
+        if case .activated(let assignment) = session.result {
+            try? await Task.sleep(for: .seconds(reduceMotion ? 0.4 : ActivationIconPlayback.morphDuration + 0.15))
+            // Hold for the first probe rather than ending on the service's word. Whatever it says
+            // the form ends: a role still propagating after this is the panel row's business.
+            session.checking = true
+            let inEffect = await settledInEffect([assignment.roleKey], within: activationInEffectHold)
+            session.checking = false
+            if inEffect { try? await Task.sleep(for: .seconds(0.5)) }
+        }
+        session.running = false
+        let onScreen = activationIsOnScreen(key)
+        switch session.result {
+        case .activated, .scheduled, .pendingApproval: dropActivationSession(key)
+        case .failed, nil: break
+        }
+        if !onScreen { await notifyOutcome(title: session.role.displayName, outcomes: outcomes, attempted: 1) }
+    }
+
+    /// Ends a role's form wherever it is; one under way is left to finish.
+    func dropActivationSession(_ key: RoleKey) {
+        guard activationSessions[key]?.running != true else { return }
+        activationSessions[key] = nil
+        if expandedActivation?.key == key { expandedActivation = nil }
+    }
+
+    /// A refresh may have taken a role off the list: its card and draft go with it.
+    func pruneActivationSessions() {
+        for key in activationSessions.keys where role(for: key) == nil { dropActivationSession(key) }
+    }
 }

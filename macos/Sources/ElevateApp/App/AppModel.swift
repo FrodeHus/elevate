@@ -97,6 +97,9 @@ final class AppModel {
     var expandedActivation: ActivationCardHost?
     /// Roles whose activation window is open: their form is there, not under a row.
     var activationWindowsOpen: Set<RoleKey> = []
+    /// How long a form waits for the first propagation probe before ending anyway. A little over the
+    /// watcher's first interval, so the common case ends on "Ready".
+    var activationInEffectHold: TimeInterval = 6
     var panelIsOpen = false
     /// Profiles whose run window is open: their results are on screen with the panel closed too.
     var runWindowsOpen: Set<UUID> = []

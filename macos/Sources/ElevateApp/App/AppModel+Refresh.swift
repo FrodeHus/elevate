@@ -66,7 +66,7 @@ extension AppModel {
         guard !signInNeeded.contains(identity.id) else { return }
         guard !busy.contains(key) else { return }
         busy.insert(key)
-        defer { busy.remove(key); replanUnloadedRows(key) }
+        defer { busy.remove(key); replanUnloadedRows(key); pruneActivationSessions() }
         // The read races a deadline: a call that never returns (a sign-in nobody answers, a list that
         // never ends) would otherwise leave the tenant busy, and every later refresh a no-op, for good.
         // A stream, not a task group: a group would still wait for the read it gave up on.
