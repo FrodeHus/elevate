@@ -1,0 +1,108 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using Elevate.Core.Coordination;
+using Elevate.Core.Models;
+
+namespace Elevate.App.ViewModels;
+
+/// <summary>
+/// Which row hosts a role's activation card: a role can be listed twice (its "Active now" row or the
+/// hero card, and its row in the eligible list), and the card opens only under the one clicked.
+/// </summary>
+public enum ActivationCardPlace
+{
+    RoleList,
+    ActiveNow,
+    Hero,
+}
+
+public readonly record struct ActivationCardHost(RoleKey Key, ActivationCardPlace Place);
+
+/// <summary>
+/// One role's activation form, kept in the app model rather than a window or a row: the flyout hides
+/// whenever it loses focus (an MFA step opens the browser) and neither a typed reason nor a result
+/// may go with it. Never persisted. Port of <c>ActivationSession.swift</c>.
+/// </summary>
+public sealed class ActivationSession : ObservableObject
+{
+    private TimeSpan _duration;
+    private string _justification;
+    private string _ticketNumber = string.Empty;
+    private string _ticketSystem = string.Empty;
+    private bool _scheduleStart;
+    private DateTimeOffset _startAt = DateTimeOffset.Now.AddHours(1);
+    private bool _running;
+    private bool _checking;
+    private ActivationResult? _result;
+    private string? _failure;
+
+    public ActivationSession(EligibleRole role, TimeSpan duration, string justification)
+    {
+        ArgumentNullException.ThrowIfNull(role);
+        Role = role;
+        _duration = duration;
+        _justification = justification ?? string.Empty;
+    }
+
+    public RoleKey RoleKey => Role.Key;
+
+    public EligibleRole Role { get; }
+
+    public TimeSpan Duration { get => _duration; set => SetProperty(ref _duration, value); }
+
+    public string Justification { get => _justification; set => SetProperty(ref _justification, value ?? string.Empty); }
+
+    public string TicketNumber { get => _ticketNumber; set => SetProperty(ref _ticketNumber, value ?? string.Empty); }
+
+    public string TicketSystem { get => _ticketSystem; set => SetProperty(ref _ticketSystem, value ?? string.Empty); }
+
+    public bool ScheduleStart { get => _scheduleStart; set => SetProperty(ref _scheduleStart, value); }
+
+    public DateTimeOffset StartAt { get => _startAt; set => SetProperty(ref _startAt, value); }
+
+    public bool Running { get => _running; internal set => SetProperty(ref _running, value); }
+
+    /// <summary>True while the form is holding for the first propagation probe.</summary>
+    public bool Checking { get => _checking; internal set => SetProperty(ref _checking, value); }
+
+    public ActivationResult? Result
+    {
+        get => _result;
+        internal set
+        {
+            if (SetProperty(ref _result, value))
+            {
+                OnPropertyChanged(nameof(Failed));
+            }
+        }
+    }
+
+    /// <summary>The message of an exception that stopped the activation before it produced an outcome.</summary>
+    public string? Failure
+    {
+        get => _failure;
+        internal set
+        {
+            if (SetProperty(ref _failure, value))
+            {
+                OnPropertyChanged(nameof(Failed));
+            }
+        }
+    }
+
+    public bool Failed => Result is ActivationResult.Failed || Failure is not null;
+
+    /// <summary>What to show for a failure, or null when there is none.</summary>
+    public string? FailureMessage => Result is ActivationResult.Failed { Error: var error } ? error.UserMessage : Failure;
+
+    public bool NeedsTicket => Role.Policy.RequiresTicket;
+
+    public bool JustificationRequired => Role.Policy.RequiresJustification;
+
+    /// <summary>An Extend deactivates first, so a scheduled start would revoke access now: scheduling is ignored there.</summary>
+    public bool CanSubmit(bool isExtend, DateTimeOffset now) =>
+        !Running
+        && (!JustificationRequired || !string.IsNullOrWhiteSpace(Justification))
+        && (!NeedsTicket || !string.IsNullOrWhiteSpace(TicketNumber))
+        // A start that has slipped into the past while the flyout sat hidden is not submittable.
+        && !(ScheduleStart && !isExtend && StartAt <= now);
+}

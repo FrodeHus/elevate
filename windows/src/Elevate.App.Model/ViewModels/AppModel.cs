@@ -57,9 +57,17 @@ public sealed partial class AppModel : ObservableObject, IDisposable
         get => _selectMode;
         set
         {
-            if (SetProperty(ref _selectMode, value) && !value)
+            if (SetProperty(ref _selectMode, value))
             {
-                Selection.Clear();
+                if (value)
+                {
+                    // Select mode hides the row buttons; an open activation card goes with them.
+                    ExpandedActivation = null;
+                }
+                else
+                {
+                    Selection.Clear();
+                }
             }
 
             Touch();
