@@ -9,6 +9,18 @@ public sealed partial class AppModel
 
     public Dictionary<RoleKey, ActivationIconPhase> DeactivationPhases { get; } = [];
 
+    /// <summary>What was deactivated here and when, so a read that still lists it cannot bring it back.</summary>
+    internal Dictionary<RoleKey, (ActiveAssignment Assignment, DateTimeOffset At)> Deactivated { get; } = [];
+
+    /// <summary>
+    /// Whether a freshly read assignment is the one deactivated here: the same schedule, or one that
+    /// began before the deactivation. A read started earlier, or served by a replica that has not
+    /// caught up, still lists it, and would re-arm its expiry toasts.
+    /// </summary>
+    internal static bool IsStaleRead(ActiveAssignment a, (ActiveAssignment Assignment, DateTimeOffset At)? deactivated) =>
+        deactivated is { } d
+        && ((!string.IsNullOrEmpty(a.ScheduleId) && a.ScheduleId == d.Assignment.ScheduleId) || a.StartDateTime <= d.At);
+
     public IReadOnlyList<ProfileRun> ProfileRuns(Guid profileId) =>
         State.ProfileRuns.Where(r => r.ProfileId == profileId && r.Entries.Any(e => !e.Completed))
             .OrderByDescending(r => r.StartedAt).ToList();
@@ -158,6 +170,7 @@ public sealed partial class AppModel
                         run.Entries[i] = run.Entries[i] with { Completed = true };
             Persist();
             if (key.Scope.Kind == RoleScopeKind.Group) RefreshRolesAfterGroupChange([key.TenantKey]);
+            Deactivated[key] = (assignment, DateTimeOffset.UtcNow);
             DeactivationPhases[key] = ActivationIconPhase.Success;
             Touch();
             // Keep the active summary row mounted while the confirmed result morphs in place.

@@ -79,6 +79,7 @@ public sealed partial class AppModel
         foreach (var r in requests)
         {
             DeactivationErrors.Remove(r.RoleKey);
+            Deactivated.Remove(r.RoleKey);
             Progress.Remove(r.RoleKey);
             InFlight.Add(r.RoleKey);
         }
@@ -596,6 +597,7 @@ public sealed partial class AppModel
                 }
 
                 Active.Remove(key);
+                Deactivated[key] = (a, DateTimeOffset.UtcNow);
                 StopWatchingPropagation(key);
                 if (key.Scope.Kind == RoleScopeKind.Group)
                 {

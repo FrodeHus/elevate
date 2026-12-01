@@ -474,7 +474,7 @@ public sealed partial class AppModel
             Active.Remove(roleKey);
         }
 
-        foreach (var a in current)
+        foreach (var a in current.Where(a => !IsStaleRead(a, Deactivated.TryGetValue(a.RoleKey, out var d) ? d : null)))
         {
             Active[a.RoleKey] = a;
         }

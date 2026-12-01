@@ -189,7 +189,18 @@ extension AppModel {
             try? await Task.sleep(for: .seconds(3))
             guard let self, self.recentlyDeactivated[key] == assignment else { return }
             self.recentlyDeactivated[key] = nil
+            // The confirmation has been shown; left set, every reopened panel would replay it.
+            if self.deactivationProgress[key] == .succeeded { self.deactivationProgress[key] = nil }
         }
+    }
+
+    /// Whether a freshly read assignment is the one deactivated here: the same schedule, or one that
+    /// began before the deactivation. A read started earlier, or served by a replica that has not
+    /// caught up, still lists it, and would re-arm its expiry notifications.
+    nonisolated static func isStaleRead(_ a: ActiveAssignment, deactivated: (assignment: ActiveAssignment, at: Date)?) -> Bool {
+        guard let deactivated else { return false }
+        if let id = a.scheduleId, id == deactivated.assignment.scheduleId { return true }
+        return a.startDateTime <= deactivated.at
     }
 
     private func summaryOrdered(_ assignments: some Sequence<ActiveAssignment>, in tenant: TenantKey?) -> [ActiveAssignment] {

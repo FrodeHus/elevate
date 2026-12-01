@@ -23,6 +23,10 @@ final class AppModel {
     var deactivationProgress: [RoleKey: DeactivationPhase] = [:]
     /// Assignments deactivated moments ago, kept so their "Active now" row can confirm in place.
     var recentlyDeactivated: [RoleKey: ActiveAssignment] = [:]
+    /// What was deactivated here and when, so a read that still lists it cannot bring it back.
+    var deactivated: [RoleKey: (assignment: ActiveAssignment, at: Date)] = [:]
+    /// The last notification reschedule; each one waits for it, so an older snapshot never lands last.
+    var rescheduleTask: Task<Void, Never>?            // internal for AppModel+Refresh
     var profileDeactivationProgress: [UUID: [RoleKey: DeactivationPhase]] = [:]
     /// Roles with an activation or deactivation request currently in flight; rows show a busy indicator.
     var inFlight: Set<RoleKey> = []

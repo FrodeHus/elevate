@@ -283,7 +283,7 @@ extension AppModel {
         }
         // Replace only the kinds we successfully re-read; keep the rest.
         active = active.filter { !($0.key.tenantKey == key && kindsWithActive.contains($0.key.scope.kind)) }
-        for a in current { active[a.roleKey] = a }
+        for a in current where !Self.isStaleRead(a, deactivated: deactivated[a.roleKey]) { active[a.roleKey] = a }
         if !errors.isEmpty {
             let message = errors.joined(separator: " · ")
             tenantErrors[key] = message
@@ -401,6 +401,14 @@ extension AppModel {
         for list in roles.values { for r in list { names[r.key] = r.displayName } }
         var tenantNames: [TenantKey: String] = [:]
         for t in state.tenants { tenantNames[t.id] = t.displayName }
-        await notifier.reschedule(assignments: Array(active.values), names: names, tenantNames: tenantNames)
+        // Serialised, and `active` is read only once the previous run is done: two interleaved runs
+        // would let the older one add notifications for a role the newer one had just cleared.
+        let previous = rescheduleTask
+        let task = Task {
+            await previous?.value
+            await self.notifier.reschedule(assignments: Array(self.active.values), names: names, tenantNames: tenantNames)
+        }
+        rescheduleTask = task
+        await task.value
     }
 }

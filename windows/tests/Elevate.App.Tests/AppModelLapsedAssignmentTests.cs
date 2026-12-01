@@ -1,4 +1,5 @@
 using Elevate.App.Tests.Support;
+using Elevate.App.ViewModels;
 using Elevate.Core.Models;
 using Elevate.Core.Storage;
 using FluentAssertions;
@@ -45,5 +46,20 @@ public class AppModelLapsedAssignmentTests
         await model.DropLapsedAssignmentsAsync(now);
 
         model.Active.Should().ContainKey(Sample.EntraKey);
+    }
+
+    [Fact]
+    public void AReadThatStillListsADeactivatedAssignmentIsStale()
+    {
+        var now = DateTimeOffset.UtcNow;
+        ActiveAssignment Read(double startMinutes, string? schedule = null) =>
+            new(Sample.EntraKey, "a1", now.AddMinutes(startMinutes), now.AddHours(1), AssignmentStatus.Active, ScheduleId: schedule);
+        var old = (Read(-10, "s1"), now);
+
+        AppModel.IsStaleRead(Read(-10), old).Should().BeTrue();
+        // A cancelled booked-ahead activation starts after the cancellation; its schedule gives it away.
+        AppModel.IsStaleRead(Read(15, "s1"), old).Should().BeTrue();
+        AppModel.IsStaleRead(Read(1, "s2"), old).Should().BeFalse();
+        AppModel.IsStaleRead(Read(-10), null).Should().BeFalse();
     }
 }

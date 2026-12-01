@@ -61,7 +61,7 @@ extension AppModel {
         }
         let generation = configGeneration
         for r in requests {
-            progress[r.roleKey] = nil; deactivationProgress[r.roleKey] = nil; recentlyDeactivated[r.roleKey] = nil
+            progress[r.roleKey] = nil; deactivationProgress[r.roleKey] = nil; recentlyDeactivated[r.roleKey] = nil; deactivated[r.roleKey] = nil
             inFlight.insert(r.roleKey)
         }
         defer { for r in requests { inFlight.remove(r.roleKey) } }
@@ -327,6 +327,7 @@ extension AppModel {
             }
             guard generation == configGeneration else { return .blocked("Configuration changed during deactivation") }
             active[key] = nil
+            deactivated[key] = (a, .now)
             stopWatchingPropagation(key)
             deactivationProgress[key] = .succeeded
             retainDeactivatedRow(a)

@@ -73,9 +73,26 @@ struct ActiveNowTests {
         defer { cleanup(model) }
         let assignment = model.active[Sample.entraKey]!
         model.active[Sample.entraKey] = nil
+        model.deactivationProgress[Sample.entraKey] = .succeeded
         model.retainDeactivatedRow(assignment)
         try? await Task.sleep(for: .seconds(3.5))
         #expect(model.recentlyDeactivated.isEmpty)
         #expect(model.activeRowsOrdered.isEmpty)
+        // Otherwise a reopened panel shows "Deactivated" again before the Activate button.
+        #expect(model.deactivationProgress[Sample.entraKey] == nil)
+    }
+
+    @Test func aReadThatStillListsADeactivatedAssignmentIsStale() {
+        let now = Date.now
+        func assignment(start: TimeInterval, schedule: String? = nil) -> ActiveAssignment {
+            ActiveAssignment(roleKey: Sample.entraKey, assignmentId: "a1", startDateTime: now.addingTimeInterval(start),
+                             endDateTime: now.addingTimeInterval(3600), status: .active, scheduleId: schedule)
+        }
+        let old = (assignment: assignment(start: -600, schedule: "s1"), at: now)
+        #expect(AppModel.isStaleRead(assignment(start: -600), deactivated: old))
+        // A cancelled booked-ahead activation starts after the cancellation; its schedule gives it away.
+        #expect(AppModel.isStaleRead(assignment(start: 900, schedule: "s1"), deactivated: old))
+        #expect(!AppModel.isStaleRead(assignment(start: 60, schedule: "s2"), deactivated: old))
+        #expect(!AppModel.isStaleRead(assignment(start: -600), deactivated: nil))
     }
 }
