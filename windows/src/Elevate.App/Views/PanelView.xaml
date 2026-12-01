@@ -11,8 +11,10 @@
         <DataTemplate x:Key="RoleRowTemplate" x:DataType="views:RoleRow">
             <!-- A role added since the last discovery gets a faint accent tint; the "new" badge carries the meaning. -->
             <!-- Margin, not padding: on the Azure pivot the row sits under its scope in the tree. -->
-            <Grid MinHeight="44" Padding="14,6,14,6" Margin="{x:Bind Indent, Mode=OneWay}" ColumnSpacing="10" Background="{x:Bind RowBrush, Mode=OneWay}"
-                  BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
+            <!-- One flat band: the row, then (while its activation card is open) the form, sharing the row's tint. -->
+            <StackPanel Margin="{x:Bind Indent, Mode=OneWay}" Background="{x:Bind RowBrush, Mode=OneWay}"
+                        BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
+            <Grid MinHeight="44" Padding="14,6,14,6" ColumnSpacing="10">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
@@ -62,6 +64,9 @@
                                FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center"
                                ToolTipService.ToolTip="{x:Bind StatusTooltip, Mode=OneWay}" />
                     <ProgressRing Width="16" Height="16" IsActive="True" Visibility="{x:Bind ProvisioningVisibility, Mode=OneWay}" />
+                    <TextBlock Text="failed" Visibility="{x:Bind ActivationFailedVisibility, Mode=OneWay}" FontSize="12"
+                               Foreground="{ThemeResource SystemFillColorCriticalBrush}" VerticalAlignment="Center"
+                               ToolTipService.ToolTip="The activation failed. Open the row to see why and try again." />
                     <TextBlock Text="cannot activate" Visibility="{x:Bind ViewOnlyVisibility, Mode=OneWay}" FontSize="12"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center"
                                ToolTipService.ToolTip="{x:Bind ViewOnlyReason, Mode=OneWay}" />
@@ -85,8 +90,15 @@
                     <Button Content="{x:Bind ActivateText, Mode=OneWay}" Style="{StaticResource SmallAccentButtonStyle}" Visibility="{x:Bind ActivateVisibility, Mode=OneWay}"
                             IsEnabled="{x:Bind ActivateEnabled, Mode=OneWay}" Click="OnActivateClick"
                             ToolTipService.ToolTip="{x:Bind ActivateTooltip, Mode=OneWay}" />
+                    <!-- Stands in for Activate or Extend while the card is open. -->
+                    <Button Style="{StaticResource SmallButtonStyle}" Visibility="{x:Bind CardVisibility, Mode=OneWay}" Click="OnCollapseClick"
+                            AutomationProperties.Name="Collapse" ToolTipService.ToolTip="Collapse; what you typed is kept">
+                        <FontIcon Glyph="&#xE70E;" FontSize="12" />
+                    </Button>
                 </StackPanel>
             </Grid>
+            <views:ActivationForm Margin="44,0,14,12" Visibility="{x:Bind CardVisibility, Mode=OneWay}" />
+            </StackPanel>
         </DataTemplate>
 
         <DataTemplate x:Key="NoteRowTemplate" x:DataType="views:NoteRow">
@@ -171,6 +183,7 @@
 
         <!-- The soonest-expiring active role when Extend applies: a card with the time left large and an amber outline. The root's data context is the wrapped row, so the buttons share the row handlers. -->
         <DataTemplate x:Key="HeroRowTemplate" x:DataType="views:HeroRow">
+            <StackPanel Background="{x:Bind Role.RowBrush, Mode=OneWay}">
             <Grid DataContext="{x:Bind Role}" Margin="12,8,12,8" Padding="12,10,12,10" ColumnSpacing="10" CornerRadius="8" BorderThickness="2"
                   BorderBrush="{ThemeResource SystemFillColorCautionBrush}" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
                 <Grid.ColumnDefinitions>
@@ -195,8 +208,14 @@
                             IsEnabled="{x:Bind Role.DeactivateEnabled, Mode=OneWay}" Click="OnDeactivateClick"
                             ToolTipService.ToolTip="{x:Bind Role.DeactivateTooltip, Mode=OneWay}" />
                     <ProgressRing Width="16" Height="16" IsActive="True" Visibility="{x:Bind Role.InFlightVisibility, Mode=OneWay}" />
+                    <Button Style="{StaticResource SmallButtonStyle}" Visibility="{x:Bind Role.CardVisibility, Mode=OneWay}" Click="OnCollapseClick"
+                            AutomationProperties.Name="Collapse" ToolTipService.ToolTip="Collapse; what you typed is kept">
+                        <FontIcon Glyph="&#xE70E;" FontSize="12" />
+                    </Button>
                 </StackPanel>
             </Grid>
+            <views:ActivationForm Margin="24,0,14,12" Visibility="{x:Bind Role.CardVisibility, Mode=OneWay}" />
+            </StackPanel>
         </DataTemplate>
 
         <!-- Browse all roles (a full-width button with its count), "N more in other tenants" (a link) and the Select roles hint. -->

@@ -77,7 +77,20 @@ public sealed class RoleRow : PanelItem
         RoleKey = roleKey;
         IsSummary = isSummary;
         Key = (isSummary ? "active:" : "role:") + roleKey;
+        Place = isSummary ? ActivationCardPlace.ActiveNow : ActivationCardPlace.RoleList;
     }
+
+    /// <summary>Which of the role's rows this is: the activation card opens under the one that was clicked.</summary>
+    public ActivationCardPlace Place { get; set; }
+
+    /// <summary>This row hosts the open activation card. Read from the model: rows are rebuilt on every change.</summary>
+    public bool Expanded => App.Current.Model?.ExpandedActivation == new ActivationCardHost(RoleKey, Place);
+
+    public Visibility CardVisibility => Expanded ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>A collapsed card whose activation failed: the row says so; opening it shows why.</summary>
+    public Visibility ActivationFailedVisibility =>
+        !Expanded && App.Current.Model?.ActivationSessions.GetValueOrDefault(RoleKey)?.Failed == true ? Visibility.Visible : Visibility.Collapsed;
 
     public override string Key { get; }
 
@@ -228,11 +241,12 @@ public sealed class RoleRow : PanelItem
 
     public Visibility FailedVisibility => string.IsNullOrEmpty(FailedText) ? Visibility.Collapsed : Visibility.Visible;
 
-    public Visibility ActivateVisibility => ShowActivate && !SelectMode && !InFlight ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility ActivateVisibility => ShowActivate && !SelectMode && !InFlight && !Expanded ? Visibility.Visible : Visibility.Collapsed;
 
-    public Visibility ExtendVisibility => ShowExtend && !InFlight ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility ExtendVisibility => ShowExtend && !InFlight && !Expanded ? Visibility.Visible : Visibility.Collapsed;
 
-    public Visibility DeactivateVisibility => ShowDeactivate && !InFlight ? Visibility.Visible : Visibility.Collapsed;
+    // Deactivate steps aside while the Extend card is open.
+    public Visibility DeactivateVisibility => ShowDeactivate && !InFlight && !Expanded ? Visibility.Visible : Visibility.Collapsed;
 
     public Visibility CancelVisibility => ShowCancel && !InFlight ? Visibility.Visible : Visibility.Collapsed;
 
@@ -258,7 +272,7 @@ public sealed class RoleRow : PanelItem
     public Visibility NewVisibility => IsNew ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>The accent at low opacity behind a new role; transparent otherwise. Decoration only: the badge carries the meaning.</summary>
-    public Brush RowBrush => IsNew
+    public Brush RowBrush => IsNew || Expanded
         ? new SolidColorBrush(Windows.UI.Color.FromArgb(0x1A, AccentColor.R, AccentColor.G, AccentColor.B))
         : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
 
@@ -535,7 +549,13 @@ public sealed class HeroRow(RoleRow role) : PanelItem
 {
     public override string Key { get; } = "hero:" + role.RoleKey;
 
-    public RoleRow Role { get; } = role;
+    public RoleRow Role { get; } = AsHero(role);
+
+    private static RoleRow AsHero(RoleRow role)
+    {
+        role.Place = ActivationCardPlace.Hero;
+        return role;
+    }
 }
 
 public enum GroupKind
