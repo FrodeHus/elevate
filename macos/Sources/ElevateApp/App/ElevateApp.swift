@@ -58,6 +58,8 @@ struct MenuBarLabel: View {
         .accessibilityLabel(Self.description(of: status, awaitingMyApproval: model.pendingApprovalCount))
         .onChange(of: model.pendingExtend) { _, key in
             guard let key else { return }
+            // A role that is not listed (its tenant has not been read yet) has no form to show.
+            guard model.role(for: key) != nil else { model.pendingExtend = nil; return }
             openWindow(value: PanelRoute.activate([key]))
             NSApp.activate(ignoringOtherApps: true)
             model.pendingExtend = nil

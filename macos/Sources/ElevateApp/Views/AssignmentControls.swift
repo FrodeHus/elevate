@@ -73,6 +73,10 @@ struct AssignmentControls: View {
                         // Deactivate steps aside while the Extend card is open.
                         collapseButton
                     } else {
+                        // A collapsed Extend that failed: the row says so, as an eligible row does.
+                        if model.activationSessions[key]?.failed == true {
+                            Text("failed").font(.caption).foregroundStyle(.red)
+                        }
                         if model.canExtendNow(key, now: ctx.date) {
                             if hero { extendButton(key).buttonStyle(.borderedProminent) } else { extendButton(key) }
                         }

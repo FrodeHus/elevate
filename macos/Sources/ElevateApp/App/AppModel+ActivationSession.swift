@@ -19,7 +19,9 @@ extension AppModel {
     /// Opens the card under one row. One card at a time; another role's draft stays in its session.
     func expandActivation(_ key: RoleKey, in place: ActivationCardPlace) {
         // A role's form is in one place at a time: not under a row while its window is open.
-        guard !selectMode, !activationWindowsOpen.contains(key), activationSession(for: key) != nil else { return }
+        guard !selectMode, !activationWindowsOpen.contains(key), let session = activationSession(for: key) else { return }
+        // A draft can sit collapsed for hours: a start that has passed moves forward, as a fresh form's would.
+        if session.startAt <= .now { session.startAt = Date.now.addingTimeInterval(3600) }
         expandedActivation = ActivationCardHost(key: key, place: place)
     }
 
@@ -50,17 +52,17 @@ extension AppModel {
 
     // MARK: Submit
 
-    /// The card is visible, or the role's window is. A card whose row is filtered or tabbed away
-    /// still counts. shortcut: no notification for that case, upgrade by having the card report its visibility.
+    /// The role's window is open, or its card is expanded and drawn in the open panel.
     func activationIsOnScreen(_ key: RoleKey) -> Bool {
-        activationWindowsOpen.contains(key) || (panelIsOpen && expandedActivation?.key == key)
+        activationWindowsOpen.contains(key)
+            || (panelIsOpen && expandedActivation?.key == key && activationCardOnScreen == expandedActivation)
     }
 
     /// Activates from the role's session. Success ends the session and its card; a failure keeps
     /// both, with the draft, and never opens a card that was collapsed.
     func submitActivation(_ key: RoleKey, reduceMotion: Bool = false) async {
         // Return in the reason field and the default button can both land here.
-        guard let session = activationSessions[key], session.canSubmit(isExtend: isExtend(key)) else { return }
+        guard isOnline, let session = activationSessions[key], session.canSubmit(isExtend: isExtend(key)) else { return }
         session.result = nil
         session.running = true
         let ticket = session.needsTicket && !session.ticketNumber.isEmpty
@@ -75,6 +77,8 @@ extension AppModel {
         // `progress` first: activate rewrites some failures there (a failed deactivate-before-extend,
         // lost eligibility) that the outcomes do not carry.
         session.result = progress[key] ?? outcomes.first?.result
+            // Abandoned (the configuration changed under it): say so, not a silent return to idle.
+            ?? .failed(.unexpected(status: 0, body: "Not completed. Try again."))
         if case .activated(let assignment) = session.result {
             try? await Task.sleep(for: .seconds(reduceMotion ? 0.4 : ActivationIconPlayback.morphDuration + 0.15))
             // Hold for the first probe rather than ending on the service's word. Whatever it says
@@ -106,8 +110,15 @@ extension AppModel {
         if expandedActivation?.key == key { expandedActivation = nil }
     }
 
-    /// A refresh may have taken a role off the list: its card and draft go with it.
-    func pruneActivationSessions() {
-        for key in activationSessions.keys where role(for: key) == nil { dropActivationSession(key) }
+    /// A role may have left the list: its card and draft go with it. After a refresh a failure that
+    /// was still showing moves to the panel's notice, since "no longer eligible" is itself what
+    /// triggers the refresh that removes the role.
+    func pruneActivationSessions(reportingFailures: Bool = false) {
+        for (key, session) in activationSessions where role(for: key) == nil && !session.running {
+            if reportingFailures, case .failed(let error) = session.result {
+                notice = "\(session.role.displayName): \(error.userMessage)"
+            }
+            dropActivationSession(key)
+        }
     }
 }

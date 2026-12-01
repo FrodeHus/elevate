@@ -95,6 +95,9 @@ final class AppModel {
     var activationSessions: [RoleKey: ActivationSession] = [:]
     /// The row whose activation card is open. One at a time.
     var expandedActivation: ActivationCardHost?
+    /// The card that is drawn right now, as the card itself reports: an expanded card whose row is
+    /// filtered, tabbed or scrolled away is not on screen.
+    var activationCardOnScreen: ActivationCardHost?
     /// Roles whose activation window is open: their form is there, not under a row.
     var activationWindowsOpen: Set<RoleKey> = []
     /// How long a form waits for the first propagation probe before ending anyway. A little over the
@@ -470,6 +473,7 @@ final class AppModel {
     // internal for AppModel+Accounts
     func dropRuntime(_ identityId: String) {
         for key in roles.keys where key.identityId == identityId { roles[key] = nil }
+        pruneActivationSessions()
         active = active.filter { $0.key.identityId != identityId }
         progress = progress.filter { $0.key.identityId != identityId }
         deactivationProgress = deactivationProgress.filter { $0.key.identityId != identityId }

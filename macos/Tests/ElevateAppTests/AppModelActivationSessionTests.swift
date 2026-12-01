@@ -230,6 +230,7 @@ struct AppModelActivationSessionTests {
         let (model, _) = await succeedingModel(notifier: notifier)
         model.panelOpened()
         model.expandActivation(a, in: .roleList)
+        model.activationCardOnScreen = model.expandedActivation   // what the card reports while it is drawn
         await model.submitActivation(a, reduceMotion: true)
         #expect(await notifier.notifications.isEmpty)
         cleanup(model)
@@ -292,7 +293,7 @@ struct AppModelActivationSessionTests {
         await run
         let session = model.activationSessions[a]
         #expect(session?.running == false)
-        #expect(session?.result == nil)
+        #expect(session?.failed == true)   // it says it did not complete, instead of going back to idle in silence
         #expect(model.expandedActivation?.key == a)
         cleanup(model)
     }
@@ -368,6 +369,58 @@ struct AppModelActivationSessionTests {
         #expect(model.activationSessions[a]?.failed == true)
         #expect(model.expandedActivation == nil)
         #expect(await notifier.notifications.count == 1)
+        cleanup(model)
+    }
+
+    @Test func anOpenCardWhoseRowIsNotShownNotifies() async {
+        let notifier = RecordingNotifier()
+        let (model, _) = await succeedingModel(notifier: notifier)
+        model.panelOpened()
+        model.expandActivation(a, in: .roleList)   // expanded, but filtered or tabbed away: nothing reported it drawn
+        await model.submitActivation(a, reduceMotion: true)
+        #expect(await notifier.notifications.count == 1)
+        cleanup(model)
+    }
+
+    @Test func aFailedDraftPrunedOnARefreshLeavesANotice() async {
+        let model = await loadedModel()
+        model.expandActivation(a, in: .roleList)
+        model.activationSessions[a]?.result = .failed(.unexpected(status: 0, body: "You are no longer eligible for this role."))
+        model.roles[Sample.tenantKey] = []
+        model.pruneActivationSessions(reportingFailures: true)
+        #expect(model.activationSessions[a] == nil)
+        #expect(model.notice?.contains("Global Reader") == true)
+        #expect(model.notice?.contains("no longer eligible") == true)
+        cleanup(model)
+    }
+
+    @Test func removingATenantDropsItsDraftsAndCard() async {
+        let model = await loadedModel()
+        model.expandActivation(a, in: .roleList)
+        model.removeTenant(Sample.tenantKey)
+        #expect(model.activationSessions.isEmpty)
+        #expect(model.expandedActivation == nil)
+        cleanup(model)
+    }
+
+    @Test func expandingADraftMovesAStaleStartForward() async {
+        let model = await loadedModel()
+        let session = model.activationSession(for: a)
+        session?.scheduleStart = true
+        session?.startAt = Date.now.addingTimeInterval(-60)
+        model.expandActivation(a, in: .roleList)
+        #expect((session?.startAt ?? .distantPast) > Date.now)
+        cleanup(model)
+    }
+
+    @Test func submitDoesNothingOffline() async {
+        let http = await acceptingHTTP()
+        let model = await loadedModel(http: http)   // offline
+        model.expandActivation(a, in: .roleList)
+        await model.submitActivation(a, reduceMotion: true)
+        #expect(await http.requests(matching: "roleAssignmentScheduleRequests").filter { $0.method == "POST" }.isEmpty)
+        #expect(model.activationSessions[a]?.result == nil)
+        #expect(model.activationSessions[a]?.running == false)
         cleanup(model)
     }
 }

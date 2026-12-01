@@ -416,6 +416,7 @@ extension AppModel {
         active = active.filter { $0.key.tenantKey != key }
         dropApprovals { $0 == key }
         dropPolicies { $0.tenantKey == key }
+        pruneActivationSessions()
     }
 
     func retryDiscovery(_ key: TenantKey) async {

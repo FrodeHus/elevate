@@ -2,9 +2,11 @@ import Foundation
 import Observation
 import ElevateCore
 
-/// Which row hosts a role's activation card: a role can be on screen twice (its "Active now" row or
-/// the hero card, and its row in the eligible list), and the card opens only under the one clicked.
-enum ActivationCardPlace: Hashable { case roleList, activeNow, hero }
+/// Which row hosts a role's activation card: a role can be on screen twice (under "Active now", as a
+/// row or as the expiring-soon card, and in the eligible list), and the card opens only under the one
+/// clicked. The expiring-soon card is `activeNow` too: the first active row turns into it and back
+/// on the clock, and an open form must stay put across that.
+enum ActivationCardPlace: Hashable { case roleList, activeNow }
 
 struct ActivationCardHost: Hashable {
     let key: RoleKey

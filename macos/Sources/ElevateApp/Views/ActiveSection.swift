@@ -92,12 +92,12 @@ struct ActiveHeroCard: View {
             }
             Spacer(minLength: 4)
             AssignmentControls(key: key, assignment: assignment, policy: model.role(for: key)?.policy ?? .manualDefault,
-                               allowActivate: false, hero: true, place: .hero)
+                               allowActivate: false, hero: true, place: .activeNow)
         }
         .padding(10)
         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.orange, lineWidth: 1.5))
         .padding(.horizontal, PanelMetrics.headerInset).padding(.vertical, 6)
-        .activationCard(for: key, place: .hero)
+        .activationCard(for: key, place: .activeNow)
     }
 }
 

@@ -28,6 +28,9 @@ private struct ActivationCardModifier: ViewModifier {
                     .accessibilityElement(children: .contain)
                     .accessibilityLabel("Activate \(model.summaryName(for: host.key))")
                     .id(host) // the list scrolls the card into view
+                    // The model asks whether the card is drawn before deciding to notify.
+                    .onAppear { model.activationCardOnScreen = host }
+                    .onDisappear { if model.activationCardOnScreen == host { model.activationCardOnScreen = nil } }
             }
         }
         // One flat band behind the row and its form, square like the list around it: two rounded

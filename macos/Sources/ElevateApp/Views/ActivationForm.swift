@@ -36,6 +36,10 @@ struct ActivationForm: View {
                 // Extend re-activates by deactivating first, so a scheduled start would revoke access now.
                 if !isExtend {
                     Toggle("Start at", isOn: $session.scheduleStart)
+                        // A start that passed while the form sat open is no start: begin an hour out again.
+                        .onChange(of: session.scheduleStart) { _, on in
+                            if on, session.startAt <= .now { session.startAt = Date.now.addingTimeInterval(3600) }
+                        }
                     if session.scheduleStart {
                         // The lower bound is "now", so it is recomputed on every render rather than captured once.
                         DatePicker("", selection: $session.startAt, in: Date.now..., displayedComponents: [.date, .hourAndMinute])
