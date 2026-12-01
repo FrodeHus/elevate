@@ -14,7 +14,6 @@ extension View {
 private struct ActivationCardModifier: ViewModifier {
     let host: ActivationCardHost
     @Environment(AppModel.self) private var model
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         let open = model.expandedActivation == host
@@ -29,8 +28,6 @@ private struct ActivationCardModifier: ViewModifier {
                     .accessibilityElement(children: .contain)
                     .accessibilityLabel("Activate \(model.summaryName(for: host.key))")
                     .id(host) // the list scrolls the card into view
-                    // A fade only: a move from the top slides the form across the rows above it.
-                    .transition(.opacity)
             }
         }
         // One flat band behind the row and its form, square like the list around it: two rounded
@@ -38,6 +35,7 @@ private struct ActivationCardModifier: ViewModifier {
         .background(open ? Color.accentColor.opacity(0.1) : .clear)
         // The form never draws outside its own row while the list makes room for it.
         .clipped()
-        .animation(reduceMotion ? nil : .snappy, value: open)
+        // No animation: the panel sizes itself from this list's measured height, so an animated row
+        // makes the whole window resize frame by frame, which reads as sluggish.
     }
 }

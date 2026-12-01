@@ -39,7 +39,7 @@ struct RoleListView: View {
                 .onChange(of: model.highlightedRole) { _, key in if let key { proxy.scrollTo(key) } }
                 // After this pass, when the card exists; anchored so the whole card shows.
                 .onChange(of: model.expandedActivation) { _, host in
-                    if let host { DispatchQueue.main.async { withAnimation { proxy.scrollTo(host, anchor: .bottom) } } }
+                    if let host { DispatchQueue.main.async { proxy.scrollTo(host, anchor: .bottom) } }
                 }
             }
         }
