@@ -5,14 +5,15 @@ using Elevate.Core.Models;
 namespace Elevate.App.ViewModels;
 
 /// <summary>
-/// Which row hosts a role's activation card: a role can be listed twice (its "Active now" row or the
-/// hero card, and its row in the eligible list), and the card opens only under the one clicked.
+/// Which row hosts a role's activation card: a role can be listed twice (under "Active now", as a row
+/// or as the expiring-soon card, and in the eligible list), and the card opens only under the one
+/// clicked. The expiring-soon card is <see cref="ActiveNow"/> too: the first active row turns into
+/// it and back on the clock, and an open form must stay put across that.
 /// </summary>
 public enum ActivationCardPlace
 {
     RoleList,
     ActiveNow,
-    Hero,
 }
 
 public readonly record struct ActivationCardHost(RoleKey Key, ActivationCardPlace Place);

@@ -343,6 +343,12 @@ public partial class App : Application
             return;
         }
 
+        // A single role that is not listed (its tenant has not been read yet) has no form to show.
+        if (keys.Count == 1 && Model?.Role(keys[0]) is null)
+        {
+            return;
+        }
+
         // One activation window at a time: a new request replaces the old one.
         var wanted = "activate:" + string.Join("|", keys);
         foreach (var (key, window) in _windows.Where(p => p.Key.StartsWith("activate:", StringComparison.Ordinal) && p.Key != wanted).ToList())

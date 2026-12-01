@@ -399,6 +399,8 @@ public sealed partial class AppModel : ObservableObject, IDisposable
             Roles.Remove(key);
         }
 
+        PruneActivationSessions();
+
         SaveRolesCache();
 
         RemoveWhere(Active, k => k.IdentityId == identityId);

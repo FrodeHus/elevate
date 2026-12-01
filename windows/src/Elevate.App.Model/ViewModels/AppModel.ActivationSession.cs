@@ -13,6 +13,12 @@ public sealed partial class AppModel
     /// <summary>The row whose activation card is open. One at a time.</summary>
     public ActivationCardHost? ExpandedActivation { get; private set; }
 
+    /// <summary>
+    /// The card that is drawn right now, as the form itself reports: an expanded card whose row is
+    /// filtered, tabbed or scrolled away is not on screen.
+    /// </summary>
+    public ActivationCardHost? ActivationCardOnScreen { get; set; }
+
     /// <summary>Roles whose activation window is open: their form is there, not under a row.</summary>
     public ISet<RoleKey> ActivationWindowsOpen { get; } = new HashSet<RoleKey>();
 
@@ -52,9 +58,15 @@ public sealed partial class AppModel
     public void ExpandActivation(RoleKey key, ActivationCardPlace place)
     {
         // A role's form is in one place at a time: not under a row while its window is open.
-        if (SelectMode || ActivationWindowsOpen.Contains(key) || ActivationSessionFor(key) is null)
+        if (SelectMode || ActivationWindowsOpen.Contains(key) || ActivationSessionFor(key) is not { } session)
         {
             return;
+        }
+
+        // A draft can sit collapsed for hours: a start that has passed moves forward, as a fresh form's would.
+        if (session.StartAt <= DateTimeOffset.Now)
+        {
+            session.StartAt = DateTimeOffset.Now.AddHours(1);
         }
 
         ExpandedActivation = new ActivationCardHost(key, place);
@@ -107,12 +119,10 @@ public sealed partial class AppModel
         Touch();
     }
 
-    /// <summary>
-    /// The card is visible, or the role's window is. A card whose row is filtered or tabbed away still
-    /// counts. shortcut: no toast for that case, upgrade by having the card report its visibility.
-    /// </summary>
+    /// <summary>The role's window is open, or its card is expanded and drawn in the open flyout.</summary>
     public bool ActivationIsOnScreen(RoleKey key) =>
-        ActivationWindowsOpen.Contains(key) || (PanelIsOpen && ExpandedActivation?.Key == key);
+        ActivationWindowsOpen.Contains(key)
+        || (PanelIsOpen && ExpandedActivation?.Key == key && ActivationCardOnScreen == ExpandedActivation);
 
     /// <summary>
     /// Activates from the role's session. Success ends the session and its card; a failure keeps both,
@@ -139,6 +149,7 @@ public sealed partial class AppModel
         var request = new ActivationRequest(
             key, session.Duration, session.Justification.Trim(), ticket, session.Role.Policy.AuthenticationContext, start);
         IReadOnlyList<ActivationOutcome> outcomes = [];
+        var threw = false;
         try
         {
             outcomes = await ActivateAsync([request]);
@@ -163,6 +174,7 @@ public sealed partial class AppModel
         catch (Exception ex)
         {
             // Cancellations too: a session left Running is exempt from every drop rule and never ends.
+            threw = true;
             session.Failure = string.IsNullOrWhiteSpace(ex.Message) ? ex.GetType().Name : ex.Message;
             LogError($"Activation: {Describe(ex)}");
         }
@@ -170,6 +182,12 @@ public sealed partial class AppModel
         {
             session.Checking = false;
             session.Running = false;
+        }
+
+        if (session.Result is null && session.Failure is null)
+        {
+            // Abandoned (the configuration changed under it): say so, not a silent return to idle.
+            session.Failure = "Not completed. Try again.";
         }
 
         // An Extend deactivates first. If the re-activation then failed the role is no longer active, so
@@ -188,7 +206,7 @@ public sealed partial class AppModel
 
         Touch();
         // An exception posts no toast: empty outcomes would read as a success. It stays on the session.
-        if (!onScreen && session.Failure is null)
+        if (!onScreen && !threw)
         {
             await NotifyOutcomeAsync(session.Role.DisplayName, outcomes, 1);
         }
@@ -209,11 +227,20 @@ public sealed partial class AppModel
         }
     }
 
-    /// <summary>A refresh may have taken a role off the list: its card and draft go with it.</summary>
-    public void PruneActivationSessions()
+    /// <summary>
+    /// A role may have left the list: its card and draft go with it. After a refresh a failure that was
+    /// still showing moves to the flyout's notice, since "no longer eligible" is itself what triggers
+    /// the refresh that removes the role.
+    /// </summary>
+    public void PruneActivationSessions(bool reportingFailures = false)
     {
-        foreach (var key in _activationSessions.Keys.Where(k => Role(k) is null).ToList())
+        foreach (var (key, session) in _activationSessions.Where(p => Role(p.Key) is null && !p.Value.Running).ToList())
         {
+            if (reportingFailures && session.FailureMessage is { } message)
+            {
+                Notice = $"{session.Role.DisplayName}: {message}";
+            }
+
             DropActivationSession(key);
         }
     }

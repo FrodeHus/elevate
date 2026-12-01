@@ -143,7 +143,7 @@ public sealed partial class AppModel
         {
             Busy.Remove(key);
             ReplanUnloadedRows(key);
-            PruneActivationSessions();
+            PruneActivationSessions(reportingFailures: true);
             Touch();
         }
     }

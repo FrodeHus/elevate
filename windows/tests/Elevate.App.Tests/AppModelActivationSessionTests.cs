@@ -265,6 +265,7 @@ public class AppModelActivationSessionTests
         using var __ = test;
         test.Model.PanelOpened();
         test.Model.ExpandActivation(A, ActivationCardPlace.RoleList);
+        test.Model.ActivationCardOnScreen = test.Model.ExpandedActivation; // what the form reports while it is drawn
         await test.Model.SubmitActivationAsync(A);
         test.Notifier.Posted.Should().BeEmpty();
     }
@@ -392,5 +393,52 @@ public class AppModelActivationSessionTests
         test.Model.ActivationSessions[A].Failed.Should().BeTrue();
         test.Model.ExpandedActivation.Should().BeNull();
         test.Notifier.Posted.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task AnOpenCardWhoseRowIsNotShownNotifies()
+    {
+        var (test, _) = await ModelAsync();
+        using var __ = test;
+        test.Model.PanelOpened();
+        test.Model.ExpandActivation(A, ActivationCardPlace.RoleList); // expanded, but filtered or tabbed away
+        await test.Model.SubmitActivationAsync(A);
+        test.Notifier.Posted.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task AFailedDraftPrunedOnARefreshLeavesANotice()
+    {
+        var (test, _) = await ModelAsync();
+        using var __ = test;
+        test.Model.ExpandActivation(A, ActivationCardPlace.RoleList);
+        test.Model.ActivationSessions[A].Result = new ActivationResult.Failed(new PimException(PimErrorKind.NotEligible));
+        test.Model.Roles[Sample.TenantKey] = [];
+        test.Model.PruneActivationSessions(reportingFailures: true);
+        test.Model.ActivationSessions.Should().NotContainKey(A);
+        test.Model.Notice.Should().StartWith("Global Reader: ");
+    }
+
+    [Fact]
+    public async Task RemovingATenantDropsItsDraftsAndCard()
+    {
+        var (test, _) = await ModelAsync();
+        using var __ = test;
+        test.Model.ExpandActivation(A, ActivationCardPlace.RoleList);
+        test.Model.RemoveTenant(Sample.TenantKey);
+        test.Model.ActivationSessions.Should().BeEmpty();
+        test.Model.ExpandedActivation.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ExpandingADraftMovesAStaleStartForward()
+    {
+        var (test, _) = await ModelAsync();
+        using var __ = test;
+        var session = test.Model.ActivationSessionFor(A)!;
+        session.ScheduleStart = true;
+        session.StartAt = DateTimeOffset.Now.AddMinutes(-1);
+        test.Model.ExpandActivation(A, ActivationCardPlace.RoleList);
+        session.StartAt.Should().BeAfter(DateTimeOffset.Now);
     }
 }

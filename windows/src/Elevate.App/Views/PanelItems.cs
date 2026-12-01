@@ -549,13 +549,7 @@ public sealed class HeroRow(RoleRow role) : PanelItem
 {
     public override string Key { get; } = "hero:" + role.RoleKey;
 
-    public RoleRow Role { get; } = AsHero(role);
-
-    private static RoleRow AsHero(RoleRow role)
-    {
-        role.Place = ActivationCardPlace.Hero;
-        return role;
-    }
+    public RoleRow Role { get; } = role;
 }
 
 public enum GroupKind

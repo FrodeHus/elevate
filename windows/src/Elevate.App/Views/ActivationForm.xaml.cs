@@ -29,11 +29,24 @@ public sealed partial class ActivationForm : UserControl
         // In a row template nobody calls Bind: the form binds itself to its row while its card shows.
         DataContextChanged += (_, _) => SyncWithRow();
         RegisterPropertyChangedCallback(VisibilityProperty, (_, _) => SyncWithRow());
-        Unloaded += (_, _) => { if (_inRow) Unbind(); };
+        Unloaded += (_, _) => { if (_inRow) { Unbind(); NoLongerShown(); } };
         Loaded += (_, _) => SyncWithRow();
     }
 
     private bool _inRow;
+
+    /// <summary>The card this form told the model it is drawing.</summary>
+    private ActivationCardHost? _shown;
+
+    private void NoLongerShown()
+    {
+        if (_shown is { } shown && App.Current.Model is { } model && model.ActivationCardOnScreen == shown)
+        {
+            model.ActivationCardOnScreen = null;
+        }
+
+        _shown = null;
+    }
 
     /// <summary>The card that was last scrolled into view and focused; one card is open at a time.</summary>
     private static ActivationCardHost? s_revealed;
@@ -88,6 +101,7 @@ public sealed partial class ActivationForm : UserControl
             if (_inRow)
             {
                 Unbind();
+                NoLongerShown();
             }
 
             return;
@@ -100,6 +114,13 @@ public sealed partial class ActivationForm : UserControl
             var host = new ActivationCardHost(row.RoleKey, row.Place);
             var fresh = s_revealed != host;
             Bind(model, row.RoleKey, compact: true);
+            if (_session is not null)
+            {
+                // The model asks whether the card is drawn before deciding to notify.
+                _shown = host;
+                model.ActivationCardOnScreen = host;
+            }
+
             if (fresh && _session is not null)
             {
                 s_revealed = host;
@@ -115,6 +136,7 @@ public sealed partial class ActivationForm : UserControl
         {
             // A recycled or collapsed container must never keep another role's form.
             Unbind();
+            NoLongerShown();
             if (App.Current.Model?.ExpandedActivation is null)
             {
                 s_revealed = null;
@@ -204,6 +226,16 @@ public sealed partial class ActivationForm : UserControl
     {
         if (_loading || _session is not { } session)
         {
+            return;
+        }
+
+        // A start that passed while the form sat open is no start: begin an hour out again.
+        if (ScheduleToggle.IsOn && !session.ScheduleStart && session.StartAt <= DateTimeOffset.Now)
+        {
+            session.ScheduleStart = true;
+            session.StartAt = DateTimeOffset.Now.AddHours(1);
+            Fill(session);
+            Refresh();
             return;
         }
 
