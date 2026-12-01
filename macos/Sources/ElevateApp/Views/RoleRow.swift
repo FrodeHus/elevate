@@ -54,7 +54,7 @@ struct RoleRow: View {
         .padding(.vertical, 3)
         .padding(.leading, PanelMetrics.roleInset)
         .padding(.trailing, PanelMetrics.trailingInset)
-        .background(Color.accentColor.opacity(highlighted ? 0.25 : expanded ? 0.15 : model.isNewRole(role.key) ? 0.08 : 0), in: RoundedRectangle(cornerRadius: 6))
+        .background(Color.accentColor.opacity(expanded ? 0 : highlighted ? 0.25 : model.isNewRole(role.key) ? 0.08 : 0), in: RoundedRectangle(cornerRadius: 6))
         .accessibilityAddTraits(highlighted ? .isSelected : [])
         .id(role.key) // the arrow keys scroll the highlighted row into view
         .contentShape(Rectangle())

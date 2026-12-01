@@ -22,23 +22,19 @@ private struct ActivationCardModifier: ViewModifier {
             content
             if open {
                 ActivationForm(key: host.key, compact: true)
-                    .padding(10)
-                    // Opaque for the same reason as the confirmation card: rows scroll under pinned headers.
-                    .background {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 8).fill(Color(nsColor: .windowBackgroundColor))
-                            RoundedRectangle(cornerRadius: 8).fill(.quaternary)
-                        }
-                    }
                     .padding(.leading, PanelMetrics.roleInset)
                     .padding(.trailing, PanelMetrics.trailingInset)
-                    .padding(.bottom, 8)
+                    .padding(.top, 4)
+                    .padding(.bottom, 10)
                     .accessibilityElement(children: .contain)
                     .accessibilityLabel("Activate \(model.summaryName(for: host.key))")
                     .id(host) // the list scrolls the card into view
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
+        // One flat band behind the row and its form, square like the list around it: two rounded
+        // shapes of different sizes stacked on each other read as disorder.
+        .background(open ? Color.accentColor.opacity(0.1) : .clear)
         .animation(reduceMotion ? nil : .snappy, value: open)
     }
 }
