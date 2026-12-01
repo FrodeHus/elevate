@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- macOS and Windows: activating or extending a single role now happens in the panel. The row opens
+  in place with the duration, reason and policy notes under it, instead of a separate window. What
+  you typed survives the panel closing, as does an activation waiting for a sign-in, and a
+  notification reports an activation that ends while its row is not on screen. Activating several
+  roles at once and the Extend action on an expiry notification still open a window.
+
 ## [1.12.3] - 2026-11-30
 
 ### Added

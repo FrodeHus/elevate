@@ -44,18 +44,27 @@ shows no crown.
 
 ## Activate one role
 
-Click **Activate** on the row (it reads **Request** when the role needs approval). A small sheet
-opens:
+Click **Activate** on the row (it reads **Request** when the role needs approval). The row opens
+in place, with the form directly under it; the rest of the list stays where it was:
 
-![The activation sheet with duration, an MFA note, Start at, and the reason field](images/tutorials/activate-single.png)
+![A role row opened in the panel, with duration, Start at, the reason field and an MFA note under it](images/tutorials/activate-single.png)
 
 1. **Duration** defaults to what the policy allows, in 30-minute steps up to the policy maximum.
 2. **Reason** is remembered per role, so the next activation is pre-filled. Change it when the
    reason changed.
 3. Turn on **Start at** to schedule the activation for later; the role shows as scheduled with
    "starts in" on its row until then, and can be canceled from the row.
-4. Click **Activate**. If MFA or Conditional Access applies, your browser opens for a step-up
-   sign-in and Elevate continues when you return.
+4. Click **Activate**, or press **Return** in the reason field. If MFA or Conditional Access
+   applies, your browser opens for a step-up sign-in and Elevate continues when you return.
+
+One row is open at a time. The arrow that replaces the button closes the row and keeps what you
+typed; **Cancel** and **Esc** close it and discard that. The panel closing changes nothing: open it
+again and the row is as you left it, whether you were still typing or the activation is under way.
+If an activation ends while you are not looking at it, a notification tells you how it went, and a
+row whose activation failed reads **failed** until you open it to see why.
+
+**Extend** on an active role opens the same form under that row. Activating several roles at once
+and the Extend action on an expiry notification still open a window.
 
 The row turns green with a countdown. Roles that need approval show **awaiting approval** with a
 **Cancel** button to withdraw the request; Elevate polls every minute and flips the row to active
@@ -69,9 +78,9 @@ is genuinely in effect, the row shows a **hollow** green dot and reads **propaga
 beside its countdown. The countdown runs from the moment PIM recorded the activation, so it is
 already ticking.
 
-The activation sheet holds for the first check before it closes, so in the common case — a role
-that is already in effect — the last thing it says is **Ready** rather than a word that only means
-PIM wrote the assignment down. If the check has not answered within a few seconds the sheet closes
+The form holds for the first check before it closes, so in the common case — a role that is
+already in effect — the last thing it says is **Ready** rather than a word that only means PIM
+wrote the assignment down. If the check has not answered within a few seconds the form closes
 anyway and the row carries the rest; it never holds you there for minutes.
 
 When the check succeeds the dot fills and Elevate notifies you, so you can switch away and be told

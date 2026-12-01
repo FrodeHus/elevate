@@ -94,7 +94,7 @@ actually enforce the role:
 
 In the panel, a role in that state keeps its countdown — the clock started when PIM recorded the
 activation, whatever the access is doing — but its dot is drawn hollow and the row reads
-**propagating (~3 min)**. The activation sheet holds for the first check before closing, so it ends
+**propagating (~3 min)**. The activation form holds for the first check before closing, so it ends
 on **Ready** whenever the access is already there. The dot fills and a notification arrives when the
 access comes into effect, so you can switch away and be told the right moment. A role that never
 confirms reads **not in effect yet**, names the likely cause on hover, and says so in a notification
