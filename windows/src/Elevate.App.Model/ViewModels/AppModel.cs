@@ -50,6 +50,16 @@ public sealed partial class AppModel : ObservableObject, IDisposable
     private string _searchQuery = string.Empty;
     private string? _startupError;
     private string? _notice;
+    private string? _signInReminder;
+
+    public string? PanelNotice(Func<string, bool> signInVisible)
+    {
+        if (Notice is null || Notice != _signInReminder) return Notice;
+        var missing = Identities.Where(i => NeedsSignIn(i.Id) && (!IsMethodAllowed(i.SignInMethod) || !signInVisible(i.Id)))
+            .Select(i => i.Upn).ToArray();
+        return missing.Length == 0 ? null : "Sign in again from Accounts: " + string.Join(", ", missing);
+    }
+
     private RoleKey? _pendingExtend;
 
     public bool SelectMode
@@ -581,7 +591,8 @@ public sealed partial class AppModel : ObservableObject, IDisposable
             if (needsSignIn.Count > 0)
             {
                 var upns = string.Join(", ", needsSignIn);
-                Notice = $"{upns} needs to sign in again: its saved sign-in is gone. Use Sign in on the account, or sign it out to remove it.";
+                _signInReminder = $"{upns} needs to sign in again: its saved sign-in is gone. Use Sign in on the account, or sign it out to remove it.";
+                Notice = _signInReminder;
                 LogError($"Sign-in needed (no saved sign-in): {upns}");
             }
         }

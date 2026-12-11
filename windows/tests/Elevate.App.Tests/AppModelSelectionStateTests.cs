@@ -369,7 +369,7 @@ public class AppModelSelectionStateTests
     public async Task ThePanelWidthIsRememberedAndClamped()
     {
         using var test = await TestModel.BootstrappedAsync();
-        test.Model.Settings.PanelWidth.Should().Be(AppSettings.MinPanelWidth);
+        test.Model.Settings.PanelWidth.Should().Be(630);
 
         test.Model.Settings.PanelWidth = 700;
         new AppSettings(test.Directory, ManagedConfiguration.None).PanelWidth.Should().Be(700);
@@ -393,5 +393,74 @@ public class AppModelSelectionStateTests
         model.TenantErrors.Clear();
         model.SignInNeeded.Add("id-2");
         model.TenantsNeedAttention.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task FlyoutRemembersBothDimensionsAndFitsSmallerDisplaysTemporarily()
+    {
+        using var test = await TwoTenantsAsync();
+        var settings = test.Model.Settings;
+        settings.PanelHeight.Should().Be(650);
+        settings.PanelWidth = 516;
+        settings.PanelHeight = 930;
+        AppSettings.FitPanelHeight(settings.PanelHeight, 800).Should().Be(680);
+        AppSettings.FitPanelHeight(settings.PanelHeight, 450).Should().Be(382);
+        var restored = new AppSettings(test.Directory, ManagedConfiguration.None);
+        restored.PanelHeight.Should().Be(930);
+        restored.PanelWidth.Should().Be(516);
+        restored.PanelHeight = 20;
+        restored.PanelHeight.Should().Be(420);
+    }
+
+    [Fact]
+    public async Task OverviewAndAllTenantsStayDistinctWithOrWithoutAssignments()
+    {
+        using var test = await TwoTenantsAsync();
+        var model = test.Model;
+        model.BrowseAllTenants();
+        model.PanelContent.Should().BeOfType<PanelContent.RoleList>();
+        model.SelectMode = true;
+        model.SearchQuery = "reader";
+        model.OpenActiveOverview();
+        model.SelectMode.Should().BeFalse();
+        model.SearchQuery.Should().BeEmpty();
+        model.Active.Clear();
+        model.PanelContent.Should().BeOfType<PanelContent.Home>();
+        model.PanelBlocks(DateTimeOffset.UtcNow).First().Kind.Should().Be(PanelBlockKind.EmptyCard);
+        model.BrowseAllTenants();
+        model.PanelContent.Should().BeOfType<PanelContent.RoleList>();
+    }
+
+    [Fact]
+    public async Task SearchRevealsFoldedCategoriesWithoutChangingTheTenantPreference()
+    {
+        using var test = await TwoTenantsAsync();
+        var model = test.Model;
+        model.PanelTab = PanelTab.All;
+        model.ToggleCategory(One, PanelTab.Roles);
+        model.ListRows(One).Should().BeEmpty();
+        model.ListRows(Two).Should().ContainSingle();
+        model.SearchQuery = "Reader";
+        model.ListRows(One).Should().ContainSingle();
+        model.ToggleCategory(One, PanelTab.Roles);
+        model.SearchQuery = "";
+        model.ListRows(One).Should().BeEmpty();
+        model.PanelTab = PanelTab.Roles;
+        model.ListRows(One).Should().ContainSingle();
+        new AppSettings(test.Directory, ManagedConfiguration.None).IsCategoryCollapsed(One, PanelTab.Roles).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task FavoritesAppearOnceAndUnpinningPreservesTheProfile()
+    {
+        using var test = await TwoTenantsAsync();
+        var model = test.Model;
+        var key = model.Roles[One].Single().Key;
+        model.SetFavorite(key, "Reader", true).Should().BeTrue();
+        model.SidebarFavorites.Should().ContainSingle();
+        model.SidebarProfiles.Should().BeEmpty();
+        model.SetFavorite(key, "Reader", false).Should().BeTrue();
+        model.SidebarFavorites.Should().BeEmpty();
+        model.SidebarProfiles.Should().ContainSingle();
     }
 }

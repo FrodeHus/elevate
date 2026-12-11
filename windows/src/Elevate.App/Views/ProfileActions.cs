@@ -105,7 +105,7 @@ internal static class ProfileActions
     }
 
     /// <summary>"Unpin one first: 4 is the most the row holds", for a refused pin.</summary>
-    public static string PinRefusedHint => $"Unpin one first: {ProfilePins.Limit} is the most the row holds";
+    public static string PinRefusedHint => $"The sidebar holds {ProfilePins.Limit} favorites and pinned profiles in total. Unpin one first.";
 
     private static MenuFlyoutItem Item(string text, Action action)
     {

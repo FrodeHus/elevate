@@ -16,6 +16,7 @@ public sealed partial class AppModel
     {
         // A stale filter must never survive a reopen: the panel always opens showing everything.
         SearchQuery = string.Empty;
+        _activeOverview = false;
         Browsing = false;
         ForgetVanishedProfiles();
         ReopenProfileSelection();

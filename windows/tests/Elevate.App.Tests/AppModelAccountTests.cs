@@ -287,6 +287,10 @@ public class AppModelAccountTests
         test.Model.NeedsSignIn("gone").Should().BeTrue();
         test.Model.NeedsSignIn("kept").Should().BeFalse();
         test.Model.Notice.Should().Contain("gone@example.com").And.Contain("sign in again").And.NotContain("signed out");
+        test.Model.PanelNotice(id => id == "gone").Should().BeNull();
+        test.Model.PanelNotice(_ => false).Should().Contain("gone@example.com");
+        test.Model.Notice = "Retry failed";
+        test.Model.PanelNotice(_ => true).Should().Be("Retry failed");
     }
 
     [Fact]

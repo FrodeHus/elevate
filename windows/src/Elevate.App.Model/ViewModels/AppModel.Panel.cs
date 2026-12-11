@@ -87,7 +87,49 @@ public sealed partial class AppModel
     public IReadOnlyList<ScopeNode> AzureTree(TenantKey tenantKey) =>
         ScopeTree.Build(RolesFor(tenantKey, PanelTab.Azure));
 
-    /// <summary>One tenant's role rows in display order for the current tab; the All tab stacks the three kinds.</summary>
+    /// <summary>Keep single-role scopes inline and identify subscriptions with matching display names.</summary>
+    public IEnumerable<(ScopeTreeEntry Entry, string? Caption)> AzureRows(TenantKey tenant)
+    {
+        var entries = ScopeTree.Flatten(AzureTree(tenant), n => IsScopeCollapsed(tenant, n));
+        var suffixes = new Dictionary<ScopeNode, string>();
+        var subscriptions = entries.Select(e => e.Node!).Distinct()
+            .Where(n => n.Kind == ArmScopeKind.Subscription && n.DisplayName is not null);
+        foreach (var group in subscriptions.GroupBy(n => n.Title, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
+        {
+            foreach (var matches in group.GroupBy(n => n.Name[Math.Max(0, n.Name.Length - 8)..], StringComparer.OrdinalIgnoreCase))
+            {
+                foreach (var node in matches)
+                {
+                    suffixes[node] = " · " + (matches.Count() == 1 ? matches.Key : node.Name);
+                }
+            }
+        }
+
+        foreach (var entry in entries)
+        {
+            var node = entry.Node!;
+            var suffix = suffixes.GetValueOrDefault(node);
+            string? caption = entry.Role is null ? node.Title + suffix
+                : node.Kind == ArmScopeKind.Subscription && ScopeTree.IsRendered(node) ? null
+                : suffix is null ? entry.Role.Detail : (entry.Role.Detail ?? node.Title) + suffix;
+            yield return (entry, caption);
+        }
+    }
+
+    public static IReadOnlyList<PanelTab> Categories { get; } = Array.AsReadOnly<PanelTab>(
+        [PanelTab.Roles, PanelTab.Azure, PanelTab.Groups, PanelTab.Apps]);
+
+    public bool IsCategoryCollapsed(TenantKey key, PanelTab tab) =>
+        PanelTab == PanelTab.All && !IsFiltering && Settings.IsCategoryCollapsed(key, tab);
+
+    public void ToggleCategory(TenantKey key, PanelTab tab)
+    {
+        if (PanelTab != PanelTab.All || IsFiltering || !Categories.Contains(tab)) return;
+        Settings.ToggleCategory(key, tab);
+        Touch();
+    }
+
+    /// <summary>Keyboard navigation follows the same categories as the list.</summary>
     public IReadOnlyList<RoleKey> ListRows(TenantKey tenantKey)
     {
         IEnumerable<RoleKey> Azure() =>
@@ -97,7 +139,8 @@ public sealed partial class AppModel
 
         return PanelTab switch
         {
-            PanelTab.All => [.. Keys(PanelTab.Roles), .. Azure(), .. Keys(PanelTab.Groups), .. Keys(PanelTab.Apps)],
+            PanelTab.All => [.. Categories.Where(tab => !IsCategoryCollapsed(tenantKey, tab))
+                .SelectMany(tab => tab == PanelTab.Azure ? Azure() : Keys(tab))],
             PanelTab.Azure => [.. Azure()],
             var tab => [.. Keys(tab)],
         };

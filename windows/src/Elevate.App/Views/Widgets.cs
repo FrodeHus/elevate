@@ -272,24 +272,31 @@ public sealed partial class SegmentedPivots : ContentControl
     }
 }
 
-/// <summary>
-/// The crown after a privileged role's name, in the warning orange (the caution yellow is close to invisible on
-/// the light theme). A drawn shape rather than a glyph: neither Segoe Fluent Icons nor the emoji font has a
-/// monochrome crown that takes a theme colour.
-/// </summary>
-public sealed partial class PrivilegedCrown : ContentControl
+/// <summary>Use the native button states, with the accent reserved for pointer feedback.</summary>
+public sealed partial class ActivationButton : Button
+{
+    public ActivationButton()
+    {
+        var theme = Application.Current.Resources;
+        Resources["ButtonBackgroundPointerOver"] = theme["AccentFillColorDefaultBrush"];
+        Resources["ButtonForegroundPointerOver"] = theme["TextOnAccentFillColorPrimaryBrush"];
+        Resources["ButtonBackgroundPressed"] = theme["AccentFillColorSecondaryBrush"];
+        Resources["ButtonForegroundPressed"] = theme["TextOnAccentFillColorPrimaryBrush"];
+    }
+}
+
+/// <summary>A small shield beside a privileged role, also named for screen readers.</summary>
+public sealed partial class PrivilegedShield : ContentControl
 {
     public const string Label = "Privileged role";
 
-    public PrivilegedCrown()
+    public PrivilegedShield()
     {
-        Content = new Microsoft.UI.Xaml.Shapes.Polygon
+        Content = new FontIcon
         {
-            Points = [new(0, 10), new(0, 2.5), new(3.5, 5.5), new(6, 0), new(8.5, 5.5), new(12, 2.5), new(12, 10)],
-            Width = 12,
-            Height = 10,
-            Stretch = Stretch.Fill,
-            Fill = new SolidColorBrush(Windows.UI.Color.FromArgb(0xFF, 0xF7, 0x63, 0x0C)),
+            Glyph = "\uEA18",
+            FontSize = 13,
+            Foreground = (Brush)Application.Current.Resources["ElevateWarningBrush"],
         };
         Padding = new Thickness(0);
         IsTabStop = false;
@@ -301,8 +308,8 @@ public sealed partial class PrivilegedCrown : ContentControl
 }
 
 /// <summary>
-/// A role name with fixed-size trailing items (the crown, a pill): the first child gets what is left
-/// and trims, the rest keep their size, so a long name never pushes the crown out or past the action button.
+/// A role name with fixed-size trailing items (the shield, a pill): the first child gets what is left
+/// and trims, the rest keep their size, so a long name never pushes the shield out or past the action button.
 /// </summary>
 public sealed partial class NameLine : Panel
 {
@@ -403,14 +410,14 @@ public static class TenantGroupBox
         return grid;
     }
 
-    /// <summary>A role name that trims, followed by the crown when the role is privileged.</summary>
+    /// <summary>A role name that trims, followed by the shield when the role is privileged.</summary>
     public static NameLine RoleName(string name, bool isPrivileged)
     {
         var line = new NameLine { VerticalAlignment = VerticalAlignment.Center };
         line.Children.Add(new TextBlock { Text = name, TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap });
         if (isPrivileged)
         {
-            line.Children.Add(new PrivilegedCrown());
+            line.Children.Add(new PrivilegedShield());
         }
 
         return line;

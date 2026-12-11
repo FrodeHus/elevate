@@ -99,6 +99,22 @@ public sealed class RoleRow : PanelItem
     /// <summary>Rows in the pinned "Active now" group never offer Activate and carry a tenant · account caption.</summary>
     public bool IsSummary { get; }
 
+    public bool Favorite { get; private set; }
+    public bool FavoriteEnabled { get; private set; }
+    public string FavoriteTip => FavoriteEnabled ? FavoriteAction : ProfileActions.PinRefusedHint;
+    public string FavoriteGlyph => Favorite ? "\uE735" : "\uE734";
+    public string FavoriteAction => (Favorite ? "Remove from favorites: " : "Add to favorites: ") + Name;
+    public Brush FavoriteBrush => (Brush)Application.Current.Resources[Favorite ? "SystemFillColorCautionBrush" : "TextFillColorSecondaryBrush"];
+    public Visibility FavoriteVisibility => IsSummary || SelectMode ? Visibility.Collapsed : Visibility.Visible;
+    public string FavoriteName { get; private set; } = string.Empty;
+
+    public void LoadFavorite(AppModel model, EligibleRole role)
+    {
+        Favorite = model.IsFavorite(role.Key);
+        FavoriteEnabled = Favorite || model.CanPinAnotherProfile;
+        FavoriteName = string.IsNullOrEmpty(role.Detail) ? role.DisplayName : $"{role.DisplayName} · {role.Detail}";
+    }
+
     private string _name = string.Empty;
     private string? _detail;
     private string? _detailTooltip;
@@ -196,7 +212,7 @@ public sealed class RoleRow : PanelItem
 
     public bool IsPrivileged { get => _isPrivileged; set => SetProperty(ref _isPrivileged, value); }
 
-    public Visibility CrownVisibility => IsPrivileged ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility ShieldVisibility => IsPrivileged ? Visibility.Visible : Visibility.Collapsed;
 
     private int _depth;
 
@@ -254,7 +270,8 @@ public sealed class RoleRow : PanelItem
 
     public Visibility ProvisioningVisibility => Status == RowStatus.Provisioning && !InFlight ? Visibility.Visible : Visibility.Collapsed;
 
-    public Visibility StatusDotVisibility => DeactivationPhase == ActivationIconPhase.Hidden ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility StatusDotVisibility => DeactivationPhase == ActivationIconPhase.Hidden && Status != RowStatus.None ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility StatusSlotVisibility => Status != RowStatus.None || DeactivationPhase != ActivationIconPhase.Hidden ? Visibility.Visible : Visibility.Collapsed;
 
     public Visibility InFlightVisibility => InFlight && DeactivationPhase == ActivationIconPhase.Hidden ? Visibility.Visible : Visibility.Collapsed;
 
@@ -287,6 +304,9 @@ public sealed class RoleRow : PanelItem
     /// <summary>Copies every displayed value from a freshly built row of the same key.</summary>
     public void CopyFrom(RoleRow other)
     {
+        Favorite = other.Favorite;
+        FavoriteEnabled = other.FavoriteEnabled;
+        FavoriteName = other.FavoriteName;
         Name = other.Name;
         Detail = other.Detail;
         DetailTooltip = other.DetailTooltip;
@@ -405,7 +425,7 @@ public sealed class ScopeRow : PanelItem
     // Derived, for x:Bind.
     public Thickness Indent => PanelIndent.For(Depth);
 
-    public string ChevronGlyph => Expanded ? "" : "";
+    public string ChevronGlyph => Expanded ? "\uE70D" : "\uE76C";
 
     public string ChevronLabel => Expanded ? $"Collapse {Title}" : $"Expand {Title}";
 
@@ -668,14 +688,8 @@ public sealed class PanelGroup : ObservableCollection<PanelItem>
     public string? SignInTooltip { get => _signInTooltip; set => Set(ref _signInTooltip, value); }
 
     private bool _accessPackages;
-    private PanelTab _tab;
-
-    /// <summary>The tab the Eligible bar's control shows.</summary>
-    public PanelTab Tab { get => _tab; set => Set(ref _tab, value); }
 
     public Visibility StandardHeaderVisibility => Kind is GroupKind.Eligible or GroupKind.Plain ? Visibility.Collapsed : Visibility.Visible;
-
-    public Visibility EligibleBarVisibility => Kind == GroupKind.Eligible ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>The tenant's token carries the entitlement scope: the header shows the box glyph and the menu the item.</summary>
     public bool AccessPackages { get => _accessPackages; set => Set(ref _accessPackages, value); }
@@ -750,7 +764,6 @@ public sealed class PanelGroup : ObservableCollection<PanelItem>
         SignInEnabled = other.SignInEnabled;
         SignInTooltip = other.SignInTooltip;
         AccessPackages = other.AccessPackages;
-        Tab = other.Tab;
         OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(string.Empty));
     }
 
@@ -764,6 +777,35 @@ public sealed class PanelGroup : ObservableCollection<PanelItem>
     }
 }
 
+/// <summary>One collapsible section in a tenant's All tab.</summary>
+public sealed class CategoryRow(TenantKey tenant, PanelTab tab) : PanelItem
+{
+    public override string Key => $"category:{Tenant.IdentityId}:{Tenant.TenantId}:{Tab}";
+    public TenantKey Tenant { get; } = tenant;
+    public PanelTab Tab { get; } = tab;
+    public int Count { get; set; }
+    public bool Expanded { get; set; }
+    public bool CanToggle { get; set; }
+    public string Chevron => Expanded ? "\uE70D" : "\uE76C";
+    public string Title => Tab switch
+    {
+        PanelTab.Roles => "Entra roles",
+        PanelTab.Azure => "Azure resources",
+        PanelTab.Groups => "Groups",
+        _ => "Applications",
+    };
+    public string Caption => $"{Title}  ·  {Count}";
+    public string Label => !CanToggle ? Caption : (Expanded ? "Collapse " : "Expand ") + Caption;
+
+    public void CopyFrom(CategoryRow other)
+    {
+        Count = other.Count;
+        Expanded = other.Expanded;
+        CanToggle = other.CanToggle;
+        OnPropertyChanged(string.Empty);
+    }
+}
+
 /// <summary>Picks the row template by item type.</summary>
 public sealed partial class PanelItemTemplateSelector : DataTemplateSelector
 {
@@ -772,6 +814,8 @@ public sealed partial class PanelItemTemplateSelector : DataTemplateSelector
     public DataTemplate? Note { get; set; }
 
     public DataTemplate? Approval { get; set; }
+
+    public DataTemplate? Category { get; set; }
 
     public DataTemplate? Scope { get; set; }
 
@@ -788,6 +832,7 @@ public sealed partial class PanelItemTemplateSelector : DataTemplateSelector
         ActionRow => Action,
         EmptyCardRow => EmptyCard,
         ApprovalRow => Approval,
+        CategoryRow => Category,
         ScopeRow => Scope,
         _ => Note,
     };
@@ -895,7 +940,7 @@ public static class PanelListBuilder
     /// </summary>
     private static void AddEligible(List<PanelGroup> groups, AppModel model, TenantKey? scope, PanelBlock block, DateTimeOffset now)
     {
-        var bar = new PanelGroup("eligible", GroupKind.Eligible) { Title = $"Eligible · {block.Count}", Tab = model.PanelTab };
+        var bar = new PanelGroup("eligible", GroupKind.Eligible) { Title = $"Eligible · {block.Count}" };
         groups.Add(bar);
         if (scope is { } key)
         {
@@ -1117,21 +1162,21 @@ public static class PanelListBuilder
 
         if (model.PanelTab == PanelTab.All)
         {
-            // The kinds stacked, Azure as its tree after Entra, as ListRows orders them.
-            foreach (var role in model.RolesFor(tenant.Key, PanelTab.Roles))
+            foreach (var tab in AppModel.Categories)
             {
-                group.Add(RoleRowFor(model, role, now));
-            }
-
-            AddScopeTreeRows(model, group, tenant, now);
-            foreach (var role in model.RolesFor(tenant.Key, PanelTab.Groups))
-            {
-                group.Add(RoleRowFor(model, role, now));
-            }
-
-            foreach (var role in model.RolesFor(tenant.Key, PanelTab.Apps))
-            {
-                group.Add(RoleRowFor(model, role, now));
+                var items = model.RolesFor(tenant.Key, tab);
+                if (items.Count == 0) continue;
+                var collapsed = model.IsCategoryCollapsed(tenant.Key, tab);
+                group.Add(new CategoryRow(tenant.Key, tab)
+                {
+                    Count = items.Count, Expanded = !collapsed, CanToggle = !model.IsFiltering,
+                });
+                if (collapsed) continue;
+                if (tab == PanelTab.Azure) AddScopeTreeRows(model, group, tenant, now);
+                else
+                {
+                    foreach (var role in items) group.Add(RoleRowFor(model, role, now));
+                }
             }
 
             return;
@@ -1146,18 +1191,21 @@ public static class PanelListBuilder
     /// <summary>The Azure pivot's rows: a header for each scope that branches, its roles beneath it.</summary>
     private static void AddScopeTreeRows(AppModel model, PanelGroup group, TenantContext tenant, DateTimeOffset now)
     {
-        var tree = model.AzureTree(tenant.Key);
-        foreach (var entry in ScopeTree.Flatten(tree, n => model.IsScopeCollapsed(tenant.Key, n)))
+        foreach (var (entry, caption) in model.AzureRows(tenant.Key))
         {
             if (entry.Role is { } role)
             {
                 var row = RoleRowFor(model, role, now);
                 row.Depth = entry.Depth;
+                row.Detail = caption;
                 group.Add(row);
-                continue;
             }
-
-            group.Add(ScopeRowFor(model, tenant, entry.Node!, entry.Depth));
+            else if (entry.Node is { } node)
+            {
+                var header = ScopeRowFor(model, tenant, node, entry.Depth);
+                header.Title = caption ?? node.Title;
+                group.Add(header);
+            }
         }
     }
 
@@ -1207,6 +1255,7 @@ public static class PanelListBuilder
             IsNew = model.IsRoleNew(role.Key),
             IsPrivileged = PrivilegedRoles.IsPrivileged(role),
         };
+        row.LoadFavorite(model, role);
         // The All tab mixes kinds, so a group row names its access in its detail line.
         var caption = model.PanelTab == PanelTab.All ? model.GroupCaption(role.Key) : null;
         row.Detail = caption is null ? role.Detail : string.IsNullOrEmpty(role.Detail) ? caption : $"{caption} · {role.Detail}";
@@ -1402,6 +1451,9 @@ public static class PanelListBuilder
                         break;
                     case ApprovalRow approval when f is ApprovalRow freshApproval:
                         approval.CopyFrom(freshApproval);
+                        break;
+                    case CategoryRow category when f is CategoryRow freshCategory:
+                        category.CopyFrom(freshCategory);
                         break;
                     case ScopeRow scope when f is ScopeRow freshScope:
                         scope.CopyFrom(freshScope);

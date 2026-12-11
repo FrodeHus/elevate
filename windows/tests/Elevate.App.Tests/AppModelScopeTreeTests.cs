@@ -34,6 +34,28 @@ public class AppModelScopeTreeTests
     }
 
     [Fact]
+    public async Task SubscriptionHeadersReplaceRepeatedCaptionsAndDisambiguateMatchingNames()
+    {
+        using var test = await SeededAsync();
+        var model = test.Model;
+        var rows = model.AzureRows(Sample.TenantKey).ToList();
+        rows.Single(r => r.Entry.Role?.DisplayName == "Owner").Caption.Should().BeNull();
+        rows.Single(r => r.Entry.Node?.Scope == SubB).Caption.Should().Be("Bravo · subscription");
+        rows.Single(r => r.Entry.Role?.DisplayName == "Reader").Caption.Should().Be("test-rg · resource group");
+
+        model.Roles[Sample.TenantKey] =
+        [
+            Azure(SubA, "Owner", "Main · subscription"),
+            Azure(SubA, "Contributor", "Main · subscription"),
+            Azure(SubB, "Reader", "main · subscription"),
+        ];
+        // Both IDs end in eight zeroes, so the usual short suffix would be ambiguous.
+        rows = model.AzureRows(Sample.TenantKey).ToList();
+        rows.Single(r => r.Entry.IsScope).Caption.Should().Contain("aaaaaaaa");
+        rows.Single(r => r.Entry.Role?.DisplayName == "Reader").Caption.Should().Contain("bbbbbbbb");
+    }
+
+    [Fact]
     public async Task AzureTreeGroupsResourceGroupsUnderTheirSubscriptionAndLeavesEntraOut()
     {
         using var test = await SeededAsync();

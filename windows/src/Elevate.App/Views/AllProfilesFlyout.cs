@@ -66,7 +66,7 @@ internal sealed class AllProfilesFlyout
     }
 
     private IEnumerable<ActivationProfile> Matching =>
-        _model.Profiles.Where(p => PanelFilter.Matches(_search.Text, p.Name));
+        _model.SidebarProfiles.Where(p => PanelFilter.Matches(_search.Text, p.Name));
 
     private void OnModelChanged(object? sender, EventArgs e) => Fill();
 

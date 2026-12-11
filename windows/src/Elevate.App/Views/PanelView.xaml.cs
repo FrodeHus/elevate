@@ -40,7 +40,6 @@ public sealed partial class PanelView : UserControl
         Accelerate(RefreshButton, Windows.System.VirtualKey.F5, Windows.System.VirtualKeyModifiers.None, "Refresh (F5)", () => OnRefresh(RefreshButton, new RoutedEventArgs()));
         // The comma has no VirtualKey member, and a KeyboardAccelerator refuses a raw key code (the
         // 1.2.8 startup crash), so Ctrl+, is read off the key event instead.
-        ToolTipService.SetToolTip(SettingsButton, "Settings (Ctrl+,)");
         PreviewKeyDown += OnPreviewKeyDown;
         // A closed InfoBar still lays out its Margin (8 px each, five of them: the empty band under the
         // filter), so a closed bar is collapsed outright.
@@ -88,6 +87,7 @@ public sealed partial class PanelView : UserControl
         _model = model;
         _window = window;
         model.Changed += (_, _) => Refresh();
+        Sidebar.SignInVisibilityChanged += (_, _) => DrawNotice(model);
         window.Activated += (_, e) =>
         {
             if (e.WindowActivationState == WindowActivationState.Deactivated)
@@ -154,20 +154,14 @@ public sealed partial class PanelView : UserControl
 
         // The filter is always there while there is a list to filter.
         SearchRow.Visibility = List.Visibility;
-
-        ContentChanged?.Invoke(this, EventArgs.Empty);
+        var eligible = List.Visibility == Visibility.Visible ? _groups.FirstOrDefault(g => g.Kind == GroupKind.Eligible) : null;
+        EligibleBar.Visibility = eligible is null ? Visibility.Collapsed : Visibility.Visible;
+        EligibleCount.Text = eligible?.Title ?? string.Empty;
+        if (eligible is not null && Pivots.Selected != _model.PanelTab) Pivots.Selected = _model.PanelTab;
+        FooterHint.Text = List.Visibility == Visibility.Visible
+            ? "Ctrl+F  Search    Enter  Activate    Ctrl+click  Quick activate"
+            : "Ctrl+,  Settings";
     }
-
-    /// <summary>
-    /// Raised after every redraw. The flyout refits its height on it: the window fixes the root's
-    /// actual size, so the root's own SizeChanged never fires when the list grows, a tenant finishes
-    /// discovery or the pivot changes.
-    /// </summary>
-    public event EventHandler? ContentChanged;
-
-    /// <summary>Whether the grouped list is showing; the flyout keeps a fixed height while it is.</summary>
-    public bool ListVisible => List.Visibility == Visibility.Visible || ProfileView.Visibility == Visibility.Visible
-        || PackagesView.Visibility == Visibility.Visible || RequestView.Visibility == Visibility.Visible;
 
     private void Draw(AppModel model)
     {
@@ -187,21 +181,6 @@ public sealed partial class PanelView : UserControl
         if (SearchBox.FocusState == FocusState.Unfocused && SearchBox.Text != model.SearchQuery)
         {
             SearchBox.Text = model.SearchQuery;
-        }
-
-        if (model.Notice is { } notice)
-        {
-            // As content, so an unbroken address wraps by character inside the column instead of clipping; kept when the text is unchanged.
-            if (NoticeBar.Content is not TextBlock { } shown || shown.Text != notice)
-            {
-                NoticeBar.Content = new TextBlock { Text = notice, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true, Margin = new Thickness(0, 6, 0, 8) };
-            }
-
-            NoticeBar.IsOpen = true;
-        }
-        else
-        {
-            NoticeBar.IsOpen = false;
         }
 
         if (model.UpdateAvailable is { } update)
@@ -263,6 +242,7 @@ public sealed partial class PanelView : UserControl
         DrawPackages(model, inPackages ? content : null);
 
         Sidebar.Draw(model);
+        DrawNotice(model);
 
         BulkBar.Visibility = model.SelectMode && profileId is null && !inPackages ? Visibility.Visible : Visibility.Collapsed;
         if (model.SelectMode)
@@ -390,7 +370,8 @@ public sealed partial class PanelView : UserControl
         var inPackages = model.PanelContent is PanelContent.AccessPackages or PanelContent.RequestPackage;
         var tenant = key is { } shown ? model.Tenant(shown) : null;
         var identity = tenant is null ? null : model.Identity(tenant.IdentityId);
-        HeaderTitle.Text = profile?.Name ?? tenant?.DisplayName ?? "Elevate";
+        HeaderTitle.Text = profile?.Name ?? tenant?.DisplayName ?? (model.Identities.Count == 0 ? "Elevate"
+            : model.PanelContent is PanelContent.Home ? "Active access" : "All tenants");
         ProfileIcon.Visibility = profile is null ? Visibility.Collapsed : Visibility.Visible;
         SelectToggle.Visibility = profile is null && !inPackages ? Visibility.Visible : Visibility.Collapsed;
         BackButton.Visibility = inPackages ? Visibility.Visible : Visibility.Collapsed;
@@ -410,14 +391,16 @@ public sealed partial class PanelView : UserControl
         OfflinePill.Visibility = tenant is null && !model.IsOnline ? Visibility.Visible : Visibility.Collapsed;
         AccessPackagesButton.Visibility = tenant?.AccessPackagesAvailable == true && !inPackages ? Visibility.Visible : Visibility.Collapsed;
         TenantMenuButton.Visibility = tenant is null ? Visibility.Collapsed : Visibility.Visible;
-        SearchBox.PlaceholderText = tenant is null ? "Filter roles" : $"Filter roles in {tenant.DisplayName}";
+        SearchBox.PlaceholderText = tenant is null ? "Search roles" : $"Search roles in {tenant.DisplayName}";
     }
 
     /// <summary>The profile's title block: name, "N roles · M tenants" with the shortcut when bound, pin and the profile menu.</summary>
     private void DrawProfileHeader(AppModel model, ActivationProfile profile)
     {
         var tenants = profile.Entries.Select(e => e.RoleKey.TenantKey).Distinct().Count();
-        var caption = $"{ProfileSummary.Caption(profile.Entries)} · {tenants} tenant{(tenants == 1 ? "" : "s")}";
+        var favorite = AppModel.IsSidebarFavorite(profile);
+        ProfileIcon.Visibility = favorite ? Visibility.Collapsed : Visibility.Visible;
+        var caption = favorite ? "Favorite" : $"{ProfileSummary.Caption(profile.Entries)} · {tenants} tenant{(tenants == 1 ? "" : "s")}";
         if (model.Settings.HotKeyProfileId == profile.Id && model.Settings.HotKey is { } hotKey)
         {
             caption += " · " + hotKey.Display;
@@ -433,7 +416,7 @@ public sealed partial class PanelView : UserControl
         var resources = Application.Current.Resources;
         PinGlyph.Glyph = profile.Pinned ? "" : "";
         PinGlyph.Foreground = (Microsoft.UI.Xaml.Media.Brush)resources[profile.Pinned ? "AccentTextFillColorPrimaryBrush" : "TextFillColorSecondaryBrush"];
-        var tip = profile.Pinned ? "Unpin from flyout" : "Pin to flyout";
+        var tip = favorite ? "Remove from favorites" : profile.Pinned ? "Unpin from flyout" : "Pin to flyout";
         PinButton.IsEnabled = profile.Pinned || model.CanPinAnotherProfile;
         ToolTipService.SetToolTip(PinButton, PinButton.IsEnabled ? tip : ProfileActions.PinRefusedHint);
         AutomationProperties.SetName(PinButton, tip);
@@ -621,30 +604,19 @@ public sealed partial class PanelView : UserControl
         }
     }
 
-    /// <summary>Right-click (or the menu key on a focused row): favorites, which are pinned one-role profiles.</summary>
-    private void OnListContext(UIElement sender, ContextRequestedEventArgs e)
+    private void OnFavoriteClick(object sender, RoutedEventArgs e)
     {
-        var source = e.OriginalSource as FrameworkElement;
-        var row = source is ListViewItem { Content: RoleRow focused } ? focused : source?.DataContext as RoleRow;
-        if (_model is not { } model || row is null || source is null)
+        if (_model is { } model && Row(sender) is { IsSummary: false } row)
         {
-            return;
+            model.SetFavorite(row.RoleKey, row.FavoriteName, !model.IsFavorite(row.RoleKey));
         }
+    }
 
-        var key = row.RoleKey;
-        // The scope is part of the name: "Contributor" alone does not tell two favorites apart.
-        var name = string.IsNullOrEmpty(row.Detail) ? row.Name : $"{row.Name} · {row.Detail}";
-        var favorite = model.IsFavorite(key);
-        var menu = new MenuFlyout();
-        menu.Items.Add(PanelMenus.Item(favorite ? "Remove from favorites" : "Add to favorites", () => model.SetFavorite(key, name, !favorite)));
-        e.Handled = true;
-        if (e.TryGetPosition(source, out var point))
+    private void OnCategoryClick(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is CategoryRow row)
         {
-            menu.ShowAt(source, point);
-        }
-        else
-        {
-            menu.ShowAt(source);
+            _model?.ToggleCategory(row.Tenant, row.Tab);
         }
     }
 
@@ -664,9 +636,27 @@ public sealed partial class PanelView : UserControl
         }
     }
 
+    private void DrawNotice(AppModel model)
+    {
+        if (model.PanelNotice(Sidebar.IsSignInVisible) is { } notice)
+        {
+            // As content, so an unbroken address wraps by character inside the column instead of clipping; kept when the text is unchanged.
+            if (NoticeBar.Content is not TextBlock { } shown || shown.Text != notice)
+            {
+                NoticeBar.Content = new TextBlock { Text = notice, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true, Margin = new Thickness(0, 6, 0, 8) };
+            }
+
+            NoticeBar.IsOpen = true;
+        }
+        else
+        {
+            NoticeBar.IsOpen = false;
+        }
+    }
+
     private void OnNoticeClosed(InfoBar sender, InfoBarClosedEventArgs args)
     {
-        if (_model is not null)
+        if (_model is not null && args.Reason == InfoBarCloseReason.CloseButton)
         {
             _model.Notice = null;
         }

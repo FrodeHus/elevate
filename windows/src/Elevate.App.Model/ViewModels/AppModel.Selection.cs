@@ -9,6 +9,23 @@ public sealed partial class AppModel
     public Guid? SelectedProfile { get; private set; }
 
     private bool _browsing;
+    private bool _activeOverview;
+
+    public void OpenActiveOverview()
+    {
+        Select(new PanelSelection.AllTenants());
+        SearchQuery = string.Empty;
+        SelectMode = false;
+        Settings.CollapsedActive = false;
+        _activeOverview = true;
+        Touch();
+    }
+
+    public void BrowseAllTenants()
+    {
+        Select(new PanelSelection.AllTenants());
+        Browsing = true;
+    }
 
     /// <summary>True once the user chose to browse the role list instead of Home. Never persisted.</summary>
     public bool Browsing
@@ -61,6 +78,7 @@ public sealed partial class AppModel
     public void Select(PanelSelection selection)
     {
         ArgumentNullException.ThrowIfNull(selection);
+        _activeOverview = false;
         CloseAccessPackages();
         switch (selection)
         {
@@ -146,7 +164,7 @@ public sealed partial class AppModel
     {
         PanelSelection.Profile p => new PanelContent.Profile(p.Id),
         PanelSelection.Tenant t => new PanelContent.Tenant(t.Key),
-        _ => Browsing || IsFiltering || SelectMode || HomeIsEmpty ? new PanelContent.RoleList() : new PanelContent.Home(),
+        _ => Browsing || IsFiltering || SelectMode || (HomeIsEmpty && !_activeOverview) ? new PanelContent.RoleList() : new PanelContent.Home(),
     };
 
     /// <summary>Roles matching the filter in every tracked tenant but the scoped one, so the list can offer to widen the search.</summary>

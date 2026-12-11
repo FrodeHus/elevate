@@ -178,6 +178,12 @@ public sealed partial class AppModel
         return true;
     }
 
+    public static bool IsSidebarFavorite(ActivationProfile profile) =>
+        profile is { Source: ProfileSource.User, Pinned: true, Entries.Count: 1 };
+
+    public IReadOnlyList<ActivationProfile> SidebarFavorites => [.. State.Profiles.Where(IsSidebarFavorite)];
+    public IReadOnlyList<ActivationProfile> SidebarProfiles => [.. Profiles.Where(p => !IsSidebarFavorite(p))];
+
     /// <summary>A favorite role is a pinned one-role profile of the user's own, so it runs, syncs and unpins like any other pinned profile.</summary>
     public bool IsFavorite(RoleKey key) => FavoriteProfile(key) is { Pinned: true };
 
