@@ -18,7 +18,10 @@ struct HomeView: View {
                 }
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
             }
-            .frame(height: min(max(contentHeight, 44), max(availableHeight, 44)))
+            // The viewport stays at the cap and only the slot shrinks to the content: a lazy stack measures
+            // unrealised rows by guessing, so a viewport sized from that guess could settle too short.
+            .frame(height: max(availableHeight, 44))
+            .frame(height: min(max(contentHeight, 44), max(availableHeight, 44)), alignment: .top)
             // After this pass, when the card exists. No anchor: scroll only as far as needed.
             .onChange(of: model.expandedActivation) { _, host in
                 if let host { DispatchQueue.main.async { proxy.scrollTo(host) } }
