@@ -2,64 +2,103 @@ import SwiftUI
 import AppKit
 import ElevateCore
 
-/// The 136-pt column beside the main view: pinned profiles on top (fixed), every account with its
-/// tenants in the middle (scrolls), and Add account… at the bottom (fixed).
+/// Keep navigation in a single scroll area so long account lists cannot push out Settings.
 struct PanelSidebar: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openWindow) private var openWindow
-    @State private var profilesHeight: CGFloat = 0
-    @State private var footerHeight: CGFloat = 0
-    @State private var tenantsHeight: CGFloat = 0
-
-    private static let inset: CGFloat = 6
+    @State private var favoritesCollapsed = false
 
     var body: some View {
-        let showAccounts = model.isConfigured && !model.identities.isEmpty
-        VStack(spacing: 0) {
-            if showAccounts {
-                if !model.profiles.isEmpty {
-                    VStack(spacing: 0) {
-                        ProfilesSection()
-                        Divider().padding(.horizontal, 2).padding(.bottom, 4)
-                    }
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { profilesHeight = $0 }
-                } else {
-                    Color.clear.frame(height: 0).onAppear { profilesHeight = 0 }
-                }
-                // A ScrollView reports no ideal height here, so size it from its measured content,
-                // capped so the whole panel stays within `PanelMetrics.maxHeight`; it grows past
-                // that only to fill a taller main column.
-                let cap = max(PanelMetrics.maxHeight - profilesHeight - footerHeight, 44)
+        VStack(alignment: .leading, spacing: 0) {
+            Label("Elevate", systemImage: "sidebar.left")
+                .font(.title3.bold()).padding(.horizontal, 9).frame(height: 52)
+            if model.isConfigured && !model.identities.isEmpty {
                 ScrollView {
-                    TenantsSection()
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tenantsHeight = $0 }
+                    VStack(alignment: .leading, spacing: 21) {
+                        overview
+                        if !model.sidebarFavorites.isEmpty { favoritesSection }
+                        if !model.sidebarProfiles.isEmpty { ProfilesSection() }
+                        TenantsSection()
+                    }
                 }
-                .frame(minHeight: min(max(tenantsHeight, 44), cap), maxHeight: .infinity)
+                .frame(maxHeight: .infinity)
             } else {
                 Spacer(minLength: 0)
             }
-            addAccount
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { footerHeight = $0 }
-        }
-        .padding(.horizontal, Self.inset)
-        .padding(.top, 8)
-        .frame(maxHeight: PanelMetrics.maxHeight)
-        .background(Color.primary.opacity(0.04))
-        .overlay(alignment: .trailing) { Divider() }
-    }
-
-    private var addAccount: some View {
-        VStack(spacing: 0) {
-            Divider().padding(.horizontal, 2)
+            Divider()
             SidebarRowButton(accessibilityLabel: "Add account", action: {
                 openWindow(value: PanelRoute.addAccount)
                 NSApp.activate(ignoringOtherApps: true)
             }) {
-                Image(systemName: "plus").font(.caption.weight(.semibold)).frame(width: 12)
+                Image(systemName: "plus").frame(width: 14)
                 Text("Add account…").lineLimit(1)
             }
-            .foregroundStyle(.secondary)
-            .padding(.vertical, 6)
+            .padding(.top, 4)
+            SettingsLink {
+                Label("Settings…", systemImage: "gearshape").font(.callout)
+                    .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).keyboardShortcut(",")
+            .padding(.horizontal, 8).frame(height: 32)
+        }
+        .padding(.horizontal, 8)
+        .frame(maxHeight: .infinity)
+        .background(Color.accentColor.opacity(0.055))
+        .overlay(alignment: .trailing) { Divider() }
+    }
+
+    private var overview: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("Overview").font(.caption.weight(.semibold)).foregroundStyle(.secondary).padding(.leading, 8)
+            SidebarRowButton(selected: model.panelContent == .home,
+                             accessibilityLabel: "Active access, \(model.totalActiveCount)", action: {
+                model.openActiveOverview()
+            }) {
+                Image(systemName: "clock").frame(width: 14)
+                Text("Active access").lineLimit(1).minimumScaleFactor(0.85)
+                Spacer(minLength: 0)
+                Text("\(model.totalActiveCount)").monospacedDigit()
+            }
+            SidebarRowButton(selected: model.panelContent == .roleList, accessibilityLabel: "All tenants", action: {
+                model.select(.allTenants)
+                model.browsing = true
+            }) {
+                Image(systemName: "building.2").frame(width: 14)
+                Text("All tenants")
+            }
+        }
+    }
+
+    private var favoritesSection: some View {
+        let favorites = model.sidebarFavorites
+        return VStack(alignment: .leading, spacing: 3) {
+            SectionHeader(title: "Favorites", accessibilityName: "favorites",
+                          collapsedSummary: "\(favorites.count)", collapsed: $favoritesCollapsed) {
+                Text("\(favorites.count)").monospacedDigit()
+            }
+            .padding(.horizontal, 8)
+            if !favoritesCollapsed {
+                ForEach(favorites) { profile in
+                    if let key = profile.entries.first?.roleKey {
+                        let tenant = model.tenant(key.tenantKey)?.displayName ?? key.tenantId
+                        let account = model.identity(key.identityId)?.upn ?? key.identityId
+                        let selected = model.panelSelection == .profile(profile.id)
+                        SidebarRowButton(selected: selected, height: 40,
+                                         accessibilityLabel: "\(profile.name), \(tenant), \(account)", action: {
+                            model.showProfile(profile.id)
+                        }) {
+                            Image(systemName: "star.fill").font(.caption2).frame(width: 12)
+                                .foregroundStyle(selected ? Color.white : Color.orange)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(profile.name).lineLimit(1).truncationMode(.middle)
+                                Text(tenant).font(.caption).lineLimit(1).truncationMode(.middle)
+                                    .foregroundStyle(selected ? Color.white.opacity(0.85) : Color.secondary)
+                            }
+                        }
+                        .help("\(profile.name)\n\(tenant) · \(account)")
+                    }
+                }
+            }
         }
     }
 }
@@ -109,7 +148,7 @@ private struct SectionHeader<Badge: View>: View {
             HStack(spacing: 4) {
                 Image(systemName: "chevron.right").rotationEffect(.degrees(collapsed ? 0 : 90))
                     .font(.system(size: 8, weight: .semibold)).frame(width: 8)
-                Text(title).textCase(.uppercase).font(.caption2.weight(.semibold))
+                Text(title).font(.caption.weight(.semibold))
                 Spacer(minLength: 4)
                 if collapsed { badge() }
             }
@@ -130,26 +169,27 @@ private struct ProfilesSection: View {
     var body: some View {
         @Bindable var model = model
         let selection = model.panelSelection
-        let pinned = model.pinnedProfiles
-        let pinnedSelected = pinned.contains { selection == .profile($0.id) }
+        let profiles = model.sidebarProfiles
+        let pinned = model.pinnedProfiles.filter { !$0.isSidebarFavorite }
+        let unpinnedSelected = profiles.contains { !$0.pinned && selection == .profile($0.id) }
         VStack(alignment: .leading, spacing: 2) {
             HStack {
-                SectionHeader(title: "Profiles", accessibilityName: "profiles", collapsedSummary: "\(model.profiles.count)",
+                SectionHeader(title: "Profiles", accessibilityName: "profiles", collapsedSummary: "\(profiles.count)",
                               collapsed: Binding(get: { model.settings.sidebarProfilesCollapsed }, set: { model.settings.sidebarProfilesCollapsed = $0 })) {
-                    Text("\(model.profiles.count)").font(.caption).monospacedDigit()
+                    Text("\(profiles.count)").font(.caption).monospacedDigit()
                 }
                 if !model.settings.sidebarProfilesCollapsed {
                     Button { model.allProfilesOpen.toggle() } label: {
-                        Text("All \(model.profiles.count)").font(.caption)
+                        Text("All \(profiles.count)").font(.caption)
                             .padding(.horizontal, 6).padding(.vertical, 2)
-                            .foregroundStyle(!pinnedSelected && selection.isProfile ? Color.white : Color.secondary)
-                            .background(!pinnedSelected && selection.isProfile ? Color.accentColor : .clear, in: Capsule())
+                            .foregroundStyle(unpinnedSelected ? Color.white : Color.secondary)
+                            .background(unpinnedSelected ? Color.accentColor : .clear, in: Capsule())
                             .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
                     .help("All profiles: search, run, pin and manage")
-                    .accessibilityLabel("All profiles, \(model.profiles.count)")
-                    .accessibilityAddTraits(!pinnedSelected && selection.isProfile ? .isSelected : [])
+                    .accessibilityLabel("All profiles, \(profiles.count)")
+                    .accessibilityAddTraits(unpinnedSelected ? .isSelected : [])
                     .popover(isPresented: $model.allProfilesOpen, arrowEdge: .trailing) {
                         AllProfilesPopover(dismiss: { model.allProfilesOpen = false })
                     }
@@ -162,10 +202,6 @@ private struct ProfilesSection: View {
         }
         .padding(.bottom, 8)
     }
-}
-
-private extension PanelSelection {
-    var isProfile: Bool { if case .profile = self { true } else { false } }
 }
 
 private struct ProfileButton: View {
@@ -186,7 +222,7 @@ private struct ProfileButton: View {
             ProfileActions.run(profile.id, model: model, openWindow: openWindow,
                                silentlyIfPossible: NSEvent.modifierFlags.contains(.option), inPanel: true)
         }) {
-            Image(systemName: profile.entries.count == 1 ? "star.fill" : "bolt.fill").font(.caption2)
+            Image(systemName: profile.source == .managed ? "building.2" : "bolt.fill").font(.caption2)
                 .foregroundStyle(model.panelSelection == .profile(profile.id) ? Color.white : Color.secondary).frame(width: 12)
             Text(profile.name).lineLimit(1).truncationMode(.tail)
         }
@@ -204,7 +240,7 @@ private struct TenantsSection: View {
         @Bindable var model = model
         let total = model.totalActiveCount
         VStack(alignment: .leading, spacing: 2) {
-            SectionHeader(title: "Tenants", accessibilityName: "tenants",
+            SectionHeader(title: "Accounts", accessibilityName: "accounts",
                           collapsedSummary: ([total > 0 ? "\(total) active" : nil, model.sidebarNeedsAttention ? "needs attention" : nil].compactMap { $0 }).joined(separator: ", "),
                           collapsed: Binding(get: { model.settings.sidebarTenantsCollapsed }, set: { model.settings.sidebarTenantsCollapsed = $0 })) {
                 HStack(spacing: 4) {
@@ -216,22 +252,9 @@ private struct TenantsSection: View {
                 }
             }
             .padding(.horizontal, 8).padding(.bottom, 2)
-            if !model.settings.sidebarTenantsCollapsed { tenantRows(total: total) }
+            if !model.settings.sidebarTenantsCollapsed { ForEach(model.identities) { IdentityBlock(identity: $0) } }
         }
         .padding(.bottom, 8)
-    }
-
-    @ViewBuilder private func tenantRows(total: Int) -> some View {
-        Group {
-            SidebarRowButton(selected: model.panelSelection == .allTenants, height: 28,
-                             accessibilityLabel: total > 0 ? "All tenants, \(total) active" : "All tenants",
-                             action: { model.select(.allTenants) }) {
-                Text("All tenants").fontWeight(.semibold).lineLimit(1)
-                Spacer(minLength: 0)
-                if total > 0 { Text("\(total)").foregroundStyle(model.panelSelection == .allTenants ? Color.white : Color.green).monospacedDigit() }
-            }
-            ForEach(model.identities) { IdentityBlock(identity: $0) }
-        }
     }
 }
 
@@ -250,20 +273,21 @@ private struct IdentityBlock: View {
                     HStack(spacing: 3) {
                         Image(systemName: "chevron.right").rotationEffect(.degrees(collapsed ? 0 : 90))
                             .font(.system(size: 8, weight: .semibold)).frame(width: 8)
-                        Text(identity.upn).font(.caption).lineLimit(1).truncationMode(.middle)
+                        Text(identity.upn).font(.caption.weight(.medium)).lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true).truncationMode(.middle)
                         Spacer(minLength: 0)
                     }
                     .foregroundStyle(.secondary)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help(identity.signInSummary)
+                .help(identity.upn + "\n" + identity.signInSummary)
                 .accessibilityLabel(collapsed ? "Expand account \(identity.upn)" : "Collapse account \(identity.upn)")
                 Menu { IdentityMenuItems(identity: identity) } label: { Image(systemName: "ellipsis") }
                     .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
                     .accessibilityLabel("Account menu for \(identity.upn)")
             }
-            .padding(.leading, 8).padding(.trailing, 4).padding(.top, 10)
+            .padding(.leading, 8).padding(.trailing, 4).padding(.top, 12)
             if needsSignIn {
                 let allowed = model.isMethodAllowed(identity.signInMethod)
                 SidebarRowButton(tint: .orange, accessibilityLabel: "Sign in, \(identity.upn)", action: retry) {
@@ -276,6 +300,11 @@ private struct IdentityBlock: View {
                 }
                 .background(Color.orange.opacity(0.16), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                 .disabled(signingIn || !allowed)
+                .onScrollVisibilityChange(threshold: 0.9) { visible in
+                    if visible && allowed { model.visibleSignInActions.insert(identity.id) }
+                    else { model.visibleSignInActions.remove(identity.id) }
+                }
+                .onDisappear { model.visibleSignInActions.remove(identity.id) }
                 .help(allowed ? "Sign in again as \(identity.upn)" : AppModel.disallowedMethodCaption)
             }
             if !collapsed {
@@ -318,6 +347,7 @@ private struct TenantButton: View {
         SidebarRowButton(selected: selected, height: 28,
                          accessibilityLabel: "\(tenant.displayName)\(markDescription(mark))",
                          action: { model.select(.tenant(tenant.id)) }) {
+            Image(systemName: "building.2").frame(width: 14)
             Text(tenant.displayName).lineLimit(1).truncationMode(.tail)
             Spacer(minLength: 0)
             switch mark {

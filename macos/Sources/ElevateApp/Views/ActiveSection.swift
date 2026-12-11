@@ -1,7 +1,7 @@
 import SwiftUI
 import ElevateCore
 
-/// Pinned "Active now" summary across all accounts and tenants, or one tenant's.
+/// Pinned "Active access" summary across all accounts and tenants, or one tenant's.
 struct ActiveSection: View {
     @Environment(AppModel.self) private var model
     var tenant: TenantKey?
@@ -39,7 +39,7 @@ struct ActiveHeader: View {
     let count: Int
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
-        PinnedSectionHeader(title: "Active now", accessibilityName: "active now", count: count, tint: .green,
+        PinnedSectionHeader(title: "Active access", accessibilityName: "active access", count: count, tint: .green,
                             expanded: !model.collapsedActive, onToggle: { withAnimation(reduceMotion ? nil : .snappy) { model.toggleActive() } })
     }
 }
@@ -56,13 +56,23 @@ struct ActiveRow: View {
                 RoleNameLabel(model.summaryName(for: key), isPrivileged: model.isPrivileged(key)).font(.body)
                 Text("\(model.tenant(key.tenantKey)?.displayName ?? key.tenantId) · \(model.identity(key.identityId)?.upn ?? key.identityId)")
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                if assignment.status == .active, let end = assignment.endDateTime, end > assignment.startDateTime {
+                    TimelineView(.periodic(from: .now, by: 15)) { context in
+                        let seconds = end.timeIntervalSince(context.date)
+                        let fraction = min(1, max(0, seconds / end.timeIntervalSince(assignment.startDateTime)))
+                        ProgressView(value: fraction)
+                            .progressViewStyle(.linear).controlSize(.mini)
+                            .tint(seconds <= 600 ? .orange : .green)
+                            .frame(maxWidth: 160).accessibilityLabel("Time remaining")
+                    }
+                }
             }
             Spacer()
             AssignmentControls(key: key, assignment: assignment, policy: model.role(for: key)?.policy ?? .manualDefault, allowActivate: false, place: .activeNow)
         }
         .frame(minHeight: 28)
         .padding(.vertical, 3)
-        .padding(.leading, PanelMetrics.roleInset)
+        .padding(.leading, PanelMetrics.headerInset)
         .padding(.trailing, PanelMetrics.trailingInset)
         .activationCard(for: key, place: .activeNow)
     }
@@ -101,7 +111,7 @@ struct ActiveHeroCard: View {
     }
 }
 
-/// The 8 pt status glyph shared by role rows and the "Active now" summary. Colour is the cue for
+/// The 8 pt status glyph shared by role rows and the "Active access" summary. Colour is the cue for
 /// sighted users; VoiceOver gets the state as a label instead of silence.
 struct StatusDot: View {
     let status: ActiveAssignment.Status?

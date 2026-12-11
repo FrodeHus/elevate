@@ -19,6 +19,74 @@ struct AppModelSelectionStateTests {
         return model
     }
 
+    @Test func explicitActiveOverviewCanShowEmptyAccess() async {
+        let model = await makeTwoTenantModel()
+        defer { cleanup(model) }
+        #expect(model.panelContent == .roleList)
+        model.select(.tenant(Sample.tenantKey))
+        model.searchQuery = "reader"
+        model.selectMode = true
+        model.openActiveOverview()
+        #expect(model.panelContent == .home)
+        #expect(model.scopeTenant == nil)
+        #expect(!model.selectMode)
+        #expect(model.searchQuery.isEmpty)
+        model.browsing = true
+        #expect(model.panelContent == .roleList)
+        #expect(model.handleEscape())
+        #expect(model.panelContent == .home)
+        model.select(.allTenants)
+        #expect(model.panelContent == .roleList)
+    }
+
+    @Test func collapsedCategoriesFollowTenantAndSearch() async {
+        let model = await makeTwoTenantModel()
+        defer { cleanup(model) }
+        let tenant = Sample.tenantKey
+        model.roles[tenant, default: []].append(Sample.role(Sample.azureKey, name: "Owner"))
+        model.select(.tenant(tenant))
+        model.highlightedRole = Sample.entraKey
+        model.toggleCategory(.roles, in: tenant)
+        #expect(model.highlightedRole == nil)
+        #expect(model.navigableRoles == [Sample.azureKey])
+        #expect(!model.isCategoryCollapsed(.roles, in: Self.otherKey))
+        model.searchQuery = "Reader"
+        #expect(model.navigableRoles == [Sample.entraKey])
+        model.searchQuery = ""
+        #expect(model.navigableRoles == [Sample.azureKey])
+        model.panelTab = .roles
+        #expect(model.navigableRoles == [Sample.entraKey])
+        model.panelTab = .all
+        model.toggleCategory(.roles, in: tenant)
+        #expect(model.navigableRoles == [Sample.entraKey, Sample.azureKey])
+    }
+
+    @Test func categoriesSurviveRelaunch() {
+        let suite = "categories-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = AppSettings(defaults: defaults, managed: ManagedConfiguration.none)
+        settings.collapsedCategories[Sample.tenantKey] = [.azure, .apps]
+        let restored = AppSettings(defaults: defaults, managed: ManagedConfiguration.none)
+        #expect(restored.collapsedCategories[Sample.tenantKey] == [.azure, .apps])
+    }
+
+    @Test func favoriteHasOneSidebarDestination() async {
+        let model = await makeTwoTenantModel()
+        defer { cleanup(model) }
+        let favorite = ActivationProfile(name: "Reader", entries: [.init(roleKey: Sample.entraKey)], pinned: true)
+        let batch = ActivationProfile(name: "Operations", entries: [.init(roleKey: Sample.entraKey), .init(roleKey: Sample.azureKey)], pinned: true)
+        let saved = ActivationProfile(name: "Owner", entries: [.init(roleKey: Sample.azureKey)])
+        let published = ActivationProfile(name: "Managed", entries: favorite.entries, pinned: true, source: .managed)
+        model.state.profiles = [favorite, batch, saved]
+        #expect(model.sidebarFavorites == [favorite])
+        #expect(model.sidebarProfiles == [batch, saved])
+        #expect(!published.isSidebarFavorite)
+        #expect(model.setFavorite(Sample.entraKey, name: favorite.name, false))
+        #expect(model.sidebarFavorites.isEmpty)
+        #expect(model.sidebarProfiles.map(\.id) == [favorite.id, batch.id, saved.id])
+    }
+
     @Test func defaultsToAllTenantsAndHome() async {
         let model = await makeTwoTenantModel()
         model.active[Sample.entraKey] = Sample.assignment(Sample.entraKey)  // an empty home falls back to the list

@@ -8,13 +8,31 @@ struct AppModelUpdatesTests {
     @Test func thePanelWidthIsRememberedAndClamped() {
         let defaults = UserDefaults(suiteName: "elevate-tests-\(UUID().uuidString)")!
         let settings = AppSettings(defaults: defaults, managed: .none)
-        #expect(settings.panelWidth == AppSettings.panelWidthRange.lowerBound)
+        #expect(settings.panelWidth == 630)
         settings.panelWidth = 700
         #expect(AppSettings(defaults: defaults, managed: .none).panelWidth == 700)
         settings.panelWidth = 5000
         #expect(settings.panelWidth == AppSettings.panelWidthRange.upperBound)
         settings.panelWidth = 10
         #expect(AppSettings(defaults: defaults, managed: .none).panelWidth == AppSettings.panelWidthRange.lowerBound)
+    }
+
+    @Test func panelHeightPersistsIndependentlyOfScreenSize() {
+        let suite = "panel-size-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(745, forKey: AppSettings.panelWidthKey)
+        let settings = AppSettings(defaults: defaults, managed: ManagedConfiguration.none)
+        #expect(settings.panelWidth == 745)
+        #expect(settings.panelHeight == 650)
+        settings.panelHeight = 930
+        #expect(AppSettings.fittedPanelHeight(settings.panelHeight, visibleHeight: 800) == 680)
+        #expect(AppSettings.fittedPanelHeight(settings.panelHeight, visibleHeight: 1200) == 930)
+        #expect(AppSettings.fittedPanelHeight(650, visibleHeight: 450) == 382)
+        #expect(AppSettings(defaults: defaults, managed: ManagedConfiguration.none).panelHeight == 930)
+        settings.panelHeight = 20
+        #expect(settings.panelHeight == 420)
+        #expect(AppSettings(defaults: defaults, managed: ManagedConfiguration.none).panelHeight == 420)
     }
 
     @Test func automaticCheckIsThrottledToOnceADay() async {

@@ -23,6 +23,7 @@ final class AppSettings {
     static let pinnedClientIdKey = "pinnedClientId"
     static let panelTabKey = "panelTab"
     static let panelTenantKey = "panelTenant"
+    private static let collapsedCategoriesKey = "collapsedRoleCategories"
     static let collapsedActiveKey = "collapsedActive"
     static let sidebarProfilesCollapsedKey = "sidebarProfilesCollapsed"
     static let sidebarTenantsCollapsedKey = "sidebarTenantsCollapsed"
@@ -33,6 +34,7 @@ final class AppSettings {
     static let hotKeyProfileKey = "hotKeyProfileId"
     static let lastUpdateCheckKey = "lastUpdateCheck"
     static let panelWidthKey = "panelWidth"
+    static let panelHeightKey = "panelHeight"
     static let dismissedUpdateVersionKey = "dismissedUpdateVersion"
     static let dismissedTokenHintAccountsKey = "dismissedTokenHintAccounts"
     static let managedProfilesFetchedAtKey = "managedProfilesFetchedAt"
@@ -91,7 +93,15 @@ final class AppSettings {
         }
     }
 
-    /// Whether the panel's "Active now" summary is collapsed; remembered between launches.
+    /// Disclosure choices in All are independent for each account and tenant.
+    var collapsedCategories: [TenantKey: Set<PanelTab>] {
+        didSet {
+            if let data = try? JSONEncoder().encode(collapsedCategories) {
+                defaults.set(data, forKey: Self.collapsedCategoriesKey)
+            }
+        }
+    }
+
     var collapsedActive: Bool {
         didSet { defaults.set(collapsedActive, forKey: Self.collapsedActiveKey) }
     }
@@ -148,7 +158,9 @@ final class AppSettings {
         }
     }
 
-    /// The sidebar plus the 380 pt main column, up to a width that still fits a small display.
+    static let defaultPanelWidth: Double = 630
+    static let defaultPanelHeight: Double = 650
+    static let minimumPanelHeight: Double = 420
     static let panelWidthRange: ClosedRange<Double> = 516...900
     static func clampedPanelWidth(_ width: Double) -> Double {
         min(max(width, panelWidthRange.lowerBound), panelWidthRange.upperBound)
@@ -159,8 +171,20 @@ final class AppSettings {
     var panelWidth: Double {
         didSet {
             let clamped = Self.clampedPanelWidth(panelWidth)
-            if clamped != panelWidth { panelWidth = clamped; return }
+            if clamped != panelWidth { panelWidth = clamped }
             defaults.set(panelWidth, forKey: Self.panelWidthKey)
+        }
+    }
+
+    /// Keep the requested height when the panel temporarily moves to a smaller screen.
+    static func fittedPanelHeight(_ requested: Double, visibleHeight: Double) -> Double {
+        min(max(requested, minimumPanelHeight), floor(visibleHeight * 0.85))
+    }
+
+    var panelHeight: Double {
+        didSet {
+            if panelHeight < Self.minimumPanelHeight { panelHeight = Self.minimumPanelHeight }
+            defaults.set(panelHeight, forKey: Self.panelHeightKey)
         }
     }
 
@@ -229,6 +253,8 @@ final class AppSettings {
         pinnedClientId = defaults.string(forKey: Self.pinnedClientIdKey) ?? ""
         panelTab = PanelTab(rawValue: defaults.string(forKey: Self.panelTabKey) ?? "") ?? .all
         panelTenant = (defaults.data(forKey: Self.panelTenantKey)).flatMap { try? JSONDecoder().decode(TenantKey.self, from: $0) }
+        collapsedCategories = defaults.data(forKey: Self.collapsedCategoriesKey)
+            .flatMap { try? JSONDecoder().decode([TenantKey: Set<PanelTab>].self, from: $0) } ?? [:]
         collapsedActive = defaults.bool(forKey: Self.collapsedActiveKey)
         sidebarProfilesCollapsed = defaults.bool(forKey: Self.sidebarProfilesCollapsedKey)
         sidebarTenantsCollapsed = defaults.bool(forKey: Self.sidebarTenantsCollapsedKey)
@@ -238,7 +264,8 @@ final class AppSettings {
         hotKey = (defaults.data(forKey: Self.hotKeyKey)).flatMap { try? JSONDecoder().decode(HotKeyBinding.self, from: $0) }
         hotKeyProfileId = (defaults.string(forKey: Self.hotKeyProfileKey)).flatMap(UUID.init(uuidString:))
         lastUpdateCheck = defaults.object(forKey: Self.lastUpdateCheckKey) as? Date
-        panelWidth = Self.clampedPanelWidth(defaults.double(forKey: Self.panelWidthKey))
+        panelWidth = Self.clampedPanelWidth(defaults.object(forKey: Self.panelWidthKey) as? Double ?? Self.defaultPanelWidth)
+        panelHeight = max(Self.minimumPanelHeight, defaults.object(forKey: Self.panelHeightKey) as? Double ?? Self.defaultPanelHeight)
         dismissedUpdateVersion = defaults.string(forKey: Self.dismissedUpdateVersionKey)
         dismissedTokenHintAccounts = Set(defaults.stringArray(forKey: Self.dismissedTokenHintAccountsKey) ?? [])
         managedProfilesFetchedAt = defaults.object(forKey: Self.managedProfilesFetchedAtKey) as? Date

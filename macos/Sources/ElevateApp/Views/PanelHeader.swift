@@ -1,8 +1,7 @@
 import SwiftUI
 import ElevateCore
 
-/// The main column's title row: the Elevate mark on Home and the role list, the tenant on a tenant
-/// view, then the select-roles toggle and refresh.
+/// The current destination and its actions. The app name stays in the sidebar.
 struct PanelHeader: View {
     @Environment(AppModel.self) private var model
     @State private var confirmRemove = false
@@ -15,12 +14,8 @@ struct PanelHeader: View {
             } else if case .profile(let id) = model.panelContent, let profile = model.profile(id: id) {
                 profileTitle(profile)
             } else {
-                // "Elevate" stays the primary mark at full weight; an organization's name is added
-                // beneath it, never substituted for it (co-branding design 2026-09-18 §3.1). A second
-                // line rather than an inline suffix: this row leaves the title about 26 characters,
-                // which "Elevate - Managed by <name>" overruns for almost any real name.
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Elevate").font(.headline)
+                    Text(model.panelContent == .home ? "Active access" : "All tenants").font(.title3.bold())
                     if let caption = model.branding?.headerCaption {
                         Text(caption)
                             .font(.caption2)
@@ -36,9 +31,9 @@ struct PanelHeader: View {
                         .help("No network connection; refreshes and requests are paused")
                 }
             }
-            Spacer()
+            Spacer(minLength: 0)
             if model.panelContent.isRoleView {
-                Toggle(isOn: $model.selectMode) { Image(systemName: "checklist") }
+                Toggle(isOn: $model.selectMode) { Image(systemName: "checkmark.square") }
                     .toggleStyle(.button)
                     .help("Select several roles to activate together")
                     .accessibilityLabel("Select roles")
@@ -69,9 +64,9 @@ struct PanelHeader: View {
 
     private func profileTitle(_ profile: ActivationProfile) -> some View {
         let tenants = Set(profile.entries.map(\.roleKey.tenantKey)).count
-        let caption = "\(ProfileSummary.caption(entries: profile.entries)) · \(tenants) tenant\(tenants == 1 ? "" : "s")"
+        let caption = profile.isSidebarFavorite ? "Favorite" : "\(ProfileSummary.caption(entries: profile.entries)) · \(tenants) tenant\(tenants == 1 ? "" : "s")"
         return HStack(spacing: 8) {
-            Image(systemName: "bolt.fill").foregroundStyle(Color.accentColor)
+            if !profile.isSidebarFavorite { Image(systemName: "bolt.fill").foregroundStyle(Color.accentColor) }
             VStack(alignment: .leading, spacing: 1) {
                 Text(profile.name).font(.headline).lineLimit(1)
                 HStack(spacing: 6) {
@@ -104,15 +99,16 @@ struct PanelHeader: View {
             }
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 6) {
-                    Text(tenant.displayName).font(.headline).lineLimit(1)
-                    if tenant.source == .home { Text("home").font(.caption2).foregroundStyle(.secondary) }
+                    Text(tenant.displayName).font(.title3.bold()).lineLimit(1)
+                    if tenant.source == .home { Label("Home", systemImage: "house").font(.caption2).fixedSize().padding(.horizontal, 5).padding(.vertical, 2).background(.quaternary, in: RoundedRectangle(cornerRadius: 4)) }
                 }
                 Text(model.identity(tenant.identityId)?.upn ?? tenant.identityId)
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
             }
+            Spacer(minLength: 0)
             if tenant.accessPackagesAvailable == true && !showsAccessPackages {
-                Button("Access packages…") { model.openAccessPackages(tenant.id) }
-                .buttonStyle(.bordered).controlSize(.small)
+                Button { model.openAccessPackages(tenant.id) } label: { Image(systemName: "shippingbox") }
+                    .help("Access packages").accessibilityLabel("Access packages")
             }
             HeaderMenu(label: "Tenant actions") {
                 TenantMenuItems(tenant: tenant, confirmRemove: $confirmRemove)

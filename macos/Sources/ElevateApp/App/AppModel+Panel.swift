@@ -104,13 +104,32 @@ extension AppModel {
         }
     }
 
-    /// One tenant's role rows in display order for the current tab; the All tab stacks the three kinds.
+    /// Search reveals every match without changing the saved disclosure choices.
+    func isCategoryCollapsed(_ tab: PanelTab, in tenant: TenantKey) -> Bool {
+        panelTab == .all && !isFiltering && settings.collapsedCategories[tenant]?.contains(tab) == true
+    }
+
+    func toggleCategory(_ tab: PanelTab, in tenant: TenantKey) {
+        guard panelTab == .all, tab != .all, !isFiltering else { return }
+        var collapsed = settings.collapsedCategories[tenant] ?? []
+        if !collapsed.insert(tab).inserted { collapsed.remove(tab) }
+        settings.collapsedCategories[tenant] = collapsed.isEmpty ? nil : collapsed
+        if let highlightedRole, highlightedRole.tenantKey == tenant,
+           Self.kinds(for: tab).contains(highlightedRole.scope.kind) {
+            self.highlightedRole = nil
+        }
+    }
+
+    /// The view and keyboard navigation share category order and disclosure state.
     func listRows(for tenantKey: TenantKey) -> [RoleKey] {
-        let azure = { ScopeTree.flatten(self.azureTree(for: tenantKey), isCollapsed: { self.isScopeCollapsed(tenantKey, $0) }).compactMap { $0.role?.key } }
-        switch panelTab {
-        case .all: return roles(for: tenantKey, tab: .roles).map(\.key) + azure() + roles(for: tenantKey, tab: .groups).map(\.key) + roles(for: tenantKey, tab: .apps).map(\.key)
-        case .azure: return azure()
-        case .roles, .groups, .apps: return roles(for: tenantKey, tab: panelTab).map(\.key)
+        let tabs = panelTab == .all ? PanelTab.categories : [panelTab]
+        return tabs.flatMap { tab -> [RoleKey] in
+            guard !isCategoryCollapsed(tab, in: tenantKey) else { return [] }
+            if tab == .azure {
+                return ScopeTree.flatten(azureTree(for: tenantKey), isCollapsed: { isScopeCollapsed(tenantKey, $0) })
+                    .compactMap { $0.role?.key }
+            }
+            return roles(for: tenantKey, tab: tab).map(\.key)
         }
     }
 

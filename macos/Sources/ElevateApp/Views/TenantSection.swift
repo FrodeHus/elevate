@@ -84,10 +84,19 @@ struct TenantRoles: View {
                 .padding(.leading, PanelMetrics.roleInset).padding(.vertical, 6)
             }
             if model.panelTab == .all {
-                ForEach(model.roles(for: tenant.id, tab: .roles)) { role in RoleRow(role: role) }
-                azureTreeRows
-                ForEach(model.roles(for: tenant.id, tab: .groups)) { role in RoleRow(role: role) }
-                ForEach(model.roles(for: tenant.id, tab: .apps)) { role in RoleRow(role: role) }
+                ForEach(PanelTab.categories, id: \.self) { tab in
+                    let items = model.roles(for: tenant.id, tab: tab)
+                    if !items.isEmpty {
+                        category(tab, count: items.count)
+                        if !model.isCategoryCollapsed(tab, in: tenant.id) {
+                            if tab == .azure {
+                                azureTreeRows
+                            } else {
+                                ForEach(items) { role in RoleRow(role: role) }
+                            }
+                        }
+                    }
+                }
             } else if model.panelTab == .azure {
                 azureTreeRows
             } else {
@@ -96,14 +105,57 @@ struct TenantRoles: View {
         }
     }
 
+    private func category(_ tab: PanelTab, count: Int) -> some View {
+        let (title, icon) = switch tab {
+        case .roles: ("Entra roles", "person.badge.key")
+        case .azure: ("Azure resources", "cloud")
+        case .groups: ("Groups", "person.2")
+        case .apps: ("Applications", "square.grid.2x2")
+        case .all: ("All", "list.bullet")
+        }
+        let collapsed = model.isCategoryCollapsed(tab, in: tenant.id)
+        return Button { model.toggleCategory(tab, in: tenant.id) } label: {
+            HStack(spacing: 7) {
+                if !model.isFiltering {
+                    Image(systemName: collapsed ? "chevron.right" : "chevron.down")
+                        .font(.caption2.bold()).frame(width: 10)
+                }
+                Image(systemName: icon).frame(width: 14)
+                Text(title)
+                Text("\(count)").monospacedDigit().padding(.horizontal, 6)
+                    .background(.quaternary, in: Capsule())
+                Spacer(minLength: 0)
+            }
+            .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            .padding(.horizontal, PanelMetrics.headerInset).padding(.vertical, 7)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(model.isFiltering)
+        .overlay(alignment: .top) { Divider() }
+        .accessibilityLabel("\(title), \(count)")
+        .accessibilityValue(collapsed ? "Collapsed" : "Expanded")
+        .accessibilityAddTraits(.isHeader)
+    }
+
     /// The Azure tab reads its scope strings as the hierarchy they are; the tree is
     /// flattened back into rows so it still lives in the panel's one list.
     @ViewBuilder private var azureTreeRows: some View {
-        ForEach(scopeTreeRows) { entry in
+        let entries = scopeTreeRows
+        let subscriptions = entries.filter { $0.node.kind == .subscription && $0.node.displayName != nil }
+        let names = Dictionary(grouping: subscriptions, by: { $0.node.title.lowercased() })
+        let duplicates = Set(names.compactMap { name, rows in
+            Set(rows.map { $0.node.scope }).count > 1 ? name : nil
+        })
+        ForEach(entries) { entry in
+            let duplicate = entry.node.kind == .subscription && duplicates.contains(entry.node.title.lowercased())
+            let identifier = duplicate ? String(entry.node.name.suffix(8)) : nil
             if let role = entry.role {
-                RoleRow(role: role).padding(.leading, PanelIndent.for(entry.depth))
+                let grouped = ScopeTree.isRendered(entry.node) && entry.node.kind == .subscription
+                RoleRow(role: role, subscriptionHeader: grouped, subscriptionID: grouped ? nil : identifier)
+                    .padding(.leading, PanelIndent.for(entry.depth))
             } else {
-                ScopeRow(tenant: tenant, node: entry.node, depth: entry.depth)
+                ScopeRow(tenant: tenant, node: entry.node, depth: entry.depth, subscriptionID: identifier)
             }
         }
     }

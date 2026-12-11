@@ -30,6 +30,22 @@ struct AppModelSignInRetryTests {
         cleanup(model)
     }
 
+    @Test func reminderFollowsVisibleSignInActions() async {
+        let identity = Sample.identity()
+        let model = await makeModel(state: Self.stateWithAccount(identity))
+        model.signInNeeded = [identity.id]
+        model.showSignInReminder(for: [identity])
+        #expect(model.panelNotice != nil)
+        model.visibleSignInActions.insert(identity.id)
+        #expect(model.panelNotice == nil)
+        model.visibleSignInActions.remove(identity.id)
+        #expect(model.panelNotice != nil)
+        model.visibleSignInActions.insert(identity.id)
+        model.notice = "Retry failed"
+        #expect(model.panelNotice == "Retry failed")
+        cleanup(model)
+    }
+
     @Test func flaggedAccountIsNotRefreshed() async {
         let identity = Sample.identity(method: .azureCLI)
         let tokens = FakeTokenProvider()

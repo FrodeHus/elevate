@@ -7,35 +7,33 @@ import ElevateCore
 struct RoleListView: View {
     @Environment(AppModel.self) private var model
     let tenant: TenantKey?
-    /// Height the panel leaves for this list; it scrolls beyond that.
-    var availableHeight: CGFloat = PanelMetrics.maxHeight
-    @State private var contentHeight: CGFloat = 0
-    @State private var tabsHeight: CGFloat = 0
     @State private var listGeneration = 0
 
     var body: some View {
         VStack(spacing: 0) {
             if tenant == nil {
-                // The card and the Eligible bar together are what the list gives up its height for.
                 VStack(spacing: 0) {
                     if model.homeIsEmpty && !model.isFiltering { nothingActiveCard }
                     eligibleBar(count: allTenantsRowCount)
                 }
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tabsHeight = $0 }
+            } else if let tenant {
+                eligibleBar(count: model.roles(for: tenant, tab: model.panelTab).count)
             }
-            // A ScrollView in a MenuBarExtra window reports no ideal height, so the panel would collapse
-            // to zero; size it from the measured content instead, capped so long lists scroll.
+            // Keep the viewport independent of the lazy stack's changing height estimates.
+            // Feeding those measurements back into the menu window can trigger layout during scrolling.
             ScrollViewReader { proxy in
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
-                        if let tenant { tenantContent(tenant) } else { allTenantsContent }
+                    if let tenant {
+                        // A single tenant already builds its role rows eagerly. Keep the segmented
+                        // control outside the scrolling hierarchy and avoid pinned-header relayout.
+                        VStack(alignment: .leading, spacing: 0) { tenantContent(tenant) }
+                    } else {
+                        LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+                            allTenantsContent
+                        }
                     }
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
                 }
-                // The viewport stays at the cap and only the slot shrinks to the content: a lazy stack measures
-                // unrealised rows by guessing, so a viewport sized from that guess could settle too short.
-                .frame(height: max(availableHeight - tabsHeight, 44))
-                .frame(height: min(max(contentHeight, 44), max(availableHeight - tabsHeight, 44)), alignment: .top)
+                .frame(minHeight: 44, maxHeight: .infinity)
                 // The lazy stack can come back from display sleep with no rows realised, and its height depends on them.
                 .id(listGeneration)
                 .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.screensDidWakeNotification)) { _ in listGeneration += 1 }
@@ -125,7 +123,7 @@ struct RoleListView: View {
         if let context = model.tenant(key) {
             let rows = model.listRows(for: key)
             let others = model.otherTenantMatchCount
-            Section {
+            Group {
                 if model.isFiltering && rows.isEmpty {
                     Text("No matches").font(.caption).foregroundStyle(.secondary)
                         .padding(.leading, PanelMetrics.roleInset).padding(.vertical, 6)
@@ -141,8 +139,6 @@ struct RoleListView: View {
                     }
                     .buttonStyle(.plain).foregroundStyle(.tint)
                 }
-            } header: {
-                eligibleBar(count: model.roles(for: key, tab: model.panelTab).count)
             }
         }
     }

@@ -1,6 +1,11 @@
 import Foundation
 import ElevateCore
 
+extension ActivationProfile {
+    /// Personal single-role pins are favorites. Published profiles stay under Profiles.
+    var isSidebarFavorite: Bool { source == .user && pinned && entries.count == 1 }
+}
+
 @MainActor
 extension AppModel {
     // MARK: Profiles
@@ -8,6 +13,9 @@ extension AppModel {
     /// The user's own profiles, then the ones the organization publishes. Managed profiles live
     /// only in memory: they are resolved on every read and never reach `state.json`.
     var profiles: [ActivationProfile] { state.profiles + managedProfiles }
+    var sidebarFavorites: [ActivationProfile] { state.profiles.filter(\.isSidebarFavorite) }
+    var sidebarProfiles: [ActivationProfile] { profiles.filter { !$0.isSidebarFavorite } }
+
     func profile(id: UUID) -> ActivationProfile? {
         state.profile(id: id) ?? managedProfiles.first { $0.id == id }
     }

@@ -19,6 +19,8 @@ struct ProfileRunContent: View {
         }
     }
 
+    private var isFavorite: Bool { compact && model.profile(id: profileId)?.isSidebarFavorite == true }
+
     private func content(_ session: ProfileRunSession) -> some View {
         @Bindable var session = session
         let tenantKeys = groupedTenantKeys(session)
@@ -65,11 +67,15 @@ struct ProfileRunContent: View {
     @ViewBuilder private func buttons(_ session: ProfileRunSession) -> some View {
         let caption = Text("Entries already active or unchecked are skipped. Approval-required entries are requested and shown as pending.")
             .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        let activate = Button("Activate \(session.toActivate.count)") { Task { await model.submitRun(profileId) } }
+        let activate = Button(isFavorite ? "Activate" : "Activate \(session.toActivate.count)") { Task { await model.submitRun(profileId) } }
             .buttonStyle(.borderedProminent).disabled(!session.canSubmit)
         if compact {
             VStack(alignment: .leading, spacing: 8) {
-                caption
+                if !isFavorite {
+                    caption
+                } else if session.items.first?.role?.policy.requiresApproval == true && !session.finished {
+                    Text("This role requires approval.").font(.caption).foregroundStyle(.secondary)
+                }
                 HStack {
                     Spacer()
                     if let onDone { doneOrCancel(session, onDone) }
@@ -112,14 +118,16 @@ struct ProfileRunContent: View {
         let included = !session.excluded.contains(it.roleKey)
         let dimmed = !(it.disposition == .activate && included)
         HStack(alignment: compact ? .top : .center, spacing: 8) {
-            if it.disposition == .activate {
-                Toggle("Include \(it.role?.displayName ?? model.summaryName(for: it.roleKey))", isOn: Binding(
-                    get: { included },
-                    set: { on in if on { session.excluded.remove(it.roleKey) } else { session.excluded.insert(it.roleKey) } }))
-                    .toggleStyle(.checkbox).labelsHidden().disabled(session.running || session.finished)
-            } else {
-                // Skipped rows have nothing to choose; reserve the checkbox width so names line up.
-                Toggle("", isOn: .constant(false)).toggleStyle(.checkbox).labelsHidden().hidden()
+            if !isFavorite || !included {
+                if it.disposition == .activate {
+                    Toggle("Include \(it.role?.displayName ?? model.summaryName(for: it.roleKey))", isOn: Binding(
+                        get: { included },
+                        set: { on in if on { session.excluded.remove(it.roleKey) } else { session.excluded.insert(it.roleKey) } }))
+                        .toggleStyle(.checkbox).labelsHidden().disabled(session.running || session.finished)
+                } else {
+                    // Skipped rows have nothing to choose; reserve the checkbox width so names line up.
+                    Toggle("", isOn: .constant(false)).toggleStyle(.checkbox).labelsHidden().hidden()
+                }
             }
             if compact {
                 // The duration sits at the end of the name's line; the detail and any status share the line

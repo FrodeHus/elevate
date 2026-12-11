@@ -7,13 +7,11 @@ struct RequestPackageView: View {
     @Environment(AppModel.self) private var model
     let tenantKey: TenantKey
     let package: AccessPackage
-    var availableHeight: CGFloat = PanelMetrics.maxHeight
 
     @State private var requirements: [PolicyRequirement] = []
     @State private var selectedPolicyId: String?
     @State private var justification = ""
     @State private var loading = true
-    @State private var contentHeight: CGFloat = 0
     @State private var loadError: String?
     @State private var submitting = false
     @State private var submitError: String?
@@ -25,9 +23,7 @@ struct RequestPackageView: View {
     }
 
     var body: some View {
-        // Sized from the measured content, as in the role list: a ScrollView reports no ideal height here.
         ScrollView { content }
-            .frame(height: min(max(contentHeight, 44), max(availableHeight, 44)))
             .task { await load() }
     }
 
@@ -68,7 +64,6 @@ struct RequestPackageView: View {
             }
         }
         .padding(12)
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
     }
 
     private var policyPicker: some View {
