@@ -32,7 +32,10 @@ struct RoleListView: View {
                     }
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
                 }
-                .frame(height: min(max(contentHeight, 44), max(availableHeight - tabsHeight, 44)))
+                // The viewport stays at the cap and only the slot shrinks to the content: a lazy stack measures
+                // unrealised rows by guessing, so a viewport sized from that guess could settle too short.
+                .frame(height: max(availableHeight - tabsHeight, 44))
+                .frame(height: min(max(contentHeight, 44), max(availableHeight - tabsHeight, 44)), alignment: .top)
                 // The lazy stack can come back from display sleep with no rows realised, and its height depends on them.
                 .id(listGeneration)
                 .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.screensDidWakeNotification)) { _ in listGeneration += 1 }
