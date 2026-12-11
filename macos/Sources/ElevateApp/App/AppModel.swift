@@ -115,15 +115,14 @@ final class AppModel {
     var showActiveOverview = false
     var startupError: String?
     /// Transient, dismissible message (failed sign-in, unreadable state file). Never blocks the panel.
-    var notice: String? {
-        didSet { isSignInReminder = false }
-    }
-    private var isSignInReminder = false
+    var notice: String?
+    /// The reminder's text: a view that saves and restores `notice` brings the reminder back with it.
+    private var signInReminder: String?
     var visibleSignInActions: Set<String> = []
 
     /// Other notices, including failed retries, must always reach the user.
     var panelNotice: String? {
-        guard isSignInReminder else { return notice }
+        guard notice != nil, notice == signInReminder else { return notice }
         let missing = identities.filter { needsSignIn($0.id) && !visibleSignInActions.contains($0.id) }
         guard !missing.isEmpty else { return nil }
         return "Sign in again from Accounts: " + missing.map(\.upn).joined(separator: ", ")
@@ -132,7 +131,7 @@ final class AppModel {
     func showSignInReminder(for needsSignIn: [Identity]) {
         let upns = needsSignIn.map(\.upn).joined(separator: ", ")
         notice = "\(upns) needs to sign in again: its saved sign-in is gone. Use Sign in on the account, or sign it out to remove it."
-        isSignInReminder = true
+        signInReminder = notice
         logError("Sign-in needed (no saved sign-in): \(upns)")
     }
 

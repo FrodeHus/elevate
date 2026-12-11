@@ -96,6 +96,7 @@ struct PanelSidebar: View {
                             }
                         }
                         .help("\(profile.name)\n\(tenant) · \(account)")
+                        .contextMenu { ProfileMenuItems(profile: profile) }
                     }
                 }
             }

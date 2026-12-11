@@ -15,6 +15,7 @@ struct RoleRow: View {
     var body: some View {
         let policyNotes = assignment == nil ? PolicyNotes.caption(for: role.policy) : nil
         let favorite = model.isFavorite(role.key)
+        let favoritesFull = !favorite && !model.canPinAnotherProfile
         let actionTitle = favorite ? "Remove from favorites" : "Add to favorites"
         HStack(spacing: 8) {
             if model.selectMode {
@@ -39,6 +40,7 @@ struct RoleRow: View {
                 }
                 if let subscriptionID {
                     Text((role.detail ?? "Subscription") + " · " + subscriptionID).font(.caption2).foregroundStyle(.secondary)
+                        .lineLimit(1).truncationMode(.middle).help(scopeTooltip ?? role.detail ?? subscriptionID)
                 } else if !subscriptionHeader, let detail = role.detail {
                     Text(detail).font(.caption2).foregroundStyle(.secondary).lineLimit(1).help(scopeTooltip ?? detail)
                 }
@@ -63,7 +65,8 @@ struct RoleRow: View {
                     .frame(width: 20, height: 22).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help(actionTitle)
+            .disabled(favoritesFull)
+            .help(favoritesFull ? "The sidebar holds \(ProfilePins.limit) favorites and pinned profiles in total. Remove one first." : actionTitle)
             .accessibilityLabel(actionTitle + ", " + role.displayName)
             AssignmentControls(key: role.key, assignment: assignment, viewOnlyReason: viewOnlyReason, policy: role.policy, place: .roleList)
         }

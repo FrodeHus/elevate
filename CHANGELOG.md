@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- macOS: a star on every role row adds the role to a new **Favorites** section in the sidebar, or
+  removes it. Favorites and pinned profiles share the sidebar's four places.
+- macOS: the panel's height can be changed by dragging its bottom edge, and is remembered like the
+  width.
+- macOS: in **All**, each tenant's roles are grouped under Entra roles, Azure resources, Groups and
+  Applications. A heading collapses for that tenant and stays collapsed; a search opens it again.
+- macOS: each active role shows a bar for the time it has left.
+- macOS: two subscriptions with the same name show the end of their IDs.
+
+### Changed
+
+- macOS: the sidebar is one scrolling list with **Active access** and **All tenants** on top, then
+  Favorites, Profiles and Accounts. **Settings…** moved from the bottom of the main view to the
+  bottom of the sidebar.
+- macOS: "Active now" is called **Active access**, the "Tenants" section is called **Accounts**,
+  and the filter field reads "Search roles". The main view's header names what it shows.
+- macOS: a privileged role is marked with a shield instead of a crown.
+- macOS: the panel opens 630 points wide and 650 tall until you resize it, and keeps that size
+  instead of growing and shrinking with its content.
+- macOS: the sign-in reminder is shorter and hides while the account's **Sign in** row is on screen.
+- macOS: removing a favorite deletes the one-role profile the star created, instead of leaving it
+  under Profiles. A profile you renamed, changed or bound to the shortcut is only unpinned.
+
 ## [1.13.2] - 2026-12-11
 
 ### Fixed

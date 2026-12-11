@@ -84,7 +84,9 @@ struct AppModelSelectionStateTests {
         #expect(!published.isSidebarFavorite)
         #expect(model.setFavorite(Sample.entraKey, name: favorite.name, false))
         #expect(model.sidebarFavorites.isEmpty)
-        #expect(model.sidebarProfiles.map(\.id) == [favorite.id, batch.id, saved.id])
+        #expect(model.sidebarProfiles.map(\.id) == [batch.id, saved.id])   // the star's own profile goes with it
+        #expect(model.setFavorite(Sample.azureKey, name: "Not the saved name", false))
+        #expect(model.sidebarProfiles.map(\.id) == [batch.id, saved.id])   // a profile of the user's is kept
     }
 
     @Test func defaultsToAllTenantsAndHome() async {
