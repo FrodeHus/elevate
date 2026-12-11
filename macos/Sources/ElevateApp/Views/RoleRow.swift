@@ -25,7 +25,6 @@ struct RoleRow: View {
                     .disabled(viewOnlyReason != nil)
                     .help(viewOnlyReason ?? "")
             }
-            if assignment != nil || model.deactivationProgress[role.key] != nil { statusDot }
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 6) {
                     RoleNameLabel(role.displayName, isPrivileged: model.isPrivileged(role.key)).font(.body)
@@ -59,6 +58,7 @@ struct RoleRow: View {
                 }
             }
             Spacer()
+            AssignmentControls(key: role.key, assignment: assignment, viewOnlyReason: viewOnlyReason, policy: role.policy, place: .roleList)
             Button { toggleFavorite() } label: {
                 Image(systemName: favorite ? "star.fill" : "star")
                     .foregroundStyle(favorite ? Color.orange : Color.secondary)
@@ -68,12 +68,15 @@ struct RoleRow: View {
             .disabled(favoritesFull)
             .help(favoritesFull ? "The sidebar holds \(ProfilePins.limit) favorites and pinned profiles in total. Remove one first." : actionTitle)
             .accessibilityLabel(actionTitle + ", " + role.displayName)
-            AssignmentControls(key: role.key, assignment: assignment, viewOnlyReason: viewOnlyReason, policy: role.policy, place: .roleList)
         }
         .frame(minHeight: 26)
         .padding(.vertical, policyNotes == nil ? 2 : 5)
-        .padding(.leading, 10)
+        .padding(.leading, 16)
         .padding(.trailing, 8)
+        // In the gutter, not in the row: an active role's name starts where every other name does.
+        .overlay(alignment: .leading) {
+            if assignment != nil || model.deactivationProgress[role.key] != nil { statusDot.frame(width: 16) }
+        }
         .background(Color.accentColor.opacity(expanded ? 0 : highlighted ? 0.25 : model.isNewRole(role.key) ? 0.08 : 0), in: RoundedRectangle(cornerRadius: 6))
         .padding(.horizontal, 4)
         .accessibilityAddTraits(highlighted ? .isSelected : [])

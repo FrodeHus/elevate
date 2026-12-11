@@ -14,7 +14,7 @@
             <!-- One flat band: the row, then (while its activation card is open) the form, sharing the row's tint. -->
             <StackPanel Margin="{x:Bind Indent, Mode=OneWay}" Background="{x:Bind RowBrush, Mode=OneWay}"
                         BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
-            <Grid MinHeight="36" Padding="12,4" ColumnSpacing="6">
+            <Grid MinHeight="36" Padding="18,4,12,4" ColumnSpacing="6">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
@@ -26,7 +26,8 @@
                           Visibility="{x:Bind SelectVisibility, Mode=OneWay}" IsChecked="{x:Bind Selected, Mode=OneWay}"
                           IsEnabled="{x:Bind SelectEnabled, Mode=OneWay}" Click="OnSelectClick"
                           ToolTipService.ToolTip="{x:Bind ViewOnlyReason, Mode=OneWay}" AutomationProperties.Name="{x:Bind SelectLabel, Mode=OneWay}" />
-                <Grid Grid.Column="1" Width="20" Height="20" VerticalAlignment="Center" Visibility="{x:Bind StatusSlotVisibility, Mode=OneWay}">
+                <!-- In the gutter, not in a column: an active role's name starts where every other name does. -->
+                <Grid Grid.ColumnSpan="5" Width="20" Height="20" Margin="-2,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" Visibility="{x:Bind StatusSlotVisibility, Mode=OneWay}">
                     <views:StatusDot Status="{x:Bind Status, Mode=OneWay}" VerticalAlignment="Center"
                                      Visibility="{x:Bind StatusDotVisibility, Mode=OneWay}" />
                     <views:ActivationStatusIcon Downward="True" Phase="{x:Bind DeactivationPhase, Mode=OneWay}" />
@@ -47,6 +48,10 @@
                                ToolTipService.ToolTip="This eligibility is granted through a group; activating it activates the role for you" />
                     <TextBlock Text="manual" Visibility="{x:Bind ManualVisibility, Mode=OneWay}"
                                FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <!-- How much of the activation is left, as on macOS; caution-coloured in the last 10 minutes. -->
+                    <ProgressBar Value="{x:Bind TimeLeftValue, Mode=OneWay}" Maximum="1" Width="160" HorizontalAlignment="Left" Margin="0,3,0,1"
+                                 Visibility="{x:Bind TimeLeftVisibility, Mode=OneWay}" Foreground="{x:Bind TimeLeftBrush, Mode=OneWay}"
+                                 AutomationProperties.Name="Time remaining" />
                     <Grid Visibility="{x:Bind PolicyVisibility, Mode=OneWay}" ColumnSpacing="5">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
@@ -79,12 +84,6 @@
                                ToolTipService.ToolTip="{x:Bind ViewOnlyReason, Mode=OneWay}" />
                 </StackPanel>
                 <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                    <Button Style="{StaticResource SubtleButtonStyle}" Width="26" Height="26" MinWidth="0" MinHeight="0"
-                            Click="OnFavoriteClick" Visibility="{x:Bind FavoriteVisibility, Mode=OneWay}"
-                            IsEnabled="{x:Bind FavoriteEnabled, Mode=OneWay}"
-                            AutomationProperties.Name="{x:Bind FavoriteAction, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind FavoriteTip, Mode=OneWay}">
-                        <FontIcon Glyph="{x:Bind FavoriteGlyph, Mode=OneWay}" Foreground="{x:Bind FavoriteBrush, Mode=OneWay}" FontSize="15" />
-                    </Button>
                     <ProgressRing Width="16" Height="16" IsActive="True" Visibility="{x:Bind InFlightVisibility, Mode=OneWay}"
                                   ToolTipService.ToolTip="Request in progress" />
                     <Button Content="Extend" Style="{StaticResource SmallButtonStyle}" Visibility="{x:Bind ExtendVisibility, Mode=OneWay}"
@@ -106,6 +105,13 @@
                     <Button Style="{StaticResource SmallButtonStyle}" Visibility="{x:Bind CardVisibility, Mode=OneWay}" Click="OnCollapseClick"
                             AutomationProperties.Name="Collapse" ToolTipService.ToolTip="Collapse; what you typed is kept">
                         <FontIcon Glyph="&#xE70E;" FontSize="12" />
+                    </Button>
+                    <!-- Last, in a column of its own width, so the stars line up whatever the buttons before them. -->
+                    <Button Style="{StaticResource SubtleButtonStyle}" Width="26" Height="26" MinWidth="0" MinHeight="0"
+                            Click="OnFavoriteClick" Visibility="{x:Bind FavoriteVisibility, Mode=OneWay}"
+                            IsEnabled="{x:Bind FavoriteEnabled, Mode=OneWay}"
+                            AutomationProperties.Name="{x:Bind FavoriteAction, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind FavoriteTip, Mode=OneWay}">
+                        <FontIcon Glyph="{x:Bind FavoriteGlyph, Mode=OneWay}" Foreground="{x:Bind FavoriteBrush, Mode=OneWay}" FontSize="15" />
                     </Button>
                 </StackPanel>
             </Grid>

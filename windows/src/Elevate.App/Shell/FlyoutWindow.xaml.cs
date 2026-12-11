@@ -197,7 +197,7 @@ public sealed partial class FlyoutWindow : Window
 
     private void OnGripMoved(object sender, PointerRoutedEventArgs e)
     {
-        if (_drag is not { } drag || sender != drag.Grip) return;
+        if (_drag is not { } drag || !ReferenceEquals(sender, drag.Grip)) return;
         PInvoke.GetCursorPos(out var cursor);
         var vertical = drag.Grip == HeightGrip;
         var delta = drag.Coordinate - (vertical ? cursor.Y : cursor.X);
@@ -207,7 +207,7 @@ public sealed partial class FlyoutWindow : Window
 
     private void OnGripReleased(object sender, PointerRoutedEventArgs e)
     {
-        if (_drag is not { } drag || sender != drag.Grip) return;
+        if (_drag is not { } drag || !ReferenceEquals(sender, drag.Grip)) return;
         _drag = null;
         drag.Grip.ReleasePointerCapture(e.Pointer);
         var vertical = drag.Grip == HeightGrip;
@@ -216,7 +216,7 @@ public sealed partial class FlyoutWindow : Window
 
     private void OnGripKeyDown(object sender, KeyRoutedEventArgs e)
     {
-        var vertical = sender == HeightGrip;
+        var vertical = ReferenceEquals(sender, HeightGrip);
         var step = (vertical, e.Key) switch
         {
             (true, Windows.System.VirtualKey.Up) or (false, Windows.System.VirtualKey.Left) => 40,

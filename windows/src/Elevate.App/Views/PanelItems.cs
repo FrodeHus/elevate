@@ -163,6 +163,17 @@ public sealed class RoleRow : PanelItem
 
     public bool CountdownSoon { get => _countdownSoon; set => SetProperty(ref _countdownSoon, value); }
 
+    private double? _timeLeft;
+
+    /// <summary>The share of an activation still ahead, for the bar in the Active now rows; null draws none.</summary>
+    public double? TimeLeft { get => _timeLeft; set => SetProperty(ref _timeLeft, value); }
+
+    public double TimeLeftValue => TimeLeft ?? 0;
+
+    public Visibility TimeLeftVisibility => TimeLeft is null ? Visibility.Collapsed : Visibility.Visible;
+
+    public Brush TimeLeftBrush => (Brush)Application.Current.Resources[CountdownSoon ? "SystemFillColorCautionBrush" : "SystemFillColorSuccessBrush"];
+
     /// <summary>"awaiting approval", "provisioning", "starts in 2 h", "propagating (~3 min)".</summary>
     public string? StatusText { get => _statusText; set => SetProperty(ref _statusText, value); }
 
@@ -315,6 +326,7 @@ public sealed class RoleRow : PanelItem
         Status = other.Status;
         Countdown = other.Countdown;
         CountdownSoon = other.CountdownSoon;
+        TimeLeft = other.TimeLeft;
         StatusText = other.StatusText;
         StatusTooltip = other.StatusTooltip;
         FailedText = other.FailedText;
@@ -1356,6 +1368,7 @@ public static class PanelListBuilder
         row.FailedText = null;
         row.Countdown = string.Empty;
         row.CountdownSoon = false;
+        row.TimeLeft = null;
         row.DeactivateTooltip = null;
 
         switch (assignment?.Status.Kind)
@@ -1366,6 +1379,9 @@ public static class PanelListBuilder
                 var remaining = assignment.EndDateTime is { } end ? Countdown.Remaining(end, now) : null;
                 row.Countdown = remaining is { } r ? Countdown.Label(r) : string.Empty;
                 row.CountdownSoon = remaining is { } left && left <= TimeSpan.FromMinutes(10);
+                row.TimeLeft = row.IsSummary && remaining is { } ahead && assignment.EndDateTime is { } until && until > assignment.StartDateTime
+                    ? Math.Clamp(ahead / (until - assignment.StartDateTime), 0, 1)
+                    : null;
                 var lockedFor = DeactivationLock - (now - assignment.StartDateTime);
                 row.ShowDeactivate = true;
                 row.DeactivateEnabled = lockedFor <= TimeSpan.Zero && model.IsOnline;
