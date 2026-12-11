@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.13.2] - 2026-12-11
+
 ### Fixed
 
 - macOS: the role list could stop at about half the panel's height, showing one eligible role under a long Active list. It now fills the panel.
@@ -1008,7 +1010,8 @@ activation.
 - Distribution: ad-hoc signed DMG published by the tag-driven release workflow, and a Homebrew
   cask served from this repository as a tap.
 
-[Unreleased]: https://github.com/FrodeHus/elevate/compare/v1.13.1...HEAD
+[Unreleased]: https://github.com/FrodeHus/elevate/compare/v1.13.2...HEAD
+[1.13.2]: https://github.com/FrodeHus/elevate/compare/v1.13.1...v1.13.2
 [1.13.1]: https://github.com/FrodeHus/elevate/compare/v1.13.0...v1.13.1
 [1.13.0]: https://github.com/FrodeHus/elevate/compare/v1.12.3...v1.13.0
 [1.12.3]: https://github.com/FrodeHus/elevate/compare/v1.12.2...v1.12.3
