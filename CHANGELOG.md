@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- macOS: the role list could stop at about half the panel's height, showing one eligible role under a long Active list. It now fills the panel.
+
 ## [1.13.1] - 2026-12-01
 
 ### Fixed
