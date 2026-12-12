@@ -64,6 +64,7 @@ public sealed class AppSettings : ObservableObject
     private double _panelWidth = DefaultPanelWidth;
     private double _panelHeight = DefaultPanelHeight;
     private HashSet<string> _collapsedCategories = new(StringComparer.Ordinal);
+    private HashSet<string> _expandedRarelyUsed = new(StringComparer.Ordinal);
 
     /// <param name="managed">
     /// The organization's managed configuration; the platform default source (Windows policy) when
@@ -108,7 +109,8 @@ public sealed class AppSettings : ObservableObject
         bool? CollapsedTenants = null,
         double? PanelWidth = null,
         double? PanelHeight = null,
-        string[]? CollapsedCategories = null);
+        string[]? CollapsedCategories = null,
+        string[]? ExpandedRarelyUsed = null);
 
     public string Directory { get; }
 
@@ -242,6 +244,16 @@ public sealed class AppSettings : ObservableObject
     {
         var id = CategoryKey(key, tab);
         if (!_collapsedCategories.Remove(id)) _collapsedCategories.Add(id);
+        Save();
+    }
+
+    /// <summary>The Rarely used row is collapsed unless the user opened it, so what is stored is what is expanded.</summary>
+    public bool IsRarelyUsedExpanded(TenantKey key, PanelTab tab) => _expandedRarelyUsed.Contains(CategoryKey(key, tab));
+
+    public void ToggleRarelyUsed(TenantKey key, PanelTab tab)
+    {
+        var id = CategoryKey(key, tab);
+        if (!_expandedRarelyUsed.Remove(id)) _expandedRarelyUsed.Add(id);
         Save();
     }
 
@@ -476,6 +488,7 @@ public sealed class AppSettings : ObservableObject
             _panelWidth = Math.Clamp(model.PanelWidth ?? DefaultPanelWidth, MinPanelWidth, MaxPanelWidth);
             _panelHeight = Math.Max(model.PanelHeight ?? DefaultPanelHeight, MinPanelHeight);
             _collapsedCategories = new HashSet<string>(model.CollapsedCategories ?? [], StringComparer.Ordinal);
+            _expandedRarelyUsed = new HashSet<string>(model.ExpandedRarelyUsed ?? [], StringComparer.Ordinal);
         }
         catch (JsonException)
         {
@@ -494,7 +507,8 @@ public sealed class AppSettings : ObservableObject
             _managedProfilesFetchedAt, _panelTenant, _collapsedProfiles, _collapsedTenants,
             _panelWidth == DefaultPanelWidth ? null : _panelWidth,
             _panelHeight == DefaultPanelHeight ? null : _panelHeight,
-            _collapsedCategories.Count == 0 ? null : [.. _collapsedCategories.Order(StringComparer.Ordinal)]);
+            _collapsedCategories.Count == 0 ? null : [.. _collapsedCategories.Order(StringComparer.Ordinal)],
+            _expandedRarelyUsed.Count == 0 ? null : [.. _expandedRarelyUsed.Order(StringComparer.Ordinal)]);
         var temp = _path + ".tmp";
         File.WriteAllBytes(temp, JsonSerializer.SerializeToUtf8Bytes(model, FileOptions));
         File.Move(temp, _path, overwrite: true);

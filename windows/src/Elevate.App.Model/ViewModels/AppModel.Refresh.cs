@@ -481,6 +481,18 @@ public sealed partial class AppModel
             Active[a.RoleKey] = a;
         }
 
+        // Seen active, e.g. activated in the portal: it is in use even though we did not activate it.
+        var usageBefore = State.RoleUsage;
+        foreach (var a in current.Where(a => a.Status.Kind == AssignmentStatusKind.Active))
+        {
+            State.RoleUsage = State.RoleUsage.MarkUsed(a.RoleKey, direct: false, UsageNow());
+        }
+
+        if (State.RoleUsage != usageBefore)
+        {
+            Persist();
+        }
+
         if (errors.Count > 0)
         {
             var message = string.Join(" · ", errors);

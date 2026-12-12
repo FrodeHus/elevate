@@ -296,6 +296,7 @@ public sealed partial class AppModel
 
         var (tracker, added) = State.RoleTrackerFor(key).Observe(discovered.Select(r => r.Key).ToHashSet());
         State.SetRoleTracker(key, tracker);
+        State.RoleUsage = State.RoleUsage.Observe(key, discovered.Select(r => r.Key).ToHashSet(), UsageNow());
         Persist();
         if (added.Count == 0)
         {

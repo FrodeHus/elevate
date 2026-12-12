@@ -200,6 +200,8 @@ public sealed partial class AppModel
         if (!favorite)
         {
             if (profile is null) return true;
+            // Unstarring is a decision: the usage log must not suggest the role again.
+            DismissSuggestion(key);
             // What the star made, the star removes; a profile the user renamed or bound to the shortcut is only unpinned.
             if (profile.Name == name && Settings.HotKeyProfileId != profile.Id)
             {
