@@ -57,7 +57,19 @@ import Foundation
         #expect(active.first?.endDateTime == GraphJSON.parseDate("2026-11-25T07:35:00.454815Z"))
     }
 
-    @Test(arguments: [400, 403, 404])
+    @Test func aRefusedEligibilityReadSaysSoWhileActiveStaysEmpty() async throws {
+        let (p, http) = makeProvider()
+        await http.on("GET", "privilegedAccess/appRole", status: 403, body: Data(#"{"error":{"code":"UnknownError","message":"DenyAppAccessPermissions"}}"#.utf8))
+        do {
+            _ = try await p.eligibleRoles(identity: identity, tenant: tenant)
+            Issue.record("a 403 must not read as no app roles")
+        } catch PIMError.forbidden(let message) {
+            #expect(message == AppRoleProvider.refusedMessage)
+        }
+        #expect(try await p.activeAssignments(identity: identity, tenant: tenant).isEmpty)
+    }
+
+    @Test(arguments: [400, 404])
     func aTenantWithoutThePreviewReadsAsNoAppRoles(status: Int) async throws {
         let (p, http) = makeProvider()
         await http.on("GET", "privilegedAccess/appRole", status: status, body: Data(#"{"error":{"code":"UnknownError","message":"The provider is missing."}}"#.utf8))

@@ -19,6 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CLI: `elevate roles` marks roles not used for 90 days with `rarely used` and lists them last in
   their tenant; `--json` gains `rarelyUsed` and `lastUsed`.
 
+### Fixed
+
+- macOS, Windows and CLI: when Microsoft Graph refuses to list a tenant's PIM app roles, **Apps**
+  (and `elevate roles`) says so instead of showing "No eligible app roles."
+
 ## [1.14.0] - 2026-12-12
 
 ### Added

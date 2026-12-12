@@ -19,6 +19,8 @@ final class AppModel {
     var active: [RoleKey: ActiveAssignment] = [:]
     var busy: Set<TenantKey> = []
     var tenantErrors: [TenantKey: String] = [:]
+    /// Tenants whose last app role eligibility read Graph refused; the Apps tab says so.
+    var appRolesRefused: Set<TenantKey> = []
     var progress: [RoleKey: ActivationOutcome.Result] = [:] { didSet { mirrorProgressIntoRunSessions() } }
     var deactivationProgress: [RoleKey: DeactivationPhase] = [:]
     /// Assignments deactivated moments ago, kept so their "Active now" row can confirm in place.

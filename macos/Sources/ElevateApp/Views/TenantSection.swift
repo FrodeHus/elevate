@@ -65,7 +65,8 @@ struct TenantRoles: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if model.panelTab == .groups, let reason = model.groupsUnavailableReason(for: tenant.id) {
+            if let reason = model.panelTab == .groups ? model.groupsUnavailableReason(for: tenant.id)
+                : model.panelTab == .apps && model.appRolesRefused.contains(tenant.id) ? AppRoleProvider.refusedMessage : nil {
                 Label(reason, systemImage: "info.circle").font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.leading, PanelMetrics.roleInset).padding(.trailing, PanelMetrics.trailingInset).padding(.vertical, 6)

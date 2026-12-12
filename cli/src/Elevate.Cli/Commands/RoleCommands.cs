@@ -3,6 +3,7 @@ using Elevate.Cli.Infrastructure;
 using Elevate.Cli.Rendering;
 using Elevate.Cli.Selection;
 using Elevate.Core.Models;
+using Elevate.Core.Providers;
 using Spectre.Console;
 using Spectre.Console.Rendering;
 
@@ -204,6 +205,11 @@ public static class RoleCommands
             if (session.TenantErrors.TryGetValue(key, out var error))
             {
                 context.Output.Warn($"{Markup.Escape(session.TenantName(key))}: {Markup.Escape(error)}");
+            }
+
+            if (session.AppRolesRefused.Contains(key))
+            {
+                context.Output.Warn($"{Markup.Escape(session.TenantName(key))}: {Markup.Escape(AppRoleProvider.RefusedMessage)}");
             }
         }
     }

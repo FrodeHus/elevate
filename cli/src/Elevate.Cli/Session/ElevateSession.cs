@@ -72,6 +72,9 @@ public sealed partial class ElevateSession
 
     public Dictionary<TenantKey, string> TenantErrors { get; } = [];
 
+    /// <summary>Tenants whose app role eligibility read Graph refused in this run.</summary>
+    public HashSet<TenantKey> AppRolesRefused { get; } = [];
+
     public Dictionary<TenantKey, Dictionary<RoleScopeKind, List<ApprovalRequest>>> Approvals { get; } = [];
 
     /// <summary>Tenants read this run, so a profile plan can tell "not eligible" from "not loaded".</summary>

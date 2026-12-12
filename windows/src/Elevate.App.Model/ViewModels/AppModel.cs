@@ -39,6 +39,9 @@ public sealed partial class AppModel : ObservableObject, IDisposable
 
     public Dictionary<TenantKey, string> TenantErrors { get; } = [];
 
+    /// <summary>Tenants whose last app role eligibility read Graph refused; the Apps pivot says so.</summary>
+    public HashSet<TenantKey> AppRolesRefused { get; } = [];
+
     public Dictionary<RoleKey, ActivationResult> Progress { get; } = [];
 
     /// <summary>Roles with an activation or deactivation request currently in flight; rows show a busy indicator.</summary>
