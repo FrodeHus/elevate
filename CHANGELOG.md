@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.14.0] - 2026-12-12
+
 ### Added
 
 - macOS and Windows: a star on every role row adds the role to a new **Favorites** section in the
@@ -1051,7 +1053,8 @@ activation.
 - Distribution: ad-hoc signed DMG published by the tag-driven release workflow, and a Homebrew
   cask served from this repository as a tap.
 
-[Unreleased]: https://github.com/FrodeHus/elevate/compare/v1.13.2...HEAD
+[Unreleased]: https://github.com/FrodeHus/elevate/compare/v1.14.0...HEAD
+[1.14.0]: https://github.com/FrodeHus/elevate/compare/v1.13.2...v1.14.0
 [1.13.2]: https://github.com/FrodeHus/elevate/compare/v1.13.1...v1.13.2
 [1.13.1]: https://github.com/FrodeHus/elevate/compare/v1.13.0...v1.13.1
 [1.13.0]: https://github.com/FrodeHus/elevate/compare/v1.12.3...v1.13.0
