@@ -23,7 +23,8 @@ public static class Dto
 
     public sealed record Role(
         string Id, string Name, string Kind, string? Detail, string? ViaGroup, bool IsPrivileged, string Source, string TenantId, string Tenant,
-        string AccountId, string Account, Policy Policy, bool CanActivate, string? ViewOnlyReason, Assignment? Assignment, RoleKey Key);
+        string AccountId, string Account, Policy Policy, bool CanActivate, string? ViewOnlyReason, Assignment? Assignment, RoleKey Key,
+        bool RarelyUsed = false, DateTimeOffset? LastUsed = null);
 
     public sealed record Outcome(string Id, string Name, string Tenant, string Account, string Result, string? Message, Assignment? Assignment);
 
@@ -109,7 +110,21 @@ public static class Views
             key.TenantId, session.TenantName(key.TenantKey), key.IdentityId, session.AccountName(key.IdentityId),
             Policy(role.Policy), session.CanActivate(key),
             key.Scope.Kind == RoleScopeKind.EntraDirectory ? session.EntraViewOnlyReason(key.TenantKey) : null,
-            Assignment(session.Active.GetValueOrDefault(key), now), key);
+            Assignment(session.Active.GetValueOrDefault(key), now), key,
+            session.IsRarelyUsed(key, now), session.State.RoleUsage.Entry(key)?.LastUsed);
+    }
+
+    /// <summary>The order <c>roles</c> lists in: by account and tenant, rarely used roles last within each tenant, then kind and name.</summary>
+    public static IEnumerable<EligibleRole> ListingOrder(ElevateSession session, IEnumerable<EligibleRole> roles, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(roles);
+        return roles
+            .OrderBy(r => session.AccountName(r.Key.IdentityId), StringComparer.Ordinal)
+            .ThenBy(r => session.TenantName(r.Key.TenantKey), StringComparer.Ordinal)
+            .ThenBy(r => session.IsRarelyUsed(r.Key, now))
+            .ThenBy(r => r.Key.Scope.Kind)
+            .ThenBy(r => r.DisplayName, StringComparer.Ordinal);
     }
 
     public static Dto.Account Account(ElevateSession session, Identity identity)
@@ -343,6 +358,11 @@ public static class Views
             if (!session.CanActivate(key))
             {
                 name += " [grey](view only)[/]";
+            }
+
+            if (session.IsRarelyUsed(key, now))
+            {
+                name += " [grey]rarely used[/]";
             }
 
             var cells = new List<string>

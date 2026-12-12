@@ -176,6 +176,18 @@
             </Button>
         </DataTemplate>
 
+        <DataTemplate x:Key="RarelyUsedRowTemplate" x:DataType="views:RarelyUsedRow">
+            <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="28,4,12,4"
+                    Style="{StaticResource SubtleButtonStyle}" Click="OnRarelyUsedClick"
+                    AutomationProperties.Name="{x:Bind Label, Mode=OneWay}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon Glyph="{x:Bind Chevron, Mode=OneWay}" FontSize="10" />
+                    <TextBlock Text="{x:Bind Caption, Mode=OneWay}" FontSize="12" FontWeight="SemiBold"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+            </Button>
+        </DataTemplate>
+
         <!--
             One scope of the Azure pivot's tree. The chevron opens it; in select mode the checkbox
             takes every eligibility under it at once, and says how many that is.
@@ -287,7 +299,7 @@
             </StackPanel>
         </DataTemplate>
 
-        <views:PanelItemTemplateSelector x:Key="ItemSelector" Hero="{StaticResource HeroRowTemplate}" Action="{StaticResource ActionRowTemplate}" EmptyCard="{StaticResource EmptyCardTemplate}" Role="{StaticResource RoleRowTemplate}" Note="{StaticResource NoteRowTemplate}" Approval="{StaticResource ApprovalRowTemplate}" Category="{StaticResource CategoryRowTemplate}" Scope="{StaticResource ScopeRowTemplate}" />
+        <views:PanelItemTemplateSelector x:Key="ItemSelector" Hero="{StaticResource HeroRowTemplate}" Action="{StaticResource ActionRowTemplate}" EmptyCard="{StaticResource EmptyCardTemplate}" Role="{StaticResource RoleRowTemplate}" Note="{StaticResource NoteRowTemplate}" Approval="{StaticResource ApprovalRowTemplate}" Category="{StaticResource CategoryRowTemplate}" RarelyUsed="{StaticResource RarelyUsedRowTemplate}" Scope="{StaticResource ScopeRowTemplate}" />
 
         <!-- Group headers: the pinned "Approvals" and "Active now" groups, an account row, or a tenant header. -->
         <DataTemplate x:Key="GroupHeaderTemplate" x:DataType="views:PanelGroup">

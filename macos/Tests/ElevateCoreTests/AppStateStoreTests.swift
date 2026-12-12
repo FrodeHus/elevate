@@ -100,13 +100,26 @@ import Foundation
         #expect(s.accessPackages.isEmpty && s.roleTracking.isEmpty)
     }
 
+    @Test func loadsStateWithoutRoleUsage() throws {
+        let legacy = Data(#"{"identities":[],"tenants":[],"manualRoles":[],"memory":[],"profiles":[]}"#.utf8)
+        let s = try JSONDecoder().decode(AppState.self, from: legacy)
+        #expect(s.roleUsage == RoleUsageLog())
+    }
+
     @Test func removingATenantDropsItsAccessPackageState() {
         var s = AppState()
         let key = TenantKey(identityId: "i", tenantId: "t")
         s.setAccessPackages(key, snapshot: AccessPackageSnapshot(), polledAt: .now)
         s.setRoleTracker(key, NewRoleTracker())
+        let gone = RoleKey(identityId: "i", tenantId: "t", scope: .entraDirectory(roleDefinitionId: "a", directoryScopeId: "/"))
+        let kept = RoleKey(identityId: "i", tenantId: "u", scope: .entraDirectory(roleDefinitionId: "a", directoryScopeId: "/"))
+        s.roleUsage.markUsed(gone, direct: true, now: .now)
+        s.roleUsage.dismiss(gone, now: .now)
+        s.roleUsage.markUsed(kept, direct: false, now: .now)
         s.removeTenant(key)
         #expect(s.accessPackageRecord(key) == nil)
         #expect(s.roleTracking.isEmpty)
+        #expect(s.roleUsage.entry(gone) == nil)
+        #expect(s.roleUsage.entry(kept) != nil)
     }
 }

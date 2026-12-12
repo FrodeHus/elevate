@@ -87,10 +87,17 @@ public sealed partial class AppModel
     public IReadOnlyList<ScopeNode> AzureTree(TenantKey tenantKey) =>
         ScopeTree.Build(RolesFor(tenantKey, PanelTab.Azure));
 
+    /// <summary>The same tree for a subset of those roles, as the Rarely used group draws its own.</summary>
+    public IReadOnlyList<ScopeNode> AzureTree(IEnumerable<EligibleRole> roles) => ScopeTree.Build(roles);
+
     /// <summary>Keep single-role scopes inline and identify subscriptions with matching display names.</summary>
-    public IEnumerable<(ScopeTreeEntry Entry, string? Caption)> AzureRows(TenantKey tenant)
+    public IEnumerable<(ScopeTreeEntry Entry, string? Caption)> AzureRows(TenantKey tenant) =>
+        AzureRows(tenant, RolesFor(tenant, PanelTab.Azure));
+
+    /// <summary>The same rows for a subset of the tenant's Azure roles: the main list or the Rarely used group.</summary>
+    public IEnumerable<(ScopeTreeEntry Entry, string? Caption)> AzureRows(TenantKey tenant, IEnumerable<EligibleRole> roles)
     {
-        var entries = ScopeTree.Flatten(AzureTree(tenant), n => IsScopeCollapsed(tenant, n));
+        var entries = ScopeTree.Flatten(AzureTree(roles), n => IsScopeCollapsed(tenant, n));
         var suffixes = new Dictionary<ScopeNode, string>();
         var subscriptions = entries.Select(e => e.Node!).Distinct()
             .Where(n => n.Kind == ArmScopeKind.Subscription && n.DisplayName is not null);
@@ -132,10 +139,22 @@ public sealed partial class AppModel
     /// <summary>Keyboard navigation follows the same categories as the list.</summary>
     public IReadOnlyList<RoleKey> ListRows(TenantKey tenantKey)
     {
-        IEnumerable<RoleKey> Azure() =>
-            ScopeTree.Flatten(AzureTree(tenantKey), n => IsScopeCollapsed(tenantKey, n)).Where(e => e.Role is not null).Select(e => e.Role!.Key);
+        // A collapsed Rarely used group hides its rows from keyboard movement and from Select all.
+        IEnumerable<EligibleRole> Shown(PanelTab tab)
+        {
+            var (main, rare) = FoldedRoles(tenantKey, tab);
+            return IsRarelyUsedExpanded(tenantKey, tab) ? [.. main, .. rare] : main;
+        }
 
-        IEnumerable<RoleKey> Keys(PanelTab tab) => RolesFor(tenantKey, tab).Select(r => r.Key);
+        IEnumerable<RoleKey> Azure()
+        {
+            var (main, rare) = FoldedRoles(tenantKey, PanelTab.Azure);
+            var groups = IsRarelyUsedExpanded(tenantKey, PanelTab.Azure) ? new[] { main, rare } : [main];
+            return groups.SelectMany(g => ScopeTree.Flatten(AzureTree(g), n => IsScopeCollapsed(tenantKey, n)))
+                .Where(e => e.Role is not null).Select(e => e.Role!.Key);
+        }
+
+        IEnumerable<RoleKey> Keys(PanelTab tab) => Shown(tab).Select(r => r.Key);
 
         return PanelTab switch
         {

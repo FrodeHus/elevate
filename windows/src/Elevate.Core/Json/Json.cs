@@ -2,6 +2,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
+using Elevate.Core.Coordination;
 using Elevate.Core.Models;
 using Elevate.Core.Storage;
 
@@ -60,7 +61,7 @@ public static class Json
         options.Converters.Add(new EntraActivationSupportJsonConverter());
         options.Converters.Add(new RoleScopeJsonConverter());
         options.Converters.Add(new AssignmentStatusJsonConverter());
-        options.TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { AllowNullCollections } };
+        options.TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { AllowNullCollections, OptionalLastUsed } };
         options.MakeReadOnly();
         return options;
     }
@@ -81,6 +82,15 @@ public static class Json
         {
             property.IsSetNullable = true;
             if (property.Name == "profileRuns") property.ShouldSerialize = (_, value) => value is List<ProfileRun> { Count: > 0 };
+        }
+    }
+
+    /// <summary>Swift omits a nil <c>lastUsed</c>; a record constructor parameter without a default would be required.</summary>
+    private static void OptionalLastUsed(JsonTypeInfo info)
+    {
+        if (info.Type == typeof(RoleUsage))
+        {
+            info.Properties.Single(p => p.Name == "lastUsed").IsRequired = false;
         }
     }
 

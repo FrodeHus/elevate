@@ -106,6 +106,7 @@ public sealed partial class ElevateSession
         var kindsWithActive = new HashSet<RoleScopeKind>();
         var current = new List<ActiveAssignment>();
         var azureOff = false;
+        var discoveredOk = new HashSet<RoleScopeKind>();
 
         foreach (var provider in providers)
         {
@@ -121,6 +122,7 @@ public sealed partial class ElevateSession
                     var found = await Acquire(identity, key.TenantId, provider.Scopes, () => provider.EligibleRolesAsync(identity, snapshot, ct), ct).ConfigureAwait(false);
                     var withPolicies = await ApplyPoliciesAsync(found, identity, ct).ConfigureAwait(false);
                     discoveredByKind[kind] = [.. withPolicies];
+                    discoveredOk.Add(kind);
                     if (isEntra && await ProbeEntraActivationAsync(identity, key.TenantId).ConfigureAwait(false) is { } support
                         && support != tenant.EntraActivation)
                     {
@@ -267,6 +269,32 @@ public sealed partial class ElevateSession
             foreach (var a in current)
             {
                 Active[a.RoleKey] = a;
+            }
+
+            // Only a read of every kind this tenant supports, with no errors, may say a role has vanished.
+            var seen = Roles[key].Select(r => r.Key).ToHashSet();
+            var full = requestedKinds is null && errors.Count == 0 && discoveredOk.SetEquals(providers.Select(p => p.Kind));
+            var usageBefore = State.RoleUsage;
+            State.RoleUsage = State.RoleUsage.Observe(
+                key, full ? seen : [.. seen, .. State.RoleUsage.Entries.Select(e => e.RoleKey).Where(k => k.TenantKey == key)], Clock());
+            // A day's precision is ample against the 90-day window, and keeps a listing from rewriting the state on every read.
+            var stamp = Clock();
+            foreach (var a in current.Where(a => a.Status.Kind == AssignmentStatusKind.Active
+                && (State.RoleUsage.Entry(a.RoleKey)?.LastUsed is not { } last || last < stamp - TimeSpan.FromDays(1))))
+            {
+                State.RoleUsage = State.RoleUsage.MarkUsed(a.RoleKey, direct: false, stamp);
+            }
+
+            if (State.RoleUsage != usageBefore)
+            {
+                try
+                {
+                    _store.Save(State);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    LogError($"Could not save role usage: {e.Message}");
+                }
             }
 
             if (errors.Count > 0)

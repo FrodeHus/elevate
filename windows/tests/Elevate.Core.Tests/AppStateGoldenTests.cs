@@ -98,6 +98,23 @@ public class AppStateGoldenTests
         record.Snapshot.Assignments.Should().ContainSingle().Which.ExpiresAt.Should().Be(Fixtures.Date("2027-03-07T14:40:00Z"));
         state.RoleTrackerFor(home).Seen.Should().ContainSingle().Which.Should().Be(entra);
         state.RoleTrackerFor(home).New.Should().BeEmpty();
+
+        state.RoleUsage.Entries.Should().HaveCount(2);
+        var used = state.RoleUsage.Entry(entra)!;
+        used.FirstSeen.Should().Be(Fixtures.Date("2026-06-01T08:00:00Z"));
+        used.LastUsed.Should().Be(Fixtures.Date("2026-09-07T09:30:00Z"));
+        used.RecentDirect.Cast<DateTimeOffset?>().Should().Equal(
+            Fixtures.Date("2026-09-07T09:30:00Z"), Fixtures.Date("2026-09-05T09:30:00Z"), Fixtures.Date("2026-09-02T09:30:00Z"));
+        state.RoleUsage.Entries[1].LastUsed.Should().BeNull();
+        state.RoleUsage.Entries[1].Dismissed.Should().BeTrue();
+    }
+
+    [Fact]
+    public void AMissingOrNullRoleUsageKeyDecodesAsEmpty()
+    {
+        Json.Deserialize<AppState>("{}")!.RoleUsage.Entries.Should().BeEmpty();
+        Json.Deserialize<AppState>("""{"roleUsage":null}""")!.RoleUsage.Entries.Should().BeEmpty();
+        Json.Serialize(new AppState()).Should().Contain("\"roleUsage\":[]");
     }
 
     [Fact]
