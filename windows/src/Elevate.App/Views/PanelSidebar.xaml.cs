@@ -194,10 +194,16 @@ public sealed partial class PanelSidebar : UserControl
         var tenant = model.Tenant(key.TenantKey)?.DisplayName ?? key.TenantId;
         var caption = $"Suggested · {tenant}";
         var button = Row(false, 46, $"Suggested favorite: {name}, {tenant}", () => model.ShowSuggestion(key));
+        // The row grows when the name needs its second line.
+        button.Height = double.NaN;
+        button.Padding = new Thickness(8, 5, 6, 5);
         var text = new StackPanel();
-        // The buttons sit beside the name line only, so the tenant caption keeps the full width.
+        // The buttons sit beside the name only, so the tenant caption keeps the full width.
         var title = Label(name, "TextFillColorPrimaryBrush", false);
         title.Margin = new Thickness(0, 0, 54, 0);
+        // A role name is too long for the space beside the buttons: wrap it once before trimming.
+        title.TextWrapping = TextWrapping.Wrap;
+        title.MaxLines = 2;
         text.Children.Add(title);
         var detail = Label(caption, "TextFillColorSecondaryBrush", false);
         detail.FontSize = 12;
