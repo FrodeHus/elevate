@@ -285,7 +285,21 @@ public sealed class RoleRow : PanelItem
     public Visibility StatusDotVisibility => DeactivationPhase == ActivationIconPhase.Hidden && Status != RowStatus.None ? Visibility.Visible : Visibility.Collapsed;
     public Visibility StatusSlotVisibility => Status != RowStatus.None || DeactivationPhase != ActivationIconPhase.Hidden ? Visibility.Visible : Visibility.Collapsed;
 
-    public Visibility InFlightVisibility => InFlight && DeactivationPhase == ActivationIconPhase.Hidden ? Visibility.Visible : Visibility.Collapsed;
+    /// <summary>The row animates its own request, with the card open or collapsed.</summary>
+    public ActivationIconPhase InFlightPhase => InFlight && DeactivationPhase == ActivationIconPhase.Hidden ? ActivationIconPhase.Working : ActivationIconPhase.Hidden;
+
+    /// <summary>The only request a pending row can send is its withdrawal: the chevrons point down for it.</summary>
+    public bool Withdrawing => Status == RowStatus.Pending;
+
+    /// <summary>What the request in flight is doing. An active row can only extend: deactivation has its own label.</summary>
+    public string InFlightCaption => Status switch
+    {
+        RowStatus.Pending => "withdrawing",
+        RowStatus.Active or RowStatus.Propagating => "extending",
+        _ => "activating",
+    };
+
+    public Visibility InFlightCaptionVisibility => InFlightPhase == ActivationIconPhase.Hidden ? Visibility.Collapsed : Visibility.Visible;
 
     public Visibility SelectVisibility => SelectMode ? Visibility.Visible : Visibility.Collapsed;
 

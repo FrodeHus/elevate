@@ -25,7 +25,8 @@ struct AssignmentControls: View {
                 DeactivationProgressLabel(phase: phase, showsIcon: false)
                 if phase != .working && phase != .succeeded { forStatus }
             } else if model.inFlight.contains(key) {
-                ProgressView().controlSize(.small).help("Request in progress")
+                ActivationStatusIcon(phase: .working, direction: requestCaption == "withdrawing" ? .downward : .upward)
+                Text(requestCaption).font(.caption).foregroundStyle(.secondary)
                 // The form hides Cancel while it runs; this is the way to put it away.
                 if expandedHere { collapseButton }
             } else {
@@ -38,6 +39,16 @@ struct AssignmentControls: View {
                 try? await Task.sleep(for: .seconds(3))
                 if !Task.isCancelled { successVisible = false }
             }
+        }
+    }
+
+    /// What the request in flight is doing. A pending row can only withdraw (the chevrons point
+    /// down for it); an active one can only extend, since deactivation has its own label.
+    private var requestCaption: String {
+        switch assignment?.status {
+        case .pendingApproval: "withdrawing"
+        case .active: "extending"
+        default: "activating"
         }
     }
 
