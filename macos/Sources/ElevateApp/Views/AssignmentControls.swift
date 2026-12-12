@@ -25,8 +25,8 @@ struct AssignmentControls: View {
                 DeactivationProgressLabel(phase: phase, showsIcon: false)
                 if phase != .working && phase != .succeeded { forStatus }
             } else if model.inFlight.contains(key) {
-                ActivationStatusIcon(phase: .working, direction: withdrawing ? .downward : .upward)
-                    .accessibilityElement(children: .ignore).accessibilityLabel("Request in progress").help("Request in progress")
+                ActivationStatusIcon(phase: .working, direction: requestCaption == "withdrawing" ? .downward : .upward)
+                Text(requestCaption).font(.caption).foregroundStyle(.secondary)
                 // The form hides Cancel while it runs; this is the way to put it away.
                 if expandedHere { collapseButton }
             } else {
@@ -42,8 +42,15 @@ struct AssignmentControls: View {
         }
     }
 
-    /// The only request a pending row can send is its withdrawal: the chevrons point down for it.
-    private var withdrawing: Bool { if case .pendingApproval = assignment?.status { true } else { false } }
+    /// What the request in flight is doing. A pending row can only withdraw (the chevrons point
+    /// down for it); an active one can only extend, since deactivation has its own label.
+    private var requestCaption: String {
+        switch assignment?.status {
+        case .pendingApproval: "withdrawing"
+        case .active: "extending"
+        default: "activating"
+        }
+    }
 
     /// This row hosts the open activation card.
     private var expandedHere: Bool { model.expandedActivation == ActivationCardHost(key: key, place: place) }

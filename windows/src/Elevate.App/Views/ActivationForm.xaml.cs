@@ -209,7 +209,7 @@ public sealed partial class ActivationForm : UserControl
             ActivationResult.Activated => settled == PropagationState.Ready ? "Ready" : "Activated",
             ActivationResult.Scheduled => "Scheduled",
             ActivationResult.PendingApproval => "Pending approval",
-            null when running => "Activating…",
+            null when running && !_compact => "Activating…",
             _ => string.Empty,
         };
     }

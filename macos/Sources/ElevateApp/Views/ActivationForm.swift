@@ -70,7 +70,7 @@ struct ActivationForm: View {
                 if case .failed = shownResult(session) { EmptyView() } else {
                     ActivationProgressLabel(result: shownResult(session), running: session.running,
                                             propagation: model.propagation[key], checking: session.checking,
-                                            showsWorkingIcon: !compact)
+                                            showsWorking: !compact)
                 }
                 Spacer()
                 if !session.running {

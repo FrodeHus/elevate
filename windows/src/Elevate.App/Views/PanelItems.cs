@@ -290,6 +290,16 @@ public sealed class RoleRow : PanelItem
     /// <summary>The only request a pending row can send is its withdrawal: the chevrons point down for it.</summary>
     public bool Withdrawing => Status == RowStatus.Pending;
 
+    /// <summary>What the request in flight is doing. An active row can only extend: deactivation has its own label.</summary>
+    public string InFlightCaption => Status switch
+    {
+        RowStatus.Pending => "withdrawing",
+        RowStatus.Active or RowStatus.Propagating => "extending",
+        _ => "activating",
+    };
+
+    public Visibility InFlightCaptionVisibility => InFlightPhase == ActivationIconPhase.Hidden ? Visibility.Collapsed : Visibility.Visible;
+
     public Visibility SelectVisibility => SelectMode ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>"Select Global Reader": the checkbox names its role, not a generic "Select role".</summary>
