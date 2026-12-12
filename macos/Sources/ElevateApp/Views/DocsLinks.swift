@@ -4,7 +4,7 @@ import SwiftUI
 enum DocsLinks {
     static let gettingStarted = URL(string: "https://github.com/FrodeHus/elevate/blob/main/docs/getting-started.md#2-choose-how-to-sign-in")!
     static let appRegistration = URL(string: "https://github.com/FrodeHus/elevate/blob/main/docs/entra-app-registration.md")!
-    static let website = URL(string: "https://elevate.reothor.no/")!
+    static let website = URL(string: "https://frodehus.github.io/elevate/")!
     static let repository = URL(string: "https://github.com/FrodeHus/elevate")!
     static let issues = URL(string: "https://github.com/FrodeHus/elevate/issues")!
     static let license = URL(string: "https://github.com/FrodeHus/elevate/blob/main/LICENSE")!

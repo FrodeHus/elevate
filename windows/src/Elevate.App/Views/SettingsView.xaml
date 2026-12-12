@@ -161,7 +161,7 @@
                         BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="1">
                 <TextBlock x:Name="AboutText" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
                 <StackPanel Orientation="Horizontal" Spacing="4" Margin="-12,0,0,0">
-                    <HyperlinkButton Content="Website" NavigateUri="https://elevate.reothor.no/" />
+                    <HyperlinkButton Content="Website" NavigateUri="https://frodehus.github.io/elevate/" />
                     <HyperlinkButton Content="GitHub" NavigateUri="https://github.com/FrodeHus/elevate" />
                     <HyperlinkButton Content="Report an issue" NavigateUri="https://github.com/FrodeHus/elevate/issues" />
                     <HyperlinkButton Content="License" NavigateUri="https://github.com/FrodeHus/elevate/blob/main/LICENSE" />
