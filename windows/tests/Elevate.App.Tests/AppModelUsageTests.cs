@@ -117,6 +117,31 @@ public class AppModelUsageTests
         test.Model.SuggestedFavorites.Should().BeEmpty();
     }
 
+    [Fact]
+    public async Task UsageFollowsRekeyedManualRole()
+    {
+        const string definition = "/subscriptions/sub-1/providers/Microsoft.Authorization/roleDefinitions/def-1";
+        var http = new StubHttpClient();
+        http.On("GET", "/me", """{"id":"principal-1"}""");
+        http.On("GET", "roleDefinitions", $$$"""{"value":[{"id":"{{{definition}}}","name":"def-1","properties":{"roleName":"Contributor"}}]}""");
+        http.On("GET", "roleEligibilityScheduleInstances", $$$"""
+            {"value":[{"name":"e","id":"e","properties":{"scope":"/subscriptions/sub-1","roleDefinitionId":"{{{definition}}}",
+            "principalId":"p","status":"Provisioned","roleEligibilityScheduleId":"/x/sched"}}]}
+            """);
+        http.On("PUT", "roleAssignmentScheduleRequests", """
+            {"name":"n","id":"n","properties":{"scope":"/subscriptions/sub-1","roleDefinitionId":"%DEF%","principalId":"p",
+            "status":"Provisioned","targetRoleAssignmentScheduleId":"s","scheduleInfo":{"expiration":{"type":"AfterDuration","duration":"PT1H"}}}}
+            """.Replace("%DEF%", definition), 201);
+        var manual = Sample.Key(new AzureResourceScope("/subscriptions/sub-1", "Contributor"));
+        var answered = Sample.Key(new AzureResourceScope("/subscriptions/sub-1", definition));
+        using var test = await SeededAsync([manual], http);
+
+        await test.Model.ActivateAsync([new ActivationRequest(manual, TimeSpan.FromHours(1), "j")]);
+
+        test.Model.State.RoleUsage.Entry(answered)!.LastUsed.Should().Be(Now);
+        test.Model.State.RoleUsage.Entry(manual).Should().BeNull();
+    }
+
     // Rarely used
 
     [Fact]
