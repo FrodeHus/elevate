@@ -112,18 +112,21 @@ struct PanelSidebar: View {
         let key = role.key
         let name = role.displayName
         let tenant = model.tenant(key.tenantKey)?.displayName ?? key.tenantId
-        return SidebarRowButton(height: 40, accessibilityLabel: "Suggested favorite: \(name), \(tenant)", action: {
+        return SidebarRowButton(height: 40, grows: true, accessibilityLabel: "Suggested favorite: \(name), \(tenant)", action: {
             model.showSuggestion(key)
         }) {
             Image(systemName: "star").font(.caption2).frame(width: 12).foregroundStyle(Color.orange)
             VStack(alignment: .leading, spacing: 2) {
-                Text(name).lineLimit(1).truncationMode(.tail)
+                // A role name is too long for the space beside the buttons: wrap it once before cutting.
+                Text(name).lineLimit(2).truncationMode(.tail).fixedSize(horizontal: false, vertical: true)
+                    // The buttons sit beside the name only, so the tenant caption keeps the full width.
+                    .padding(.trailing, 44)
                 Text("Suggested · \(tenant)").font(.caption).lineLimit(1).truncationMode(.tail)
                     .foregroundStyle(Color.secondary)
             }
-            .padding(.trailing, 44)
+            .padding(.vertical, 4)
         }
-        .overlay(alignment: .trailing) {
+        .overlay(alignment: .topTrailing) {
             HStack(spacing: 6) {
                 Button { _ = model.setFavorite(key, name: name, true) } label: { Image(systemName: "plus") }
                     .help("Add to favorites")
@@ -132,7 +135,7 @@ struct PanelSidebar: View {
                     .help("Dismiss suggestion")
                     .accessibilityLabel("Dismiss suggestion for \(name), \(tenant)")
             }
-            .buttonStyle(.borderless).font(.caption).padding(.trailing, 8)
+            .buttonStyle(.borderless).font(.caption).padding(.trailing, 8).padding(.top, 7)
         }
         .help("\(name)\nSuggested · \(tenant)")
         .contextMenu {
@@ -147,6 +150,8 @@ struct PanelSidebar: View {
 private struct SidebarRowButton<Label: View>: View {
     var selected = false
     var height: CGFloat = 28
+    /// The row may grow past `height` when its label wraps.
+    var grows = false
     var tint: Color? = nil
     let accessibilityLabel: String
     let action: () -> Void
@@ -158,7 +163,7 @@ private struct SidebarRowButton<Label: View>: View {
             HStack(spacing: 6) { label() }
                 .font(.callout)
                 .padding(.horizontal, 8)
-                .frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: height, maxHeight: grows ? nil : height, alignment: .leading)
                 .foregroundStyle(selected ? Color.white : (tint ?? Color.primary))
                 .background(selected ? Color.accentColor : (hovering ? Color.primary.opacity(0.07) : .clear),
                             in: RoundedRectangle(cornerRadius: 7, style: .continuous))
