@@ -281,11 +281,18 @@ public class AppStateStoreTests
         var key = new TenantKey("i", "t");
         state.SetAccessPackages(key, new AccessPackageSnapshot(), DateTimeOffset.UtcNow);
         state.SetRoleTracker(key, new NewRoleTracker());
+        var gone = new RoleKey("i", "t", new EntraDirectoryScope("a", "/"));
+        var kept = new RoleKey("i", "u", new EntraDirectoryScope("a", "/"));
+        state.RoleUsage = state.RoleUsage.MarkUsed(gone, direct: true, DateTimeOffset.UtcNow)
+            .Dismiss(gone, DateTimeOffset.UtcNow)
+            .MarkUsed(kept, direct: false, DateTimeOffset.UtcNow);
 
         state.RemoveTenant(key);
 
         state.AccessPackagesFor(key).Should().BeNull();
         state.RoleTracking.Should().BeEmpty();
+        state.RoleUsage.Entry(gone).Should().BeNull();
+        state.RoleUsage.Entry(kept).Should().NotBeNull();
     }
 
     [Fact]

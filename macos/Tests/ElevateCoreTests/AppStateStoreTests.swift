@@ -111,8 +111,15 @@ import Foundation
         let key = TenantKey(identityId: "i", tenantId: "t")
         s.setAccessPackages(key, snapshot: AccessPackageSnapshot(), polledAt: .now)
         s.setRoleTracker(key, NewRoleTracker())
+        let gone = RoleKey(identityId: "i", tenantId: "t", scope: .entraDirectory(roleDefinitionId: "a", directoryScopeId: "/"))
+        let kept = RoleKey(identityId: "i", tenantId: "u", scope: .entraDirectory(roleDefinitionId: "a", directoryScopeId: "/"))
+        s.roleUsage.markUsed(gone, direct: true, now: .now)
+        s.roleUsage.dismiss(gone, now: .now)
+        s.roleUsage.markUsed(kept, direct: false, now: .now)
         s.removeTenant(key)
         #expect(s.accessPackageRecord(key) == nil)
         #expect(s.roleTracking.isEmpty)
+        #expect(s.roleUsage.entry(gone) == nil)
+        #expect(s.roleUsage.entry(kept) != nil)
     }
 }

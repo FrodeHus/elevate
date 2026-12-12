@@ -69,6 +69,9 @@ public sealed record RoleUsageLog(IReadOnlyList<RoleUsage> Entries)
             RecentDirect = direct ? [.. e.RecentDirect.Prepend(now).Take(SuggestCount)] : e.RecentDirect,
         });
 
+    /// <summary>Forgets every entry of <paramref name="tenant"/>, dismissed ones too: a removed tenant starts over.</summary>
+    public RoleUsageLog RemoveTenant(TenantKey tenant) => new([.. Entries.Where(e => e.RoleKey.TenantKey != tenant)]);
+
     public RoleUsageLog Dismiss(RoleKey key, DateTimeOffset now) => Update(key, now, e => e with { Dismissed = true });
 
     /// <summary>

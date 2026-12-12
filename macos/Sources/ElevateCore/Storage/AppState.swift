@@ -116,6 +116,7 @@ public struct AppState: Codable, Hashable, Sendable {
         profileRuns.removeAll { $0.entries.isEmpty }
         accessPackages.removeAll { $0.tenantKey == key }
         roleTracking.removeAll { $0.tenantKey == key }
+        roleUsage.removeTenant(key)
     }
 
     public mutating func removeIdentity(_ identityId: String) {

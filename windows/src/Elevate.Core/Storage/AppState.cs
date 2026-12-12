@@ -166,6 +166,7 @@ public sealed class AppState : IEquatable<AppState>
         ProfileRuns.RemoveAll(r => r.Entries.Count == 0);
         AccessPackages.RemoveAll(r => r.TenantKey == key);
         RoleTracking.RemoveAll(r => r.TenantKey == key);
+        RoleUsage = RoleUsage.RemoveTenant(key);
     }
 
     /// <summary>Drops an identity along with every tenant, role, memory and profile entry it owned.</summary>

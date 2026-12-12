@@ -21,7 +21,7 @@ public struct RoleUsageLog: Codable, Hashable, Sendable {
     public static let maxSuggestions = 2
     public static let minimumGroup = 3
 
-    private var entries: [RoleUsage] = []
+    public private(set) var entries: [RoleUsage] = []
 
     public init() {}
 
@@ -54,6 +54,11 @@ public struct RoleUsageLog: Codable, Hashable, Sendable {
             $0.lastUsed = now
             if direct { $0.recentDirect = Array(([now] + $0.recentDirect).prefix(Self.suggestCount)) }
         }
+    }
+
+    /// Forgets every entry of `tenant`, dismissed ones too: a removed tenant starts over.
+    public mutating func removeTenant(_ tenant: TenantKey) {
+        entries.removeAll { $0.roleKey.tenantKey == tenant }
     }
 
     public mutating func dismiss(_ key: RoleKey, now: Date) {
