@@ -287,6 +287,10 @@ extension AppModel {
         // Replace only the kinds we successfully re-read; keep the rest.
         active = active.filter { !($0.key.tenantKey == key && kindsWithActive.contains($0.key.scope.kind)) }
         for a in current where !Self.isStaleRead(a, deactivated: deactivated[a.roleKey]) { active[a.roleKey] = a }
+        // Seen active, e.g. activated in the portal: it is in use even though we did not activate it.
+        let before = state.roleUsage
+        for a in current where a.status == .active { state.roleUsage.markUsed(a.roleKey, direct: false, now: usageNow()) }
+        if state.roleUsage != before { persist() }
         if !errors.isEmpty {
             let message = errors.joined(separator: " · ")
             tenantErrors[key] = message
@@ -389,6 +393,7 @@ extension AppModel {
         var tracker = state.roleTracker(key)
         let added = tracker.observe(discovered: Set(discovered.map(\.key)))
         state.setRoleTracker(key, tracker)
+        state.roleUsage.observe(tenant: key, discovered: Set(discovered.map(\.key)), now: usageNow())
         persist()
         guard !added.isEmpty else { return }
         let names = discovered.filter { added.contains($0.key) }.map(\.displayName).sorted()

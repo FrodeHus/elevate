@@ -36,7 +36,12 @@ extension AppModel {
     /// resource group / resource tree the scope strings already describe. Built from the filtered
     /// rows, so a search narrows the tree rather than sitting beside it.
     func azureTree(for tenantKey: TenantKey) -> [ScopeNode] {
-        ScopeTree.build(roles(for: tenantKey, tab: .azure))
+        azureTree(from: roles(for: tenantKey, tab: .azure))
+    }
+
+    /// The same tree over a subset of the tab's roles: the main list and the Rarely used group each get their own.
+    func azureTree(from roles: [EligibleRole]) -> [ScopeNode] {
+        ScopeTree.build(roles)
     }
 
     /// A scope node's collapsed state is per tenant: the same scope can be reached by two accounts.
@@ -125,11 +130,13 @@ extension AppModel {
         let tabs = panelTab == .all ? PanelTab.categories : [panelTab]
         return tabs.flatMap { tab -> [RoleKey] in
             guard !isCategoryCollapsed(tab, in: tenantKey) else { return [] }
-            if tab == .azure {
-                return ScopeTree.flatten(azureTree(for: tenantKey), isCollapsed: { isScopeCollapsed(tenantKey, $0) })
-                    .compactMap { $0.role?.key }
+            let (main, rare) = foldedRoles(for: tenantKey, tab: tab)
+            // A collapsed Rarely used group hides its rows from keyboard movement and from Select all.
+            let shown = main + (isRarelyUsedExpanded(tab, in: tenantKey) ? rare : [])
+            guard tab == .azure else { return shown.map(\.key) }
+            return [main, isRarelyUsedExpanded(tab, in: tenantKey) ? rare : []].flatMap { group in
+                ScopeTree.flatten(azureTree(from: group), isCollapsed: { isScopeCollapsed(tenantKey, $0) }).compactMap { $0.role?.key }
             }
-            return roles(for: tenantKey, tab: tab).map(\.key)
         }
     }
 

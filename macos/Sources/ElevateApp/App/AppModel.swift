@@ -116,6 +116,8 @@ final class AppModel {
     /// Settings is shown in the main view. Never persisted: the panel does not reopen on it by itself.
     var showingSettings = false
     var startupError: String?
+    /// The clock the usage log reads; tests replace it. Used by AppModel+Usage, +Refresh and +Activation.
+    var usageNow: () -> Date = Date.init
     /// Transient, dismissible message (failed sign-in, unreadable state file). Never blocks the panel.
     var notice: String?
     /// The reminder's text: a view that saves and restores `notice` brings the reminder back with it.
