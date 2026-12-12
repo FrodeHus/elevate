@@ -18,6 +18,9 @@ public sealed class AppRoleProvider : IPimProvider
     /// <summary>Only on the beta endpoint while the feature is in preview.</summary>
     internal const string Base = "/identityGovernance/privilegedAccess/appRole";
 
+    public const string RefusedMessage =
+        "Microsoft Graph refused to list app roles in this tenant. PIM for app roles is a preview: the tenant may not have it, or may not permit this app.";
+
     private const string EligibilityPath =
         Base + "/eligibilityScheduleInstances/filterByCurrentUser(on='principal')?$expand=servicePrincipal($select=id,displayName)";
 
@@ -65,14 +68,23 @@ public sealed class AppRoleProvider : IPimProvider
     /// Only a refusal counts: a 5xx or an unreadable answer is a failed read and must surface, or a
     /// passing fault would blank the user's app roles.
     /// </summary>
-    private async Task<IReadOnlyList<T>> ListOrEmptyAsync<T>(Identity identity, string tenantId, string path, CancellationToken ct)
+    private async Task<IReadOnlyList<T>> ListOrEmptyAsync<T>(Identity identity, string tenantId, string path, CancellationToken ct, bool refusalIsEmpty = true)
     {
         try
         {
             return await _transport.ListAllAsync<T>(identity, tenantId, _transport.GraphBetaUrl(path), Scopes, ct).ConfigureAwait(false);
         }
-        catch (PimException e) when (e.Kind is PimErrorKind.ConsentRequired or PimErrorKind.Forbidden
-            || (e.Kind == PimErrorKind.Unexpected && e.Status is 400 or 404))
+        catch (PimException e) when (e.Kind is PimErrorKind.ConsentRequired or PimErrorKind.Forbidden)
+        {
+            // The eligibility read reports its 403, so the Apps view can say why it is empty.
+            if (refusalIsEmpty)
+            {
+                return [];
+            }
+
+            throw new PimException(PimErrorKind.Forbidden, RefusedMessage);
+        }
+        catch (PimException e) when (e.Kind == PimErrorKind.Unexpected && e.Status is 400 or 404)
         {
             return [];
         }
@@ -86,7 +98,7 @@ public sealed class AppRoleProvider : IPimProvider
         ArgumentNullException.ThrowIfNull(identity);
         ArgumentNullException.ThrowIfNull(tenant);
 
-        var items = await ListOrEmptyAsync<Instance>(identity, tenant.TenantId, EligibilityPath, ct).ConfigureAwait(false);
+        var items = await ListOrEmptyAsync<Instance>(identity, tenant.TenantId, EligibilityPath, ct, refusalIsEmpty: false).ConfigureAwait(false);
 
         var seen = new HashSet<RoleScope>();
         var roles = new List<EligibleRole>();

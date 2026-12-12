@@ -167,6 +167,7 @@ extension AppModel {
                     let withPolicies = await applyPolicies(to: found, identity: identity)
                     guard generation == configGeneration else { return }
                     discoveredByKind[kind] = withPolicies
+                    if kind == .appRole { appRolesRefused.remove(key) }
                     if isEntra, let support = await probeEntraActivation(identity: identity, tenantId: key.tenantId),
                        support != tenant.entraActivation {
                         guard generation == configGeneration, self.tenant(key) != nil else { return }
@@ -196,6 +197,11 @@ extension AppModel {
                     // Claim the kind so the tail filter drops group rows we read before consent was refused.
                     kindsWithActive.insert(kind)
                     continue   // skip the active read for this provider
+                } catch PIMError.forbidden where kind == .appRole {
+                    // Not a refresh failure: a tenant without the preview answers this way every time.
+                    guard generation == configGeneration else { return }
+                    discoveredByKind[kind] = []
+                    appRolesRefused.insert(key)
                 } catch is CancellationError {
                     return
                 } catch PIMError.signInDeclined, PIMError.interactionRequired {

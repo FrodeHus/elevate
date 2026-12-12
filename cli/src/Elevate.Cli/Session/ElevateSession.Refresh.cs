@@ -144,6 +144,12 @@ public sealed partial class ElevateSession
                     kindsWithActive.Add(kind);
                     continue;
                 }
+                catch (PimException e) when (kind == RoleScopeKind.AppRole && e.Kind == PimErrorKind.Forbidden)
+                {
+                    // Not a refresh failure: a tenant without the preview answers this way every time.
+                    discoveredByKind[kind] = [];
+                    Mutate(() => AppRolesRefused.Add(key));
+                }
                 catch (OperationCanceledException)
                 {
                     throw;
