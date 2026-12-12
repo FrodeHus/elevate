@@ -16,7 +16,7 @@ struct PanelSidebar: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 21) {
                         overview
-                        if !model.sidebarFavorites.isEmpty { favoritesSection }
+                        if !model.sidebarFavorites.isEmpty || !model.suggestedFavorites.isEmpty { favoritesSection }
                         if !model.sidebarProfiles.isEmpty { ProfilesSection() }
                         TenantsSection()
                     }
@@ -73,6 +73,7 @@ struct PanelSidebar: View {
 
     private var favoritesSection: some View {
         let favorites = model.sidebarFavorites
+        let suggestions = model.suggestedFavorites
         return VStack(alignment: .leading, spacing: 3) {
             SectionHeader(title: "Favorites", accessibilityName: "favorites",
                           collapsedSummary: "\(favorites.count)", collapsed: $favoritesCollapsed) {
@@ -101,7 +102,41 @@ struct PanelSidebar: View {
                         .contextMenu { ProfileMenuItems(profile: profile) }
                     }
                 }
+                ForEach(suggestions) { suggestionRow($0) }
             }
+        }
+    }
+
+    /// A role used often enough to suggest starring: the row shows it without starring, the buttons add or dismiss.
+    private func suggestionRow(_ role: EligibleRole) -> some View {
+        let key = role.key
+        let name = role.displayName
+        let tenant = model.tenant(key.tenantKey)?.displayName ?? key.tenantId
+        return SidebarRowButton(height: 40, accessibilityLabel: "Suggested favourite: \(name), \(tenant)", action: {
+            model.select(.allTenants)
+            model.expandActivation(key, in: .roleList)
+        }) {
+            Image(systemName: "star").font(.caption2).frame(width: 12).foregroundStyle(Color.orange)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name).lineLimit(1).truncationMode(.middle)
+                Text("\(tenant) · Suggested").font(.caption).lineLimit(1).truncationMode(.middle)
+                    .foregroundStyle(Color.secondary)
+            }
+            .padding(.trailing, 44)
+        }
+        .overlay(alignment: .trailing) {
+            HStack(spacing: 6) {
+                Button { _ = model.setFavorite(key, name: name, true) } label: { Image(systemName: "plus") }
+                    .accessibilityLabel("Add \(name) to favourites")
+                Button { model.dismissSuggestion(key) } label: { Image(systemName: "xmark") }
+                    .accessibilityLabel("Dismiss suggestion for \(name)")
+            }
+            .buttonStyle(.borderless).font(.caption).padding(.trailing, 8)
+        }
+        .help("\(name)\n\(tenant) · Suggested")
+        .contextMenu {
+            Button("Add to favourites") { _ = model.setFavorite(key, name: name, true) }
+            Button("Dismiss suggestion") { model.dismissSuggestion(key) }
         }
     }
 }
