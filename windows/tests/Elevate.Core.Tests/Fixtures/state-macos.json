@@ -199,5 +199,44 @@
         "shownOpens" : 0
       }
     }
+  ],
+  "roleUsage" : [
+    {
+      "dismissed" : false,
+      "firstSeen" : "2026-06-01T08:00:00Z",
+      "lastUsed" : "2026-09-07T09:30:00Z",
+      "recentDirect" : [
+        "2026-09-07T09:30:00Z",
+        "2026-09-05T09:30:00Z",
+        "2026-09-02T09:30:00Z"
+      ],
+      "roleKey" : {
+        "identityId" : "id1",
+        "scope" : {
+          "entraDirectory" : {
+            "directoryScopeId" : "/",
+            "roleDefinitionId" : "62e90394-69f5-4237-9190-012177145e10"
+          }
+        },
+        "tenantId" : "t-home"
+      }
+    },
+    {
+      "dismissed" : true,
+      "firstSeen" : "2026-05-01T08:00:00Z",
+      "recentDirect" : [
+
+      ],
+      "roleKey" : {
+        "identityId" : "id1",
+        "scope" : {
+          "group" : {
+            "accessId" : "owner",
+            "groupId" : "g-1"
+          }
+        },
+        "tenantId" : "t-cust"
+      }
+    }
   ]
 }

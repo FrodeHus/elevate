@@ -56,7 +56,7 @@ public sealed partial class PanelSidebar : UserControl
         OverviewPanel.Children.Clear();
         FavoritesPanel.Children.Clear();
         OverviewPanel.Visibility = showAccounts ? Visibility.Visible : Visibility.Collapsed;
-        FavoritesPanel.Visibility = showAccounts && model.SidebarFavorites.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        FavoritesPanel.Visibility = showAccounts && (model.SidebarFavorites.Count > 0 || model.SuggestedFavorites.Count > 0) ? Visibility.Visible : Visibility.Collapsed;
         if (showAccounts)
         {
             DrawOverview(model);
@@ -103,6 +103,11 @@ public sealed partial class PanelSidebar : UserControl
             if (AppModel.IsSidebarFavorite(p)) sb.Append(p.Entries[0].RoleKey);
         }
 
+        foreach (var role in model.SuggestedFavorites)
+        {
+            sb.Append("|s:").Append(role.Key).Append(':').Append(role.DisplayName);
+        }
+
         foreach (var identity in model.Identities)
         {
             sb.Append("#i:").Append(identity.Id).Append(':').Append(identity.Upn)
@@ -140,8 +145,12 @@ public sealed partial class PanelSidebar : UserControl
     private void DrawFavorites(AppModel model)
     {
         var favorites = model.SidebarFavorites;
-        if (favorites.Count == 0) return;
-        FavoritesPanel.Children.Add(SectionHeader("Favorites", _favoritesCollapsed, null, null, () =>
+        var suggestions = model.SuggestedFavorites;
+        if (favorites.Count == 0 && suggestions.Count == 0) return;
+        // The count is of real favourites only; a suggestion is not one yet.
+        var count = favorites.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        FavoritesPanel.Children.Add(SectionHeader("Favorites", _favoritesCollapsed,
+            _favoritesCollapsed ? Secondary(count) : null, _favoritesCollapsed ? $"{count} favorites" : null, () =>
         {
             _favoritesCollapsed = !_favoritesCollapsed;
             _signature = string.Empty;
@@ -170,6 +179,85 @@ public sealed partial class PanelSidebar : UserControl
             };
             FavoritesPanel.Children.Add(button);
         }
+
+        foreach (var role in suggestions)
+        {
+            FavoritesPanel.Children.Add(SuggestionRow(model, role));
+        }
+    }
+
+    /// <summary>A role used often enough to suggest starring: the row opens it without starring; the buttons add or dismiss.</summary>
+    private static Grid SuggestionRow(AppModel model, EligibleRole role)
+    {
+        var key = role.Key;
+        var name = role.DisplayName;
+        var tenant = model.Tenant(key.TenantKey)?.DisplayName ?? key.TenantId;
+        var caption = $"Suggested · {tenant}";
+        var button = Row(false, 46, $"Suggested favorite: {name}, {tenant}", () => model.ShowSuggestion(key));
+        // The row grows when the name needs its second line.
+        button.Height = double.NaN;
+        button.Padding = new Thickness(8, 5, 6, 5);
+        var text = new StackPanel();
+        // The buttons sit beside the name only, so the tenant caption keeps the full width.
+        var title = Label(name, "TextFillColorPrimaryBrush", false);
+        title.Margin = new Thickness(0, 0, 54, 0);
+        // A role name is too long for the space beside the buttons: wrap it once before trimming.
+        title.TextWrapping = TextWrapping.Wrap;
+        title.MaxLines = 2;
+        text.Children.Add(title);
+        var detail = Label(caption, "TextFillColorSecondaryBrush", false);
+        detail.FontSize = 12;
+        text.Children.Add(detail);
+        button.Content = Line(Icon("\uE734", 12, "SystemFillColorCautionBrush"), text, null);
+        ToolTipService.SetToolTip(button, $"{name}\n{caption}");
+
+        void Add() => model.SetFavorite(key, name, true);
+        void Dismiss() => model.DismissSuggestion(key);
+        var menu = new MenuFlyout();
+        var addItem = new MenuFlyoutItem { Text = "Add to favorites" };
+        addItem.Click += (_, _) => Add();
+        var dismissItem = new MenuFlyoutItem { Text = "Dismiss suggestion" };
+        dismissItem.Click += (_, _) => Dismiss();
+        menu.Items.Add(addItem);
+        menu.Items.Add(dismissItem);
+        button.ContextRequested += (sender, args) =>
+        {
+            args.Handled = true;
+            menu.ShowAt((FrameworkElement)sender);
+        };
+
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 2,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(0, 4, 4, 0),
+        };
+        buttons.Children.Add(SmallButton("\uE710", "Add to favorites", $"Add {name}, {tenant} to favorites", Add));
+        buttons.Children.Add(SmallButton("\uE711", "Dismiss suggestion", $"Dismiss suggestion for {name}, {tenant}", Dismiss));
+        var grid = new Grid();
+        grid.Children.Add(button);
+        grid.Children.Add(buttons);
+        return grid;
+    }
+
+    private static Button SmallButton(string glyph, string tooltip, string automationName, Action click)
+    {
+        var button = new Button
+        {
+            Style = (Style)Application.Current.Resources["SubtleButtonStyle"],
+            Width = 24,
+            Height = 24,
+            MinHeight = 24,
+            Padding = new Thickness(0),
+            CornerRadius = new CornerRadius(5),
+            Content = Icon(glyph, 11, "TextFillColorSecondaryBrush"),
+        };
+        ToolTipService.SetToolTip(button, tooltip);
+        AutomationProperties.SetName(button, automationName);
+        button.Click += (_, _) => click();
+        return button;
     }
 
     // MARK: Profiles

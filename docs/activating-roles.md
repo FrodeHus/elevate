@@ -192,12 +192,47 @@ closing the panel.
 Down and Up move through the role rows, and Return (Enter) activates the one you are on. With
 nothing picked, Return activates the top match of what you typed.
 
-To keep a single role one click away, right-click it and choose **Add to favorites**. It joins the
-pinned profiles in the sidebar as a one-role profile, shown with a star.
+To keep a single role one click away, right-click it and choose **Add to favorites**. It is listed
+in the sidebar's **Favorites** section, shown with a star.
 
 On the Azure view the search narrows the tree itself rather than sitting beside it, and it reaches
 the whole ARM path — so a subscription id finds its roles even when no caption on the row shows it.
 Matches stay in place, including under a header you had closed.
+
+## Favorites Elevate suggests, and roles you rarely use
+
+Elevate keeps a small record of your own use of each role, and uses it for two things. It never
+hides a role from you.
+
+![The role list for all tenants: a suggested favorite at the end of the sidebar's Favorites section, and a collapsed Rarely used row under Contoso's Entra roles](images/tutorials/panel-entra.png)
+
+**Suggested favorites (macOS and Windows).** A role you activate directly three times within 30
+days, and that is not a favorite yet, appears at the end of the sidebar's **Favorites** section
+as "Suggested · tenant". Directly means from its role row, the inline card, the activation
+window or quick activate; running a favorite or a profile, or the global shortcut, does not count.
+The row has an add button, which makes the role a favorite, and a dismiss button. Dismissing is
+permanent for that role, and removing a favorite, by its star or from the sidebar, counts as
+dismissing it. At most two
+suggestions show at once, none while the sidebar's pinned places are full, and the **Favorites**
+section appears even with no favorites when there is a suggestion. Clicking the row selects **All
+tenants**, switches to the **All** tab if the current one does not list the role, and opens that
+role's activation.
+
+**Rarely used (macOS and Windows).** In a tenant's role list, roles you have not used for 90 days
+fold behind one row, **Rarely used · n**, at the bottom of their kind (Entra roles, Azure resources,
+Groups, Applications). The row appears only when at least three roles of that kind in that tenant
+qualify. Click it to expand or collapse it; Elevate remembers your choice. Never folded: active
+roles, favorites, roles that are in any of your profiles, and roles Elevate first saw less than 90
+days ago. Search always finds and shows every role. A role counts as used when you activate it
+through Elevate or when Elevate sees it active on a refresh.
+
+The command line marks such roles with `rarely used` in `elevate roles` and lists them last in
+their tenant, with no minimum of three; it makes no suggestions. It applies the same rules for what
+is never rarely used, and keeps its own record, separate from the app's, so the two can disagree.
+
+The record is local to this device, kept in Elevate's state file; it adds no network calls or
+permissions. Roles Elevate already knows when you upgrade count as first seen on the day you
+upgrade, so the Rarely used row stays empty for the first 90 days.
 
 ## Notifications and the menu bar
 

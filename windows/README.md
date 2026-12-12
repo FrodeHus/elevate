@@ -7,7 +7,7 @@ MSI downloaded from the GitHub releases or installed with winget.
 UI design: [docs/design/elevate-windows.html](../docs/design/elevate-windows.html) (Fluent mockups of the
 flyout, windows, tray states and tokens; open the file in a browser, it follows the OS theme).
 
-![The Windows flyout on one tenant: pinned profiles and tenants in the sidebar, the Eligible bar with its All, Entra, Azure and Groups tabs, and privileged roles marked with a crown](../docs/images/panel-windows.png)
+![The Windows flyout on All tenants: the sidebar with a favorite, a suggested favorite, profiles and accounts; the Eligible bar with its All, Entra, Azure, Groups and Apps tabs; privileged roles marked with a shield; and a collapsed Rarely used row under Contoso's Entra roles](../docs/images/panel-windows.png)
 
 ## Install
 
@@ -91,9 +91,12 @@ account, or a tenant under **Accounts** to narrow the list. The sidebar keeps **
 and **Settings** within reach; Settings opens in the main view. Drag the top or left edge to resize the flyout. Elevate remembers
 the size across views and launches, limiting the height to 85% of the current work area.
 
-Use the star beside a role to add or remove it from **Favorites**. A favorite shows the role and
-tenant in the sidebar and opens a single-role activation form. **Profiles** lists other saved
-selections. A shield marks privileged roles. Hover over **Activate** to highlight the action.
+Use the star beside a role to add or remove it from **Favorites**. A role you activate directly
+three times in 30 days appears there as "Suggested", with add and dismiss buttons. In a tenant's
+list, roles unused for 90 days fold behind **Rarely used · n** once at least three of a kind
+qualify; search still finds them. A favorite shows the role and tenant in the sidebar and opens a
+single-role activation form. **Profiles** lists other saved selections. A shield marks privileged
+roles. Hover over **Activate** to highlight the action.
 
 The **Eligible** bar stays visible while you scroll. In **All**, collapse *Entra roles*, *Azure
 resources*, *Groups*, or *Applications* separately for each tenant. Search reveals matches inside

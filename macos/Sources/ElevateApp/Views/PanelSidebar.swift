@@ -16,7 +16,7 @@ struct PanelSidebar: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 21) {
                         overview
-                        if !model.sidebarFavorites.isEmpty { favoritesSection }
+                        if !model.sidebarFavorites.isEmpty || !model.suggestedFavorites.isEmpty { favoritesSection }
                         if !model.sidebarProfiles.isEmpty { ProfilesSection() }
                         TenantsSection()
                     }
@@ -73,6 +73,7 @@ struct PanelSidebar: View {
 
     private var favoritesSection: some View {
         let favorites = model.sidebarFavorites
+        let suggestions = model.suggestedFavorites
         return VStack(alignment: .leading, spacing: 3) {
             SectionHeader(title: "Favorites", accessibilityName: "favorites",
                           collapsedSummary: "\(favorites.count)", collapsed: $favoritesCollapsed) {
@@ -101,7 +102,45 @@ struct PanelSidebar: View {
                         .contextMenu { ProfileMenuItems(profile: profile) }
                     }
                 }
+                ForEach(suggestions) { suggestionRow($0) }
             }
+        }
+    }
+
+    /// A role used often enough to suggest starring: the row shows it without starring, the buttons add or dismiss.
+    private func suggestionRow(_ role: EligibleRole) -> some View {
+        let key = role.key
+        let name = role.displayName
+        let tenant = model.tenant(key.tenantKey)?.displayName ?? key.tenantId
+        return SidebarRowButton(height: 40, grows: true, accessibilityLabel: "Suggested favorite: \(name), \(tenant)", action: {
+            model.showSuggestion(key)
+        }) {
+            Image(systemName: "star").font(.caption2).frame(width: 12).foregroundStyle(Color.orange)
+            VStack(alignment: .leading, spacing: 2) {
+                // A role name is too long for the space beside the buttons: wrap it once before cutting.
+                Text(name).lineLimit(2).truncationMode(.tail).fixedSize(horizontal: false, vertical: true)
+                    // The buttons sit beside the name only, so the tenant caption keeps the full width.
+                    .padding(.trailing, 44)
+                Text("Suggested · \(tenant)").font(.caption).lineLimit(1).truncationMode(.tail)
+                    .foregroundStyle(Color.secondary)
+            }
+            .padding(.vertical, 4)
+        }
+        .overlay(alignment: .topTrailing) {
+            HStack(spacing: 6) {
+                Button { _ = model.setFavorite(key, name: name, true) } label: { Image(systemName: "plus") }
+                    .help("Add to favorites")
+                    .accessibilityLabel("Add \(name), \(tenant) to favorites")
+                Button { model.dismissSuggestion(key) } label: { Image(systemName: "xmark") }
+                    .help("Dismiss suggestion")
+                    .accessibilityLabel("Dismiss suggestion for \(name), \(tenant)")
+            }
+            .buttonStyle(.borderless).font(.caption).padding(.trailing, 8).padding(.top, 7)
+        }
+        .help("\(name)\nSuggested · \(tenant)")
+        .contextMenu {
+            Button("Add to favorites") { _ = model.setFavorite(key, name: name, true) }
+            Button("Dismiss suggestion") { model.dismissSuggestion(key) }
         }
     }
 }
@@ -111,6 +150,8 @@ struct PanelSidebar: View {
 private struct SidebarRowButton<Label: View>: View {
     var selected = false
     var height: CGFloat = 28
+    /// The row may grow past `height` when its label wraps.
+    var grows = false
     var tint: Color? = nil
     let accessibilityLabel: String
     let action: () -> Void
@@ -122,7 +163,7 @@ private struct SidebarRowButton<Label: View>: View {
             HStack(spacing: 6) { label() }
                 .font(.callout)
                 .padding(.horizontal, 8)
-                .frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: height, maxHeight: grows ? nil : height, alignment: .leading)
                 .foregroundStyle(selected ? Color.white : (tint ?? Color.primary))
                 .background(selected ? Color.accentColor : (hovering ? Color.primary.opacity(0.07) : .clear),
                             in: RoundedRectangle(cornerRadius: 7, style: .continuous))

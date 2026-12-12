@@ -65,7 +65,8 @@ struct TenantRoles: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if model.panelTab == .groups, let reason = model.groupsUnavailableReason(for: tenant.id) {
+            if let reason = model.panelTab == .groups ? model.groupsUnavailableReason(for: tenant.id)
+                : model.panelTab == .apps && model.appRolesRefused.contains(tenant.id) ? AppRoleProvider.refusedMessage : nil {
                 Label(reason, systemImage: "info.circle").font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.leading, PanelMetrics.roleInset).padding(.trailing, PanelMetrics.trailingInset).padding(.vertical, 6)
@@ -88,21 +89,51 @@ struct TenantRoles: View {
                     let items = model.roles(for: tenant.id, tab: tab)
                     if !items.isEmpty {
                         category(tab, count: items.count)
-                        if !model.isCategoryCollapsed(tab, in: tenant.id) {
-                            if tab == .azure {
-                                azureTreeRows
-                            } else {
-                                ForEach(items) { role in RoleRow(role: role) }
-                            }
-                        }
+                        if !model.isCategoryCollapsed(tab, in: tenant.id) { kindRows(tab) }
                     }
                 }
-            } else if model.panelTab == .azure {
-                azureTreeRows
             } else {
-                ForEach(roles) { role in RoleRow(role: role) }
+                kindRows(model.panelTab)
             }
         }
+    }
+
+    /// One kind's rows: the main list, then (if any role qualifies) its collapsed Rarely used row and,
+    /// when open, those roles drawn exactly as the main ones are.
+    @ViewBuilder private func kindRows(_ tab: PanelTab) -> some View {
+        let (main, rare) = model.foldedRoles(for: tenant.id, tab: tab)
+        rows(main, tab: tab)
+        if !rare.isEmpty {
+            rarelyUsedRow(tab, count: rare.count)
+            if model.isRarelyUsedExpanded(tab, in: tenant.id) { rows(rare, tab: tab) }
+        }
+    }
+
+    @ViewBuilder private func rows(_ roles: [EligibleRole], tab: PanelTab) -> some View {
+        if tab == .azure {
+            azureTreeRows(roles)
+        } else {
+            ForEach(roles) { role in RoleRow(role: role) }
+        }
+    }
+
+    private func rarelyUsedRow(_ tab: PanelTab, count: Int) -> some View {
+        let expanded = model.isRarelyUsedExpanded(tab, in: tenant.id)
+        return Button { model.toggleRarelyUsed(tab, in: tenant.id) } label: {
+            HStack(spacing: 7) {
+                Image(systemName: expanded ? "chevron.down" : "chevron.right")
+                    .font(.caption2.bold()).frame(width: 10)
+                Text("Rarely used · \(count)")
+                Spacer(minLength: 0)
+            }
+            .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            .padding(.leading, PanelMetrics.roleInset).padding(.vertical, 7)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Rarely used, \(count)")
+        .accessibilityValue(expanded ? "Expanded" : "Collapsed")
+        .accessibilityAddTraits(.isHeader)
     }
 
     private func category(_ tab: PanelTab, count: Int) -> some View {
@@ -154,8 +185,8 @@ struct TenantRoles: View {
 
     /// The Azure tab reads its scope strings as the hierarchy they are; the tree is
     /// flattened back into rows so it still lives in the panel's one list.
-    @ViewBuilder private var azureTreeRows: some View {
-        let entries = scopeTreeRows
+    @ViewBuilder private func azureTreeRows(_ roles: [EligibleRole]) -> some View {
+        let entries = ScopeTree.flatten(model.azureTree(from: roles), isCollapsed: { model.isScopeCollapsed(tenant.id, $0) })
         let identifiers = Self.subscriptionIdentifiers(entries.map(\.node))
         ForEach(entries) { entry in
             let identifier = entry.node.kind == .subscription ? identifiers[entry.node.scope] : nil
@@ -167,10 +198,6 @@ struct TenantRoles: View {
                 ScopeRow(tenant: tenant, node: entry.node, depth: entry.depth, subscriptionID: identifier)
             }
         }
-    }
-
-    private var scopeTreeRows: [ScopeTreeEntry] {
-        ScopeTree.flatten(model.azureTree(for: tenant.id), isCollapsed: { model.isScopeCollapsed(tenant.id, $0) })
     }
 
     private var emptyText: String {

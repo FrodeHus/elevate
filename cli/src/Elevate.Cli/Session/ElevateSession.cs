@@ -72,6 +72,9 @@ public sealed partial class ElevateSession
 
     public Dictionary<TenantKey, string> TenantErrors { get; } = [];
 
+    /// <summary>Tenants whose app role eligibility read Graph refused in this run.</summary>
+    public HashSet<TenantKey> AppRolesRefused { get; } = [];
+
     public Dictionary<TenantKey, Dictionary<RoleScopeKind, List<ApprovalRequest>>> Approvals { get; } = [];
 
     /// <summary>Tenants read this run, so a profile plan can tell "not eligible" from "not loaded".</summary>
@@ -145,6 +148,15 @@ public sealed partial class ElevateSession
     public string TenantName(TenantKey key) => Tenant(key)?.DisplayName ?? key.TenantId;
 
     public string AccountName(string identityId) => Identity(identityId)?.Upn ?? identityId;
+
+    /// <summary>The clock the usage record reads; tests set it.</summary>
+    public Func<DateTimeOffset> Clock { get; set; } = () => DateTimeOffset.UtcNow;
+
+    /// <summary>Unused for 90 days and not otherwise in play: active, or part of one of the user's own profiles.</summary>
+    public bool IsRarelyUsed(RoleKey key, DateTimeOffset now) =>
+        State.RoleUsage.IsUnused(key, now)
+        && !Active.ContainsKey(key)
+        && !State.Profiles.Any(p => p.Entries.Any(e => e.RoleKey == key));
 
     /// <summary>Whether to mark a role as privileged: the loaded role's flag, else the ids (the one place the CLI asks).</summary>
     public bool IsPrivileged(RoleKey key) => Role(key) is { } role ? PrivilegedRoles.IsPrivileged(role) : PrivilegedRoles.IsKnown(key.Scope);

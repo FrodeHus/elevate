@@ -71,6 +71,7 @@ public sealed partial class ElevateSession
                         }
 
                         Active[a.RoleKey] = a;
+                        State.RoleUsage = State.RoleUsage.MarkUsed(a.RoleKey, direct: false, Clock());
                         State.Remember(a.RoleKey, request.Justification, rememberDuration ? request.Duration : State.MemoryFor(a.RoleKey)?.LastDuration);
                         break;
                     case ActivationResult.Failed { Error: var error }:

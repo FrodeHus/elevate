@@ -167,6 +167,7 @@ extension AppModel {
                     let withPolicies = await applyPolicies(to: found, identity: identity)
                     guard generation == configGeneration else { return }
                     discoveredByKind[kind] = withPolicies
+                    if kind == .appRole { appRolesRefused.remove(key) }
                     if isEntra, let support = await probeEntraActivation(identity: identity, tenantId: key.tenantId),
                        support != tenant.entraActivation {
                         guard generation == configGeneration, self.tenant(key) != nil else { return }
@@ -196,6 +197,11 @@ extension AppModel {
                     // Claim the kind so the tail filter drops group rows we read before consent was refused.
                     kindsWithActive.insert(kind)
                     continue   // skip the active read for this provider
+                } catch PIMError.forbidden where kind == .appRole {
+                    // Not a refresh failure: a tenant without the preview answers this way every time.
+                    guard generation == configGeneration else { return }
+                    discoveredByKind[kind] = []
+                    appRolesRefused.insert(key)
                 } catch is CancellationError {
                     return
                 } catch PIMError.signInDeclined, PIMError.interactionRequired {
@@ -283,10 +289,26 @@ extension AppModel {
         // read would otherwise report the missing kinds as new when they come back.
         if requestedKinds == nil, errors.isEmpty, !consentBlocked {
             await observeDiscoveredRoles(key, discovered: discovered)
+        } else if self.tenant(key) != nil {
+            // Still stamps roles seen for the first time, but drops nothing: every key already
+            // recorded for this tenant is in the set.
+            let before = state.roleUsage
+            let recorded = state.roleUsage.entries.map(\.roleKey).filter { $0.tenantKey == key }
+            state.roleUsage.observe(tenant: key, discovered: Set(roles(for: key).map(\.key) + recorded), now: usageNow())
+            if state.roleUsage != before { persist() }
         }
         // Replace only the kinds we successfully re-read; keep the rest.
         active = active.filter { !($0.key.tenantKey == key && kindsWithActive.contains($0.key.scope.kind)) }
         for a in current where !Self.isStaleRead(a, deactivated: deactivated[a.roleKey]) { active[a.roleKey] = a }
+        // Seen active, e.g. activated in the portal: it is in use even though we did not activate it.
+        // A day's precision is ample against the 90-day window, and keeps a refresh from rewriting the state every time.
+        let before = state.roleUsage
+        let stamp = usageNow()
+        for a in current where a.status == .active {
+            if let last = state.roleUsage.entry(a.roleKey)?.lastUsed, last >= stamp.addingTimeInterval(-86_400) { continue }
+            state.roleUsage.markUsed(a.roleKey, direct: false, now: stamp)
+        }
+        if state.roleUsage != before { persist() }
         if !errors.isEmpty {
             let message = errors.joined(separator: " · ")
             tenantErrors[key] = message
@@ -389,6 +411,10 @@ extension AppModel {
         var tracker = state.roleTracker(key)
         let added = tracker.observe(discovered: Set(discovered.map(\.key)))
         state.setRoleTracker(key, tracker)
+        // Usage keeps manual roles too: the tenant's full list, not just what discovery returned.
+        // An empty discovery stays empty, so the log drops nothing on it.
+        let listed = discovered.isEmpty ? [] : discovered + roles(for: key)
+        state.roleUsage.observe(tenant: key, discovered: Set(listed.map(\.key)), now: usageNow())
         persist()
         guard !added.isEmpty else { return }
         let names = discovered.filter { added.contains($0.key) }.map(\.displayName).sorted()

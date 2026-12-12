@@ -32,6 +32,7 @@ public sealed class AppState : IEquatable<AppState>
     private List<ProfileRun> _profileRuns = [];
     private List<AccessPackageRecord> _accessPackages = [];
     private List<RoleTrackingRecord> _roleTracking = [];
+    private RoleUsageLog _roleUsage = RoleUsageLog.Empty;
 
     public List<Identity> Identities
     {
@@ -79,6 +80,13 @@ public sealed class AppState : IEquatable<AppState>
     {
         get => _roleTracking;
         set => _roleTracking = value ?? [];
+    }
+
+    /// <summary>Per-role usage record; a bare array under <c>roleUsage</c>, absent or null meaning empty.</summary>
+    public RoleUsageLog RoleUsage
+    {
+        get => _roleUsage;
+        set => _roleUsage = value ?? RoleUsageLog.Empty;
     }
 
     public ActivationProfile? Profile(Guid id) => Profiles.Find(p => p.Id == id);
@@ -158,6 +166,7 @@ public sealed class AppState : IEquatable<AppState>
         ProfileRuns.RemoveAll(r => r.Entries.Count == 0);
         AccessPackages.RemoveAll(r => r.TenantKey == key);
         RoleTracking.RemoveAll(r => r.TenantKey == key);
+        RoleUsage = RoleUsage.RemoveTenant(key);
     }
 
     /// <summary>Drops an identity along with every tenant, role, memory and profile entry it owned.</summary>
@@ -235,6 +244,7 @@ public sealed class AppState : IEquatable<AppState>
         ProfileRuns = [.. ProfileRuns.Select(r => r.DeepCopy())],
         AccessPackages = [.. AccessPackages],
         RoleTracking = [.. RoleTracking],
+        RoleUsage = RoleUsage,
     };
 
     public bool Equals(AppState? other) =>
@@ -246,7 +256,8 @@ public sealed class AppState : IEquatable<AppState>
         && Profiles.SequenceEqual(other.Profiles)
         && ProfileRuns.SequenceEqual(other.ProfileRuns)
         && AccessPackages.SequenceEqual(other.AccessPackages)
-        && RoleTracking.SequenceEqual(other.RoleTracking);
+        && RoleTracking.SequenceEqual(other.RoleTracking)
+        && RoleUsage.Equals(other.RoleUsage);
 
     public override bool Equals(object? obj) => Equals(obj as AppState);
 

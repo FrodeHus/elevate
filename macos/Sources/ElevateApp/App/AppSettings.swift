@@ -24,6 +24,7 @@ final class AppSettings {
     static let panelTabKey = "panelTab"
     static let panelTenantKey = "panelTenant"
     private static let collapsedCategoriesKey = "collapsedRoleCategories"
+    private static let expandedRarelyUsedKey = "expandedRarelyUsed"
     static let collapsedActiveKey = "collapsedActive"
     static let sidebarProfilesCollapsedKey = "sidebarProfilesCollapsed"
     static let sidebarTenantsCollapsedKey = "sidebarTenantsCollapsed"
@@ -98,6 +99,15 @@ final class AppSettings {
         didSet {
             if let data = try? JSONEncoder().encode(collapsedCategories) {
                 defaults.set(data, forKey: Self.collapsedCategoriesKey)
+            }
+        }
+    }
+
+    /// Rarely used groups the user opened; collapsed is the default, so only the open ones are stored.
+    var expandedRarelyUsed: [TenantKey: Set<PanelTab>] {
+        didSet {
+            if let data = try? JSONEncoder().encode(expandedRarelyUsed) {
+                defaults.set(data, forKey: Self.expandedRarelyUsedKey)
             }
         }
     }
@@ -254,6 +264,8 @@ final class AppSettings {
         panelTab = PanelTab(rawValue: defaults.string(forKey: Self.panelTabKey) ?? "") ?? .all
         panelTenant = (defaults.data(forKey: Self.panelTenantKey)).flatMap { try? JSONDecoder().decode(TenantKey.self, from: $0) }
         collapsedCategories = defaults.data(forKey: Self.collapsedCategoriesKey)
+            .flatMap { try? JSONDecoder().decode([TenantKey: Set<PanelTab>].self, from: $0) } ?? [:]
+        expandedRarelyUsed = defaults.data(forKey: Self.expandedRarelyUsedKey)
             .flatMap { try? JSONDecoder().decode([TenantKey: Set<PanelTab>].self, from: $0) } ?? [:]
         collapsedActive = defaults.bool(forKey: Self.collapsedActiveKey)
         sidebarProfilesCollapsed = defaults.bool(forKey: Self.sidebarProfilesCollapsedKey)

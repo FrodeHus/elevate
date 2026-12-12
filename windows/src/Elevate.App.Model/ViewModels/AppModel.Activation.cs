@@ -189,6 +189,7 @@ public sealed partial class AppModel
                     }
 
                     Active[a.RoleKey] = a;
+                    State.RoleUsage = State.RoleUsage.MarkUsed(a.RoleKey, direct: profileRunId is null, UsageNow());
                     State.Remember(a.RoleKey, request.Justification, request.Duration);
                     // Activated some other way (quick activate, a profile run, the window): a draft for it is moot.
                     DropActivationSession(request.RoleKey);

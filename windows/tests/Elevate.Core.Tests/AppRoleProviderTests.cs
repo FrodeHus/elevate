@@ -77,9 +77,20 @@ public class AppRoleProviderTests
         active[0].ScheduleId.Should().Be("sp-1_req-1");
     }
 
+    [Fact]
+    public async Task ARefusedEligibilityRead_SaysSoWhileActiveStaysEmpty()
+    {
+        var (provider, http) = MakeProvider();
+        http.On("GET", "privilegedAccess/appRole", """{"error":{"code":"UnknownError","message":"DenyAppAccessPermissions"}}""", 403);
+
+        var thrown = await ((Func<Task>)(() => provider.EligibleRolesAsync(TestIdentity, Tenant))).Should().ThrowAsync<PimException>();
+        thrown.Which.Kind.Should().Be(PimErrorKind.Forbidden);
+        thrown.Which.Detail.Should().Be(AppRoleProvider.RefusedMessage);
+        (await provider.ActiveAssignmentsAsync(TestIdentity, Tenant)).Should().BeEmpty();
+    }
+
     [Theory]
     [InlineData(400)]
-    [InlineData(403)]
     [InlineData(404)]
     public async Task ATenantWithoutThePreview_ReadsAsNoAppRoles(int status)
     {

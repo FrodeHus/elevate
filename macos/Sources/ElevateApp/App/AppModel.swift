@@ -19,6 +19,8 @@ final class AppModel {
     var active: [RoleKey: ActiveAssignment] = [:]
     var busy: Set<TenantKey> = []
     var tenantErrors: [TenantKey: String] = [:]
+    /// Tenants whose last app role eligibility read Graph refused; the Apps tab says so.
+    var appRolesRefused: Set<TenantKey> = []
     var progress: [RoleKey: ActivationOutcome.Result] = [:] { didSet { mirrorProgressIntoRunSessions() } }
     var deactivationProgress: [RoleKey: DeactivationPhase] = [:]
     /// Assignments deactivated moments ago, kept so their "Active now" row can confirm in place.
@@ -116,6 +118,8 @@ final class AppModel {
     /// Settings is shown in the main view. Never persisted: the panel does not reopen on it by itself.
     var showingSettings = false
     var startupError: String?
+    /// The clock the usage log reads; tests replace it. Used by AppModel+Usage, +Refresh and +Activation.
+    var usageNow: () -> Date = Date.init
     /// Transient, dismissible message (failed sign-in, unreadable state file). Never blocks the panel.
     var notice: String?
     /// The reminder's text: a view that saves and restores `notice` brings the reminder back with it.

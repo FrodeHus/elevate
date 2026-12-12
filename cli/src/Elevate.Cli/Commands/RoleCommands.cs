@@ -3,6 +3,7 @@ using Elevate.Cli.Infrastructure;
 using Elevate.Cli.Rendering;
 using Elevate.Cli.Selection;
 using Elevate.Core.Models;
+using Elevate.Core.Providers;
 using Spectre.Console;
 using Spectre.Console.Rendering;
 
@@ -33,14 +34,12 @@ public static class RoleCommands
             await RefreshAsync(context, roleFilter, ct).ConfigureAwait(false);
             var now = DateTimeOffset.UtcNow;
             var text = parse.GetValue(filter);
-            var roles = RoleSelector.Filtered(session, roleFilter)
-                .Where(r => string.IsNullOrWhiteSpace(text) || r.DisplayName.Contains(text, StringComparison.OrdinalIgnoreCase))
-                .Where(r => !parse.GetValue(active) || session.Active.ContainsKey(r.Key))
-                .OrderBy(r => session.AccountName(r.Key.IdentityId), StringComparer.Ordinal)
-                .ThenBy(r => session.TenantName(r.Key.TenantKey), StringComparer.Ordinal)
-                .ThenBy(r => r.Key.Scope.Kind)
-                .ThenBy(r => r.DisplayName, StringComparer.Ordinal)
-                .ToList();
+            var roles = Views.ListingOrder(
+                session,
+                RoleSelector.Filtered(session, roleFilter)
+                    .Where(r => string.IsNullOrWhiteSpace(text) || r.DisplayName.Contains(text, StringComparison.OrdinalIgnoreCase))
+                    .Where(r => !parse.GetValue(active) || session.Active.ContainsKey(r.Key)),
+                now).ToList();
             if (context.Output.Json)
             {
                 context.Output.WriteJson(roles.Select(r => Views.Role(session, r, now)).ToList());
@@ -206,6 +205,11 @@ public static class RoleCommands
             if (session.TenantErrors.TryGetValue(key, out var error))
             {
                 context.Output.Warn($"{Markup.Escape(session.TenantName(key))}: {Markup.Escape(error)}");
+            }
+
+            if (session.AppRolesRefused.Contains(key))
+            {
+                context.Output.Warn($"{Markup.Escape(session.TenantName(key))}: {Markup.Escape(AppRoleProvider.RefusedMessage)}");
             }
         }
     }

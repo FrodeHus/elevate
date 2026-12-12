@@ -1,3 +1,6 @@
+using System.Text.Json;
+using Elevate.Cli.Infrastructure;
+using Elevate.Cli.Rendering;
 using Elevate.Cli.Selection;
 using Elevate.Cli.Tests.Support;
 using Elevate.Core.Coordination;
@@ -212,6 +215,125 @@ public class SessionTests
         t.Session.Tenants.Should().BeEmpty();
         t.Session.Roles.Should().BeEmpty();
         t.Session.Profiles.Single().Entries.Should().BeEmpty();
+    }
+
+    private static readonly DateTimeOffset UsageNow = new(2026, 12, 12, 9, 0, 0, TimeSpan.Zero);
+
+    private static RoleUsage Seen(string role, int daysAgo) => new(TestSession.EntraKey(role), UsageNow.AddDays(-daysAgo), null, [], false);
+
+    [Fact]
+    public async Task ActivationSetsLastUsed()
+    {
+        using var t = new TestSession();
+        t.Session.Clock = () => UsageNow;
+        t.Entra.Eligible.Add(TestSession.Role("r1", "Global Reader"));
+        await t.Session.RefreshAllAsync();
+
+        await t.Session.ActivateAsync([new ActivationRequest(TestSession.EntraKey("r1"), TimeSpan.FromHours(1), "x")], deactivateFirst: false);
+
+        var usage = new AppStateStore(t.Directory).Load().RoleUsage.Entry(TestSession.EntraKey("r1"));
+        usage!.LastUsed.Should().Be(UsageNow);
+        usage.RecentDirect.Should().BeEmpty("the CLI has no favourites to suggest");
+    }
+
+    [Fact]
+    public async Task FullDiscoveryStampsFirstSeenAndDropsVanishedRoles()
+    {
+        using var t = new TestSession();
+        t.Session.Clock = () => UsageNow;
+        t.Session.State.RoleUsage = new RoleUsageLog([Seen("gone", 5)]);
+        t.Entra.Eligible.Add(TestSession.Role("r1", "Global Reader"));
+
+        await t.Session.RefreshAllAsync();
+
+        var log = new AppStateStore(t.Directory).Load().RoleUsage;
+        log.Entry(TestSession.EntraKey("r1"))!.FirstSeen.Should().Be(UsageNow);
+        log.Entry(TestSession.EntraKey("gone")).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task FilteredOrFailedDiscoveryDropsNoUsage()
+    {
+        using var t = new TestSession();
+        t.Session.Clock = () => UsageNow;
+        t.Session.State.RoleUsage = new RoleUsageLog([Seen("gone", 5)]);
+        t.Entra.Eligible.Add(TestSession.Role("r1", "Global Reader"));
+
+        await t.Session.RefreshTenantAsync(TestSession.Tenant.Key, requestedKinds: new HashSet<RoleScopeKind> { RoleScopeKind.Group });
+        t.Session.State.RoleUsage.Entry(TestSession.EntraKey("gone")).Should().NotBeNull("a read of one kind says nothing about the rest");
+
+        t.Entra.EligibleError = new PimException(PimErrorKind.Unexpected, "boom");
+        await t.Session.RefreshAllAsync();
+        t.Session.State.RoleUsage.Entry(TestSession.EntraKey("gone")).Should().NotBeNull("a failed read says nothing either");
+    }
+
+    [Fact]
+    public async Task SeenActiveIsStampedAtMostDailyAndNotSavedOtherwise()
+    {
+        using var t = new TestSession();
+        var now = UsageNow;
+        t.Session.Clock = () => now;
+        t.Entra.Eligible.Add(TestSession.Role("r1", "Global Reader"));
+        t.Entra.Assignments.Add(new ActiveAssignment(TestSession.EntraKey("r1"), "a", UsageNow, UsageNow.AddHours(8), AssignmentStatus.Active));
+        var file = Path.Combine(t.Directory, "state.json");
+
+        await t.Session.RefreshAllAsync();
+        t.Session.State.RoleUsage.Entry(TestSession.EntraKey("r1"))!.LastUsed.Should().Be(UsageNow);
+        var marker = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(file, marker);
+
+        now = UsageNow.AddMinutes(5);
+        await t.Session.RefreshAllAsync();
+        t.Session.State.RoleUsage.Entry(TestSession.EntraKey("r1"))!.LastUsed.Should().Be(UsageNow);
+        File.GetLastWriteTimeUtc(file).Should().Be(marker, "nothing changed, so nothing was written");
+
+        now = UsageNow.AddDays(1).AddMinutes(1);
+        await t.Session.RefreshAllAsync();
+        t.Session.State.RoleUsage.Entry(TestSession.EntraKey("r1"))!.LastUsed.Should().Be(now);
+        File.GetLastWriteTimeUtc(file).Should().NotBe(marker);
+    }
+
+    [Fact]
+    public async Task FailedUsageSaveDoesNotFailARefresh()
+    {
+        using var t = new TestSession();
+        t.Session.Clock = () => UsageNow;
+        t.Entra.Eligible.Add(TestSession.Role("r1", "Global Reader"));
+        var file = Path.Combine(t.Directory, "state.json");
+        // A directory in the way of the file makes the save fail.
+        File.Delete(file);
+        Directory.CreateDirectory(file);
+
+        await t.Session.RefreshAllAsync();
+
+        t.Session.Roles[TestSession.Tenant.Key].Should().ContainSingle();
+        t.Session.TenantErrors.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task RarelyUsedRolesSortLastAndAreMarked()
+    {
+        using var t = new TestSession();
+        t.Session.Clock = () => UsageNow;
+        foreach (var (id, name) in new[] { ("a", "Alpha"), ("b", "Bravo"), ("c", "Charlie"), ("d", "Delta") })
+        {
+            t.Entra.Eligible.Add(TestSession.Role(id, name));
+        }
+
+        t.Session.State.RoleUsage = new RoleUsageLog([Seen("a", 100), Seen("b", 100), Seen("c", 100), Seen("d", 10)]);
+        t.Session.State.UpsertProfile(new ActivationProfile("Mine", [new ActivationProfile.Entry(TestSession.EntraKey("b"))]));
+        t.Entra.Assignments.Add(new ActiveAssignment(TestSession.EntraKey("c"), "x", UsageNow, UsageNow.AddHours(1), AssignmentStatus.Active));
+        await t.Session.RefreshAllAsync();
+        // The refresh stamped first-seen for every role; put the aged records back.
+        t.Session.State.RoleUsage = new RoleUsageLog([Seen("a", 100), Seen("b", 100), Seen("c", 100), Seen("d", 10)]);
+
+        var roles = Views.ListingOrder(t.Session, t.Session.Roles[TestSession.Tenant.Key], UsageNow).ToList();
+
+        roles.Select(r => r.DisplayName).Should().Equal("Bravo", "Charlie", "Delta", "Alpha");
+        roles.Select(r => Views.Role(t.Session, r, UsageNow).RarelyUsed).Should().Equal(false, false, false, true);
+        var alpha = Views.Role(t.Session, roles[3], UsageNow);
+        alpha.LastUsed.Should().BeNull();
+        JsonSerializer.Serialize(alpha, Output.JsonOptions).Should().Contain("\"rarelyUsed\": true").And.NotContain("lastUsed", "null fields are left out like the rest");
     }
 
     [Fact]

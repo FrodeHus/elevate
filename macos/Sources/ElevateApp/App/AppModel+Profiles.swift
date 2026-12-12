@@ -84,7 +84,9 @@ extension AppModel {
 
     func deleteProfile(id: UUID) {
         guard !isManagedProfile(id) else { return }
+        let favorite = favoriteRole(id)
         state.removeProfile(id: id)
+        if let favorite { state.roleUsage.dismiss(favorite, now: usageNow()) }
         persist()
         forgetProfile(id)
         // The global shortcut pointed at a profile that no longer exists; drop the binding with it.
@@ -127,9 +129,18 @@ extension AppModel {
     /// (`ProfilePins.limit`); the caller says so instead of silently ignoring the click.
     @discardableResult
     func setPinned(id: UUID, _ pinned: Bool) -> Bool {
+        let favorite = pinned ? nil : favoriteRole(id)
         guard !isManagedProfile(id), state.setPinned(id: id, pinned) else { return false }
+        if let favorite { state.roleUsage.dismiss(favorite, now: usageNow()) }
         persist()
         return true
+    }
+
+    /// The role of a favorite (a pinned one-role profile). Removing one, from the sidebar or a
+    /// role row's star, is a decision: the usage log must not suggest the role again.
+    private func favoriteRole(_ id: UUID) -> RoleKey? {
+        guard let p = state.profiles.first(where: { $0.id == id }), p.pinned, p.entries.count == 1 else { return nil }
+        return p.entries[0].roleKey
     }
 
     // MARK: Favorites

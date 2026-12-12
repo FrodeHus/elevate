@@ -296,6 +296,10 @@ public sealed partial class AppModel
 
         var (tracker, added) = State.RoleTrackerFor(key).Observe(discovered.Select(r => r.Key).ToHashSet());
         State.SetRoleTracker(key, tracker);
+        // Usage keeps manual roles too: the tenant's full list, not just what discovery returned.
+        // An empty discovery stays empty, so the log drops nothing on it.
+        var listed = discovered.Count == 0 ? discovered : [.. discovered, .. RolesFor(key)];
+        State.RoleUsage = State.RoleUsage.Observe(key, listed.Select(r => r.Key).ToHashSet(), UsageNow());
         Persist();
         if (added.Count == 0)
         {

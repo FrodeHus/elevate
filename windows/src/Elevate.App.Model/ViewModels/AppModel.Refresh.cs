@@ -238,6 +238,11 @@ public sealed partial class AppModel
                     }
 
                     discoveredByKind[kind] = withPolicies.ToList();
+                    if (kind == RoleScopeKind.AppRole)
+                    {
+                        AppRolesRefused.Remove(key);
+                    }
+
                     if (isEntra && await ProbeEntraActivationAsync(identity, key.TenantId) is { } support
                         && support != tenant.EntraActivation)
                     {
@@ -293,6 +298,17 @@ public sealed partial class AppModel
                     // Claim the kind so the tail filter drops group rows we read before consent was refused.
                     kindsWithActive.Add(kind);
                     continue; // skip the active read for this provider
+                }
+                catch (PimException e) when (kind == RoleScopeKind.AppRole && e.Kind == PimErrorKind.Forbidden)
+                {
+                    // Not a refresh failure: a tenant without the preview answers this way every time.
+                    if (generation != ConfigGeneration)
+                    {
+                        return;
+                    }
+
+                    discoveredByKind[kind] = [];
+                    AppRolesRefused.Add(key);
                 }
                 catch (OperationCanceledException)
                 {
@@ -469,6 +485,20 @@ public sealed partial class AppModel
                 return;
             }
         }
+        else if (Tenant(key) is not null)
+        {
+            // Still stamps roles seen for the first time, but drops nothing: every key already
+            // recorded for this tenant is in the set.
+            var observedBefore = State.RoleUsage;
+            State.RoleUsage = State.RoleUsage.Observe(
+                key,
+                Roles[key].Select(r => r.Key).Concat(State.RoleUsage.Entries.Select(e => e.RoleKey).Where(k => k.TenantKey == key)).ToHashSet(),
+                UsageNow());
+            if (!State.RoleUsage.Equals(observedBefore))
+            {
+                Persist();
+            }
+        }
 
         // Replace only the kinds we successfully re-read; keep the rest.
         foreach (var roleKey in Active.Keys.Where(k => k.TenantKey == key && kindsWithActive.Contains(k.Scope.Kind)).ToList())
@@ -479,6 +509,21 @@ public sealed partial class AppModel
         foreach (var a in current.Where(a => !IsStaleRead(a, Deactivated.TryGetValue(a.RoleKey, out var d) ? d : null)))
         {
             Active[a.RoleKey] = a;
+        }
+
+        // Seen active, e.g. activated in the portal: it is in use even though we did not activate it.
+        // A day's precision is ample against the 90-day window, and keeps a refresh from rewriting the state every time.
+        var usageBefore = State.RoleUsage;
+        var stamp = UsageNow();
+        foreach (var a in current.Where(a => a.Status.Kind == AssignmentStatusKind.Active
+            && (State.RoleUsage.Entry(a.RoleKey)?.LastUsed is not { } last || last < stamp - TimeSpan.FromDays(1))))
+        {
+            State.RoleUsage = State.RoleUsage.MarkUsed(a.RoleKey, direct: false, stamp);
+        }
+
+        if (State.RoleUsage != usageBefore)
+        {
+            Persist();
         }
 
         if (errors.Count > 0)

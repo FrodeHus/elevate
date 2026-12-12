@@ -106,6 +106,7 @@ extension AppModel {
                 // definition id, so move the stored role, its memory and its row onto that key.
                 if a.roleKey != request.roleKey { rekey(from: request.roleKey, to: a.roleKey) }
                 active[a.roleKey] = a
+                state.roleUsage.markUsed(a.roleKey, direct: profileRunId == nil, now: usageNow())
                 state.remember(roleKey: a.roleKey, justification: request.justification, duration: request.duration)
                 // Activated some other way (quick activate, a profile run, the window): a draft for it is moot.
                 dropActivationSession(request.roleKey)
