@@ -36,7 +36,7 @@ Its redirect URIs are:
 | `msauth.no.reothor.elevate://auth` | The signed macOS app, through MSAL |
 | `http://localhost` | The browser (loopback) flow on macOS, Windows and the CLI |
 | `ms-appx-web://microsoft.aad.brokerplugin/c9011cc5-7422-4630-a432-73ff4df5834e` | The Windows account picker (the WAM broker) |
-| `https://elevate.reothor.no/consent.html` | The admin consent link only — the page that tells an administrator what just happened |
+| `https://frodehus.github.io/elevate/consent.html` | The admin consent link only — the page that tells an administrator what just happened |
 
 ## 2. The security model
 
@@ -145,7 +145,7 @@ Elevate offers the shared app and its consent link in four places:
 If you would rather send an administrator a link, this is the same one, on one line:
 
 ```
-https://login.microsoftonline.com/organizations/v2.0/adminconsent?client_id=c9011cc5-7422-4630-a432-73ff4df5834e&scope=https://graph.microsoft.com/User.Read https://graph.microsoft.com/RoleEligibilitySchedule.Read.Directory https://graph.microsoft.com/RoleAssignmentSchedule.ReadWrite.Directory https://graph.microsoft.com/RoleManagementPolicy.Read.Directory https://graph.microsoft.com/PrivilegedEligibilitySchedule.Read.AzureADGroup https://graph.microsoft.com/PrivilegedAssignmentSchedule.ReadWrite.AzureADGroup https://graph.microsoft.com/RoleManagementPolicy.Read.AzureADGroup https://graph.microsoft.com/EntitlementMgmt-SubjectAccess.ReadWrite&redirect_uri=https://elevate.reothor.no/consent.html
+https://login.microsoftonline.com/organizations/v2.0/adminconsent?client_id=c9011cc5-7422-4630-a432-73ff4df5834e&scope=https://graph.microsoft.com/User.Read https://graph.microsoft.com/RoleEligibilitySchedule.Read.Directory https://graph.microsoft.com/RoleAssignmentSchedule.ReadWrite.Directory https://graph.microsoft.com/RoleManagementPolicy.Read.Directory https://graph.microsoft.com/PrivilegedEligibilitySchedule.Read.AzureADGroup https://graph.microsoft.com/PrivilegedAssignmentSchedule.ReadWrite.AzureADGroup https://graph.microsoft.com/RoleManagementPolicy.Read.AzureADGroup https://graph.microsoft.com/EntitlementMgmt-SubjectAccess.ReadWrite&redirect_uri=https://frodehus.github.io/elevate/consent.html
 ```
 
 This is the Graph scope list only — it deliberately omits
@@ -174,7 +174,7 @@ caveat once), and `elevate consent` prints this link — `--tenant <id or domain
    list on the consent screen yourself; that list is the authoritative one, not this document.
 2. **The consent prompt**, listing the delegated permissions above, with the "Consent on behalf
    of your organization" checkbox already implied by the admin consent endpoint.
-3. **The result page** at <https://elevate.reothor.no/consent.html>, which says whether consent
+3. **The result page** at <https://frodehus.github.io/elevate/consent.html>, which says whether consent
    succeeded and what to do next. Microsoft has already recorded the consent by the time this
    page loads; the page itself receives nothing but the result parameters in the URL.
 

@@ -18,7 +18,7 @@ final class AppSettings {
     /// Admin consent `redirect_uri` for the shared Elevate app registration: a Web redirect
     /// registered on the shared app, so the admin lands on a page that explains what just
     /// happened instead of Microsoft's "this is not the right page" screen for `nativeclient`.
-    static let sharedConsentRedirectURI = "https://elevate.reothor.no/consent.html"
+    static let sharedConsentRedirectURI = "https://frodehus.github.io/elevate/consent.html"
     static let customClientIdKey = "customLoopbackClientId"
     static let pinnedClientIdKey = "pinnedClientId"
     static let panelTabKey = "panelTab"

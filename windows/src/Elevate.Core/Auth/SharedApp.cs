@@ -15,7 +15,7 @@ public static class SharedApp
     /// Admin consent <c>redirect_uri</c> for the shared registration: a Web redirect registered on
     /// the shared app, so the administrator lands on a page that explains what just happened.
     /// </summary>
-    public const string ConsentRedirectUri = "https://elevate.reothor.no/consent.html";
+    public const string ConsentRedirectUri = "https://frodehus.github.io/elevate/consent.html";
 
     /// <summary>The loopback-friendly redirect an own registration's consent link lands on.</summary>
     public const string NativeClientRedirectUri = "https://login.microsoftonline.com/common/oauth2/nativeclient";

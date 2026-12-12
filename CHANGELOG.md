@@ -23,6 +23,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- macOS, Windows and CLI: granting admin consent for the shared Elevate app ends on the result
+  page at <https://frodehus.github.io/elevate/consent.html> again; the old `elevate.reothor.no`
+  address no longer answers.
 - macOS, Windows and CLI: when Microsoft Graph refuses to list a tenant's PIM app roles, **Apps**
   (and `elevate roles`) says so instead of showing "No eligible app roles."
 
