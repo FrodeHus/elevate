@@ -193,11 +193,7 @@ public sealed partial class PanelSidebar : UserControl
         var name = role.DisplayName;
         var tenant = model.Tenant(key.TenantKey)?.DisplayName ?? key.TenantId;
         var caption = $"{tenant} · Suggested";
-        var button = Row(false, 46, $"Suggested favourite: {name}, {tenant}", () =>
-        {
-            model.BrowseAllTenants();
-            model.ExpandActivation(key, ActivationCardPlace.RoleList);
-        });
+        var button = Row(false, 46, $"Suggested favourite: {name}, {tenant}", () => model.ShowSuggestion(key));
         var text = new StackPanel();
         // The buttons sit beside the name line only, so the tenant caption keeps the full width.
         var title = Label(name, "TextFillColorPrimaryBrush", false);

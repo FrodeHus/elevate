@@ -113,8 +113,7 @@ struct PanelSidebar: View {
         let name = role.displayName
         let tenant = model.tenant(key.tenantKey)?.displayName ?? key.tenantId
         return SidebarRowButton(height: 40, accessibilityLabel: "Suggested favourite: \(name), \(tenant)", action: {
-            model.select(.allTenants)
-            model.expandActivation(key, in: .roleList)
+            model.showSuggestion(key)
         }) {
             Image(systemName: "star").font(.caption2).frame(width: 12).foregroundStyle(Color.orange)
             VStack(alignment: .leading, spacing: 2) {

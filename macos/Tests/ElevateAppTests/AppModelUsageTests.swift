@@ -243,6 +243,17 @@ struct AppModelUsageTests {
         #expect(model.suggestedFavorites.isEmpty)
     }
 
+    @Test func showingASuggestionOpensItsCardInTheRoleList() async {
+        let model = await seeded([Sample.entraKey, Sample.groupKey])
+        defer { cleanup(model) }
+        model.active[Sample.groupKey] = Sample.assignment(Sample.groupKey)
+        model.panelTab = .groups
+        model.showSuggestion(Sample.entraKey)
+        #expect(model.panelContent == .roleList)
+        #expect(model.navigableRoles.contains(Sample.entraKey))
+        #expect(model.expandedActivation == ActivationCardHost(key: Sample.entraKey, place: .roleList))
+    }
+
     @Test func dismissedSuggestionStaysAwayAfterRediscovery() async {
         let model = await seeded([Sample.entraKey], http: await stubEntraActivation())
         defer { cleanup(model) }

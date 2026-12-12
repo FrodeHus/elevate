@@ -83,6 +83,18 @@ public sealed partial class AppModel
         }
     }
 
+    /// <summary>Opens a suggested role's card where the list draws it: All tenants, browsing, on a tab that lists its kind.</summary>
+    public void ShowSuggestion(RoleKey key)
+    {
+        BrowseAllTenants();
+        if (!Kinds(PanelTab).Contains(key.Scope.Kind))
+        {
+            PanelTab = PanelTab.All;
+        }
+
+        ExpandActivation(key, ActivationCardPlace.RoleList);
+    }
+
     public void DismissSuggestion(RoleKey key)
     {
         State.RoleUsage = State.RoleUsage.Dismiss(key, UsageNow());

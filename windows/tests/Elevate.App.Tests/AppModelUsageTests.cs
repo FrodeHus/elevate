@@ -313,6 +313,19 @@ public class AppModelUsageTests
     }
 
     [Fact]
+    public async Task ShowingASuggestionOpensItsCardInTheRoleList()
+    {
+        using var test = await SeededAsync([Sample.EntraKey, Sample.GroupKey]);
+        var model = test.Model;
+        model.Active[Sample.GroupKey] = Sample.Assignment(Sample.GroupKey);
+        model.PanelTab = PanelTab.Groups;
+        model.ShowSuggestion(Sample.EntraKey);
+        model.PanelContent.Should().Be(new PanelContent.RoleList());
+        model.ListRows(Sample.TenantKey).Should().Contain(Sample.EntraKey);
+        model.ExpandedActivation.Should().Be(new ActivationCardHost(Sample.EntraKey, ActivationCardPlace.RoleList));
+    }
+
+    [Fact]
     public async Task DismissedSuggestionStaysAwayAfterRediscovery()
     {
         using var test = await SeededAsync([Sample.EntraKey]);

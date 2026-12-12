@@ -40,6 +40,14 @@ extension AppModel {
             .prefix(RoleUsageLog.maxSuggestions).map { $0 }
     }
 
+    /// Opens a suggested role's card where the list draws it: All tenants, browsing, on a tab that lists its kind.
+    func showSuggestion(_ key: RoleKey) {
+        select(.allTenants)
+        browsing = true
+        if !Self.kinds(for: panelTab).contains(key.scope.kind) { panelTab = .all }
+        expandActivation(key, in: .roleList)
+    }
+
     func dismissSuggestion(_ key: RoleKey) {
         state.roleUsage.dismiss(key, now: usageNow())
         persist()
