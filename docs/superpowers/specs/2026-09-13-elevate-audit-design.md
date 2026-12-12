@@ -57,7 +57,7 @@ Success criteria:
 - A tenant that blocks the Graph PowerShell app gets a message naming the
   failing scope and the `--client-id` route, and succeeds with a custom id.
 - `--html` opens offline in a browser with no network requests and reads as a
-  page from elevate.reothor.no.
+  page from frodehus.github.io/elevate.
 - The exit code gates a pipeline: 0 with no High findings, 2 with High
   findings, 1 on error.
 

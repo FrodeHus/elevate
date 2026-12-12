@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   used · n** row at the bottom of their kind when at least three qualify. Active roles, favorites,
   roles in your profiles and roles first seen under 90 days ago stay in the list, and search finds
   every role. The row stays empty for 90 days after upgrading.
+- macOS and Windows: **Settings** ends with an **About** section naming who makes Elevate and its
+  license, with links to the website, the GitHub repository, the issue tracker and the license.
 - CLI: `elevate roles` marks roles not used for 90 days with `rarely used` and lists them last in
   their tenant; `--json` gains `rarelyUsed` and `lastUsed`.
 
@@ -27,6 +29,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- macOS, Windows and CLI: granting admin consent for the shared Elevate app ends on the result
+  page at <https://frodehus.github.io/elevate/consent.html> again; the old `elevate.reothor.no`
+  address no longer answers.
 - macOS, Windows and CLI: when Microsoft Graph refuses to list a tenant's PIM app roles, **Apps**
   (and `elevate roles`) says so instead of showing "No eligible app roles."
 

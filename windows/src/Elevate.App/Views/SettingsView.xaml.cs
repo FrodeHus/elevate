@@ -31,6 +31,7 @@ public sealed partial class SettingsView : UserControl
         LoopbackUri.Text = AppSettings.LoopbackRedirectUri;
         QuickStartShared.Content = SharedAppConsent.QuickStartLabel;
         Version.Text = VersionText();
+        AboutText.Text = $"Elevate {BuildInfo.Version} is made by Frode Hus at Reothor Labs and released under the MIT License.";
         SyncStartup();
         SyncHotKey();
         UpdateUris();

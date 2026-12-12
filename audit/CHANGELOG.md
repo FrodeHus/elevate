@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The HTML report's footer links to <https://frodehus.github.io/elevate/audit.html>; the old
+  `elevate.reothor.no` address no longer answers.
+
 ## [1.1.0] - 2026-09-19
 
 ### Added

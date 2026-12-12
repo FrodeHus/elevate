@@ -66,7 +66,7 @@ struct AppModelPinnedAppTests {
         defer { cleanup(model) }
         model.state.identities = [Sample.identity(method: .pinned(AppSettings.sharedClientId))]
         let url = model.adminConsentURL(identityId: Sample.identityId, tenantId: Sample.tenantId)?.absoluteString
-        #expect(url?.contains("elevate.reothor.no") == true)
+        #expect(url?.contains("frodehus.github.io/elevate") == true)
     }
 
     @Test func diagnosticsNeverCarryThePinnedClientId() async {

@@ -84,7 +84,7 @@ packages:
   segment and a per-tenant form, `az ad app permission admin-consent` does **not** apply to a
   foreign app — use the link; what the admin sees: Microsoft's "this app may be risky"
   warning because there is no verified publisher, then the consent prompt, then the result
-  page at https://elevate.reothor.no/consent.html — see Task 4), tenant-side controls (user assignment required, Conditional
+  page at https://frodehus.github.io/elevate/consent.html — see Task 4), tenant-side controls (user assignment required, Conditional
   Access targeting the app, reviewing and revoking consent under Enterprise applications),
   and the permission table copied from the registration guide.
 - `docs/entra-app-registration.md`: new section 0 "Do you need your own?" pointing at the
@@ -186,9 +186,9 @@ mind).
    `error` and `error_description` text; or, with no parameters, a short explanation of what the
    page is. Nothing is sent anywhere; say so on the page.
 2. `AppModel`: when `usesSharedApp` is true, both `sharedAppAdminConsentURL()` and
-   `adminConsentURL(identityId:tenantId:)` use `https://elevate.reothor.no/consent.html` as the
+   `adminConsentURL(identityId:tenantId:)` use `https://frodehus.github.io/elevate/consent.html` as the
    `redirect_uri`; own registrations keep the `nativeclient` URI. Add
    `AppSettings.sharedConsentRedirectURI` for the literal. Tests for both cases.
-3. The registration must list `https://elevate.reothor.no/consent.html` as a **Web** redirect
+3. The registration must list `https://frodehus.github.io/elevate/consent.html` as a **Web** redirect
    URI; the maintainer registers it (command in the docs and the final summary).
 4. Commit `feat: consent result page for the shared Elevate app`.
