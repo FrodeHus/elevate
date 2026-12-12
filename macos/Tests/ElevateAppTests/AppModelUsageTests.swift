@@ -59,6 +59,15 @@ struct AppModelUsageTests {
         #expect(model.state.roleUsage.entry(Sample.entraKey)?.firstSeen == Self.now)
     }
 
+    @Test func emptyDiscoveryDropsNothingEvenWithManualRoles() async {
+        let manual = entra("manual")
+        let model = await seeded([manual])
+        defer { cleanup(model) }
+        await model.observeDiscoveredRoles(Sample.tenantKey, discovered: [Sample.role(Sample.entraKey, name: "A")])
+        await model.observeDiscoveredRoles(Sample.tenantKey, discovered: [])
+        #expect(model.state.roleUsage.entry(Sample.entraKey) != nil)
+    }
+
     @Test func partialOrFailedRefreshDropsNothing() async {
         let http = StubHTTPClient()
         await http.on("GET", "", status: 500)

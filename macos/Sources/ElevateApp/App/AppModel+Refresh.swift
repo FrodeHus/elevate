@@ -406,7 +406,9 @@ extension AppModel {
         let added = tracker.observe(discovered: Set(discovered.map(\.key)))
         state.setRoleTracker(key, tracker)
         // Usage keeps manual roles too: the tenant's full list, not just what discovery returned.
-        state.roleUsage.observe(tenant: key, discovered: Set((discovered + roles(for: key)).map(\.key)), now: usageNow())
+        // An empty discovery stays empty, so the log drops nothing on it.
+        let listed = discovered.isEmpty ? [] : discovered + roles(for: key)
+        state.roleUsage.observe(tenant: key, discovered: Set(listed.map(\.key)), now: usageNow())
         persist()
         guard !added.isEmpty else { return }
         let names = discovered.filter { added.contains($0.key) }.map(\.displayName).sorted()

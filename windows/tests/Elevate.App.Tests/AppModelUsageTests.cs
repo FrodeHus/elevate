@@ -66,6 +66,15 @@ public class AppModelUsageTests
     }
 
     [Fact]
+    public async Task EmptyDiscoveryDropsNothingEvenWithManualRoles()
+    {
+        using var test = await SeededAsync([Entra("manual")]);
+        await test.Model.ObserveDiscoveredRolesAsync(Sample.TenantKey, [Sample.Role(Sample.EntraKey, "A")]);
+        await test.Model.ObserveDiscoveredRolesAsync(Sample.TenantKey, []);
+        test.Model.State.RoleUsage.Entry(Sample.EntraKey).Should().NotBeNull();
+    }
+
+    [Fact]
     public async Task PartialOrFailedRefreshDropsNothing()
     {
         var http = new StubHttpClient();
