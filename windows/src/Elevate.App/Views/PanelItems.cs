@@ -377,11 +377,12 @@ public static class PanelIndent
 /// </summary>
 public sealed class ScopeRow : PanelItem
 {
-    public ScopeRow(TenantKey tenantKey, string scope)
+    public ScopeRow(TenantKey tenantKey, string scope, bool rare = false)
     {
         TenantKey = tenantKey;
         Scope = scope;
-        Key = "scope:" + tenantKey.IdentityId + ":" + tenantKey.TenantId + ":" + scope;
+        // A scope can head both the main tree and the Rarely used one; each row needs its own key.
+        Key = "scope:" + tenantKey.IdentityId + ":" + tenantKey.TenantId + ":" + scope + (rare ? ":rare" : string.Empty);
     }
 
     public override string Key { get; }
@@ -818,6 +819,26 @@ public sealed class CategoryRow(TenantKey tenant, PanelTab tab) : PanelItem
     }
 }
 
+/// <summary>The collapsed group at the end of a kind's roles: those unused for 90 days.</summary>
+public sealed class RarelyUsedRow(TenantKey tenant, PanelTab tab) : PanelItem
+{
+    public override string Key => $"rare:{Tenant.IdentityId}:{Tenant.TenantId}:{Tab}";
+    public TenantKey Tenant { get; } = tenant;
+    public PanelTab Tab { get; } = tab;
+    public int Count { get; set; }
+    public bool Expanded { get; set; }
+    public string Chevron => Expanded ? "\uE70D" : "\uE76C";
+    public string Caption => $"Rarely used  ·  {Count}";
+    public string Label => (Expanded ? "Collapse " : "Expand ") + $"Rarely used, {Count}";
+
+    public void CopyFrom(RarelyUsedRow other)
+    {
+        Count = other.Count;
+        Expanded = other.Expanded;
+        OnPropertyChanged(string.Empty);
+    }
+}
+
 /// <summary>Picks the row template by item type.</summary>
 public sealed partial class PanelItemTemplateSelector : DataTemplateSelector
 {
@@ -830,6 +851,8 @@ public sealed partial class PanelItemTemplateSelector : DataTemplateSelector
     public DataTemplate? Category { get; set; }
 
     public DataTemplate? Scope { get; set; }
+
+    public DataTemplate? RarelyUsed { get; set; }
 
     public DataTemplate? Hero { get; set; }
 
@@ -845,6 +868,7 @@ public sealed partial class PanelItemTemplateSelector : DataTemplateSelector
         EmptyCardRow => EmptyCard,
         ApprovalRow => Approval,
         CategoryRow => Category,
+        RarelyUsedRow => RarelyUsed,
         ScopeRow => Scope,
         _ => Note,
     };
@@ -1168,7 +1192,7 @@ public static class PanelListBuilder
         {
             // The Azure pivot reads its scope strings as the hierarchy they are; the tree is
             // flattened back into rows so it still lives in the panel's one list.
-            AddScopeTreeRows(model, group, tenant, now);
+            AddKindRows(model, group, tenant, PanelTab.Azure, now);
             return;
         }
 
@@ -1184,26 +1208,41 @@ public static class PanelListBuilder
                     Count = items.Count, Expanded = !collapsed, CanToggle = !model.IsFiltering,
                 });
                 if (collapsed) continue;
-                if (tab == PanelTab.Azure) AddScopeTreeRows(model, group, tenant, now);
-                else
-                {
-                    foreach (var role in items) group.Add(RoleRowFor(model, role, now));
-                }
+                AddKindRows(model, group, tenant, tab, now);
             }
 
             return;
         }
 
-        foreach (var role in roles)
+        AddKindRows(model, group, tenant, model.PanelTab, now);
+    }
+
+    /// <summary>One kind's rows: the main list, then its Rarely used row and, when open, those roles drawn as the main ones are.</summary>
+    private static void AddKindRows(AppModel model, PanelGroup group, TenantContext tenant, PanelTab tab, DateTimeOffset now)
+    {
+        var (main, rare) = model.FoldedRoles(tenant.Key, tab);
+        AddRoleRows(model, group, tenant, tab, main, rare: false, now);
+        if (rare.Count == 0) return;
+        var expanded = model.IsRarelyUsedExpanded(tenant.Key, tab);
+        group.Add(new RarelyUsedRow(tenant.Key, tab) { Count = rare.Count, Expanded = expanded });
+        if (expanded) AddRoleRows(model, group, tenant, tab, rare, rare: true, now);
+    }
+
+    private static void AddRoleRows(AppModel model, PanelGroup group, TenantContext tenant, PanelTab tab, IReadOnlyList<EligibleRole> roles, bool rare, DateTimeOffset now)
+    {
+        if (tab == PanelTab.Azure)
         {
-            group.Add(RoleRowFor(model, role, now));
+            AddScopeTreeRows(model, group, tenant, roles, rare, now);
+            return;
         }
+
+        foreach (var role in roles) group.Add(RoleRowFor(model, role, now));
     }
 
     /// <summary>The Azure pivot's rows: a header for each scope that branches, its roles beneath it.</summary>
-    private static void AddScopeTreeRows(AppModel model, PanelGroup group, TenantContext tenant, DateTimeOffset now)
+    private static void AddScopeTreeRows(AppModel model, PanelGroup group, TenantContext tenant, IReadOnlyList<EligibleRole> roles, bool rare, DateTimeOffset now)
     {
-        foreach (var (entry, caption) in model.AzureRows(tenant.Key))
+        foreach (var (entry, caption) in model.AzureRows(tenant.Key, roles))
         {
             if (entry.Role is { } role)
             {
@@ -1214,17 +1253,17 @@ public static class PanelListBuilder
             }
             else if (entry.Node is { } node)
             {
-                var header = ScopeRowFor(model, tenant, node, entry.Depth);
+                var header = ScopeRowFor(model, tenant, node, entry.Depth, rare);
                 header.Title = caption ?? node.Title;
                 group.Add(header);
             }
         }
     }
 
-    private static ScopeRow ScopeRowFor(AppModel model, TenantContext tenant, ScopeNode node, int depth)
+    private static ScopeRow ScopeRowFor(AppModel model, TenantContext tenant, ScopeNode node, int depth, bool rare)
     {
         var selectable = model.SubtreeKeys(node);
-        return new ScopeRow(tenant.Key, node.Scope)
+        return new ScopeRow(tenant.Key, node.Scope, rare)
         {
             Title = node.Title,
             Ancestors = node.Ancestors.Count == 0 ? null : string.Join(" / ", node.Ancestors) + " /",
@@ -1470,6 +1509,9 @@ public static class PanelListBuilder
                         break;
                     case CategoryRow category when f is CategoryRow freshCategory:
                         category.CopyFrom(freshCategory);
+                        break;
+                    case RarelyUsedRow rare when f is RarelyUsedRow freshRare:
+                        rare.CopyFrom(freshRare);
                         break;
                     case ScopeRow scope when f is ScopeRow freshScope:
                         scope.CopyFrom(freshScope);

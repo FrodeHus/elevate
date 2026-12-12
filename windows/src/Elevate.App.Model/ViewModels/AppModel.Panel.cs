@@ -91,9 +91,13 @@ public sealed partial class AppModel
     public IReadOnlyList<ScopeNode> AzureTree(IEnumerable<EligibleRole> roles) => ScopeTree.Build(roles);
 
     /// <summary>Keep single-role scopes inline and identify subscriptions with matching display names.</summary>
-    public IEnumerable<(ScopeTreeEntry Entry, string? Caption)> AzureRows(TenantKey tenant)
+    public IEnumerable<(ScopeTreeEntry Entry, string? Caption)> AzureRows(TenantKey tenant) =>
+        AzureRows(tenant, RolesFor(tenant, PanelTab.Azure));
+
+    /// <summary>The same rows for a subset of the tenant's Azure roles: the main list or the Rarely used group.</summary>
+    public IEnumerable<(ScopeTreeEntry Entry, string? Caption)> AzureRows(TenantKey tenant, IEnumerable<EligibleRole> roles)
     {
-        var entries = ScopeTree.Flatten(AzureTree(tenant), n => IsScopeCollapsed(tenant, n));
+        var entries = ScopeTree.Flatten(AzureTree(roles), n => IsScopeCollapsed(tenant, n));
         var suffixes = new Dictionary<ScopeNode, string>();
         var subscriptions = entries.Select(e => e.Node!).Distinct()
             .Where(n => n.Kind == ArmScopeKind.Subscription && n.DisplayName is not null);

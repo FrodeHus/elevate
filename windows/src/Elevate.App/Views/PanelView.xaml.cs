@@ -633,6 +633,14 @@ public sealed partial class PanelView : UserControl
         }
     }
 
+    private void OnRarelyUsedClick(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is RarelyUsedRow row)
+        {
+            _model?.ToggleRarelyUsed(row.Tenant, row.Tab);
+        }
+    }
+
     private void OnSelectToggle(object sender, RoutedEventArgs e)
     {
         if (_model is not null)
