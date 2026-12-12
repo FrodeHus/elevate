@@ -16,8 +16,8 @@ public sealed partial class AppModel
     public static readonly TimeSpan DeactivationLock = TimeSpan.FromMinutes(5);
 
     /// <summary>
-    /// "Active now": every kind whatever the tab, soonest first, narrowed by the panel search and
-    /// optionally to one tenant; null is every tenant.
+    /// "Active now": soonest first, narrowed by the panel search and optionally to one tenant and
+    /// its pivot's kinds; null is every tenant and every kind.
     /// </summary>
     /// <summary>
     /// The rows of "Active now": the active assignments, plus any an Extend is replacing right now.
@@ -28,16 +28,20 @@ public sealed partial class AppModel
     {
         var items = ActiveAssignments(tenant);
         var extending = _activationSessions.Values
-            .Where(s => s.Running && s.Extending is { } a && (tenant is not { } t || a.RoleKey.TenantKey == t)
+            .Where(s => s.Running && s.Extending is { } a && InActiveList(a, tenant)
                 && items.All(i => i.RoleKey != a.RoleKey))
             .Select(s => s.Extending!)
             .ToList();
         return extending.Count == 0 ? items : [.. items, .. extending];
     }
 
+    /// <summary>Null is every tenant and every kind (Home has no pivot); a tenant's list holds the selected pivot's kinds only.</summary>
+    private bool InActiveList(ActiveAssignment a, TenantKey? tenant) =>
+        tenant is not { } t || (a.RoleKey.TenantKey == t && Kinds(PanelTab).Contains(a.RoleKey.Scope.Kind));
+
     public IReadOnlyList<ActiveAssignment> ActiveAssignments(TenantKey? tenant)
     {
-        var ordered = ActiveSummary.Order(Active.Values.Where(a => tenant is not { } t || a.RoleKey.TenantKey == t));
+        var ordered = ActiveSummary.Order(Active.Values.Where(a => InActiveList(a, tenant)));
         if (!IsFiltering)
         {
             return ordered;

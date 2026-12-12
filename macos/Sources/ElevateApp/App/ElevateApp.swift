@@ -32,10 +32,6 @@ struct ElevateApp: App {
         }
         .windowResizability(.contentSize)
         .defaultLaunchBehavior(.suppressed)
-
-        Settings {
-            SettingsView().environment(model)
-        }
     }
 }
 
@@ -50,6 +46,9 @@ struct MenuBarLabel: View {
         HStack(spacing: 3) {
             // Template rendition of the app icon's double chevron (Assets/MenuBarIcon).
             Image("MenuBarIcon")
+            #if ELEVATE_PREVIEW
+            Text("Preview").font(.caption)
+            #endif
             if status.activeCount > 0 { Text("\(status.activeCount)").monospacedDigit() }
             if let badge = Self.badge(for: status) { Image(systemName: badge).font(.caption2) }
             if status.pendingApproval { Image(systemName: "clock").font(.caption2) }

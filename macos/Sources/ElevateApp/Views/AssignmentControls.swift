@@ -117,17 +117,16 @@ struct AssignmentControls: View {
                 if model.activationSessions[key]?.failed == true {
                     Text("failed").font(.caption).foregroundStyle(.red)
                 }
-                // The primary action is the one prominent control in a row; Deactivate stays quiet.
                 Button(PolicyNotes.actionTitle(for: policy)) {
                     if NSEvent.modifierFlags.contains(.option) {
                         Task { if await !model.quickActivate(key) { model.expandActivation(key, in: place) } }
                     } else { model.expandActivation(key, in: place) }
                 }
-                .buttonStyle(.borderedProminent)
                 .controlSize(.small).disabled(!model.isOnline)
                 .help(policy.requiresApproval
                       ? "Request activation; an approver must accept it first. Option-click to request with the last reason and duration"
                       : "Activate this role. Option-click to activate with the last reason and duration")
+                .modifier(ActivationHighlight(highlighted: model.highlightedRole == key, enabled: model.isOnline))
             }
         }
     }
@@ -141,5 +140,23 @@ struct AssignmentControls: View {
         .controlSize(.small)
         .disabled(!model.isOnline)
         .help("Extend by activating again; Option-click to extend with the last reason")
+    }
+}
+
+/// Keep hover tracking on a stable container when the native button style changes.
+private struct ActivationHighlight: ViewModifier {
+    let highlighted: Bool
+    let enabled: Bool
+    @State private var hovering = false
+
+    func body(content: Content) -> some View {
+        HStack(spacing: 0) {
+            if highlighted || (enabled && hovering) {
+                content.buttonStyle(.borderedProminent)
+            } else {
+                content.buttonStyle(.bordered)
+            }
+        }
+        .onHover { hovering = $0 }
     }
 }

@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// A role's name as a row draws it: one line that truncates, with a small crown after it when the role
-/// is privileged. The crown never shrinks, so it stays visible when the name is cut.
+/// A role's name as a row draws it: one line that truncates, with a small shield after it when the role
+/// is privileged. The shield never shrinks, so it stays visible when the name is cut.
 struct RoleNameLabel: View {
     let name: String
     let isPrivileged: Bool
@@ -15,7 +15,7 @@ struct RoleNameLabel: View {
         HStack(spacing: 4) {
             Text(name).lineLimit(1)
             if isPrivileged {
-                Image(systemName: "crown.fill")
+                Image(systemName: "shield")
                     .font(.caption2)
                     .foregroundStyle(.orange)
                     .fixedSize()

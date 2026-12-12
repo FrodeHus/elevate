@@ -5,8 +5,6 @@ import ElevateCore
 struct AccessPackagesView: View {
     @Environment(AppModel.self) private var model
     let tenantKey: TenantKey
-    /// Height the panel leaves for this view; it scrolls beyond that.
-    var availableHeight: CGFloat = PanelMetrics.maxHeight
 
     /// One searchable line: a package, a request or an assignment.
     struct Row: Identifiable, Hashable {
@@ -15,7 +13,6 @@ struct AccessPackagesView: View {
         let detail: String?
     }
 
-    @State private var contentHeight: CGFloat = 0
     @FocusState private var searchFocused: Bool
     @State private var search = ""
     @State private var packages: [AccessPackage] = []
@@ -49,9 +46,7 @@ struct AccessPackagesView: View {
     private var tab: AccessPackageTab { model.accessPackagesTab }
 
     var body: some View {
-        // Sized from the measured content, as in the role list: a ScrollView reports no ideal height here.
         ScrollView { page }
-            .frame(height: min(max(contentHeight, 44), max(availableHeight, 44)))
             .task(id: tenantKey) { await reload() }
             .onChange(of: model.accessPackagesTab) { _, _ in Task { await model.pollAccessPackages(tenantKey) } }
             .onAppear { searchFocused = true }
@@ -95,7 +90,6 @@ struct AccessPackagesView: View {
             }
         }
         .padding(12)
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
     }
 
     @ViewBuilder private var content: some View {

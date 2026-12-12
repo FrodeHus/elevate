@@ -152,7 +152,7 @@ private struct ProfileEditor: View {
                         } else {
                             Text("No shortcut recorded.").font(.caption2).foregroundStyle(.secondary)
                         }
-                        SettingsLink { Text("Settings…").font(.caption2) }.buttonStyle(.borderless)
+                        Button { model.select(.settings); PanelOpener.open() } label: { Text("Settings…").font(.caption2) }.buttonStyle(.borderless)
                     }
                 }
             }

@@ -20,6 +20,7 @@ struct ScopeRow: View {
     let tenant: TenantContext
     let node: ScopeNode
     let depth: Int
+    var subscriptionID: String? = nil
 
     private var expanded: Bool { !model.isScopeCollapsed(tenant.id, node) }
     /// "Alpha /" — scopes folded into this one because they only passed through.
@@ -42,10 +43,14 @@ struct ScopeRow: View {
                 HStack(spacing: 5) {
                     Image(systemName: "chevron.right").rotationEffect(.degrees(expanded ? 90 : 0))
                         .font(.caption2.weight(.semibold)).foregroundStyle(.secondary).frame(width: 10)
+                    if node.kind == .subscription {
+                        Image(systemName: "key.horizontal").foregroundStyle(Color.accentColor)
+                    }
                     if let ancestors {
                         Text(ancestors).font(.caption).foregroundStyle(.tertiary).lineLimit(1).layoutPriority(-1)
                     }
-                    Text(node.title).font(.caption.weight(.medium)).lineLimit(1)
+                    Text(node.title).font(.callout.weight(.semibold)).lineLimit(1).truncationMode(.middle)
+                    if let subscriptionID { Text(subscriptionID).font(.caption.monospaced()).fixedSize() }
                     Text(ArmScope.label(node.kind)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                 }
                 .contentShape(Rectangle())
@@ -56,9 +61,10 @@ struct ScopeRow: View {
             Text(countText).font(.caption2).foregroundStyle(.secondary).fixedSize()
         }
         .help(tooltip)
-        .padding(.vertical, 2)
+        .padding(.vertical, node.kind == .subscription ? 7 : 5)
         .padding(.leading, PanelMetrics.headerInset + PanelIndent.for(depth))
         .padding(.trailing, PanelMetrics.trailingInset)
+        .background(Color.accentColor.opacity(node.kind == .subscription ? 0.12 : 0.04))
     }
 
     /// Three states, as on Windows: everything under the node chosen, some of it, or none. Disabled

@@ -3,8 +3,6 @@ import AppKit
 import ElevateCore
 
 enum PanelMetrics {
-    static let sidebarWidth: CGFloat = 136
-    static let maxHeight: CGFloat = 720
     static let headerInset: CGFloat = 12      // account row, tenant header
     static let roleInset: CGFloat = 28        // role rows: status-dot column
     static let trailingInset: CGFloat = 12
@@ -14,24 +12,37 @@ enum PanelMetrics {
 struct PanelView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openWindow) private var openWindow
-    @State private var topHeight: CGFloat = 0
-    @State private var bottomHeight: CGFloat = 0
     @FocusState private var searchFocused: Bool
-    /// The width while the grip is being dragged; the setting is written once, when the drag ends.
-    @State private var dragWidth: Double?
-    /// Where the drag began: the pointer, and the window edge that must not move, both in screen coordinates.
-    @State private var dragStart: (mouseX: CGFloat, fixedEdge: CGFloat)?
+    @State private var host = PanelWindowReference()
+    @State private var visibleSize = NSScreen.main?.visibleFrame.size ?? CGSize(width: 900, height: 900)
+    @State private var dragStart: (frame: CGRect, size: CGSize)?
+    @State private var dragSize: CGSize?
 
-    private var panelWidth: CGFloat { CGFloat(dragWidth ?? model.settings.panelWidth) }
+    private var panelWidth: CGFloat { min(dragSize?.width ?? CGFloat(model.settings.panelWidth), visibleSize.width) }
+    private var panelHeight: CGFloat {
+        let requested = dragSize?.height ?? CGFloat(model.settings.panelHeight)
+        return AppSettings.fittedPanelHeight(requested, visibleHeight: visibleSize.height)
+    }
+
+    private var sidebarWidth: CGFloat { min(202, max(144, panelWidth - 372), (panelWidth * 0.30).rounded()) }
 
     var body: some View {
         HStack(spacing: 0) {
-            PanelSidebar().frame(width: PanelMetrics.sidebarWidth)
-            mainColumn.frame(width: panelWidth - PanelMetrics.sidebarWidth)
+            PanelSidebar().frame(width: sidebarWidth)
+            mainColumn.frame(width: panelWidth - sidebarWidth)
         }
-        .frame(width: panelWidth)
-        .overlay(alignment: .leading) { resizeGrip(leading: true) }
-        .overlay(alignment: .trailing) { resizeGrip(leading: false) }
+        .frame(width: panelWidth, height: panelHeight)
+        .background(Color(nsColor: .windowBackgroundColor))
+        .background(PanelWindowReader(host: host))
+        .overlay(alignment: .leading) { resizeGrip(.leading) }
+        .overlay(alignment: .trailing) { resizeGrip(.trailing) }
+        .overlay(alignment: .bottom) { resizeGrip(.bottom) }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeScreenNotification)) { note in
+            if let window = note.object as? NSWindow, window === host.window { updateScreen() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in
+            updateScreen()
+        }
         // A key equivalent, not `.onExitCommand`: that one only fires while a view inside has keyboard focus,
         // so Escape did nothing after a click on a tab or a button.
         .background {
@@ -43,64 +54,81 @@ struct PanelView: View {
                 .opacity(0)
                 .accessibilityHidden(true)
         }
-        .onAppear { searchFocused = true }
+        .onAppear {
+            searchFocused = true
+            updateScreen()
+        }
+        .onDisappear { dragStart = nil; dragSize = nil }
     }
 
-    /// Either side edge drags the panel wider or narrower, as a window's edges do: no visible
-    /// handle, the pointer says so. The edge that is not being dragged stays where it is.
-    private func resizeGrip(leading: Bool) -> some View {
-        // The trailing grip is thinner: the role list's scroller lies along that edge and must stay draggable.
-        Color.clear.frame(width: leading ? 6 : 3).contentShape(Rectangle())
-            // The system's own resize pointer: a pushed NSCursor stayed on screen when the panel
-            // closed under the pointer, since no hover-ended ever came to pop it.
-            .pointerStyle(.frameResize(position: leading ? .leading : .trailing))
-            // Screen coordinates from AppKit: the window moves under the pointer during the drag,
-            // so the gesture's own translation would feed back into itself.
-            .gesture(DragGesture(minimumDistance: 1).onChanged { _ in
-                let mouseX = NSEvent.mouseLocation.x
-                let frame = NSApp.keyWindow?.frame ?? .zero
-                let start = dragStart ?? (mouseX, leading ? frame.maxX : frame.minX)
-                dragStart = start
-                let wanted = model.settings.panelWidth + Double(leading ? start.mouseX - mouseX : mouseX - start.mouseX)
-                // Never past the screen: the fixed edge leaves only so much room on the dragged side.
-                let screen = NSApp.keyWindow?.screen?.visibleFrame
-                let room = screen.map { Double(leading ? start.fixedEdge - $0.minX : $0.maxX - start.fixedEdge) } ?? wanted
-                // Whole points only: a sub-point change would lay the whole panel out again for nothing.
-                let width = AppSettings.clampedPanelWidth(min(wanted, room)).rounded()
-                guard width != dragWidth else { return }
-                // The window takes its final frame first, in one step and unanimated. Left to itself
-                // SwiftUI resizes it after the next layout and from its own corner, and the panel
-                // visibly jumps between the two frames on every pointer move.
-                if let window = NSApp.keyWindow {
-                    let x = leading ? start.fixedEdge - width : start.fixedEdge
-                    window.setFrame(NSRect(x: x, y: window.frame.minY, width: width, height: window.frame.height), display: true, animate: false)
+    private func updateScreen() {
+        if let screen = host.window?.screen ?? NSScreen.main {
+            visibleSize = screen.visibleFrame.size
+        }
+    }
+
+    private enum Grip { case leading, trailing, bottom }
+
+    private func resizeGrip(_ edge: Grip) -> some View {
+        let vertical = edge == .bottom
+        let leading = edge == .leading
+        // Leave the scrollbar draggable on the trailing edge.
+        return Color.clear
+            .frame(width: vertical ? nil : (leading ? 6 : 3), height: vertical ? 6 : nil)
+            .contentShape(Rectangle())
+            .pointerStyle(.frameResize(position: vertical ? .bottom : (leading ? .leading : .trailing)))
+            .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global).onChanged { value in
+                guard let window = host.window, let screen = window.screen?.visibleFrame else { return }
+                let start = dragStart ?? (frame: window.frame, size: CGSize(width: panelWidth, height: panelHeight))
+                if dragStart == nil { dragStart = start }
+                var frame = start.frame
+                var size = start.size
+                if vertical {
+                    let requested = start.size.height + value.translation.height + start.frame.maxY - window.frame.maxY
+                    let height = AppSettings.fittedPanelHeight(requested.rounded(), visibleHeight: screen.height)
+                    size.height = min(height, start.size.height + start.frame.minY - screen.minY)
+                    frame.size.height += size.height - start.size.height
+                    frame.origin.y = start.frame.maxY - frame.height
+                } else {
+                    // SwiftUI measures translation relative to the moving window.
+                    let delta = value.translation.width + window.frame.minX - start.frame.minX
+                    let room = leading ? start.frame.maxX - screen.minX : screen.maxX - start.frame.minX
+                    let width = AppSettings.clampedPanelWidth((start.size.width + (leading ? -delta : delta)).rounded())
+                    size.width = min(room, width)
+                    frame.size.width += size.width - start.size.width
+                    if leading { frame.origin.x = start.frame.maxX - frame.width }
                 }
-                withTransaction(Transaction(animation: nil)) { dragWidth = width }
-                pin(start.fixedEdge, isRightEdge: leading)
+                guard frame.size != window.frame.size else { return }
+                window.setFrame(frame, display: true, animate: false)
+                withTransaction(Transaction(animation: nil)) { dragSize = size }
+                pin(frame.origin, in: window)
             }.onEnded { _ in
-                if let dragWidth { model.settings.panelWidth = dragWidth }
-                let fixedEdge = dragStart?.fixedEdge
-                dragWidth = nil
+                if let dragSize {
+                    if vertical { model.settings.panelHeight = dragSize.height }
+                    else { model.settings.panelWidth = dragSize.width }
+                }
                 dragStart = nil
-                if let fixedEdge { pin(fixedEdge, isRightEdge: leading) }
+                dragSize = nil
             })
             .accessibilityElement()
-            .accessibilityLabel("Panel width")
-            .accessibilityValue("\(Int(panelWidth)) points")
+            .accessibilityLabel(vertical ? "Panel height" : "Panel width")
+            .accessibilityValue("\(Int(vertical ? panelHeight : panelWidth)) points")
             .accessibilityAdjustableAction { direction in
-                model.settings.panelWidth += direction == .increment ? 40 : -40
+                let step: CGFloat = direction == .increment ? 40 : -40
+                if vertical {
+                    model.settings.panelHeight = AppSettings.fittedPanelHeight(panelHeight + step, visibleHeight: visibleSize.height)
+                } else {
+                    model.settings.panelWidth = panelWidth + step
+                }
             }
-            // One adjustable element is enough for an assistive tool; the other edge is the same control.
-            .accessibilityHidden(!leading)
+            .accessibilityHidden(edge == .trailing)
     }
 
-    /// SwiftUI resizes the panel's window on its own terms; once it has, the window is moved so
-    /// the edge that is not being dragged is back where it was.
-    private func pin(_ edge: CGFloat, isRightEdge: Bool) {
-        DispatchQueue.main.async {
-            guard let window = NSApp.keyWindow else { return }
-            let x = isRightEdge ? edge - window.frame.width : edge
-            if window.frame.origin.x != x { window.setFrameOrigin(NSPoint(x: x, y: window.frame.origin.y)) }
+    /// SwiftUI can reposition a menu window after layout. Preserve its anchor during a drag.
+    private func pin(_ origin: CGPoint, in window: NSWindow) {
+        DispatchQueue.main.async { [weak window] in
+            guard let window, window.isVisible, window.frame.origin != origin else { return }
+            window.setFrameOrigin(origin)
         }
     }
 
@@ -109,7 +137,6 @@ struct PanelView: View {
         return VStack(spacing: 0) {
             VStack(spacing: 0) {
                 PanelHeader()
-                Divider()
                 // The confirmation cards for the sidebar's menus render here: the sidebar is too narrow for them.
                 Color.clear.frame(height: 0)
                     .rowLevelProfileDeleteConfirmation(pinned: model.pinnedProfiles + shownUnpinnedProfile, suppressedByPopover: model.allProfilesOpen)
@@ -142,13 +169,15 @@ struct PanelView: View {
                                 .buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel("Clear filter")
                         }
                     }
-                    .padding(.horizontal, 12).padding(.vertical, 6)
-                    Divider()
+                    .padding(.horizontal, 9).padding(.vertical, 6)
+                    .background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 8))
+                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.secondary.opacity(0.35)))
+                    .padding(.horizontal, 12).padding(.bottom, 8)
                 }
-                if let notice = model.notice {
+                if let notice = model.panelNotice {
                     HStack(alignment: .top, spacing: 8) {
                         Image(systemName: "exclamationmark.circle").foregroundStyle(.orange)
-                        Text(notice).font(.caption).textSelection(.enabled)
+                        Text(notice).font(.caption).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                         Spacer()
                         Button { model.notice = nil } label: { Image(systemName: "xmark") }
                             .buttonStyle(.borderless).help("Dismiss").accessibilityLabel("Dismiss")
@@ -202,12 +231,14 @@ struct PanelView: View {
                     Divider()
                 }
             }
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { topHeight = $0 }
-            if !model.isConfigured && model.identities.isEmpty {
-                SetupView()
+            .fixedSize(horizontal: false, vertical: true)
+            if model.panelContent == .settings {
+                SettingsView()
+            } else if !model.isConfigured && model.identities.isEmpty {
+                ScrollView { SetupView() }
             } else if let fatal = model.startupError {
                 ContentUnavailableView("Elevate cannot start", systemImage: "exclamationmark.triangle", description: Text(fatal))
-                    .frame(height: 200)
+                    .frame(maxHeight: .infinity)
             } else if model.identities.isEmpty {
                 ContentUnavailableView {
                     Label("No accounts", systemImage: "person.crop.circle.badge.plus")
@@ -227,19 +258,18 @@ struct PanelView: View {
                         }
                     }
                 }
-                .frame(height: model.usesSharedApp ? 220 : 160)
+                .frame(maxHeight: .infinity)
             } else if let key = packagesTenant {
                 packages(key)
             } else {
                 switch model.panelContent {
-                case .tenant(let key): RoleListView(tenant: key, availableHeight: listHeight)
-                case .home: HomeView(availableHeight: listHeight)
-                case .profile(let id): ProfilePanelView(profileId: id).frame(maxHeight: listHeight)
-                case .roleList: RoleListView(tenant: nil, availableHeight: listHeight)
-                case .accessPackages, .requestPackage: EmptyView()   // drawn by `packages` above
+                case .tenant(let key): RoleListView(tenant: key)
+                case .home: HomeView()
+                case .profile(let id): ProfilePanelView(profileId: id)
+                case .roleList: RoleListView(tenant: nil)
+                case .accessPackages, .requestPackage, .settings: EmptyView()   // drawn above
                 }
             }
-            Spacer(minLength: 0)
             VStack(spacing: 0) {
                 if model.selectMode && model.panelContent.isRoleView {
                     Divider()
@@ -267,7 +297,7 @@ struct PanelView: View {
                 Divider()
                 footer
             }
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bottomHeight = $0 }
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -306,26 +336,33 @@ struct PanelView: View {
     /// packages it loaded are still there when the form closes.
     @ViewBuilder private func packages(_ key: TenantKey) -> some View {
         let requesting = model.requestingPackage
-        AccessPackagesView(tenantKey: key, availableHeight: listHeight)
+        AccessPackagesView(tenantKey: key)
             .frame(height: requesting == nil ? nil : 0).clipped()
             .opacity(requesting == nil ? 1 : 0)
             .disabled(requesting != nil)
             .accessibilityHidden(requesting != nil)
         if let requesting {
-            RequestPackageView(tenantKey: key, package: requesting, availableHeight: listHeight).id(requesting.id)
+            RequestPackageView(tenantKey: key, package: requesting).id(requesting.id)
         }
     }
 
-    private var listHeight: CGFloat { max(PanelMetrics.maxHeight - topHeight - bottomHeight, 44) }
-
     private var filterPlaceholder: LocalizedStringKey {
-        if case .tenant(let key) = model.panelContent, let name = model.tenant(key)?.displayName { return "Filter roles in \(name)" }
-        return "Filter roles"
+        if case .tenant(let key) = model.panelContent, let name = model.tenant(key)?.displayName { return "Search roles in \(name)" }
+        return "Search roles"
     }
 
     private var footer: some View {
         HStack {
-            SettingsLink { Text("Settings…") }.buttonStyle(.borderless).keyboardShortcut(",")
+            if model.panelContent == .home {
+                Text("⌘F Search roles").font(.caption).foregroundStyle(.secondary)
+            } else if model.panelContent.isRoleView && !model.identities.isEmpty {
+                HStack(spacing: 14) {
+                    Text("↑↓ Navigate")
+                    Text("↩ Activate")
+                    Text("⌥ Click Quick activate")
+                }
+                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
             Spacer()
             Button("Quit") { NSApp.terminate(nil) }.keyboardShortcut("q")
         }
@@ -346,6 +383,32 @@ struct TenantBlock: View {
             if !model.collapsedTenants.contains(tenant.id) { TenantRoles(tenant: tenant) }
         } header: {
             TenantHeader(tenant: tenant, identity: identity)
+        }
+    }
+}
+
+/// Resizing must target this panel even when another Elevate window has keyboard focus.
+@MainActor
+private final class PanelWindowReference {
+    weak var window: NSWindow?
+}
+
+private struct PanelWindowReader: NSViewRepresentable {
+    let host: PanelWindowReference
+
+    func makeNSView(context: Context) -> Reader {
+        let view = Reader()
+        view.host = host
+        return view
+    }
+
+    func updateNSView(_ view: Reader, context: Context) {}
+
+    final class Reader: NSView {
+        weak var host: PanelWindowReference?
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            host?.window = window
         }
     }
 }

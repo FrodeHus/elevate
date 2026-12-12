@@ -14,20 +14,17 @@ using WinRT.Interop;
 namespace Elevate.App.Shell;
 
 /// <summary>
-/// The tray flyout: a borderless, always-on-top window with a Mica Alt backdrop, 516 px wide
-/// (a 136 px sidebar and the 380 px main column) or as wide as its left edge was last dragged,
-/// and 720 px tall while the list is showing (the list scrolls), sized to its content
-/// in the setup and no-accounts states, placed above the taskbar near the icon.
+/// The flyout keeps the same client size across all views. Resize away from the tray
+/// using the left or top edge, with the bottom right corner anchored.
 /// Hides when it loses activation, like the Wi-Fi and Quick Settings flyouts.
 /// </summary>
 public sealed partial class FlyoutWindow : Window
 {
-    private const int MaxHeight = 720;
-
-    /// <summary>The content width in effective pixels: the remembered one, or the live one mid-drag.</summary>
     private double _width;
-    /// <summary>Where a drag of the grip began: the pointer's screen x and the width then. Null when no drag is on.</summary>
-    private (int CursorX, double Width)? _drag;
+    private double _height;
+    private double _availableHeight;
+    private double _availableWidth;
+    private (ResizeGrip Grip, int Coordinate, double Size)? _drag;
 
     private readonly OverlappedPresenter _presenter;
     private DateTimeOffset _hiddenAt = DateTimeOffset.MinValue;
@@ -38,8 +35,7 @@ public sealed partial class FlyoutWindow : Window
     {
         InitializeComponent();
         Model = model;
-        _width = model.Settings.PanelWidth;
-        Root.Width = _width;
+        HeightGrip.UseVerticalCursor();
         Panel.Bind(model, this);
         SystemBackdrop = new MicaBackdrop { Kind = MicaKind.BaseAlt };
 
@@ -61,9 +57,6 @@ public sealed partial class FlyoutWindow : Window
         }
 
         Activated += OnActivated;
-        Root.SizeChanged += (_, _) => FitToContent();
-        // After the layout pass that realises the new rows, never inside the redraw itself.
-        Panel.ContentChanged += (_, _) => DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, FitToContent);
     }
 
     public AppModel Model { get; }
@@ -100,9 +93,15 @@ public sealed partial class FlyoutWindow : Window
         Panel.Refresh();
         _shown = true;
         _shownAt = DateTimeOffset.UtcNow;
-        FitWidthToScreen(anchor);
-        Root.UpdateLayout();
+        var initialScale = Scale;
+        FitToScreen(anchor);
         Place(anchor);
+        // Moving between monitors can change the HWND's DPI.
+        if (Scale != initialScale)
+        {
+            FitToScreen(anchor);
+            Place(anchor);
+        }
         AppWindow.Show(true);
         PInvoke.SetForegroundWindow(Handle);
         Activate();
@@ -128,14 +127,15 @@ public sealed partial class FlyoutWindow : Window
     /// A width remembered on a larger display must still fit the one the flyout opens on, or its
     /// left edge, where the grip is, ends up off-screen. The setting itself is left alone.
     /// </summary>
-    private void FitWidthToScreen(RECT? anchor)
+    private void FitToScreen(RECT? anchor)
     {
         PInvoke.GetCursorPos(out var cursor);
         var at = anchor is { } a ? new System.Drawing.Point((a.left + a.right) / 2, (a.top + a.bottom) / 2) : cursor;
         var work = WindowPlacement.WorkAreaAt(at);
-        var room = (work.right - work.left) / Scale - 24;
-        _width = Math.Max(AppSettings.MinPanelWidth, Math.Min(Model.Settings.PanelWidth, room));
-        Root.Width = _width;
+        _availableWidth = Math.Max(1, (work.right - work.left) / Scale - 24);
+        _availableHeight = (work.bottom - work.top) / Scale;
+        Root.Width = _width = Math.Min(Model.Settings.PanelWidth, _availableWidth);
+        Root.Height = _height = AppSettings.FitPanelHeight(Model.Settings.PanelHeight, _availableHeight);
     }
 
     private void Place(RECT? anchor)
@@ -154,24 +154,22 @@ public sealed partial class FlyoutWindow : Window
     /// </summary>
     private (int Width, int Height) PixelSize()
     {
-        // Let the list realise its containers first, so the unbounded measure below sees every row.
-        Root.UpdateLayout();
-        Root.Measure(new Windows.Foundation.Size(_width, double.PositiveInfinity));
-        // With the list showing, the flyout keeps one height and the list scrolls inside it: a
-        // panel that grows and shrinks with every pivot moves the pivots and footer under the
-        // cursor. Only the setup and no-accounts states, which have no list, size to their content.
-        var desired = Panel.ListVisible ? MaxHeight : Math.Max(44, Math.Min(MaxHeight, Root.DesiredSize.Height));
         var frameWidth = Math.Max(0, AppWindow.Size.Width - AppWindow.ClientSize.Width);
         var frameHeight = Math.Max(0, AppWindow.Size.Height - AppWindow.ClientSize.Height);
-        return ((int)Math.Round(_width * Scale) + frameWidth, (int)Math.Round(desired * Scale) + frameHeight);
+        return ((int)Math.Round(_width * Scale) + frameWidth, (int)Math.Round(_height * Scale) + frameHeight);
     }
 
-    /// <summary>Content grew or shrank while open: keep the bottom edge anchored to the taskbar.</summary>
-    private void FitToContent()
+    private void Resize(bool vertical, double requested, bool remember)
     {
-        if (!_shown)
+        if (vertical)
         {
-            return;
+            Root.Height = _height = AppSettings.FitPanelHeight(requested, _availableHeight);
+            if (remember) Model.Settings.PanelHeight = _height;
+        }
+        else
+        {
+            Root.Width = _width = Math.Min(_availableWidth, Math.Clamp(requested, AppSettings.MinPanelWidth, AppSettings.MaxPanelWidth));
+            if (remember) Model.Settings.PanelWidth = _width;
         }
 
         var (width, height) = PixelSize();
@@ -188,63 +186,48 @@ public sealed partial class FlyoutWindow : Window
         AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(right - width, bottom - height, width, height));
     }
 
-    /// <summary>Applies a new content width, live; <paramref name="remember"/> also saves it.</summary>
-    private void SetWidth(double width, bool remember)
-    {
-        _width = Math.Clamp(width, AppSettings.MinPanelWidth, AppSettings.MaxPanelWidth);
-        Root.Width = _width;
-        FitToContent();
-        if (remember)
-        {
-            Model.Settings.PanelWidth = _width;
-        }
-    }
-
     private void OnGripPressed(object sender, PointerRoutedEventArgs e)
     {
-        // Screen coordinates: the window moves under the pointer during the drag.
+        if (_drag is not null || sender is not ResizeGrip grip || !grip.CapturePointer(e.Pointer)) return;
         PInvoke.GetCursorPos(out var cursor);
-        _drag = (cursor.X, _width);
-        Grip.CapturePointer(e.Pointer);
+        var vertical = grip == HeightGrip;
+        _drag = (grip, vertical ? cursor.Y : cursor.X, vertical ? _height : _width);
         e.Handled = true;
     }
 
     private void OnGripMoved(object sender, PointerRoutedEventArgs e)
     {
-        if (_drag is not { } drag)
-        {
-            return;
-        }
-
+        if (_drag is not { } drag || !ReferenceEquals(sender, drag.Grip)) return;
         PInvoke.GetCursorPos(out var cursor);
-        SetWidth(drag.Width + (drag.CursorX - cursor.X) / Scale, remember: false);
+        var vertical = drag.Grip == HeightGrip;
+        var delta = drag.Coordinate - (vertical ? cursor.Y : cursor.X);
+        Resize(vertical, drag.Size + delta / Scale, remember: false);
         e.Handled = true;
     }
 
     private void OnGripReleased(object sender, PointerRoutedEventArgs e)
     {
-        if (_drag is null)
-        {
-            return;
-        }
-
+        if (_drag is not { } drag || !ReferenceEquals(sender, drag.Grip)) return;
         _drag = null;
-        Grip.ReleasePointerCapture(e.Pointer);
-        SetWidth(_width, remember: true);
+        drag.Grip.ReleasePointerCapture(e.Pointer);
+        var vertical = drag.Grip == HeightGrip;
+        // A click without a drag must not save the size that was fitted to this screen.
+        var size = vertical ? _height : _width;
+        Resize(vertical, size, remember: size != drag.Size);
     }
 
     private void OnGripKeyDown(object sender, KeyRoutedEventArgs e)
     {
-        // The grip is on the left edge, so Left widens and Right narrows, as a drag would.
-        var step = e.Key switch
+        var vertical = ReferenceEquals(sender, HeightGrip);
+        var step = (vertical, e.Key) switch
         {
-            Windows.System.VirtualKey.Left => 40,
-            Windows.System.VirtualKey.Right => -40,
+            (true, Windows.System.VirtualKey.Up) or (false, Windows.System.VirtualKey.Left) => 40,
+            (true, Windows.System.VirtualKey.Down) or (false, Windows.System.VirtualKey.Right) => -40,
             _ => 0,
         };
         if (step != 0)
         {
-            SetWidth(_width + step, remember: true);
+            Resize(vertical, (vertical ? _height : _width) + step, remember: true);
             e.Handled = true;
         }
     }

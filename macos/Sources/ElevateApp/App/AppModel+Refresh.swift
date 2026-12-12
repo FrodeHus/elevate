@@ -14,6 +14,7 @@ extension AppModel {
         deactivationProgress = deactivationProgress.filter { $0.value == .working }
         panelIsOpen = true
         browsing = false
+        showActiveOverview = false
         // A "Sign out …?" card or the all-profiles popover must not be waiting when the panel comes back.
         signOutRequest = nil
         allProfilesOpen = false

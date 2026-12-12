@@ -1,6 +1,11 @@
 import Foundation
 import ElevateCore
 
+extension ActivationProfile {
+    /// Personal single-role pins are favorites. Published profiles stay under Profiles.
+    var isSidebarFavorite: Bool { source == .user && pinned && entries.count == 1 }
+}
+
 @MainActor
 extension AppModel {
     // MARK: Profiles
@@ -8,6 +13,9 @@ extension AppModel {
     /// The user's own profiles, then the ones the organization publishes. Managed profiles live
     /// only in memory: they are resolved on every read and never reach `state.json`.
     var profiles: [ActivationProfile] { state.profiles + managedProfiles }
+    var sidebarFavorites: [ActivationProfile] { state.profiles.filter(\.isSidebarFavorite) }
+    var sidebarProfiles: [ActivationProfile] { profiles.filter { !$0.isSidebarFavorite } }
+
     func profile(id: UUID) -> ActivationProfile? {
         state.profile(id: id) ?? managedProfiles.first { $0.id == id }
     }
@@ -138,10 +146,18 @@ extension AppModel {
     @discardableResult
     func setFavorite(_ key: RoleKey, name: String, _ favorite: Bool) -> Bool {
         let existing = favoriteProfile(key)
-        guard favorite else { return existing.map { setPinned(id: $0.id, false) } ?? true }
+        guard favorite else {
+            guard let existing else { return true }
+            // What the star made, the star removes; a profile the user renamed or bound to the shortcut is only unpinned.
+            if existing.name == name, settings.hotKeyProfileId != existing.id {
+                deleteProfile(id: existing.id)
+                return true
+            }
+            return setPinned(id: existing.id, false)
+        }
         // Checked before saving, so a full sidebar does not leave an unpinned profile behind.
         if existing?.pinned != true, !canPinAnotherProfile {
-            notice = "The sidebar holds \(ProfilePins.limit) pinned profiles. Unpin one to add \(name)."
+            notice = "The sidebar holds \(ProfilePins.limit) favorites and pinned profiles in total. Remove one to add \(name)."
             return false
         }
         guard let profile = existing ?? saveProfile(name: name, keys: [key]) else { return false }

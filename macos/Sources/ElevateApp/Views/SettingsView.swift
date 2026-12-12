@@ -3,6 +3,18 @@ import AppKit
 import ServiceManagement
 import ElevateCore
 
+/// MenuBarExtra has no API to open its window, so this clicks the status item's button.
+enum PanelOpener {
+    @MainActor static func open() {
+        func button(in view: NSView?) -> NSStatusBarButton? {
+            guard let view else { return nil }
+            return view as? NSStatusBarButton ?? view.subviews.lazy.compactMap { button(in: $0) }.first
+        }
+        NSApp.windows.lazy.compactMap { button(in: $0.contentView) }.first?.performClick(nil)
+    }
+}
+
+/// The settings form, shown in the panel's main view.
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var draft = ""
@@ -109,7 +121,7 @@ struct SettingsView: View {
                 DocsLinksRow()
                 if !model.settings.isClientIdManaged {
                     if let error { Text(error).font(.caption).foregroundStyle(.red) }
-                    else if saved { Text("Saved. Add your accounts from the Elevate menu.").font(.caption).foregroundStyle(.secondary) }
+                    else if saved { Text("Saved. Add your accounts with Add account.").font(.caption).foregroundStyle(.secondary) }
                     else if isSaveable { Text("Press Return to apply.").font(.caption).foregroundStyle(.secondary) }
                 }
             }
@@ -135,9 +147,19 @@ struct SettingsView: View {
                 }
             }
             ManagedSection()
+            // The company mark lives here only: the HIG keeps logos out of the working UI.
+            // A footer of a row-less section: a grouped form draws a card behind any row.
+            Section {
+            } footer: {
+                Image("ReothorLabs")
+                    .resizable().scaledToFit()
+                    .frame(height: 28)
+                    .frame(maxWidth: .infinity)
+                    .accessibilityLabel("Reothor Labs")
+            }
         }
         .formStyle(.grouped)
-        .frame(width: 480)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear {
             draft = model.settings.clientId
             hotKey = model.settings.hotKey
@@ -145,11 +167,6 @@ struct SettingsView: View {
             hotKeyLoaded = true
             launchAtLoginStatus = model.launchAtLoginStatus
             launchAtLogin = launchAtLoginStatus == .enabled
-            // A menu bar app (LSUIElement) is not activated when a window opens, so Settings can land behind other apps.
-            NSApp.activate(ignoringOtherApps: true)
-            DispatchQueue.main.async {
-                NSApp.windows.first { $0.isVisible && $0.contentView?.subviews.isEmpty == false && $0.title.localizedCaseInsensitiveContains("settings") }?.makeKeyAndOrderFront(nil)
-            }
         }
         // A programmatic fill (the shared-app quick start) applies the value itself, so only
         // an edit that diverges from the stored id clears the "Saved." confirmation.

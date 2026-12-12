@@ -7,6 +7,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- macOS and Windows: a star on every role row adds the role to a new **Favorites** section in the
+  sidebar, or removes it. Favorites and pinned profiles share the sidebar's four places.
+- macOS and Windows: the panel's height can be changed by dragging its bottom edge (macOS) or top
+  edge (Windows), and is remembered like the width.
+- macOS and Windows: in **All**, each tenant's roles are grouped under Entra roles, Azure resources,
+  Groups and Applications. A heading collapses for that tenant and stays collapsed; a search opens
+  it again.
+- macOS and Windows: two subscriptions with the same name show the end of their IDs.
+- macOS and Windows: each active role shows a bar for the time it has left.
+- macOS and Windows: the Reothor Labs logo is shown at the bottom of **Settings**, and nowhere else.
+
+### Changed
+
+- macOS and Windows: a tenant's **Active access** list follows the selected tab, so **Apps** shows
+  only active app roles. **All**, and Home, still show every kind.
+- macOS and Windows: the sidebar is one scrolling list with **Active access** and **All tenants** on
+  top, then Favorites, Profiles and Accounts. **Settings** moved from the bottom of the main view
+  to the bottom of the sidebar.
+- macOS and Windows: **Settings** opens inside the panel instead of in a window of its own. It is
+  a sidebar destination like a tenant or a profile; the tray menu, ⌘, / Ctrl+, and the link in
+  Manage profiles open the panel on it.
+- macOS and Windows: the "Tenants" section is called **Accounts**, the filter field reads
+  "Search roles", and the "Active now" section is called **Active access**. The main view's header
+  names what it shows.
+- macOS and Windows: a privileged role is marked with a shield instead of a crown.
+- macOS and Windows: the panel opens 630 wide and 650 tall until you resize it, and keeps that size
+  instead of growing and shrinking with its content.
+- macOS and Windows: the sign-in reminder is shorter and hides while the account's **Sign in** row
+  is on screen.
+- macOS and Windows: **Activate** takes the accent colour only under the pointer (and on the
+  highlighted row on macOS).
+- Windows: the Eligible bar with the All, Entra, Azure and Groups control stays in place while the
+  list scrolls.
+- macOS and Windows: removing a favorite deletes the one-role profile the star created, instead of
+  leaving it under Profiles. A profile you renamed or bound to the shortcut is only unpinned.
+
 ## [1.13.2] - 2026-12-11
 
 ### Fixed

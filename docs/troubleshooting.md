@@ -175,7 +175,7 @@ approve Elevate under System Settings → General → Login Items.
 
 ## Reporting a bug
 
-Open **Settings…** and click **Copy diagnostics**. The clipboard now holds the app version and
+Open **Settings** and click **Copy diagnostics**. The clipboard now holds the app version and
 signing state, your accounts and tenants with their modes and limits, profile names, and the last
 errors with timestamps. It never contains tokens, client secrets or role justifications; the
 client id appears only as `Client id: shared Elevate app`, `own registration` or `not set`.

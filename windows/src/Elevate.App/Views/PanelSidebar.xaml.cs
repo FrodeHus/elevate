@@ -10,15 +10,33 @@ using Microsoft.UI.Xaml.Media;
 namespace Elevate.App.Views;
 
 /// <summary>
-/// The 136 px column beside the main view: pinned profiles on top (fixed), every account with its
-/// tenants in the middle (scrolls) and Add account… at the bottom (fixed). Rebuilt only when what
-/// it shows changes. Port of the macOS <c>PanelSidebar</c>.
+/// Scroll navigation together while keeping account and settings actions within reach.
 /// </summary>
 public sealed partial class PanelSidebar : UserControl
 {
     private string _signature = string.Empty;
 
-    public PanelSidebar() => InitializeComponent();
+    private bool _favoritesCollapsed;
+
+    private readonly Dictionary<string, Button> _signInButtons = new(StringComparer.Ordinal);
+    public event EventHandler? SignInVisibilityChanged;
+
+    public PanelSidebar()
+    {
+        InitializeComponent();
+        TenantsScroll.ViewChanged += (_, args) =>
+        {
+            if (!args.IsIntermediate) SignInVisibilityChanged?.Invoke(this, EventArgs.Empty);
+        };
+        TenantsScroll.SizeChanged += (_, _) => SignInVisibilityChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    internal bool IsSignInVisible(string id)
+    {
+        if (!_signInButtons.TryGetValue(id, out var button) || button.ActualHeight == 0 || !button.IsLoaded) return false;
+        var top = button.TransformToVisual(TenantsScroll).TransformPoint(new Windows.Foundation.Point()).Y;
+        return top >= 0 && top + button.ActualHeight <= TenantsScroll.ViewportHeight;
+    }
 
     private static Brush Res(string key) => (Brush)Application.Current.Resources[key];
 
@@ -35,7 +53,17 @@ public sealed partial class PanelSidebar : UserControl
         _signature = signature;
         var showAccounts = model.IsConfigured && model.Identities.Count > 0;
         var offset = TenantsScroll.VerticalOffset;
+        OverviewPanel.Children.Clear();
+        FavoritesPanel.Children.Clear();
+        OverviewPanel.Visibility = showAccounts ? Visibility.Visible : Visibility.Collapsed;
+        FavoritesPanel.Visibility = showAccounts && model.SidebarFavorites.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (showAccounts)
+        {
+            DrawOverview(model);
+            DrawFavorites(model);
+        }
         DrawProfiles(model, showAccounts);
+        _signInButtons.Clear();
         TenantsPanel.Children.Clear();
         if (showAccounts)
         {
@@ -48,6 +76,12 @@ public sealed partial class PanelSidebar : UserControl
         add.Margin = new Thickness(0, 6, 0, 6);
         add.Content = Line(Icon("", 11, "TextFillColorSecondaryBrush"), Label("Add account…", "TextFillColorSecondaryBrush", semibold: false), null);
         FooterPanel.Children.Add(add);
+        var inSettings = model.PanelSelection is PanelSelection.Settings;
+        var settings = Row(inSettings, 30, "Settings", () => App.Current.OpenSettings());
+        var settingsFg = inSettings ? OnAccent : "TextFillColorSecondaryBrush";
+        settings.Content = Line(Icon("\uE713", 12, settingsFg), Label("Settings", settingsFg, false), null);
+        ToolTipService.SetToolTip(settings, "Settings (Ctrl+,)");
+        FooterPanel.Children.Add(settings);
         // The rebuilt content is measured now so the scroll position can be put back.
         TenantsScroll.UpdateLayout();
         TenantsScroll.ChangeView(null, offset, null, disableAnimation: true);
@@ -59,13 +93,14 @@ public sealed partial class PanelSidebar : UserControl
     private static string Signature(AppModel model)
     {
         var sb = new StringBuilder();
-        sb.Append(model.IsConfigured).Append('#').Append(model.PanelSelection).Append('#').Append(model.TotalActiveCount)
+        sb.Append(model.IsConfigured).Append('#').Append(model.PanelSelection).Append(model.PanelContent.GetType().Name).Append('#').Append(model.TotalActiveCount)
             .Append('#').Append(model.ProfilesCollapsed).Append(model.TenantsCollapsed).Append(model.TenantsNeedAttention);
         var hotKey = model.Settings.HotKeyProfileId is { } hk && model.Settings.HotKey is { } binding ? $"{hk}:{binding.Display}" : string.Empty;
         sb.Append("#hk:").Append(hotKey).Append("#profiles:").Append(model.Profiles.Count);
         foreach (var p in model.PinnedProfiles)
         {
-            sb.Append('|').Append(p.Id).Append(':').Append(p.Name).Append(':').Append(p.Entries.Count).Append(':').Append(ProfileSummary.Caption(p.Entries));
+            sb.Append('|').Append(p.Id).Append(':').Append(p.Name).Append(':').Append(p.Entries.Count).Append(':').Append(ProfileSummary.Caption(p.Entries)).Append(p.Source);
+            if (AppModel.IsSidebarFavorite(p)) sb.Append(p.Entries[0].RoleKey);
         }
 
         foreach (var identity in model.Identities)
@@ -87,12 +122,62 @@ public sealed partial class PanelSidebar : UserControl
         return sb.ToString();
     }
 
+    private void DrawOverview(AppModel model)
+    {
+        OverviewPanel.Children.Add(Secondary("Overview"));
+        var active = model.PanelContent is PanelContent.Home;
+        var all = model.PanelContent is PanelContent.RoleList;
+        var activeRow = Row(active, 32, $"Active access, {model.TotalActiveCount}", model.OpenActiveOverview);
+        var fg = active ? OnAccent : "TextFillColorPrimaryBrush";
+        activeRow.Content = Line(Icon("\uE823", 12, fg), Label("Active access", fg, false), Count(model.TotalActiveCount, active));
+        OverviewPanel.Children.Add(activeRow);
+        var allRow = Row(all, 32, "All tenants", model.BrowseAllTenants);
+        fg = all ? OnAccent : "TextFillColorPrimaryBrush";
+        allRow.Content = Line(Icon("\uE80F", 12, fg), Label("All tenants", fg, false), null);
+        OverviewPanel.Children.Add(allRow);
+    }
+
+    private void DrawFavorites(AppModel model)
+    {
+        var favorites = model.SidebarFavorites;
+        if (favorites.Count == 0) return;
+        FavoritesPanel.Children.Add(SectionHeader("Favorites", _favoritesCollapsed, null, null, () =>
+        {
+            _favoritesCollapsed = !_favoritesCollapsed;
+            _signature = string.Empty;
+            Draw(model);
+        }));
+        if (_favoritesCollapsed) return;
+        foreach (var profile in favorites)
+        {
+            var key = profile.Entries[0].RoleKey;
+            var tenant = model.Tenant(key.TenantKey)?.DisplayName ?? key.TenantId;
+            var account = model.Identity(key.IdentityId)?.Upn ?? key.IdentityId;
+            var selected = model.SelectedProfile == profile.Id;
+            var button = Row(selected, 46, $"{profile.Name}, {tenant}, {account}",
+                () => _ = ProfileActions.RunAsync(model, profile.Id, PanelView.IsControlDown(), inPanel: true));
+            var text = new StackPanel();
+            text.Children.Add(Label(profile.Name, selected ? OnAccent : "TextFillColorPrimaryBrush", false));
+            var detail = Label(tenant, selected ? OnAccent : "TextFillColorSecondaryBrush", false);
+            detail.FontSize = 12;
+            text.Children.Add(detail);
+            button.Content = Line(Icon("\uE735", 12, selected ? OnAccent : "SystemFillColorCautionBrush"), text, null);
+            ToolTipService.SetToolTip(button, $"{profile.Name}\n{tenant} · {account}");
+            button.ContextRequested += (sender, args) =>
+            {
+                args.Handled = true;
+                ProfileActions.Menu(model, profile.Id, XamlRoot, inPanel: true).ShowAt((FrameworkElement)sender);
+            };
+            FavoritesPanel.Children.Add(button);
+        }
+    }
+
     // MARK: Profiles
 
     private void DrawProfiles(AppModel model, bool showAccounts)
     {
         ProfilesPanel.Children.Clear();
-        var profiles = model.Profiles;
+        var profiles = model.SidebarProfiles;
         if (!showAccounts || profiles.Count == 0)
         {
             ProfilesPanel.Visibility = Visibility.Collapsed;
@@ -101,9 +186,9 @@ public sealed partial class PanelSidebar : UserControl
 
         ProfilesPanel.Visibility = Visibility.Visible;
         var selection = model.PanelSelection;
-        var pinned = model.PinnedProfiles;
+        var pinned = model.PinnedProfiles.Where(p => !AppModel.IsSidebarFavorite(p));
         var pinnedSelected = pinned.Any(p => selection is PanelSelection.Profile s && s.Id == p.Id);
-        var allSelected = !pinnedSelected && selection is PanelSelection.Profile;
+        var allSelected = !pinnedSelected && selection is PanelSelection.Profile current && profiles.Any(p => p.Id == current.Id);
 
         var heading = new Grid();
         heading.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -157,8 +242,7 @@ public sealed partial class PanelSidebar : UserControl
         var caption = ProfileSummary.Caption(profile.Entries);
         var button = Row(selected, height: 30, $"{profile.Name}, {caption}", () => _ = ProfileActions.RunAsync(model, id, PanelView.IsControlDown(), inPanel: true));
         var fg = selected ? "TextOnAccentFillColorPrimaryBrush" : "TextFillColorPrimaryBrush";
-        // A one-entry profile is a favorite: the star; otherwise the bolt.
-        var icon = Icon(profile.Entries.Count == 1 ? "" : "", 11, selected ? fg : "TextFillColorSecondaryBrush");
+        var icon = Icon(profile.Source == ProfileSource.Managed ? "\uE80F" : "\uE945", 12, selected ? fg : "TextFillColorSecondaryBrush");
         button.Content = Line(icon, Label(profile.Name, fg, semibold: true), null);
         var tip = $"{profile.Name} ({caption})";
         if (model.Settings.HotKeyProfileId == id && model.Settings.HotKey is { } hotKey)
@@ -199,18 +283,12 @@ public sealed partial class PanelSidebar : UserControl
             summary = marks;
         }
 
-        TenantsPanel.Children.Add(SectionHeader("Tenants", collapsed, summary,
+        TenantsPanel.Children.Add(SectionHeader("Accounts", collapsed, summary,
             collapsed ? $"{total} active{(model.TenantsNeedAttention ? ", needs attention" : string.Empty)}" : null, model.ToggleTenantsSection));
         if (collapsed)
         {
             return;
         }
-
-        var allSelected = selection is PanelSelection.AllTenants;
-        var allTenants = Row(allSelected, height: 28,
-            total > 0 ? $"All tenants, {total} active" : "All tenants", () => model.Select(new PanelSelection.AllTenants()));
-        allTenants.Content = Line(null, Label("All tenants", allSelected ? OnAccent : "TextFillColorPrimaryBrush", semibold: true), total > 0 ? Count(total, allSelected) : null);
-        TenantsPanel.Children.Add(allTenants);
 
         foreach (var identity in model.Identities)
         {
@@ -278,7 +356,11 @@ public sealed partial class PanelSidebar : UserControl
 
         if (needsSignIn)
         {
-            TenantsPanel.Children.Add(SignInRow(model, identity));
+            var signIn = SignInRow(model, identity);
+            _signInButtons[id] = signIn;
+            // A rebuilt row is not loaded when the notice is drawn right after; ask again once it is.
+            signIn.Loaded += (_, _) => SignInVisibilityChanged?.Invoke(this, EventArgs.Empty);
+            TenantsPanel.Children.Add(signIn);
         }
 
         if (collapsed)
@@ -362,7 +444,7 @@ public sealed partial class PanelSidebar : UserControl
             TenantMarkKind.Error => Icon("\uE7BA", 12, selected ? OnAccent : "SystemFillColorCriticalBrush"),
             _ => null,
         };
-        button.Content = Line(null, Label(tenant.DisplayName, selected ? OnAccent : "TextFillColorPrimaryBrush", semibold: false), trailing);
+        button.Content = Line(Icon("\uE80F", 12, selected ? OnAccent : "TextFillColorSecondaryBrush"), Label(tenant.DisplayName, selected ? OnAccent : "TextFillColorPrimaryBrush", semibold: false), trailing);
         ToolTipService.SetToolTip(button, TenantTip(model, tenant));
         return button;
     }
@@ -396,7 +478,7 @@ public sealed partial class PanelSidebar : UserControl
         grid.Children.Add(Icon(collapsed ? "\uE76C" : "\uE70D", 8, "TextFillColorSecondaryBrush"));
         var caption = new TextBlock
         {
-            Text = title.ToUpperInvariant(),
+            Text = title,
             FontSize = 11,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
             Foreground = Res("TextFillColorSecondaryBrush"),
@@ -446,7 +528,7 @@ public sealed partial class PanelSidebar : UserControl
     };
 
     /// <summary>Icon (12 px column), label (takes the rest and trims) and a trailing mark.</summary>
-    private static Grid Line(FrameworkElement? icon, TextBlock label, FrameworkElement? trailing)
+    private static Grid Line(FrameworkElement? icon, FrameworkElement label, FrameworkElement? trailing)
     {
         var grid = new Grid { ColumnSpacing = 6 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = icon is null ? new GridLength(0) : new GridLength(12) });

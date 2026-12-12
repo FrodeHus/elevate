@@ -12,13 +12,16 @@
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Light">
                     <SolidColorBrush x:Key="ElevateWarningBrush" Color="#FF9500" />
+                    <BitmapImage x:Key="ReothorLabsLogo" UriSource="ms-appx:///Assets/reothor-labs-light.png" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
                     <SolidColorBrush x:Key="ElevateWarningBrush" Color="#FF9F0A" />
+                    <BitmapImage x:Key="ReothorLabsLogo" UriSource="ms-appx:///Assets/reothor-labs-dark.png" />
                 </ResourceDictionary>
                 <!-- High contrast draws the header glyphs in the window text colour whatever brush is set; this keeps the lookup resolving. -->
                 <ResourceDictionary x:Key="HighContrast">
                     <SolidColorBrush x:Key="ElevateWarningBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <BitmapImage x:Key="ReothorLabsLogo" UriSource="ms-appx:///Assets/reothor-labs-dark.png" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
             <!-- Icon-only header buttons: no fill or border at rest, the standard subtle hover fill. -->

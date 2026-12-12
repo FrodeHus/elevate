@@ -51,6 +51,18 @@ struct ActiveNowTests {
         #expect(ink > 50, "Active now rendered nothing for an active role")
     }
 
+    @Test func eligibleRoleRendersWithBothActivationButtonStyles() async {
+        let model = await modelWithActiveRole()
+        defer { cleanup(model) }
+        model.active[Sample.entraKey] = nil
+        let role = Sample.role(Sample.entraKey, name: "Reader")
+        for highlighted in [false, true] {
+            model.highlightedRole = highlighted ? role.key : nil
+            let ink = await inkPixels(RoleRow(role: role).environment(model))
+            #expect(ink > 50)
+        }
+    }
+
     @Test func deactivatedRowLingersBrieflyThenLeaves() async {
         let model = await modelWithActiveRole()
         defer { cleanup(model) }

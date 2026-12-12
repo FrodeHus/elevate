@@ -104,13 +104,32 @@ extension AppModel {
         }
     }
 
-    /// One tenant's role rows in display order for the current tab; the All tab stacks the three kinds.
+    /// Search reveals every match without changing the saved disclosure choices.
+    func isCategoryCollapsed(_ tab: PanelTab, in tenant: TenantKey) -> Bool {
+        panelTab == .all && !isFiltering && settings.collapsedCategories[tenant]?.contains(tab) == true
+    }
+
+    func toggleCategory(_ tab: PanelTab, in tenant: TenantKey) {
+        guard panelTab == .all, tab != .all, !isFiltering else { return }
+        var collapsed = settings.collapsedCategories[tenant] ?? []
+        if !collapsed.insert(tab).inserted { collapsed.remove(tab) }
+        settings.collapsedCategories[tenant] = collapsed.isEmpty ? nil : collapsed
+        if let highlightedRole, highlightedRole.tenantKey == tenant,
+           Self.kinds(for: tab).contains(highlightedRole.scope.kind) {
+            self.highlightedRole = nil
+        }
+    }
+
+    /// The view and keyboard navigation share category order and disclosure state.
     func listRows(for tenantKey: TenantKey) -> [RoleKey] {
-        let azure = { ScopeTree.flatten(self.azureTree(for: tenantKey), isCollapsed: { self.isScopeCollapsed(tenantKey, $0) }).compactMap { $0.role?.key } }
-        switch panelTab {
-        case .all: return roles(for: tenantKey, tab: .roles).map(\.key) + azure() + roles(for: tenantKey, tab: .groups).map(\.key) + roles(for: tenantKey, tab: .apps).map(\.key)
-        case .azure: return azure()
-        case .roles, .groups, .apps: return roles(for: tenantKey, tab: panelTab).map(\.key)
+        let tabs = panelTab == .all ? PanelTab.categories : [panelTab]
+        return tabs.flatMap { tab -> [RoleKey] in
+            guard !isCategoryCollapsed(tab, in: tenantKey) else { return [] }
+            if tab == .azure {
+                return ScopeTree.flatten(azureTree(for: tenantKey), isCollapsed: { isScopeCollapsed(tenantKey, $0) })
+                    .compactMap { $0.role?.key }
+            }
+            return roles(for: tenantKey, tab: tab).map(\.key)
         }
     }
 
@@ -161,12 +180,13 @@ extension AppModel {
         return active.values.count { $0.status == .active && kinds.contains($0.roleKey.scope.kind) }
     }
 
-    /// "Active now" lists every kind; the tab labels carry the per-kind counts.
+    /// Home's "Active now" lists every kind; a tenant's list follows its tab.
     var activeAssignmentsOrdered: [ActiveAssignment] { activeAssignments(in: nil) }
 
     var activeRowsOrdered: [ActiveAssignment] { activeRows(in: nil) }
 
-    /// Every kind in summary order; nil means all tenants.
+    /// Summary order. nil means all tenants and every kind (Home has no tabs); a tenant's list
+    /// holds the selected tab's kinds only.
     func activeAssignments(in tenant: TenantKey?) -> [ActiveAssignment] {
         summaryOrdered(active.values, in: tenant)
     }
@@ -208,7 +228,10 @@ extension AppModel {
     }
 
     private func summaryOrdered(_ assignments: some Sequence<ActiveAssignment>, in tenant: TenantKey?) -> [ActiveAssignment] {
-        let ordered = ActiveSummary.order(assignments.filter { tenant == nil || $0.roleKey.tenantKey == tenant })
+        let kinds = Self.kinds(for: tenant == nil ? .all : panelTab)
+        let ordered = ActiveSummary.order(assignments.filter {
+            (tenant == nil || $0.roleKey.tenantKey == tenant) && kinds.contains($0.roleKey.scope.kind)
+        })
         guard isFiltering else { return ordered }
         return ordered.filter { a in
             if let r = role(for: a.roleKey) { return matchesFilter(r) }

@@ -1,0 +1,11 @@
+{
+  "images" : [
+    { "filename" : "reothor-labs-light.png", "idiom" : "mac" },
+    {
+      "appearances" : [ { "appearance" : "luminosity", "value" : "dark" } ],
+      "filename" : "reothor-labs-dark.png",
+      "idiom" : "mac"
+    }
+  ],
+  "info" : { "author" : "xcode", "version" : 1 }
+}

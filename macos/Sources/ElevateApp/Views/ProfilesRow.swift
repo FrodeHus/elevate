@@ -13,7 +13,7 @@ struct AllProfilesPopover: View {
     @State private var pinHint: String?
 
     private var matching: [ActivationProfile] {
-        model.profiles.filter { PanelFilter.matches(query: query, text: $0.name) }
+        model.sidebarProfiles.filter { PanelFilter.matches(query: query, text: $0.name) }
     }
     private var pinned: [ActivationProfile] { matching.filter(\.pinned) }
     private var others: [ActivationProfile] { matching.filter { !$0.pinned } }

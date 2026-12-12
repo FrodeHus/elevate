@@ -32,6 +32,22 @@ struct AppModelScopeTreeTests {
         return model
     }
 
+    @Test func sameNamedSubscriptionsAreToldApartByIdAndByTheWholeIdWhenTheEndsMatch() async {
+        let model = await seeded()
+        #expect(TenantRoles.subscriptionIdentifiers(model.azureTree(for: Sample.tenantKey)).isEmpty)
+        // Both IDs end in eight zeroes, so the short suffix would not tell them apart.
+        model.roles[Sample.tenantKey] = [azure(Self.subA, "Owner", detail: "Main · subscription"),
+                                         azure(Self.subB, "Reader", detail: "main · subscription")]
+        let ids = TenantRoles.subscriptionIdentifiers(model.azureTree(for: Sample.tenantKey))
+        #expect(ids[Self.subA] == "aaaaaaaa-0000-0000-0000-000000000000")
+        #expect(ids[Self.subB] == "bbbbbbbb-0000-0000-0000-000000000000")
+        let other = "/subscriptions/cccccccc-0000-0000-0000-000011112222"
+        model.roles[Sample.tenantKey] = [azure(Self.subA, "Owner", detail: "Main · subscription"),
+                                         azure(other, "Reader", detail: "Main · subscription")]
+        #expect(TenantRoles.subscriptionIdentifiers(model.azureTree(for: Sample.tenantKey))[other] == "11112222")
+        cleanup(model)
+    }
+
     @Test func azureTreeGroupsResourceGroupsUnderTheirSubscriptionAndLeavesEntraOut() async {
         let model = await seeded()
         let tree = model.azureTree(for: Sample.tenantKey)

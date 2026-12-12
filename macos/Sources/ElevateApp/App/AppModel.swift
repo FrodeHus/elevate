@@ -112,9 +112,31 @@ final class AppModel {
     var runWindowsOpen: Set<UUID> = []
     /// True while the user is browsing the full role list rather than the home view. Never persisted.
     var browsing = false
+    var showActiveOverview = false
+    /// Settings is shown in the main view. Never persisted: the panel does not reopen on it by itself.
+    var showingSettings = false
     var startupError: String?
     /// Transient, dismissible message (failed sign-in, unreadable state file). Never blocks the panel.
     var notice: String?
+    /// The reminder's text: a view that saves and restores `notice` brings the reminder back with it.
+    private var signInReminder: String?
+    var visibleSignInActions: Set<String> = []
+
+    /// Other notices, including failed retries, must always reach the user.
+    var panelNotice: String? {
+        guard notice != nil, notice == signInReminder else { return notice }
+        let missing = identities.filter { needsSignIn($0.id) && !visibleSignInActions.contains($0.id) }
+        guard !missing.isEmpty else { return nil }
+        return "Sign in again from Accounts: " + missing.map(\.upn).joined(separator: ", ")
+    }
+
+    func showSignInReminder(for needsSignIn: [Identity]) {
+        let upns = needsSignIn.map(\.upn).joined(separator: ", ")
+        notice = "\(upns) needs to sign in again: its saved sign-in is gone. Use Sign in on the account, or sign it out to remove it."
+        signInReminder = notice
+        logError("Sign-in needed (no saved sign-in): \(upns)")
+    }
+
     var pendingExtend: RoleKey?
 
     // MARK: Refresh — AppModel+Refresh
@@ -607,9 +629,7 @@ final class AppModel {
         }
         signInNeeded = Set(needsSignIn.map(\.id))
         if !needsSignIn.isEmpty {
-            let upns = needsSignIn.map(\.upn).joined(separator: ", ")
-            notice = "\(upns) needs to sign in again: its saved sign-in is gone. Use Sign in on the account, or sign it out to remove it."
-            logError("Sign-in needed (no saved sign-in): \(upns)")
+            showSignInReminder(for: needsSignIn)
         } else if unreadable {
             notice = "Could not read saved sign-ins from the Keychain; your accounts were kept."
             logError("Could not read saved sign-ins from the Keychain")

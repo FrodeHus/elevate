@@ -178,6 +178,12 @@ public sealed partial class AppModel
         return true;
     }
 
+    public static bool IsSidebarFavorite(ActivationProfile profile) =>
+        profile is { Source: ProfileSource.User, Pinned: true, Entries.Count: 1 };
+
+    public IReadOnlyList<ActivationProfile> SidebarFavorites => [.. State.Profiles.Where(IsSidebarFavorite)];
+    public IReadOnlyList<ActivationProfile> SidebarProfiles => [.. Profiles.Where(p => !IsSidebarFavorite(p))];
+
     /// <summary>A favorite role is a pinned one-role profile of the user's own, so it runs, syncs and unpins like any other pinned profile.</summary>
     public bool IsFavorite(RoleKey key) => FavoriteProfile(key) is { Pinned: true };
 
@@ -193,13 +199,21 @@ public sealed partial class AppModel
         var profile = FavoriteProfile(key);
         if (!favorite)
         {
-            return profile is null || SetPinned(profile.Id, false);
+            if (profile is null) return true;
+            // What the star made, the star removes; a profile the user renamed or bound to the shortcut is only unpinned.
+            if (profile.Name == name && Settings.HotKeyProfileId != profile.Id)
+            {
+                DeleteProfile(profile.Id);
+                return true;
+            }
+
+            return SetPinned(profile.Id, false);
         }
 
         // Checked before saving, so a full row does not leave an unpinned profile behind.
         if (profile is not { Pinned: true } && !CanPinAnotherProfile)
         {
-            Notice = $"The sidebar holds {ProfilePins.Limit} pinned profiles. Unpin one to add {name}.";
+            Notice = $"The sidebar holds {ProfilePins.Limit} favorites and pinned profiles in total. Remove one to add {name}.";
             return false;
         }
 

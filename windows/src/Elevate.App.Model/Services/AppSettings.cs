@@ -61,7 +61,9 @@ public sealed class AppSettings : ObservableObject
     private TenantKey? _panelTenant;
     private bool _collapsedProfiles;
     private bool _collapsedTenants;
-    private double _panelWidth = MinPanelWidth;
+    private double _panelWidth = DefaultPanelWidth;
+    private double _panelHeight = DefaultPanelHeight;
+    private HashSet<string> _collapsedCategories = new(StringComparer.Ordinal);
 
     /// <param name="managed">
     /// The organization's managed configuration; the platform default source (Windows policy) when
@@ -104,7 +106,9 @@ public sealed class AppSettings : ObservableObject
         TenantKey? PanelTenant = null,
         bool? CollapsedProfiles = null,
         bool? CollapsedTenants = null,
-        double? PanelWidth = null);
+        double? PanelWidth = null,
+        double? PanelHeight = null,
+        string[]? CollapsedCategories = null);
 
     public string Directory { get; }
 
@@ -213,7 +217,34 @@ public sealed class AppSettings : ObservableObject
         }
     }
 
-    /// <summary>The sidebar plus the 380 px main column, up to a width that still fits a small display.</summary>
+    public const double DefaultPanelWidth = 630;
+    public const double DefaultPanelHeight = 650;
+    public const double MinPanelHeight = 420;
+
+    // Fitting a small monitor must not overwrite the preferred height on a larger one.
+    public static double FitPanelHeight(double requested, double available) =>
+        Math.Min(Math.Max(requested, MinPanelHeight), Math.Floor(available * 0.85));
+
+    public double PanelHeight
+    {
+        get => _panelHeight;
+        set
+        {
+            if (SetProperty(ref _panelHeight, Math.Max(value, MinPanelHeight))) Save();
+        }
+    }
+
+    private static string CategoryKey(TenantKey key, PanelTab tab) => $"{key.IdentityId}|{key.TenantId}|{tab}";
+
+    public bool IsCategoryCollapsed(TenantKey key, PanelTab tab) => _collapsedCategories.Contains(CategoryKey(key, tab));
+
+    public void ToggleCategory(TenantKey key, PanelTab tab)
+    {
+        var id = CategoryKey(key, tab);
+        if (!_collapsedCategories.Remove(id)) _collapsedCategories.Add(id);
+        Save();
+    }
+
     public const double MinPanelWidth = 516;
     public const double MaxPanelWidth = 900;
 
@@ -442,7 +473,9 @@ public sealed class AppSettings : ObservableObject
             _panelTenant = model.PanelTenant;
             _collapsedProfiles = model.CollapsedProfiles ?? false;
             _collapsedTenants = model.CollapsedTenants ?? false;
-            _panelWidth = Math.Clamp(model.PanelWidth ?? MinPanelWidth, MinPanelWidth, MaxPanelWidth);
+            _panelWidth = Math.Clamp(model.PanelWidth ?? DefaultPanelWidth, MinPanelWidth, MaxPanelWidth);
+            _panelHeight = Math.Max(model.PanelHeight ?? DefaultPanelHeight, MinPanelHeight);
+            _collapsedCategories = new HashSet<string>(model.CollapsedCategories ?? [], StringComparer.Ordinal);
         }
         catch (JsonException)
         {
@@ -459,7 +492,9 @@ public sealed class AppSettings : ObservableObject
             _hotKey, _hotKeyProfileId, _lastUpdateCheck, _dismissedUpdateVersion,
             _dismissedTokenHintAccounts.Count == 0 ? null : [.. _dismissedTokenHintAccounts.Order(StringComparer.Ordinal)],
             _managedProfilesFetchedAt, _panelTenant, _collapsedProfiles, _collapsedTenants,
-            _panelWidth == MinPanelWidth ? null : _panelWidth);
+            _panelWidth == DefaultPanelWidth ? null : _panelWidth,
+            _panelHeight == DefaultPanelHeight ? null : _panelHeight,
+            _collapsedCategories.Count == 0 ? null : [.. _collapsedCategories.Order(StringComparer.Ordinal)]);
         var temp = _path + ".tmp";
         File.WriteAllBytes(temp, JsonSerializer.SerializeToUtf8Bytes(model, FileOptions));
         File.Move(temp, _path, overwrite: true);

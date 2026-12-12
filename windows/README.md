@@ -86,14 +86,19 @@ Sign in from the flyout's **Add account…** with one of:
   activated, because Microsoft grants those apps no Graph PIM permissions. Use your own or
   another app registration for those.
 
-The flyout has a sidebar that is always visible (pinned profiles, then *All tenants* and every
-account with its tenants and their active counts, and **Add account…** at the bottom) beside a main
-view that shows Home, the role list, one tenant, one profile or a tenant's access packages. Home
-lists Approvals and *Active now*, draws the first role inside its last 15 minutes as an Extend card,
-and has *Browse all roles*; the role list has an *Eligible · N* bar with *All*, *Entra*, *Azure* and
-*Groups*. A crown after a role's name marks a privileged role. **Escape** dismisses one thing at a
-time (request form, access packages, filter, profile, select mode, browsing), never changes the
-selected tenant, and closes the flyout when nothing is left.
+Choose **Active access** for approvals and current assignments, **All tenants** to browse every
+account, or a tenant under **Accounts** to narrow the list. The sidebar keeps **Add account…**
+and **Settings** within reach; Settings opens in the main view. Drag the top or left edge to resize the flyout. Elevate remembers
+the size across views and launches, limiting the height to 85% of the current work area.
+
+Use the star beside a role to add or remove it from **Favorites**. A favorite shows the role and
+tenant in the sidebar and opens a single-role activation form. **Profiles** lists other saved
+selections. A shield marks privileged roles. Hover over **Activate** to highlight the action.
+
+The **Eligible** bar stays visible while you scroll. In **All**, collapse *Entra roles*, *Azure
+resources*, *Groups*, or *Applications* separately for each tenant. Search reveals matches inside
+collapsed sections. Clearing the search restores your choices. **Escape** dismisses one thing at
+a time and closes the flyout when nothing is left.
 
 Everything the macOS app does is here: select several roles across views and activate them
 together, save a selection as a **profile** (pinned profiles are buttons in the sidebar,
@@ -103,7 +108,7 @@ duration for each entry, the remembered reason, ticket and start time, and the r
 same form for the global shortcut), **Ctrl-click** Activate, Extend or a profile to go straight
 through with the last reason and duration when the policy allows it, and a **global shortcut**
 (Settings) that runs one profile the same way. Requests waiting for *your* approval appear in an
-**Approvals** group above *Active now* on Home with Approve and Deny; a toast announces each new
+**Approvals** group above the active roles in **Active access** with Approve and Deny; a toast announces each new
 request once, and the tray icon carries an orange dot while any are pending. Confirmations (sign
 out, remove a tenant, delete a profile) are dialogs rather than cards inside the flyout.
 

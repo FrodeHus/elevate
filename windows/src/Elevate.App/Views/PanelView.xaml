@@ -14,7 +14,7 @@
             <!-- One flat band: the row, then (while its activation card is open) the form, sharing the row's tint. -->
             <StackPanel Margin="{x:Bind Indent, Mode=OneWay}" Background="{x:Bind RowBrush, Mode=OneWay}"
                         BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
-            <Grid MinHeight="44" Padding="14,6,14,6" ColumnSpacing="10">
+            <Grid MinHeight="36" Padding="18,4,12,4" ColumnSpacing="6">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
@@ -26,17 +26,18 @@
                           Visibility="{x:Bind SelectVisibility, Mode=OneWay}" IsChecked="{x:Bind Selected, Mode=OneWay}"
                           IsEnabled="{x:Bind SelectEnabled, Mode=OneWay}" Click="OnSelectClick"
                           ToolTipService.ToolTip="{x:Bind ViewOnlyReason, Mode=OneWay}" AutomationProperties.Name="{x:Bind SelectLabel, Mode=OneWay}" />
-                <Grid Grid.Column="1" Width="20" Height="20" VerticalAlignment="Center">
+                <!-- In the gutter, not in a column: an active role's name starts where every other name does. -->
+                <Grid Grid.ColumnSpan="5" Width="20" Height="20" Margin="-2,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" Visibility="{x:Bind StatusSlotVisibility, Mode=OneWay}">
                     <views:StatusDot Status="{x:Bind Status, Mode=OneWay}" VerticalAlignment="Center"
                                      Visibility="{x:Bind StatusDotVisibility, Mode=OneWay}" />
                     <views:ActivationStatusIcon Downward="True" Phase="{x:Bind DeactivationPhase, Mode=OneWay}" />
                 </Grid>
                 <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">
                     <!-- One line with trimming, in select mode too; the tenant · account caption below keeps the 12 px caption size. -->
-                    <!-- NameLine: the name trims first; the crown and the "new" pill keep their size. -->
+                    <!-- NameLine: the name trims first; the shield and the "new" pill keep their size. -->
                     <views:NameLine>
-                        <TextBlock Text="{x:Bind Name, Mode=OneWay}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" FontSize="14" VerticalAlignment="Center" />
-                        <views:PrivilegedCrown Visibility="{x:Bind CrownVisibility, Mode=OneWay}" />
+                        <TextBlock Text="{x:Bind Name, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind DetailTooltip, Mode=OneWay}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" FontSize="14" VerticalAlignment="Center" />
+                        <views:PrivilegedShield Visibility="{x:Bind ShieldVisibility, Mode=OneWay}" />
                         <views:Pill Text="new" Tint="Accent" Visibility="{x:Bind NewVisibility, Mode=OneWay}" Tooltip="Added since the last discovery" />
                     </views:NameLine>
                     <TextBlock Text="{x:Bind Detail, Mode=OneWay}" Visibility="{x:Bind DetailVisibility, Mode=OneWay}"
@@ -47,9 +48,20 @@
                                ToolTipService.ToolTip="This eligibility is granted through a group; activating it activates the role for you" />
                     <TextBlock Text="manual" Visibility="{x:Bind ManualVisibility, Mode=OneWay}"
                                FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                    <TextBlock Text="{x:Bind PolicyNotes, Mode=OneWay}" Visibility="{x:Bind PolicyVisibility, Mode=OneWay}"
+                    <!-- How much of the activation is left, as on macOS; caution-coloured in the last 10 minutes. -->
+                    <ProgressBar Value="{x:Bind TimeLeftValue, Mode=OneWay}" Maximum="1" Width="160" HorizontalAlignment="Left" Margin="0,3,0,1"
+                                 Visibility="{x:Bind TimeLeftVisibility, Mode=OneWay}" Foreground="{x:Bind TimeLeftBrush, Mode=OneWay}"
+                                 AutomationProperties.Name="Time remaining" />
+                    <Grid Visibility="{x:Bind PolicyVisibility, Mode=OneWay}" ColumnSpacing="5">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon Glyph="&#xE72E;" FontSize="10" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Grid.Column="1" Text="{x:Bind PolicyNotes, Mode=OneWay}"
                                FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis"
                                ToolTipService.ToolTip="{x:Bind PolicyTooltip, Mode=OneWay}" AutomationProperties.Name="Policy" />
+                    </Grid>
                     <TextBlock Text="{x:Bind FailedText, Mode=OneWay}" Visibility="{x:Bind FailedVisibility, Mode=OneWay}"
                                FontSize="12" Foreground="{ThemeResource SystemFillColorCriticalBrush}" TextTrimming="CharacterEllipsis"
                                ToolTipService.ToolTip="{x:Bind FailedText, Mode=OneWay}" />
@@ -86,14 +98,20 @@
                     <Button Content="Cancel" Style="{StaticResource SmallButtonStyle}" Visibility="{x:Bind CancelPendingVisibility, Mode=OneWay}"
                             IsEnabled="{x:Bind CancelEnabled, Mode=OneWay}" Click="OnCancelPendingClick"
                             ToolTipService.ToolTip="Withdraw this request" />
-                    <!-- The one prominent control in a row: Activate, or Request when an approver must accept it. Deactivate stays quiet. -->
-                    <Button Content="{x:Bind ActivateText, Mode=OneWay}" Style="{StaticResource SmallAccentButtonStyle}" Visibility="{x:Bind ActivateVisibility, Mode=OneWay}"
+                    <views:ActivationButton Content="{x:Bind ActivateText, Mode=OneWay}" Style="{StaticResource SmallButtonStyle}" Visibility="{x:Bind ActivateVisibility, Mode=OneWay}"
                             IsEnabled="{x:Bind ActivateEnabled, Mode=OneWay}" Click="OnActivateClick"
                             ToolTipService.ToolTip="{x:Bind ActivateTooltip, Mode=OneWay}" />
                     <!-- Stands in for Activate or Extend while the card is open. -->
                     <Button Style="{StaticResource SmallButtonStyle}" Visibility="{x:Bind CardVisibility, Mode=OneWay}" Click="OnCollapseClick"
                             AutomationProperties.Name="Collapse" ToolTipService.ToolTip="Collapse; what you typed is kept">
                         <FontIcon Glyph="&#xE70E;" FontSize="12" />
+                    </Button>
+                    <!-- Last, in a column of its own width, so the stars line up whatever the buttons before them. -->
+                    <Button Style="{StaticResource SubtleButtonStyle}" Width="26" Height="26" MinWidth="0" MinHeight="0"
+                            Click="OnFavoriteClick" Visibility="{x:Bind FavoriteVisibility, Mode=OneWay}"
+                            IsEnabled="{x:Bind FavoriteEnabled, Mode=OneWay}"
+                            AutomationProperties.Name="{x:Bind FavoriteAction, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind FavoriteTip, Mode=OneWay}">
+                        <FontIcon Glyph="{x:Bind FavoriteGlyph, Mode=OneWay}" Foreground="{x:Bind FavoriteBrush, Mode=OneWay}" FontSize="15" />
                     </Button>
                 </StackPanel>
             </Grid>
@@ -146,6 +164,18 @@
             </StackPanel>
         </DataTemplate>
 
+        <DataTemplate x:Key="CategoryRowTemplate" x:DataType="views:CategoryRow">
+            <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="12,4"
+                    Style="{StaticResource SubtleButtonStyle}" Click="OnCategoryClick"
+                    IsEnabled="{x:Bind CanToggle, Mode=OneWay}" AutomationProperties.Name="{x:Bind Label, Mode=OneWay}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon Glyph="{x:Bind Chevron, Mode=OneWay}" FontSize="10" />
+                    <TextBlock Text="{x:Bind Caption, Mode=OneWay}" FontSize="12" FontWeight="SemiBold"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+            </Button>
+        </DataTemplate>
+
         <!--
             One scope of the Azure pivot's tree. The chevron opens it; in select mode the checkbox
             takes every eligibility under it at once, and says how many that is.
@@ -163,7 +193,7 @@
                           Visibility="{x:Bind SelectVisibility, Mode=OneWay}" IsChecked="{x:Bind Selected, Mode=OneWay}"
                           IsEnabled="{x:Bind SelectEnabled, Mode=OneWay}" Click="OnScopeSelectClick"
                           AutomationProperties.Name="{x:Bind SelectLabel, Mode=OneWay}" />
-                <Button Grid.Column="1" Style="{StaticResource SubtleButtonStyle}" Width="20" Height="20" Click="OnScopeChevronClick"
+                <Button Grid.Column="1" Style="{StaticResource SubtleButtonStyle}" Width="20" Height="20" MinWidth="0" MinHeight="0" Click="OnScopeChevronClick"
                         AutomationProperties.Name="{x:Bind ChevronLabel, Mode=OneWay}">
                     <FontIcon Glyph="{x:Bind ChevronGlyph, Mode=OneWay}" FontSize="10" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </Button>
@@ -193,7 +223,7 @@
                 <StackPanel Grid.Column="0" Spacing="1" VerticalAlignment="Center">
                     <views:NameLine>
                         <TextBlock Text="{x:Bind Role.Name, Mode=OneWay}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" VerticalAlignment="Center" />
-                        <views:PrivilegedCrown Visibility="{x:Bind Role.CrownVisibility, Mode=OneWay}" />
+                        <views:PrivilegedShield Visibility="{x:Bind Role.ShieldVisibility, Mode=OneWay}" />
                     </views:NameLine>
                     <TextBlock Text="{x:Bind Role.Detail, Mode=OneWay}" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind Role.DetailTooltip, Mode=OneWay}" />
@@ -257,21 +287,10 @@
             </StackPanel>
         </DataTemplate>
 
-        <views:PanelItemTemplateSelector x:Key="ItemSelector" Hero="{StaticResource HeroRowTemplate}" Action="{StaticResource ActionRowTemplate}" EmptyCard="{StaticResource EmptyCardTemplate}" Role="{StaticResource RoleRowTemplate}" Note="{StaticResource NoteRowTemplate}" Approval="{StaticResource ApprovalRowTemplate}" Scope="{StaticResource ScopeRowTemplate}" />
+        <views:PanelItemTemplateSelector x:Key="ItemSelector" Hero="{StaticResource HeroRowTemplate}" Action="{StaticResource ActionRowTemplate}" EmptyCard="{StaticResource EmptyCardTemplate}" Role="{StaticResource RoleRowTemplate}" Note="{StaticResource NoteRowTemplate}" Approval="{StaticResource ApprovalRowTemplate}" Category="{StaticResource CategoryRowTemplate}" Scope="{StaticResource ScopeRowTemplate}" />
 
         <!-- Group headers: the pinned "Approvals" and "Active now" groups, an account row, or a tenant header. -->
         <DataTemplate x:Key="GroupHeaderTemplate" x:DataType="views:PanelGroup">
-          <Grid>
-            <!-- "Eligible · N" with the All / Entra / Azure / Groups control at the right: it narrows the eligible rows only. -->
-            <Grid Visibility="{x:Bind EligibleBarVisibility, Mode=OneWay}" Padding="14,5,10,5" ColumnSpacing="8" MinHeight="36"
-                  Background="{x:Bind HeaderBrush, Mode=OneWay}" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,1">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <TextBlock Text="{x:Bind Title, Mode=OneWay}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                <views:SegmentedPivots Grid.Column="1" Compact="True" Width="248" Selected="{x:Bind Tab, Mode=OneWay}" SelectionChanged="OnPivotChanged" />
-            </Grid>
             <Grid Visibility="{x:Bind StandardHeaderVisibility, Mode=OneWay}" Padding="10,6,6,6" ColumnSpacing="8" Background="{x:Bind HeaderBrush, Mode=OneWay}"
                   BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,1" MinHeight="40">
                 <Grid.ColumnDefinitions>
@@ -295,7 +314,7 @@
                 <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="0">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <TextBlock Text="{x:Bind Title, Mode=OneWay}" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                        <TextBlock Text="home" Visibility="{x:Bind HomeVisibility, Mode=OneWay}" FontSize="11"
+                        <TextBlock Text="Home" Visibility="{x:Bind HomeVisibility, Mode=OneWay}" FontSize="11"
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
                         <!-- A mode the user chose, not a problem: the neutral tint. -->
                         <views:Pill Text="manual roles" Visibility="{x:Bind ManualVisibility, Mode=OneWay}" Tooltip="Discovery is refused in this tenant; the roles are the ones you configured" />
@@ -332,15 +351,14 @@
                     <FontIcon Glyph="&#xE712;" FontSize="14" />
                 </Button>
             </Grid>
-          </Grid>
         </DataTemplate>
     </UserControl.Resources>
 
-    <!-- A 136 px sidebar (its 1 px divider included) and the main column: 380 px, or wider when the flyout is dragged wider. -->
+    <!-- Keep 380 effective pixels available for the main column at the minimum width. -->
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="136" />
-            <ColumnDefinition Width="*" MinWidth="380" />
+            <ColumnDefinition Width="30*" MinWidth="136" MaxWidth="188" />
+            <ColumnDefinition Width="70*" MinWidth="380" />
         </Grid.ColumnDefinitions>
         <views:PanelSidebar x:Name="Sidebar" Grid.Column="0" />
 
@@ -426,7 +444,7 @@
         <!-- Search -->
         <Grid Grid.Row="3" x:Name="SearchRow" Padding="12,4,12,6"
               BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0">
-            <TextBox x:Name="SearchBox" PlaceholderText="Filter roles" TextChanged="OnSearchChanged" KeyDown="OnSearchKeyDown" />
+            <TextBox x:Name="SearchBox" PlaceholderText="Search roles" TextChanged="OnSearchChanged" KeyDown="OnSearchKeyDown" />
         </Grid>
 
         <!-- Notices -->
@@ -434,7 +452,7 @@
             <!-- Bootstrap failed (see elevate.log): the error stays until a settings change rebuilds the model, and replaces the role list like the macOS panel. -->
             <InfoBar x:Name="StartupErrorBar" IsOpen="False" IsClosable="False" Severity="Error" Margin="12,8,12,0" Title="Elevate cannot start">
                 <InfoBar.ActionButton>
-                    <Button Content="Open Settings…" Click="OnSettings" />
+                    <Button Content="Open Settings" Click="OnSettings" />
                 </InfoBar.ActionButton>
             </InfoBar>
             <InfoBar x:Name="OfflineBar" IsOpen="False" IsClosable="False" Severity="Warning" Margin="12,8,12,0"
@@ -451,48 +469,66 @@
                     <Button x:Name="TokenHintCopy" Content="Copy command" Click="OnTokenHintCopy" />
                 </InfoBar.ActionButton>
             </InfoBar>
+            <!-- Fixed outside the virtualized list, even while scrolling across accounts. -->
+            <Grid x:Name="EligibleBar" Visibility="Collapsed" Padding="12,5,10,5" ColumnSpacing="8"
+                  Background="{ThemeResource LayerOnMicaBaseAltFillColorDefaultBrush}"
+                  BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="EligibleCount" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <views:SegmentedPivots Grid.Column="1" x:Name="Pivots" Compact="True" Width="248" SelectionChanged="OnPivotChanged" />
+            </Grid>
         </StackPanel>
 
         <!-- Body -->
         <Grid Grid.Row="5">
             <!-- First run: no client id and no account yet -->
-            <StackPanel x:Name="SetupView" Visibility="Collapsed" Padding="22,18,22,24" Spacing="10" HorizontalAlignment="Stretch">
-                <views:ChevronGlyph Width="40" Height="40" HorizontalAlignment="Center" />
-                <TextBlock Text="Complete initial setup" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" />
-                <!-- First run is where a user forms their idea of whose software this is, so the
-                     organization's attribution and help desk sit directly under the title. -->
-                <TextBlock x:Name="SetupOrganizationLine" Visibility="Collapsed" FontSize="13"
-                           TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center"
-                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                <HyperlinkButton x:Name="SetupSupportLink" Visibility="Collapsed" HorizontalAlignment="Center" Padding="0" />
-                <TextBlock Text="Elevate can sign in with your own Entra app registration, which covers every role type and stays under your control. The Elevate project also offers a shared multi-tenant app for quick starts, with no SLA and an administrator consent step. Microsoft's Azure CLI app needs no registration but covers Azure resource roles only (no Entra roles or groups)."
-                           FontSize="13" TextWrapping="Wrap" TextAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                <!-- Point first-time users at the guides on GitHub before they pick a route. -->
-                <views:DocsLinksRow HorizontalAlignment="Center" />
-                <!-- One width for the stacked buttons; the accent on the primary path only. -->
-                <StackPanel Spacing="8" HorizontalAlignment="Center" Width="264" Margin="0,4,0,0">
-                    <Button Content="Open Settings…" Style="{StaticResource AccentButtonStyle}" Click="OnSettings" HorizontalAlignment="Stretch" />
-                    <Button x:Name="QuickStartShared" Click="OnQuickStartShared" HorizontalAlignment="Stretch" />
-                    <Button Content="Continue with the Azure CLI app" Click="OnContinueWithCli" HorizontalAlignment="Stretch" />
+            <ScrollViewer x:Name="SetupView" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                <StackPanel Padding="22,18,22,24" Spacing="10" HorizontalAlignment="Stretch">
+                    <views:ChevronGlyph Width="40" Height="40" HorizontalAlignment="Center" />
+                    <TextBlock Text="Complete initial setup" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                    <!-- First run is where a user forms their idea of whose software this is, so the
+                         organization's attribution and help desk sit directly under the title. -->
+                    <TextBlock x:Name="SetupOrganizationLine" Visibility="Collapsed" FontSize="13"
+                               TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <HyperlinkButton x:Name="SetupSupportLink" Visibility="Collapsed" HorizontalAlignment="Center" Padding="0" />
+                    <TextBlock Text="Elevate can sign in with your own Entra app registration, which covers every role type and stays under your control. The Elevate project also offers a shared multi-tenant app for quick starts, with no SLA and an administrator consent step. Microsoft's Azure CLI app needs no registration but covers Azure resource roles only (no Entra roles or groups)."
+                               FontSize="13" TextWrapping="Wrap" TextAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <!-- Point first-time users at the guides on GitHub before they pick a route. -->
+                    <views:DocsLinksRow HorizontalAlignment="Center" />
+                    <!-- One width for the stacked buttons; the accent on the primary path only. -->
+                    <StackPanel Spacing="8" HorizontalAlignment="Center" Width="264" Margin="0,4,0,0">
+                        <Button Content="Open Settings" Style="{StaticResource AccentButtonStyle}" Click="OnSettings" HorizontalAlignment="Stretch" />
+                        <Button x:Name="QuickStartShared" Click="OnQuickStartShared" HorizontalAlignment="Stretch" />
+                        <Button Content="Continue with the Azure CLI app" Click="OnContinueWithCli" HorizontalAlignment="Stretch" />
+                    </StackPanel>
+                    <TextBlock x:Name="SetupError" FontSize="12" TextWrapping="Wrap" TextAlignment="Center" Visibility="Collapsed"
+                               Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
                 </StackPanel>
-                <TextBlock x:Name="SetupError" FontSize="12" TextWrapping="Wrap" TextAlignment="Center" Visibility="Collapsed"
-                           Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
-            </StackPanel>
+            </ScrollViewer>
 
             <!-- Configured, but nothing added yet -->
-            <StackPanel x:Name="NoAccountsView" Visibility="Collapsed" Padding="22,18,22,24" Spacing="8">
-                <FontIcon Glyph="&#xE8FA;" FontSize="28" HorizontalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                <TextBlock Text="No accounts" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" />
-                <TextBlock Text="Add an account to see your PIM roles." FontSize="13" TextAlignment="Center"
-                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                <!-- With the shared app in effect, an administrator has to consent once per tenant first. -->
-                <StackPanel x:Name="NoAccountsActions" Spacing="8" HorizontalAlignment="Center" Width="264" Margin="0,4,0,0" Visibility="Collapsed">
-                    <Button Content="Add account…" Style="{StaticResource AccentButtonStyle}" Click="OnAddAccount" HorizontalAlignment="Stretch" />
-                    <Button Content="Grant admin consent…" Click="OnGrantSharedConsent" HorizontalAlignment="Stretch" />
+            <ScrollViewer x:Name="NoAccountsView" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                <StackPanel Padding="22,18,22,24" Spacing="8">
+                    <FontIcon Glyph="&#xE8FA;" FontSize="28" HorizontalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <TextBlock Text="No accounts" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                    <TextBlock Text="Add an account to see your PIM roles." FontSize="13" TextAlignment="Center"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <!-- With the shared app in effect, an administrator has to consent once per tenant first. -->
+                    <StackPanel x:Name="NoAccountsActions" Spacing="8" HorizontalAlignment="Center" Width="264" Margin="0,4,0,0" Visibility="Collapsed">
+                        <Button Content="Add account…" Style="{StaticResource AccentButtonStyle}" Click="OnAddAccount" HorizontalAlignment="Stretch" />
+                        <Button Content="Grant admin consent…" Click="OnGrantSharedConsent" HorizontalAlignment="Stretch" />
+                    </StackPanel>
                 </StackPanel>
-            </StackPanel>
+            </ScrollViewer>
 
-            <!-- A profile in the main view: the run form, compact, scrolling inside the 720 cap. -->
+            <!-- Settings in the main view; the form is created when it is selected and let go when it is left. -->
+            <ContentControl x:Name="SettingsHost" Visibility="Collapsed" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+
+            <!-- A profile in the main view: the run form, compact, scrolling inside the panel. -->
             <ScrollViewer x:Name="ProfileView" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
                 <views:RunProfileContent x:Name="ProfileRun" Margin="12" />
             </ScrollViewer>
@@ -504,7 +540,7 @@
             </ScrollViewer>
 
             <ListView x:Name="List" Visibility="Collapsed" SelectionMode="None" IsItemClickEnabled="False"
-                      PreviewKeyDown="OnListKeyDown" ContextRequested="OnListContext"
+                      PreviewKeyDown="OnListKeyDown"
                       ItemsSource="{x:Bind GroupedSource.View, Mode=OneWay}" ItemTemplateSelector="{StaticResource ItemSelector}">
                 <ListView.ItemContainerStyle>
                     <Style TargetType="ListViewItem">
@@ -549,7 +585,9 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <HyperlinkButton Grid.Column="0" x:Name="SettingsButton" Content="Settings…" Click="OnSettings" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <TextBlock Grid.ColumnSpan="2" Margin="6,0" FontSize="12" VerticalAlignment="Center"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis"
+                       x:Name="FooterHint" />
             <HyperlinkButton Grid.Column="2" Content="Quit" Click="OnQuit" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
         </Grid>
         </Grid>

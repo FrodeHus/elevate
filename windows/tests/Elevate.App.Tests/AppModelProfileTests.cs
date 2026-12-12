@@ -106,7 +106,7 @@ public class AppModelProfileTests
         model.IsFavorite(Sample.EntraKey).Should().BeTrue();
         model.PinnedProfiles.Should().ContainSingle(p => p.Name == "Reader" && p.Entries.Single().RoleKey == Sample.EntraKey);
 
-        // Unpinning keeps the profile; favoriting again reuses it instead of adding a duplicate.
+        // Un-starring removes the profile the star made; favoriting again leaves one, not two.
         model.SetFavorite(Sample.EntraKey, "Reader", false).Should().BeTrue();
         model.IsFavorite(Sample.EntraKey).Should().BeFalse();
         model.SetFavorite(Sample.EntraKey, "Reader", true).Should().BeTrue();
@@ -118,7 +118,7 @@ public class AppModelProfileTests
         }
 
         model.SetFavorite(Sample.GroupKey, "Group", true).Should().BeFalse();
-        model.Notice.Should().Contain($"The sidebar holds {ProfilePins.Limit} pinned profiles. Unpin one to add ");
+        model.Notice.Should().Contain($"The sidebar holds {ProfilePins.Limit} favorites and pinned profiles in total. Remove one to add ");
         model.Profiles.Should().HaveCount(ProfilePins.Limit);
     }
 

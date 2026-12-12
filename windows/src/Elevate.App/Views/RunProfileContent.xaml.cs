@@ -38,6 +38,7 @@ public sealed partial class RunProfileContent : UserControl
     private AppModel? _model;
     private Guid _profileId;
     private bool _compact;
+    private bool _favorite;
     private ProfileRunSession? _session;
     private string _layout = string.Empty;
     // True while the controls are being set from the session, so the handlers do not write it back.
@@ -139,7 +140,10 @@ public sealed partial class RunProfileContent : UserControl
         {
             // Only a change of which rows exist, not of a duration or a result, rebuilds them: a
             // picker the user has open must survive the redraw.
-            var layout = string.Join('|', session.Items.Select(i => $"{i.RoleKey}/{i.Disposition}/{i.Role?.DisplayName}"));
+            _favorite = _compact && _model.Profile(_profileId) is { } profile && AppModel.IsSidebarFavorite(profile)
+                && session.Items.Count == 1 && !session.Excluded.Contains(session.Items[0].RoleKey);
+            BatchHint.Visibility = _favorite ? Visibility.Collapsed : Visibility.Visible;
+            var layout = $"{_favorite}:" + string.Join('|', session.Items.Select(i => $"{i.RoleKey}/{i.Disposition}/{i.Role?.DisplayName}"));
             if (!ReferenceEquals(session, _session) || layout != _layout)
             {
                 _session = session;
@@ -209,6 +213,7 @@ public sealed partial class RunProfileContent : UserControl
                     Ring = activate ? new ActivationStatusIcon() : null,
                 };
                 var name = item.Role?.DisplayName ?? model.SummaryName(key);
+                if (_favorite && row.Include is { } single) single.Visibility = Visibility.Collapsed;
                 if (row.Include is { } include)
                 {
                     AutomationProperties.SetName(include, $"Include {name}");
@@ -246,6 +251,7 @@ public sealed partial class RunProfileContent : UserControl
     private static Grid Lead(Row row)
     {
         var lead = new Grid { ColumnSpacing = 8 };
+        if (row.Include?.Visibility == Visibility.Collapsed) lead.ColumnSpacing = 0;
         lead.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         lead.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         lead.Children.Add(row.Include is { } include
@@ -286,7 +292,7 @@ public sealed partial class RunProfileContent : UserControl
         var stack = new StackPanel { Spacing = 0 };
         stack.Children.Add(Lead(row));
         var status = TenantGroupBox.StatusCell(row.Ring, row.Status, HorizontalAlignment.Left);
-        status.Margin = new Thickness(CheckBoxGlyphWidth + 4, 1, 0, 0);
+        status.Margin = new Thickness(row.Include?.Visibility == Visibility.Collapsed ? 0 : CheckBoxGlyphWidth + 4, 1, 0, 0);
         stack.Children.Add(status);
         grid.Children.Add(stack);
         if (row.Duration is { } picker)
@@ -430,7 +436,7 @@ public sealed partial class RunProfileContent : UserControl
     {
         Inputs.Visibility = session.Finished ? Visibility.Collapsed : Visibility.Visible;
         TicketRow.Visibility = session.NeedsTicket ? Visibility.Visible : Visibility.Collapsed;
-        SubmitButton.Content = $"Activate {session.ToActivate.Count}";
+        SubmitButton.Content = _favorite ? "Activate" : $"Activate {session.ToActivate.Count}";
         SubmitButton.IsEnabled = session.CanSubmit(DateTimeOffset.Now) && _model!.IsOnline;
         SubmitButton.Visibility = session.Finished ? Visibility.Collapsed : Visibility.Visible;
         CancelButton.Content = session.Finished ? "Done" : "Cancel";

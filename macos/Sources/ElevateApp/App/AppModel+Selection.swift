@@ -18,6 +18,7 @@ extension AppModel {
     }
 
     var panelSelection: PanelSelection {
+        if showingSettings { return .settings }
         if let selectedProfile, profile(id: selectedProfile) != nil { return .profile(selectedProfile) }
         if let scopeTenant { return .tenant(scopeTenant) }
         return .allTenants
@@ -27,7 +28,10 @@ extension AppModel {
     /// only the highlighted row goes, since it may no longer be listed.
     func select(_ selection: PanelSelection) {
         closeAccessPackages()
+        showActiveOverview = false
+        showingSettings = selection == .settings
         switch selection {
+        case .settings: break
         case .allTenants:
             scopeTenant = nil
             browsing = false
@@ -38,6 +42,15 @@ extension AppModel {
         case .profile(let id):
             selectedProfile = id
         }
+    }
+
+    /// Explicit navigation keeps the overview visible even after the last assignment expires.
+    func openActiveOverview() {
+        select(.allTenants)
+        searchQuery = ""
+        selectMode = false
+        settings.collapsedActive = false
+        showActiveOverview = true
     }
 
     private func clearOpenItems() {
@@ -73,7 +86,8 @@ extension AppModel {
         switch panelSelection {
         case .profile(let id): return .profile(id)
         case .tenant(let key): return .tenant(key)
-        case .allTenants: return browsing || isFiltering || selectMode || homeIsEmpty ? .roleList : .home
+        case .settings: return .settings
+        case .allTenants: return browsing || isFiltering || selectMode || (homeIsEmpty && !showActiveOverview) ? .roleList : .home
         }
     }
 

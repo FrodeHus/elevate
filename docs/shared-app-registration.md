@@ -130,7 +130,7 @@ roles can grant it outright. Until it is granted, an account in that tenant sign
 Elevate offers the shared app and its consent link in four places:
 
 - The **setup panel** on first launch: **Quick start with the shared Elevate app…** configures
-  the shared app as the sign-in method. (The other buttons are **Open Settings…** for your own or
+  the shared app as the sign-in method. (The other buttons are **Open Settings** for your own or
   your company's registration, and **Continue with the Azure CLI app**.)
 - The **No accounts** state that follows, once the shared app is configured: **Grant admin
   consent…**.

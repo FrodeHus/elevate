@@ -23,7 +23,7 @@ struct AppModelProfileTests {
         #expect(model.setFavorite(Sample.entraKey, name: "Reader", true))
         #expect(model.isFavorite(Sample.entraKey))
         #expect(model.pinnedProfiles.map(\.name) == ["Reader"])
-        // Unpinning keeps the profile; favoriting again reuses it instead of adding a duplicate.
+        // Un-starring removes the profile the star made; favoriting again leaves one, not two.
         #expect(model.setFavorite(Sample.entraKey, name: "Reader", false))
         #expect(!model.isFavorite(Sample.entraKey))
         #expect(model.setFavorite(Sample.entraKey, name: "Reader", true))

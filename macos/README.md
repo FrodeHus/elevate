@@ -2,26 +2,34 @@
 
 Elevate is a macOS 26 menu bar app for activating Microsoft Entra PIM roles across several accounts and tenants.
 
-**The panel.** A sidebar on the left is always visible: pinned profiles on top, then "All tenants"
-and every account with its tenants, each tenant row showing its active count (or a warning when its
-roles could not be read) and "Add account…" at the bottom; "PROFILES" and "TENANTS" collapse and
-remember it. The main view on the right shows one of Home, the role list, one tenant, one profile,
-or a tenant's access packages. Home (all tenants selected) lists Approvals and an "Active now"
-section sorted by soonest expiry across every account, each row with its own countdown and
-Deactivate, and a "Browse all roles" row; the first active role inside its last 15 minutes is drawn
-as a card with Extend as its main button, and with nothing active a "Nothing active" card sits above
-the role list. The role list has the Entra (directory roles), Azure (resource roles) and Groups (PIM
-for Groups) kinds, plus "All", in the "Eligible · N" bar, and a filter field that is always shown and
-focused when the panel opens. It filters by name, caption, tenant and account, hiding any account or
-tenant that has no match; on a tenant's own view it filters that tenant and ends with "N more in
-other tenants". Extend appears next to the countdown once a role is within 15 minutes of expiring
-and re-activates it with the remembered reason; when a role expires anyway, a notification offers
-"Activate again". A crown after a role's name marks a privileged role (the Entra roles Microsoft
-flags as privileged, and Azure Owner, Contributor, User Access Administrator and Role Based Access
-Control Administrator). Escape dismisses one thing at a time (request form, access packages, the
-filter, a profile, select mode, browsing) without changing the selected tenant, and closes the
-panel when nothing is left. The menu bar icon shows a warning shield when something expires within
-5 minutes and a clock when a request awaits approval.
+**The panel.** A sidebar on the left is always visible and scrolls as one list: "Active access"
+(with the active count) and "All tenants" under Overview, then Favorites (the roles you starred),
+Profiles (pinned profiles and "All N"), and Accounts, every account with its tenants, each tenant
+row showing its active count (or a warning when its roles could not be read). "Add account…" and
+"Settings" stay at the bottom; Settings opens in the main view. Favorites, Profiles and Accounts collapse; Profiles and Accounts
+remember it. The main view on the right shows one of Active access, the role list, one tenant, one
+profile, or a tenant's access packages, and its header names which. Active access lists Approvals
+and an "Active access" section sorted by soonest expiry across every account, each row with its own
+countdown, a bar for the time remaining (orange in the last 10 minutes) and Deactivate, and a
+"Browse all roles" row; the first active role inside its last 15 minutes is drawn as a card with
+Extend as its main button. With nothing active the panel opens on the role list with a "Nothing
+active" card above it. The role list has the Entra (directory roles), Azure (resource roles),
+Groups (PIM for Groups) and Apps kinds, plus "All", in the "Eligible · N" bar. "All" groups each
+tenant's rows under Entra roles, Azure resources, Groups and Applications; click a heading to
+collapse it for that tenant, which is remembered, and a search opens every group again. Two
+subscriptions with the same name show the end of their IDs. The search field is always shown and
+focused when the panel opens. It searches by name, caption, tenant and account, hiding any account
+or tenant that has no match; on a tenant's own view it searches that tenant and ends with "N more
+in other tenants". The star on a role row adds it to Favorites or removes it. Extend appears next
+to the countdown once a role is within 15 minutes of expiring and re-activates it with the
+remembered reason; when a role expires anyway, a notification offers "Activate again". A shield
+after a role's name marks a privileged role (the Entra roles Microsoft flags as privileged, and
+Azure Owner, Contributor, User Access Administrator and Role Based Access Control Administrator).
+Drag the panel's left or right edge to change its width and its bottom edge to change its height;
+both are remembered, and the height never exceeds 85% of the screen. Escape dismisses one thing at
+a time (request form, access packages, the search, a profile, select mode, browsing) without
+changing the selected tenant, and closes the panel when nothing is left. The menu bar icon shows a
+warning shield when something expires within 5 minutes and a clock when a request awaits approval.
 
 **Groups.** The Groups view lists your PIM for Groups memberships and ownerships; activation, the
 countdown and Deactivate work exactly as they do for roles. Because a group can carry Entra or Azure
@@ -34,8 +42,10 @@ tenant where the group read is refused for permissions shows a "Groups off" pill
 
 **Profiles.** Select mode turns the rows into checkboxes so you can pick roles and groups across
 every kind and account at once; "Save as profile…" names that set. The sidebar's Profiles section
-holds a button per pinned profile (up to four) and "All N", a searchable list of every profile where
-the star pins or unpins. Clicking a profile shows it in the panel's main view, which plans the run
+holds a button per pinned profile and "All N", a searchable list of every profile where
+the star pins or unpins. A pinned profile with a single role is a favorite and is listed under
+Favorites instead; favorites and pinned profiles share four places. Removing a star also deletes
+the one-role profile the star created, unless you renamed it or bound the shortcut to it. Clicking a profile shows it in the panel's main view, which plans the run
 first: entries already active or awaiting approval are listed as skipped, the rest keep the
 duration you last chose for them (a small menu per role) and the reason you last gave, and
 approval-required entries are requested and come back as pending. Closing the panel keeps a draft,
@@ -48,14 +58,14 @@ state in `state.json`.
 with the last reason and duration, skipping the dialog; the dialog (or the profile view) still opens
 when a reason is missing, a ticket is required, approval is required (single roles), or a profile's
 roles have not loaded. A notification reports the outcome. "Start at" in the activation dialog and
-the profile view schedules the activation for a future time; scheduled entries appear in Active now
+the profile view schedules the activation for a future time; scheduled entries appear in Active access
 with "starts in …" and a Cancel button, and the menu bar shows the clock badge. Settings → Global
 shortcut: record a key combination (at least one of ⌘ ⌃ ⌥) and pick a profile; pressing it runs the
 profile like Option-clicking it, or opens the run window when input is needed. macOS offers no
 supported way to open a menu bar panel from a shortcut, so the shortcut runs a profile instead.
 
 **Approvals.** When you are an approver, requests awaiting your decision appear in an Approvals
-section above Active now on Home (and on the tenant's view), across all accounts and tenants: requester, role or group,
+section above Active access (and on the tenant's view), across all accounts and tenants: requester, role or group,
 tenant, requested duration, and the requester's reason on hover. Approve and Deny open a short
 sheet with a justification (required for Deny). A notification announces each new request; the
 menu bar shows a person-with-clock glyph while any are pending. Extend and renew requests (and any

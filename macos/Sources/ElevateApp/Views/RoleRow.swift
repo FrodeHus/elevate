@@ -4,6 +4,8 @@ import ElevateCore
 struct RoleRow: View {
     @Environment(AppModel.self) private var model
     let role: EligibleRole
+    var subscriptionHeader = false
+    var subscriptionID: String? = nil
 
     private var assignment: ActiveAssignment? { model.assignment(for: role.key) }
     private var viewOnlyReason: String? {
@@ -11,6 +13,10 @@ struct RoleRow: View {
     }
 
     var body: some View {
+        let policyNotes = assignment == nil ? PolicyNotes.caption(for: role.policy) : nil
+        let favorite = model.isFavorite(role.key)
+        let favoritesFull = !favorite && !model.canPinAnotherProfile
+        let actionTitle = favorite ? "Remove from favorites" : "Add to favorites"
         HStack(spacing: 8) {
             if model.selectMode {
                 Toggle("", isOn: Binding(get: { model.selection.contains(role.key) }, set: { _ in model.toggleSelection(role.key) }))
@@ -19,10 +25,11 @@ struct RoleRow: View {
                     .disabled(viewOnlyReason != nil)
                     .help(viewOnlyReason ?? "")
             }
-            statusDot
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 6) {
                     RoleNameLabel(role.displayName, isPrivileged: model.isPrivileged(role.key)).font(.body)
+                        .help(scopeTooltip ?? role.displayName)
+                        .accessibilityHint(subscriptionHeader ? (role.detail ?? scopeTooltip ?? "") : "")
                     if model.isNewRole(role.key) {
                         Text("new").font(.caption2.weight(.medium))
                             .padding(.horizontal, 5).padding(.vertical, 1)
@@ -30,7 +37,10 @@ struct RoleRow: View {
                             .accessibilityLabel("New role")
                     }
                 }
-                if let detail = role.detail {
+                if let subscriptionID {
+                    Text((role.detail ?? "Subscription") + " · " + subscriptionID).font(.caption2).foregroundStyle(.secondary)
+                        .lineLimit(1).truncationMode(.middle).help(scopeTooltip ?? role.detail ?? subscriptionID)
+                } else if !subscriptionHeader, let detail = role.detail {
                     Text(detail).font(.caption2).foregroundStyle(.secondary).lineLimit(1).help(scopeTooltip ?? detail)
                 }
                 if let via = role.viaGroup {
@@ -41,31 +51,43 @@ struct RoleRow: View {
                     Text(caption).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                 }
                 if role.source == .manual { Text("manual").font(.caption2).foregroundStyle(.secondary) }
-                if assignment == nil, let notes = PolicyNotes.caption(for: role.policy) {
-                    Text(notes).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                if let notes = policyNotes {
+                    Label(notes, systemImage: "lock").font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                         .help(PolicyNotes.explanation(for: role.policy) ?? "")
                         .accessibilityLabel("Policy: \(notes)")
                 }
             }
             Spacer()
             AssignmentControls(key: role.key, assignment: assignment, viewOnlyReason: viewOnlyReason, policy: role.policy, place: .roleList)
+            Button { toggleFavorite() } label: {
+                Image(systemName: favorite ? "star.fill" : "star")
+                    .foregroundStyle(favorite ? Color.orange : Color.secondary)
+                    .frame(width: 20, height: 22).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(favoritesFull)
+            .help(favoritesFull ? "The sidebar holds \(ProfilePins.limit) favorites and pinned profiles in total. Remove one first." : actionTitle)
+            .accessibilityLabel(actionTitle + ", " + role.displayName)
         }
-        .frame(minHeight: 28)
-        .padding(.vertical, 3)
-        .padding(.leading, PanelMetrics.roleInset)
-        .padding(.trailing, PanelMetrics.trailingInset)
+        .frame(minHeight: 26)
+        .padding(.vertical, policyNotes == nil ? 2 : 5)
+        .padding(.leading, 16)
+        .padding(.trailing, 8)
+        // In the gutter, not in the row: an active role's name starts where every other name does.
+        .overlay(alignment: .leading) {
+            if assignment != nil || model.deactivationProgress[role.key] != nil { statusDot.frame(width: 16) }
+        }
         .background(Color.accentColor.opacity(expanded ? 0 : highlighted ? 0.25 : model.isNewRole(role.key) ? 0.08 : 0), in: RoundedRectangle(cornerRadius: 6))
+        .padding(.horizontal, 4)
         .accessibilityAddTraits(highlighted ? .isSelected : [])
         .id(role.key) // the arrow keys scroll the highlighted row into view
         .contentShape(Rectangle())
-        .contextMenu {
-            let favorite = model.isFavorite(role.key)
-            Button(favorite ? "Remove from favorites" : "Add to favorites") {
-                // The scope is part of the name: "Contributor" alone does not tell two favorites apart.
-                model.setFavorite(role.key, name: role.detail.map { "\(role.displayName) · \($0)" } ?? role.displayName, !favorite)
-            }
-        }
         .activationCard(for: role.key, place: .roleList)
+    }
+
+    private func toggleFavorite() {
+        let name = role.detail.map { "\(role.displayName) · \($0)" } ?? role.displayName
+        model.setFavorite(role.key, name: name, !model.isFavorite(role.key))
     }
 
     private var highlighted: Bool { model.highlightedRole == role.key }

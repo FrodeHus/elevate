@@ -22,6 +22,7 @@ public sealed partial class AppModel
         {
             case PanelContent.Home:
                 AddPending(blocks, null, HeroAssignment(now)?.RoleKey);
+                if (blocks.Count == 0) blocks.Add(new PanelBlock(PanelBlockKind.EmptyCard));
                 blocks.Add(new PanelBlock(PanelBlockKind.BrowseAll, Roles.Values.Sum(r => r.Count), State.Tenants.Count));
                 break;
             case PanelContent.RoleList:
