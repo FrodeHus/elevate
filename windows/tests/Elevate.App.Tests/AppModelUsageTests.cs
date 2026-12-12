@@ -326,6 +326,28 @@ public class AppModelUsageTests
     }
 
     [Fact]
+    public async Task UnpinningOrDeletingAFavouriteDismisses()
+    {
+        using var test = await SeededAsync([Sample.EntraKey, Sample.GroupKey]);
+        var model = test.Model;
+        model.SetFavorite(Sample.EntraKey, "A", true).Should().BeTrue();
+        model.SetFavorite(Sample.GroupKey, "G", true).Should().BeTrue();
+        Guid ProfileId(RoleKey key) => model.State.Profiles.Single(p => p.Entries.Select(e => e.RoleKey).SequenceEqual([key])).Id;
+        model.SetPinned(ProfileId(Sample.EntraKey), false).Should().BeTrue();
+        model.State.RoleUsage.Entry(Sample.EntraKey)!.Dismissed.Should().BeTrue();
+        model.DeleteProfile(ProfileId(Sample.GroupKey));
+        model.State.RoleUsage.Entry(Sample.GroupKey)!.Dismissed.Should().BeTrue();
+
+        // Not favourites: a pinned profile of two roles, an unpinned profile of one.
+        var pair = model.SaveProfile("Ops", [Entra("x"), Entra("y")])!;
+        model.SetPinned(pair.Id, true).Should().BeTrue();
+        model.SetPinned(pair.Id, false).Should().BeTrue();
+        var solo = model.SaveProfile("Solo", [Entra("z")])!;
+        model.DeleteProfile(solo.Id);
+        new[] { Entra("x"), Entra("y"), Entra("z") }.Should().OnlyContain(k => model.State.RoleUsage.Entry(k) == null);
+    }
+
+    [Fact]
     public async Task DismissedSuggestionStaysAwayAfterRediscovery()
     {
         using var test = await SeededAsync([Sample.EntraKey]);

@@ -139,7 +139,13 @@ public sealed partial class AppModel
             return;
         }
 
+        var favorite = FavoriteRole(id);
         State.RemoveProfile(id);
+        if (favorite is { } key)
+        {
+            State.RoleUsage = State.RoleUsage.Dismiss(key, UsageNow());
+        }
+
         Persist();
         ForgetProfile(id);
         // The global shortcut pointed at a profile that no longer exists; drop the binding with it.
@@ -169,14 +175,27 @@ public sealed partial class AppModel
     /// </summary>
     public bool SetPinned(Guid id, bool pinned)
     {
+        var favorite = pinned ? null : FavoriteRole(id);
         if (IsManagedProfile(id) || !State.SetPinned(id, pinned))
         {
             return false;
         }
 
+        if (favorite is { } key)
+        {
+            State.RoleUsage = State.RoleUsage.Dismiss(key, UsageNow());
+        }
+
         Persist();
         return true;
     }
+
+    /// <summary>
+    /// The role of a favorite (a pinned one-role profile). Removing one, from the sidebar or a
+    /// role row's star, is a decision: the usage log must not suggest the role again.
+    /// </summary>
+    private RoleKey? FavoriteRole(Guid id) =>
+        State.Profiles.Find(p => p.Id == id) is { Pinned: true, Entries.Count: 1 } p ? p.Entries[0].RoleKey : null;
 
     public static bool IsSidebarFavorite(ActivationProfile profile) =>
         profile is { Source: ProfileSource.User, Pinned: true, Entries.Count: 1 };
@@ -200,8 +219,6 @@ public sealed partial class AppModel
         if (!favorite)
         {
             if (profile is null) return true;
-            // Unstarring is a decision: the usage log must not suggest the role again.
-            DismissSuggestion(key);
             // What the star made, the star removes; a profile the user renamed or bound to the shortcut is only unpinned.
             if (profile.Name == name && Settings.HotKeyProfileId != profile.Id)
             {

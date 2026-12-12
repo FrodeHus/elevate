@@ -254,6 +254,25 @@ struct AppModelUsageTests {
         #expect(model.expandedActivation == ActivationCardHost(key: Sample.entraKey, place: .roleList))
     }
 
+    @Test func unpinningOrDeletingAFavouriteDismisses() async {
+        let model = await seeded([Sample.entraKey, Sample.groupKey])
+        defer { cleanup(model) }
+        #expect(model.setFavorite(Sample.entraKey, name: "A", true))
+        #expect(model.setFavorite(Sample.groupKey, name: "G", true))
+        let profileId = { (key: RoleKey) in model.state.profiles.first { $0.entries.map(\.roleKey) == [key] }!.id }
+        #expect(model.setPinned(id: profileId(Sample.entraKey), false))
+        #expect(model.state.roleUsage.entry(Sample.entraKey)?.dismissed == true)
+        model.deleteProfile(id: profileId(Sample.groupKey))
+        #expect(model.state.roleUsage.entry(Sample.groupKey)?.dismissed == true)
+        // Not favourites: a pinned profile of two roles, an unpinned profile of one.
+        let pair = model.saveProfile(name: "Ops", keys: [entra("x"), entra("y")])!
+        #expect(model.setPinned(id: pair.id, true))
+        #expect(model.setPinned(id: pair.id, false))
+        let solo = model.saveProfile(name: "Solo", keys: [entra("z")])!
+        model.deleteProfile(id: solo.id)
+        #expect([entra("x"), entra("y"), entra("z")].allSatisfy { model.state.roleUsage.entry($0) == nil })
+    }
+
     @Test func dismissedSuggestionStaysAwayAfterRediscovery() async {
         let model = await seeded([Sample.entraKey], http: await stubEntraActivation())
         defer { cleanup(model) }
