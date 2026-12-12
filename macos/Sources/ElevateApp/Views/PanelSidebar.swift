@@ -127,9 +127,11 @@ struct PanelSidebar: View {
         .overlay(alignment: .trailing) {
             HStack(spacing: 6) {
                 Button { _ = model.setFavorite(key, name: name, true) } label: { Image(systemName: "plus") }
-                    .accessibilityLabel("Add \(name) to favourites")
+                    .help("Add to favourites")
+                    .accessibilityLabel("Add \(name), \(tenant) to favourites")
                 Button { model.dismissSuggestion(key) } label: { Image(systemName: "xmark") }
-                    .accessibilityLabel("Dismiss suggestion for \(name)")
+                    .help("Dismiss suggestion")
+                    .accessibilityLabel("Dismiss suggestion for \(name), \(tenant)")
             }
             .buttonStyle(.borderless).font(.caption).padding(.trailing, 8)
         }
