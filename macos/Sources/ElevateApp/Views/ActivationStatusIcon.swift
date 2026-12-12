@@ -120,6 +120,8 @@ struct ActivationProgressLabel: View {
     var propagation: PropagationState?
     /// True while the sheet is holding for the first probe.
     var checking = false
+    /// False under a panel row, which shows the running request itself.
+    var showsWorking = true
 
     var phase: ActivationIconPlayback.Phase {
         switch result {
@@ -131,7 +133,7 @@ struct ActivationProgressLabel: View {
 
     var body: some View {
         HStack(spacing: 5) {
-            if phase != .hidden { ActivationStatusIcon(phase: phase) }
+            if phase == .success || (phase == .working && showsWorking) { ActivationStatusIcon(phase: phase) }
             switch result {
             // "Active" is the service's own word and the reason people think an activation did
             // nothing; the sheet says what it can stand behind.
@@ -151,7 +153,7 @@ struct ActivationProgressLabel: View {
             case .pendingApproval: Label("Pending", systemImage: "clock").foregroundStyle(.orange)
             case .failed(let error):
                 Text(error.userMessage).foregroundStyle(.red).lineLimit(1).help(error.userMessage)
-            case nil: if running { Text("Activating…").foregroundStyle(.secondary) }
+            case nil: if running && showsWorking { Text("Activating…").foregroundStyle(.secondary) }
             }
         }
         .font(.caption)

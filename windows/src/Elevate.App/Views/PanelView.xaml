@@ -84,8 +84,9 @@
                                ToolTipService.ToolTip="{x:Bind ViewOnlyReason, Mode=OneWay}" />
                 </StackPanel>
                 <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                    <ProgressRing Width="16" Height="16" IsActive="True" Visibility="{x:Bind InFlightVisibility, Mode=OneWay}"
-                                  ToolTipService.ToolTip="Request in progress" />
+                    <views:ActivationStatusIcon Downward="{x:Bind Withdrawing, Mode=OneWay}" Phase="{x:Bind InFlightPhase, Mode=OneWay}" VerticalAlignment="Center" />
+                    <TextBlock Text="{x:Bind InFlightCaption, Mode=OneWay}" Visibility="{x:Bind InFlightCaptionVisibility, Mode=OneWay}" FontSize="12"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
                     <Button Content="Extend" Style="{StaticResource SmallButtonStyle}" Visibility="{x:Bind ExtendVisibility, Mode=OneWay}"
                             IsEnabled="{x:Bind ExtendEnabled, Mode=OneWay}" Click="OnExtendClick"
                             ToolTipService.ToolTip="Extend by activating again; Ctrl-click to extend with the last reason" />
@@ -249,7 +250,9 @@
                     <Button Content="Deactivate" Style="{StaticResource SmallButtonStyle}" Visibility="{x:Bind Role.DeactivateVisibility, Mode=OneWay}"
                             IsEnabled="{x:Bind Role.DeactivateEnabled, Mode=OneWay}" Click="OnDeactivateClick"
                             ToolTipService.ToolTip="{x:Bind Role.DeactivateTooltip, Mode=OneWay}" />
-                    <ProgressRing Width="16" Height="16" IsActive="True" Visibility="{x:Bind Role.InFlightVisibility, Mode=OneWay}" />
+                    <views:ActivationStatusIcon Phase="{x:Bind Role.InFlightPhase, Mode=OneWay}" VerticalAlignment="Center" />
+                    <TextBlock Text="{x:Bind Role.InFlightCaption, Mode=OneWay}" Visibility="{x:Bind Role.InFlightCaptionVisibility, Mode=OneWay}" FontSize="12"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
                     <Button Style="{StaticResource SmallButtonStyle}" Visibility="{x:Bind Role.CardVisibility, Mode=OneWay}" Click="OnCollapseClick"
                             AutomationProperties.Name="Collapse" ToolTipService.ToolTip="Collapse; what you typed is kept">
                         <FontIcon Glyph="&#xE70E;" FontSize="12" />
