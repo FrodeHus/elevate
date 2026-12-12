@@ -134,6 +134,22 @@ struct AppModelPanelTests {
         cleanup(model)
     }
 
+    @Test func aTenantsActiveListFollowsTheTab() async {
+        let model = await modelWithOneOfEachKind()
+        model.active = [
+            Sample.entraKey: Sample.assignment(Sample.entraKey),
+            Sample.azureKey: Sample.assignment(Sample.azureKey),
+            Sample.groupKey: Sample.assignment(Sample.groupKey),
+        ]
+        model.panelTab = .azure
+        #expect(model.activeRows(in: Sample.tenantKey).map(\.roleKey) == [Sample.azureKey])
+        model.panelTab = .apps
+        #expect(model.activeRows(in: Sample.tenantKey).isEmpty)
+        model.panelTab = .all
+        #expect(model.activeRows(in: Sample.tenantKey).count == 3)
+        cleanup(model)
+    }
+
     @Test func canActivateIsFalseForAnEntraRoleOnAFirstPartyIdentity() async {
         // Set after bootstrap: a first-party identity with no Keychain refresh token is signed
         // out during bootstrap, and this test is about the sign-in method's capabilities.

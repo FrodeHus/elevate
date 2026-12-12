@@ -180,12 +180,13 @@ extension AppModel {
         return active.values.count { $0.status == .active && kinds.contains($0.roleKey.scope.kind) }
     }
 
-    /// "Active now" lists every kind; the tab labels carry the per-kind counts.
+    /// Home's "Active now" lists every kind; a tenant's list follows its tab.
     var activeAssignmentsOrdered: [ActiveAssignment] { activeAssignments(in: nil) }
 
     var activeRowsOrdered: [ActiveAssignment] { activeRows(in: nil) }
 
-    /// Every kind in summary order; nil means all tenants.
+    /// Summary order. nil means all tenants and every kind (Home has no tabs); a tenant's list
+    /// holds the selected tab's kinds only.
     func activeAssignments(in tenant: TenantKey?) -> [ActiveAssignment] {
         summaryOrdered(active.values, in: tenant)
     }
@@ -227,7 +228,10 @@ extension AppModel {
     }
 
     private func summaryOrdered(_ assignments: some Sequence<ActiveAssignment>, in tenant: TenantKey?) -> [ActiveAssignment] {
-        let ordered = ActiveSummary.order(assignments.filter { tenant == nil || $0.roleKey.tenantKey == tenant })
+        let kinds = Self.kinds(for: tenant == nil ? .all : panelTab)
+        let ordered = ActiveSummary.order(assignments.filter {
+            (tenant == nil || $0.roleKey.tenantKey == tenant) && kinds.contains($0.roleKey.scope.kind)
+        })
         guard isFiltering else { return ordered }
         return ordered.filter { a in
             if let r = role(for: a.roleKey) { return matchesFilter(r) }

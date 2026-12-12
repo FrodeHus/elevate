@@ -72,6 +72,22 @@ public class AppModelPanelTests
     }
 
     [Fact]
+    public async Task ATenantsActiveListFollowsTheTab()
+    {
+        using var test = await ModelWithOneOfEachKindAsync();
+        var model = test.Model;
+        model.Active[Sample.EntraKey] = Sample.Assignment(Sample.EntraKey);
+        model.Active[Sample.AzureKey] = Sample.Assignment(Sample.AzureKey);
+        model.Active[Sample.GroupKey] = Sample.Assignment(Sample.GroupKey);
+        model.PanelTab = PanelTab.Azure;
+        model.ActiveRows(Sample.TenantKey).Select(a => a.RoleKey).Should().Equal(Sample.AzureKey);
+        model.PanelTab = PanelTab.Apps;
+        model.ActiveRows(Sample.TenantKey).Should().BeEmpty();
+        model.PanelTab = PanelTab.All;
+        model.ActiveRows(Sample.TenantKey).Should().HaveCount(3);
+    }
+
+    [Fact]
     public async Task CanActivateIsFalseForAnEntraRoleOnAFirstPartyIdentity()
     {
         using var test = await TestModel.BootstrappedAsync();

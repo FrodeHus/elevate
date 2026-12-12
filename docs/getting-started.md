@@ -173,8 +173,9 @@ role list, or select one tenant in the sidebar to see only that tenant:
   The filter field below it already has the keyboard focus when the panel opens (⌘F, or Ctrl+F on
   Windows, jumps back to it).
 - **All, Entra, Azure, Groups** sit in the **Eligible · N** bar. They narrow the eligible roles
-  to directory roles, Azure resource roles or PIM for Groups memberships; **All** shows the three
-  together. Approvals and Active now always show every kind. Elevate remembers the choice.
+  and the tenant's **Active access** list to directory roles, Azure resource roles or PIM for
+  Groups memberships; **All** shows the three together. Approvals, and Active access on Home,
+  always show every kind. Elevate remembers the choice.
 - In the list for all tenants, every account and tenant has its own header with a menu for
   actions such as sign in again, discover tenants, configure known roles, request access
   packages, and remove. The tenant menu's **Open…** submenu opens the Azure Portal, the Entra and
