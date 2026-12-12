@@ -48,6 +48,9 @@
 
   <ItemGroup>
     <Content Include="Assets\**\*.ico" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Remove first: the SDK may already glob images as Content, and a duplicate fails the build. -->
+    <Content Remove="Assets\**\*.png" />
+    <Content Include="Assets\**\*.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\..\shared\elevation-motion.json" Link="Assets\elevation-motion.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

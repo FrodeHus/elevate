@@ -153,6 +153,10 @@
             <StackPanel x:Name="ManagedRows" Padding="14,12" Spacing="6" CornerRadius="4" Background="{ThemeResource LayerOnMicaBaseAltFillColorDefaultBrush}"
                         BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="1" />
         </StackPanel>
+
+        <!-- The company mark lives here only, below everything the user came to change. -->
+        <Image Grid.Row="5" Source="{ThemeResource ReothorLabsLogo}" Height="28" Stretch="Uniform" HorizontalAlignment="Center"
+               Margin="0,4,0,0" AutomationProperties.Name="Reothor Labs" />
     </Grid>
     </ScrollViewer>
 </UserControl>

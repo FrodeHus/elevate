@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   it again.
 - macOS and Windows: two subscriptions with the same name show the end of their IDs.
 - macOS and Windows: each active role shows a bar for the time it has left.
+- macOS and Windows: the Reothor Labs logo is shown at the bottom of **Settings**, and nowhere else.
 
 ### Changed
 

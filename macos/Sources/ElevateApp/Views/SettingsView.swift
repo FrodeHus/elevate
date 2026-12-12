@@ -147,6 +147,16 @@ struct SettingsView: View {
                 }
             }
             ManagedSection()
+            // The company mark lives here only: the HIG keeps logos out of the working UI.
+            // A footer of a row-less section: a grouped form draws a card behind any row.
+            Section {
+            } footer: {
+                Image("ReothorLabs")
+                    .resizable().scaledToFit()
+                    .frame(height: 28)
+                    .frame(maxWidth: .infinity)
+                    .accessibilityLabel("Reothor Labs")
+            }
         }
         .formStyle(.grouped)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
