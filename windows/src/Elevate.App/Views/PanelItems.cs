@@ -381,6 +381,7 @@ public sealed class ScopeRow : PanelItem
     {
         TenantKey = tenantKey;
         Scope = scope;
+        Rare = rare;
         // A scope can head both the main tree and the Rarely used one; each row needs its own key.
         Key = "scope:" + tenantKey.IdentityId + ":" + tenantKey.TenantId + ":" + scope + (rare ? ":rare" : string.Empty);
     }
@@ -388,6 +389,9 @@ public sealed class ScopeRow : PanelItem
     public override string Key { get; }
 
     public TenantKey TenantKey { get; }
+
+    /// <summary>True for a header inside the Rarely used group, whose node is built from those roles alone.</summary>
+    public bool Rare { get; }
 
     /// <summary>The ARM path this node stands for; the tooltip shows it in full.</summary>
     public string Scope { get; }

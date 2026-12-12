@@ -177,6 +177,24 @@ public class AppModelUsageTests
     }
 
     [Fact]
+    public async Task RareScopeHeaderSelectsOnlyItsOwnRoles()
+    {
+        var rare = Enumerable.Range(1, 3).Select(i => Azure($"r{i}")).ToList();
+        var fresh = Azure("fresh");
+        using var test = await SeededAsync([.. rare, fresh]);
+        var model = test.Model;
+        Age(model, rare);
+        const string scope = "/subscriptions/s1";
+
+        model.ToggleSubtree(model.ScopeNodeIn(Sample.TenantKey, scope, rare: true)!);
+        model.Selection.Should().BeEquivalentTo(rare);
+
+        model.Selection.Clear();
+        model.ToggleSubtree(model.ScopeNodeIn(Sample.TenantKey, scope, rare: false)!);
+        model.Selection.Should().BeEquivalentTo([fresh]);
+    }
+
+    [Fact]
     public async Task ExpandedStateIsPerTenantAndTab()
     {
         using var test = await SeededAsync([]);

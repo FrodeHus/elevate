@@ -847,27 +847,9 @@ public sealed partial class PanelView : UserControl
         _model.ToggleScope(row.TenantKey, node);
     }
 
-    /// <summary>The tree node a scope row stands for, as the model sees it now.</summary>
+    /// <summary>The tree node a scope row stands for, in the main tree or the Rarely used one it was drawn from.</summary>
     private ScopeNode? Node(ScopeRow row) =>
-        _model is null ? null : Find(_model.AzureTree(row.TenantKey), row.Scope);
-
-    private static ScopeNode? Find(IEnumerable<ScopeNode> nodes, string scope)
-    {
-        foreach (var node in nodes)
-        {
-            if (node.Scope.Equals(scope, StringComparison.OrdinalIgnoreCase))
-            {
-                return node;
-            }
-
-            if (Find(node.Children, scope) is { } found)
-            {
-                return found;
-            }
-        }
-
-        return null;
-    }
+        _model?.ScopeNodeIn(row.TenantKey, row.Scope, row.Rare);
 
     private void OnBulkActivate(object sender, RoutedEventArgs e)
     {

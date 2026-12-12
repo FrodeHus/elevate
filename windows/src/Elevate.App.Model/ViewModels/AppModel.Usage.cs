@@ -1,6 +1,7 @@
 using Elevate.App.Services;
 using Elevate.Core.Coordination;
 using Elevate.Core.Models;
+using Elevate.Core.Support;
 
 namespace Elevate.App.ViewModels;
 
@@ -33,6 +34,27 @@ public sealed partial class AppModel
 
         var rare = all.Where(r => IsRarelyUsed(r.Key)).ToList();
         return rare.Count < RoleUsageLog.MinimumGroup ? (all, []) : ([.. all.Where(r => !IsRarelyUsed(r.Key))], rare);
+    }
+
+    /// <summary>
+    /// The scope node a header stands for within the tree it was drawn from: the main list's or the
+    /// Rarely used group's. The same scope can head both, each acting on its own roles only.
+    /// </summary>
+    public ScopeNode? ScopeNodeIn(TenantKey tenant, string scope, bool rare)
+    {
+        var (main, rareRoles) = FoldedRoles(tenant, PanelTab.Azure);
+        return Find(AzureTree(rare ? rareRoles : main), scope);
+
+        static ScopeNode? Find(IEnumerable<ScopeNode> nodes, string scope)
+        {
+            foreach (var node in nodes)
+            {
+                if (node.Scope.Equals(scope, StringComparison.OrdinalIgnoreCase)) return node;
+                if (Find(node.Children, scope) is { } found) return found;
+            }
+
+            return null;
+        }
     }
 
     public bool IsRarelyUsedExpanded(TenantKey tenant, PanelTab tab) => Settings.IsRarelyUsedExpanded(tenant, tab);
