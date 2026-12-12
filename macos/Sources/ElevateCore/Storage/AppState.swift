@@ -40,9 +40,10 @@ public struct AppState: Codable, Hashable, Sendable {
     public var profileRuns: [ProfileRun] = []
     public var accessPackages: [AccessPackageRecord] = []
     public var roleTracking: [RoleTrackingRecord] = []
+    public var roleUsage = RoleUsageLog()
 
     private enum CodingKeys: String, CodingKey {
-        case identities, tenants, manualRoles, memory, profiles, profileRuns, accessPackages, roleTracking
+        case identities, tenants, manualRoles, memory, profiles, profileRuns, accessPackages, roleTracking, roleUsage
     }
 
     public init() {}
@@ -57,6 +58,7 @@ public struct AppState: Codable, Hashable, Sendable {
         profileRuns = try c.decodeIfPresent([ProfileRun].self, forKey: .profileRuns) ?? []
         accessPackages = try c.decodeIfPresent([AccessPackageRecord].self, forKey: .accessPackages) ?? []
         roleTracking = try c.decodeIfPresent([RoleTrackingRecord].self, forKey: .roleTracking) ?? []
+        roleUsage = try c.decodeIfPresent(RoleUsageLog.self, forKey: .roleUsage) ?? RoleUsageLog()
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -69,6 +71,7 @@ public struct AppState: Codable, Hashable, Sendable {
         if !profileRuns.isEmpty { try c.encode(profileRuns, forKey: .profileRuns) }
         try c.encode(accessPackages, forKey: .accessPackages)
         try c.encode(roleTracking, forKey: .roleTracking)
+        try c.encode(roleUsage, forKey: .roleUsage)
     }
 
     public func profile(id: UUID) -> ActivationProfile? { profiles.first { $0.id == id } }

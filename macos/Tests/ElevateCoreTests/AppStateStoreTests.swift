@@ -100,6 +100,12 @@ import Foundation
         #expect(s.accessPackages.isEmpty && s.roleTracking.isEmpty)
     }
 
+    @Test func loadsStateWithoutRoleUsage() throws {
+        let legacy = Data(#"{"identities":[],"tenants":[],"manualRoles":[],"memory":[],"profiles":[]}"#.utf8)
+        let s = try JSONDecoder().decode(AppState.self, from: legacy)
+        #expect(s.roleUsage == RoleUsageLog())
+    }
+
     @Test func removingATenantDropsItsAccessPackageState() {
         var s = AppState()
         let key = TenantKey(identityId: "i", tenantId: "t")
