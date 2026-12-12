@@ -192,8 +192,8 @@ public sealed partial class PanelSidebar : UserControl
         var key = role.Key;
         var name = role.DisplayName;
         var tenant = model.Tenant(key.TenantKey)?.DisplayName ?? key.TenantId;
-        var caption = $"{tenant} · Suggested";
-        var button = Row(false, 46, $"Suggested favourite: {name}, {tenant}", () => model.ShowSuggestion(key));
+        var caption = $"Suggested · {tenant}";
+        var button = Row(false, 46, $"Suggested favorite: {name}, {tenant}", () => model.ShowSuggestion(key));
         var text = new StackPanel();
         // The buttons sit beside the name line only, so the tenant caption keeps the full width.
         var title = Label(name, "TextFillColorPrimaryBrush", false);
@@ -208,7 +208,7 @@ public sealed partial class PanelSidebar : UserControl
         void Add() => model.SetFavorite(key, name, true);
         void Dismiss() => model.DismissSuggestion(key);
         var menu = new MenuFlyout();
-        var addItem = new MenuFlyoutItem { Text = "Add to favourites" };
+        var addItem = new MenuFlyoutItem { Text = "Add to favorites" };
         addItem.Click += (_, _) => Add();
         var dismissItem = new MenuFlyoutItem { Text = "Dismiss suggestion" };
         dismissItem.Click += (_, _) => Dismiss();
@@ -228,7 +228,7 @@ public sealed partial class PanelSidebar : UserControl
             VerticalAlignment = VerticalAlignment.Top,
             Margin = new Thickness(0, 4, 4, 0),
         };
-        buttons.Children.Add(SmallButton("\uE710", "Add to favourites", $"Add {name}, {tenant} to favourites", Add));
+        buttons.Children.Add(SmallButton("\uE710", "Add to favorites", $"Add {name}, {tenant} to favorites", Add));
         buttons.Children.Add(SmallButton("\uE711", "Dismiss suggestion", $"Dismiss suggestion for {name}, {tenant}", Dismiss));
         var grid = new Grid();
         grid.Children.Add(button);

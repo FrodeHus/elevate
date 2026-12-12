@@ -112,7 +112,7 @@ struct PanelSidebar: View {
         let key = role.key
         let name = role.displayName
         let tenant = model.tenant(key.tenantKey)?.displayName ?? key.tenantId
-        return SidebarRowButton(height: 40, accessibilityLabel: "Suggested favourite: \(name), \(tenant)", action: {
+        return SidebarRowButton(height: 40, accessibilityLabel: "Suggested favorite: \(name), \(tenant)", action: {
             model.showSuggestion(key)
         }) {
             Image(systemName: "star").font(.caption2).frame(width: 12).foregroundStyle(Color.orange)
@@ -126,17 +126,17 @@ struct PanelSidebar: View {
         .overlay(alignment: .trailing) {
             HStack(spacing: 6) {
                 Button { _ = model.setFavorite(key, name: name, true) } label: { Image(systemName: "plus") }
-                    .help("Add to favourites")
-                    .accessibilityLabel("Add \(name), \(tenant) to favourites")
+                    .help("Add to favorites")
+                    .accessibilityLabel("Add \(name), \(tenant) to favorites")
                 Button { model.dismissSuggestion(key) } label: { Image(systemName: "xmark") }
                     .help("Dismiss suggestion")
                     .accessibilityLabel("Dismiss suggestion for \(name), \(tenant)")
             }
             .buttonStyle(.borderless).font(.caption).padding(.trailing, 8)
         }
-        .help("\(name)\n\(tenant) · Suggested")
+        .help("\(name)\nSuggested · \(tenant)")
         .contextMenu {
-            Button("Add to favourites") { _ = model.setFavorite(key, name: name, true) }
+            Button("Add to favorites") { _ = model.setFavorite(key, name: name, true) }
             Button("Dismiss suggestion") { model.dismissSuggestion(key) }
         }
     }

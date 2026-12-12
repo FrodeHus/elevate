@@ -211,10 +211,12 @@ days, and that is not a favorite yet, appears at the end of the sidebar's **Favo
 as "Suggested · tenant". Directly means from its role row, the inline card, the activation
 window or quick activate; running a favorite or a profile, or the global shortcut, does not count.
 The row has an add button, which makes the role a favorite, and a dismiss button. Dismissing is
-permanent for that role, and removing a favorite's star counts as dismissing it. At most two
+permanent for that role, and removing a favorite, by its star or from the sidebar, counts as
+dismissing it. At most two
 suggestions show at once, none while the sidebar's pinned places are full, and the **Favorites**
 section appears even with no favorites when there is a suggestion. Clicking the row selects **All
-tenants** and opens that role's activation.
+tenants**, switches to the **All** tab if the current one does not list the role, and opens that
+role's activation.
 
 **Rarely used (macOS and Windows).** In a tenant's role list, roles you have not used for 90 days
 fold behind one row, **Rarely used · n**, at the bottom of their kind (Entra roles, Azure resources,

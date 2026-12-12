@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - macOS and Windows: a role you activate directly three times within 30 days is suggested at the
   end of the sidebar's **Favorites** section, with buttons to add it or dismiss it for good (at
-  most two at a time).
+  most two at a time). Removing a favorite, by its star or from the sidebar, dismisses it too.
 - macOS and Windows: in a tenant's role list, roles not used for 90 days fold behind one **Rarely
   used · n** row at the bottom of their kind when at least three qualify. Active roles, favorites,
   roles in your profiles and roles first seen under 90 days ago stay in the list, and search finds
