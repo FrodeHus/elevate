@@ -27,11 +27,11 @@ with it. You can also start from an empty profile in the Profiles window and add
 
 ## Pin the profiles you use most
 
-The top of the sidebar is the **Profiles** section: one button for each **pinned** profile, and
-**All N** for the rest. A profile with several roles shows a bolt, a favorite (a profile of one
-role) a star.
+The sidebar's **Profiles** section has one button for each **pinned** profile, marked with a
+bolt, and **All N** for the rest. A favorite (a profile of one role) sits under **Favorites**
+above it, marked with a star.
 
-![The sidebar with three pinned profiles, All 8, and the tenants below; the selected profile is filled](images/tutorials/profiles-row.png)
+![The sidebar with a favorite and a suggestion under Favorites, two pinned profiles and All 7 under Profiles, and the tenants below; the selected profile is filled](images/tutorials/profiles-row.png)
 
 - Pin up to four profiles. The sidebar never grows past four, so the tenants below keep their
   room however many profiles you save; with more than four you would be reading a list anyway,
@@ -127,7 +127,7 @@ change is saved as you make it. **Done** only closes the window.
   All / Entra / Azure / Groups filter. Roles already in the profile are listed but greyed, so a
   search that finds nothing new tells you why. Tenants still loading are marked.
 
-  ![The Add roles picker filtered to "key", with two roles ticked and one greyed as already in the profile](images/tutorials/add-roles.png)
+  ![The Add roles picker listing a tenant's roles with a tick box each; the two already in the profile are ticked and greyed](images/tutorials/add-roles.png)
 
 - **Run…** opens the run window. **Delete…** asks first; active roles are never touched.
 - **+** under the list starts an empty profile. Drag rows to reorder; pinned profiles appear in
