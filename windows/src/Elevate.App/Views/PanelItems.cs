@@ -284,7 +284,8 @@ public sealed class RoleRow : PanelItem
     public Visibility StatusDotVisibility => DeactivationPhase == ActivationIconPhase.Hidden && Status != RowStatus.None ? Visibility.Visible : Visibility.Collapsed;
     public Visibility StatusSlotVisibility => Status != RowStatus.None || DeactivationPhase != ActivationIconPhase.Hidden ? Visibility.Visible : Visibility.Collapsed;
 
-    public Visibility InFlightVisibility => InFlight && DeactivationPhase == ActivationIconPhase.Hidden ? Visibility.Visible : Visibility.Collapsed;
+    // The open card animates its own progress.
+    public Visibility InFlightVisibility => InFlight && !Expanded && DeactivationPhase == ActivationIconPhase.Hidden ? Visibility.Visible : Visibility.Collapsed;
 
     public Visibility SelectVisibility => SelectMode ? Visibility.Visible : Visibility.Collapsed;
 

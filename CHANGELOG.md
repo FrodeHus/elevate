@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- macOS and Windows: a row with its activation card open no longer shows a spinner while the
+  request runs; the card's own animation shows the progress.
 - macOS and Windows: a tenant's **Active access** list follows the selected tab, so **Apps** shows
   only active app roles. **All**, and Home, still show every kind.
 - macOS and Windows: the sidebar is one scrolling list with **Active access** and **All tenants** on
