@@ -25,9 +25,10 @@ struct AssignmentControls: View {
                 DeactivationProgressLabel(phase: phase, showsIcon: false)
                 if phase != .working && phase != .succeeded { forStatus }
             } else if model.inFlight.contains(key) {
-                // The open card animates its own progress. The form hides Cancel while it runs;
-                // the chevron is the way to put it away.
-                if expandedHere { collapseButton } else { ProgressView().controlSize(.small).help("Request in progress") }
+                ActivationStatusIcon(phase: .working, direction: withdrawing ? .downward : .upward)
+                    .accessibilityElement(children: .ignore).accessibilityLabel("Request in progress").help("Request in progress")
+                // The form hides Cancel while it runs; this is the way to put it away.
+                if expandedHere { collapseButton }
             } else {
                 forStatus
             }
@@ -40,6 +41,9 @@ struct AssignmentControls: View {
             }
         }
     }
+
+    /// The only request a pending row can send is its withdrawal: the chevrons point down for it.
+    private var withdrawing: Bool { if case .pendingApproval = assignment?.status { true } else { false } }
 
     /// This row hosts the open activation card.
     private var expandedHere: Bool { model.expandedActivation == ActivationCardHost(key: key, place: place) }

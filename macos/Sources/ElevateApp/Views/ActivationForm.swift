@@ -69,7 +69,8 @@ struct ActivationForm: View {
                 // The failure label above already presents the full, selectable message.
                 if case .failed = shownResult(session) { EmptyView() } else {
                     ActivationProgressLabel(result: shownResult(session), running: session.running,
-                                            propagation: model.propagation[key], checking: session.checking)
+                                            propagation: model.propagation[key], checking: session.checking,
+                                            showsWorkingIcon: !compact)
                 }
                 Spacer()
                 if !session.running {

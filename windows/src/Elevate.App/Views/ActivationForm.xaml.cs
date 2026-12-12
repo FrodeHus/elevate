@@ -22,6 +22,9 @@ public sealed partial class ActivationForm : UserControl
     /// <summary>True while the controls are being filled from the session, so their change events do not write back.</summary>
     private bool _loading;
 
+    /// <summary>Under a panel row, which animates the request itself.</summary>
+    private bool _compact;
+
     public ActivationForm()
     {
         InitializeComponent();
@@ -74,6 +77,7 @@ public sealed partial class ActivationForm : UserControl
         _model = model;
         _key = key;
         _session = session;
+        _compact = compact;
         Root.Spacing = compact ? 6 : 10;
         Fill(session);
         model.Changed += OnModelChanged;
@@ -194,7 +198,7 @@ public sealed partial class ActivationForm : UserControl
         Ring.SetPhase(result switch
         {
             ActivationResult.Activated => ActivationIconPhase.Success,
-            null when running => ActivationIconPhase.Working,
+            null when running && !_compact => ActivationIconPhase.Working,
             _ => ActivationIconPhase.Hidden,
         });
         var settled = model.Propagation.TryGetValue(key, out var state) ? state : (PropagationState?)null;

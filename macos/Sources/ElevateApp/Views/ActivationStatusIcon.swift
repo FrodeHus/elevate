@@ -120,6 +120,8 @@ struct ActivationProgressLabel: View {
     var propagation: PropagationState?
     /// True while the sheet is holding for the first probe.
     var checking = false
+    /// False under a panel row, which animates the request itself.
+    var showsWorkingIcon = true
 
     var phase: ActivationIconPlayback.Phase {
         switch result {
@@ -131,7 +133,7 @@ struct ActivationProgressLabel: View {
 
     var body: some View {
         HStack(spacing: 5) {
-            if phase != .hidden { ActivationStatusIcon(phase: phase) }
+            if phase == .success || (phase == .working && showsWorkingIcon) { ActivationStatusIcon(phase: phase) }
             switch result {
             // "Active" is the service's own word and the reason people think an activation did
             // nothing; the sheet says what it can stand behind.
