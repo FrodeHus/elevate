@@ -45,7 +45,7 @@ every kind and account at once; "Save as profile…" names that set. The sidebar
 holds a button per pinned profile and "All N", a searchable list of every profile where
 the star pins or unpins. A pinned profile with a single role is a favorite and is listed under
 Favorites instead; favorites and pinned profiles share four places. Removing a star also deletes
-the one-role profile the star created, unless you renamed it, changed it or bound the shortcut to it. Clicking a profile shows it in the panel's main view, which plans the run
+the one-role profile the star created, unless you renamed it or bound the shortcut to it. Clicking a profile shows it in the panel's main view, which plans the run
 first: entries already active or awaiting approval are listed as skipped, the rest keep the
 duration you last chose for them (a small menu per role) and the reason you last gave, and
 approval-required entries are requested and come back as pending. Closing the panel keeps a draft,

@@ -930,7 +930,7 @@ public static class PanelListBuilder
         var active = model.ActiveAssignments(scope);
         var group = new PanelGroup("active-now", GroupKind.ActiveNow)
         {
-            Title = "Active now",
+            Title = "Active access",
             ActiveCount = active.Count,
             Expanded = !model.CollapsedActive,
         };

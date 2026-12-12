@@ -138,18 +138,27 @@ struct TenantRoles: View {
         .accessibilityAddTraits(.isHeader)
     }
 
+    /// What tells same-named subscriptions apart, by scope: the end of the ID, or all of it when two ends match.
+    static func subscriptionIdentifiers(_ nodes: [ScopeNode]) -> [String: String] {
+        let subscriptions = Dictionary(nodes.filter { $0.kind == .subscription && $0.displayName != nil }.map { ($0.scope, $0) },
+                                       uniquingKeysWith: { first, _ in first }).values
+        var identifiers: [String: String] = [:]
+        for same in Dictionary(grouping: subscriptions, by: { $0.title.lowercased() }).values where same.count > 1 {
+            let ends = Dictionary(grouping: same, by: { $0.name.suffix(8).lowercased() })
+            for node in same {
+                identifiers[node.scope] = ends[node.name.suffix(8).lowercased()]?.count == 1 ? String(node.name.suffix(8)) : node.name
+            }
+        }
+        return identifiers
+    }
+
     /// The Azure tab reads its scope strings as the hierarchy they are; the tree is
     /// flattened back into rows so it still lives in the panel's one list.
     @ViewBuilder private var azureTreeRows: some View {
         let entries = scopeTreeRows
-        let subscriptions = entries.filter { $0.node.kind == .subscription && $0.node.displayName != nil }
-        let names = Dictionary(grouping: subscriptions, by: { $0.node.title.lowercased() })
-        let duplicates = Set(names.compactMap { name, rows in
-            Set(rows.map { $0.node.scope }).count > 1 ? name : nil
-        })
+        let identifiers = Self.subscriptionIdentifiers(entries.map(\.node))
         ForEach(entries) { entry in
-            let duplicate = entry.node.kind == .subscription && duplicates.contains(entry.node.title.lowercased())
-            let identifier = duplicate ? String(entry.node.name.suffix(8)) : nil
+            let identifier = entry.node.kind == .subscription ? identifiers[entry.node.scope] : nil
             if let role = entry.role {
                 let grouped = ScopeTree.isRendered(entry.node) && entry.node.kind == .subscription
                 RoleRow(role: role, subscriptionHeader: grouped, subscriptionID: grouped ? nil : identifier)

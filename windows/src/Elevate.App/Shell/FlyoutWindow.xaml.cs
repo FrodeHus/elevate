@@ -211,7 +211,9 @@ public sealed partial class FlyoutWindow : Window
         _drag = null;
         drag.Grip.ReleasePointerCapture(e.Pointer);
         var vertical = drag.Grip == HeightGrip;
-        Resize(vertical, vertical ? _height : _width, remember: true);
+        // A click without a drag must not save the size that was fitted to this screen.
+        var size = vertical ? _height : _width;
+        Resize(vertical, size, remember: size != drag.Size);
     }
 
     private void OnGripKeyDown(object sender, KeyRoutedEventArgs e)

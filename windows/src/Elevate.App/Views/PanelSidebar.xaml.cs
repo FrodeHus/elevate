@@ -356,6 +356,8 @@ public sealed partial class PanelSidebar : UserControl
         {
             var signIn = SignInRow(model, identity);
             _signInButtons[id] = signIn;
+            // A rebuilt row is not loaded when the notice is drawn right after; ask again once it is.
+            signIn.Loaded += (_, _) => SignInVisibilityChanged?.Invoke(this, EventArgs.Empty);
             TenantsPanel.Children.Add(signIn);
         }
 

@@ -148,8 +148,8 @@ extension AppModel {
         let existing = favoriteProfile(key)
         guard favorite else {
             guard let existing else { return true }
-            // What the star made, the star removes; a profile the user renamed, tuned or bound to the shortcut is only unpinned.
-            if existing.name == name, existing.entries == [.init(roleKey: key)], settings.hotKeyProfileId != existing.id {
+            // What the star made, the star removes; a profile the user renamed or bound to the shortcut is only unpinned.
+            if existing.name == name, settings.hotKeyProfileId != existing.id {
                 deleteProfile(id: existing.id)
                 return true
             }

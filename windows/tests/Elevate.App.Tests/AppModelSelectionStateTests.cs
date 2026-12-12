@@ -451,7 +451,7 @@ public class AppModelSelectionStateTests
     }
 
     [Fact]
-    public async Task FavoritesAppearOnceAndUnpinningPreservesTheProfile()
+    public async Task FavoritesAppearOnceAndUnstarringRemovesOnlyTheStarsOwnProfile()
     {
         using var test = await TwoTenantsAsync();
         var model = test.Model;
@@ -461,6 +461,11 @@ public class AppModelSelectionStateTests
         model.SidebarProfiles.Should().BeEmpty();
         model.SetFavorite(key, "Reader", false).Should().BeTrue();
         model.SidebarFavorites.Should().BeEmpty();
+        model.SidebarProfiles.Should().BeEmpty();
+
+        // A profile the user named is theirs: un-starring only unpins it.
+        model.SetFavorite(key, "Reader", true).Should().BeTrue();
+        model.SetFavorite(key, "Another name", false).Should().BeTrue();
         model.SidebarProfiles.Should().ContainSingle();
     }
 }

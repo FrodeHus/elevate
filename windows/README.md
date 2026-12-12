@@ -108,7 +108,7 @@ duration for each entry, the remembered reason, ticket and start time, and the r
 same form for the global shortcut), **Ctrl-click** Activate, Extend or a profile to go straight
 through with the last reason and duration when the policy allows it, and a **global shortcut**
 (Settings) that runs one profile the same way. Requests waiting for *your* approval appear in an
-**Approvals** group above *Active now* in **Active access** with Approve and Deny; a toast announces each new
+**Approvals** group above the active roles in **Active access** with Approve and Deny; a toast announces each new
 request once, and the tray icon carries an orange dot while any are pending. Confirmations (sign
 out, remove a tenant, delete a profile) are dialogs rather than cards inside the flyout.
 
