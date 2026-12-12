@@ -94,9 +94,9 @@ the size across views and launches, limiting the height to 85% of the current wo
 Use the star beside a role to add or remove it from **Favorites**. A role you activate directly
 three times in 30 days appears there as "Suggested", with add and dismiss buttons. In a tenant's
 list, roles unused for 90 days fold behind **Rarely used · n** once at least three of a kind
-qualify; search still finds them. A favorite shows the role and
-tenant in the sidebar and opens a single-role activation form. **Profiles** lists other saved
-selections. A shield marks privileged roles. Hover over **Activate** to highlight the action.
+qualify; search still finds them. A favorite shows the role and tenant in the sidebar and opens a
+single-role activation form. **Profiles** lists other saved selections. A shield marks privileged
+roles. Hover over **Activate** to highlight the action.
 
 The **Eligible** bar stays visible while you scroll. In **All**, collapse *Entra roles*, *Azure
 resources*, *Groups*, or *Applications* separately for each tenant. Search reveals matches inside

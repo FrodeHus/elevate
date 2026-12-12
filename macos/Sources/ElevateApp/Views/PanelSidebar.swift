@@ -118,8 +118,8 @@ struct PanelSidebar: View {
         }) {
             Image(systemName: "star").font(.caption2).frame(width: 12).foregroundStyle(Color.orange)
             VStack(alignment: .leading, spacing: 2) {
-                Text(name).lineLimit(1).truncationMode(.middle)
-                Text("\(tenant) · Suggested").font(.caption).lineLimit(1).truncationMode(.middle)
+                Text(name).lineLimit(1).truncationMode(.tail)
+                Text("Suggested · \(tenant)").font(.caption).lineLimit(1).truncationMode(.tail)
                     .foregroundStyle(Color.secondary)
             }
             .padding(.trailing, 44)

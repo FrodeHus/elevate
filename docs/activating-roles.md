@@ -192,8 +192,8 @@ closing the panel.
 Down and Up move through the role rows, and Return (Enter) activates the one you are on. With
 nothing picked, Return activates the top match of what you typed.
 
-To keep a single role one click away, right-click it and choose **Add to favorites**. It joins the
-pinned profiles in the sidebar as a one-role profile, shown with a star.
+To keep a single role one click away, right-click it and choose **Add to favorites**. It is listed
+in the sidebar's **Favorites** section, shown with a star.
 
 On the Azure view the search narrows the tree itself rather than sitting beside it, and it reaches
 the whole ARM path — so a subscription id finds its roles even when no caption on the row shows it.
@@ -204,9 +204,11 @@ Matches stay in place, including under a header you had closed.
 Elevate keeps a small record of your own use of each role, and uses it for two things. It never
 hides a role from you.
 
+![The role list for all tenants: a suggested favorite at the end of the sidebar's Favorites section, and a collapsed Rarely used row under Contoso's Entra roles](images/tutorials/panel-entra.png)
+
 **Suggested favorites (macOS and Windows).** A role you activate directly three times within 30
 days, and that is not a favorite yet, appears at the end of the sidebar's **Favorites** section
-with the tenant and "Suggested". Directly means from its role row, the inline card, the activation
+as "Suggested · tenant". Directly means from its role row, the inline card, the activation
 window or quick activate; running a favorite or a profile, or the global shortcut, does not count.
 The row has an add button, which makes the role a favorite, and a dismiss button. Dismissing is
 permanent for that role, and removing a favorite's star counts as dismissing it. At most two
@@ -223,7 +225,8 @@ days ago. Search always finds and shows every role. A role counts as used when y
 through Elevate or when Elevate sees it active on a refresh.
 
 The command line marks such roles with `rarely used` in `elevate roles` and lists them last in
-their tenant, with no minimum of three; it makes no suggestions.
+their tenant, with no minimum of three; it makes no suggestions. It applies the same rules for what
+is never rarely used, and keeps its own record, separate from the app's, so the two can disagree.
 
 The record is local to this device, kept in Elevate's state file; it adds no network calls or
 permissions. Roles Elevate already knows when you upgrade count as first seen on the day you
