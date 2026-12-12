@@ -10,6 +10,8 @@ public abstract record PanelSelection
     public sealed record Tenant(TenantKey Key) : PanelSelection;
 
     public sealed record Profile(Guid Id) : PanelSelection;
+
+    public sealed record Settings : PanelSelection;
 }
 
 /// <summary>What the panel's main view shows for the current <see cref="PanelSelection"/> and browsing state.</summary>
@@ -26,6 +28,8 @@ public abstract record PanelContent
     public sealed record AccessPackages(TenantKey Key) : PanelContent;
 
     public sealed record RequestPackage(TenantKey Key, AccessPackage Package) : PanelContent;
+
+    public sealed record Settings : PanelContent;
 }
 
 /// <summary>The tabs of the access packages view.</summary>

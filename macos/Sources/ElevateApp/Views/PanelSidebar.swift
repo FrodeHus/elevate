@@ -34,12 +34,14 @@ struct PanelSidebar: View {
                 Text("Add account…").lineLimit(1)
             }
             .padding(.top, 4)
-            SettingsLink {
-                Label("Settings…", systemImage: "gearshape").font(.callout)
-                    .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+            SidebarRowButton(selected: model.panelSelection == .settings, accessibilityLabel: "Settings", action: {
+                model.select(.settings)
+            }) {
+                Image(systemName: "gearshape").frame(width: 14)
+                Text("Settings")
             }
-            .buttonStyle(.plain).keyboardShortcut(",")
-            .padding(.horizontal, 8).frame(height: 32)
+            .keyboardShortcut(",")
+            .padding(.bottom, 4)
         }
         .padding(.horizontal, 8)
         .frame(maxHeight: .infinity)

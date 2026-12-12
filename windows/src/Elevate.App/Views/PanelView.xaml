@@ -452,7 +452,7 @@
             <!-- Bootstrap failed (see elevate.log): the error stays until a settings change rebuilds the model, and replaces the role list like the macOS panel. -->
             <InfoBar x:Name="StartupErrorBar" IsOpen="False" IsClosable="False" Severity="Error" Margin="12,8,12,0" Title="Elevate cannot start">
                 <InfoBar.ActionButton>
-                    <Button Content="Open Settings…" Click="OnSettings" />
+                    <Button Content="Open Settings" Click="OnSettings" />
                 </InfoBar.ActionButton>
             </InfoBar>
             <InfoBar x:Name="OfflineBar" IsOpen="False" IsClosable="False" Severity="Warning" Margin="12,8,12,0"
@@ -501,7 +501,7 @@
                     <views:DocsLinksRow HorizontalAlignment="Center" />
                     <!-- One width for the stacked buttons; the accent on the primary path only. -->
                     <StackPanel Spacing="8" HorizontalAlignment="Center" Width="264" Margin="0,4,0,0">
-                        <Button Content="Open Settings…" Style="{StaticResource AccentButtonStyle}" Click="OnSettings" HorizontalAlignment="Stretch" />
+                        <Button Content="Open Settings" Style="{StaticResource AccentButtonStyle}" Click="OnSettings" HorizontalAlignment="Stretch" />
                         <Button x:Name="QuickStartShared" Click="OnQuickStartShared" HorizontalAlignment="Stretch" />
                         <Button Content="Continue with the Azure CLI app" Click="OnContinueWithCli" HorizontalAlignment="Stretch" />
                     </StackPanel>
@@ -524,6 +524,9 @@
                     </StackPanel>
                 </StackPanel>
             </ScrollViewer>
+
+            <!-- Settings in the main view; the form is created when it is selected and let go when it is left. -->
+            <ContentControl x:Name="SettingsHost" Visibility="Collapsed" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
 
             <!-- A profile in the main view: the run form, compact, scrolling inside the panel. -->
             <ScrollViewer x:Name="ProfileView" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">

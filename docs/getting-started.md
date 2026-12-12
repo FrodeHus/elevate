@@ -40,8 +40,8 @@ Pick your platform:
 
 Elevate signs in with an Entra app registration. On first launch the panel asks you to complete
 setup, and links to this guide and to the app registration guide on GitHub. On macOS the setup
-panel offers three buttons: **Open Settings…**, **Quick start with the shared Elevate app…** and
-**Continue with the Azure CLI app**. On Windows it offers **Open Settings…** and **Continue with
+panel offers three buttons: **Open Settings**, **Quick start with the shared Elevate app…** and
+**Continue with the Azure CLI app**. On Windows it offers **Open Settings** and **Continue with
 the Azure CLI app**; the shared app is used there by pasting its ID into Settings.
 
 ![Setup panel offering Open Settings, Quick start with the shared Elevate app and Continue with the Azure CLI app](images/tutorials/panel-setup.png)
@@ -54,7 +54,7 @@ You have three routes:
   (client) ID. The guide covers both the portal and the Azure CLI route, with a
   [script](entra-app/create-app-registration.sh) and a
   [permissions manifest](entra-app/required-resource-access.json) for `az ad app create`.
-  Click **Open Settings…**, paste the ID into the app registration field and press Return. This
+  Click **Open Settings**, paste the ID into the app registration field and press Return. This
   route supports everything: Entra roles, Azure roles, groups and access packages. If your organization rolls Elevate out with Intune, Jamf or Group Policy, the ID may
   already be filled in and marked "Managed by your organization"; skip to step 3.
 - **The shared Elevate app (quickest).** The Elevate project publishes a multi-tenant
@@ -190,7 +190,8 @@ Click a tenant header in the list to collapse or expand it. The pills next to a 
 you about limits, for example **manual roles** or **Azure roles only**; hover for the reason. A
 small box icon next to a tenant means it offers access packages.
 
-**Settings…** and **Quit** are at the bottom of the main view.
+**Settings** is at the bottom of the sidebar and opens in the main view. **Quit** is at the bottom
+of the main view.
 
 Press **Escape** to step back one thing at a time: it closes the access package form, then the
 access packages, clears the filter, leaves a profile, leaves select mode and, with **All tenants** selected, leaves the
@@ -199,7 +200,8 @@ closes the panel.
 
 ## 6. Settings worth knowing
 
-Open **Settings…** from the panel (on Windows, also from the tray icon's right-click menu).
+Select **Settings** at the bottom of the sidebar (on Windows, also from the tray icon's right-click
+menu). It opens inside the panel; pick anything else in the sidebar to leave it.
 
 ![Settings with General, Entra app registration and Global shortcut sections](images/tutorials/settings.png)
 

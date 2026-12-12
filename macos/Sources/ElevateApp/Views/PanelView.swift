@@ -232,7 +232,9 @@ struct PanelView: View {
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
-            if !model.isConfigured && model.identities.isEmpty {
+            if model.panelContent == .settings {
+                SettingsView()
+            } else if !model.isConfigured && model.identities.isEmpty {
                 ScrollView { SetupView() }
             } else if let fatal = model.startupError {
                 ContentUnavailableView("Elevate cannot start", systemImage: "exclamationmark.triangle", description: Text(fatal))
@@ -265,7 +267,7 @@ struct PanelView: View {
                 case .home: HomeView()
                 case .profile(let id): ProfilePanelView(profileId: id)
                 case .roleList: RoleListView(tenant: nil)
-                case .accessPackages, .requestPackage: EmptyView()   // drawn by `packages` above
+                case .accessPackages, .requestPackage, .settings: EmptyView()   // drawn above
                 }
             }
             VStack(spacing: 0) {

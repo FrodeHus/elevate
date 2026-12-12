@@ -42,6 +42,25 @@ public class AppModelSelectionStateTests
     }
 
     [Fact]
+    public async Task SettingsIsASidebarDestinationThatDoesNotSurviveAReopen()
+    {
+        using var test = await TwoTenantsAsync();
+        var model = test.Model;
+        model.Select(new PanelSelection.Tenant(One));
+        model.Select(new PanelSelection.Settings());
+        model.PanelSelection.Should().Be(new PanelSelection.Settings());
+        model.PanelContent.Should().Be(new PanelContent.Settings());
+        test.Settings.PanelTenant.Should().Be(One);
+
+        model.Select(new PanelSelection.Tenant(One));
+        model.PanelContent.Should().Be(new PanelContent.Tenant(One));
+
+        model.Select(new PanelSelection.Settings());
+        model.PanelClosed();
+        model.PanelContent.Should().Be(new PanelContent.Tenant(One));
+    }
+
+    [Fact]
     public async Task SelectingATenantPersistsAndScopesTheList()
     {
         using var test = await TwoTenantsAsync();

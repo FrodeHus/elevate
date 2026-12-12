@@ -11,6 +11,9 @@ public sealed partial class AppModel
     private bool _browsing;
     private bool _activeOverview;
 
+    /// <summary>Settings is shown in the main view. Never persisted: the flyout does not reopen on it by itself.</summary>
+    private bool _showingSettings;
+
     public void OpenActiveOverview()
     {
         Select(new PanelSelection.AllTenants());
@@ -57,7 +60,8 @@ public sealed partial class AppModel
     }
 
     public PanelSelection PanelSelection =>
-        SelectedProfile is { } id && Profile(id) is not null ? new PanelSelection.Profile(id)
+        _showingSettings ? new PanelSelection.Settings()
+        : SelectedProfile is { } id && Profile(id) is not null ? new PanelSelection.Profile(id)
         : ScopeTenant is { } key ? new PanelSelection.Tenant(key)
         : new PanelSelection.AllTenants();
 
@@ -80,8 +84,12 @@ public sealed partial class AppModel
         ArgumentNullException.ThrowIfNull(selection);
         _activeOverview = false;
         CloseAccessPackages();
+        _showingSettings = selection is PanelSelection.Settings;
         switch (selection)
         {
+            case PanelSelection.Settings:
+                Touch();
+                break;
             case PanelSelection.AllTenants:
                 Settings.PanelTenant = null;
                 _browsing = false;
@@ -164,6 +172,7 @@ public sealed partial class AppModel
     {
         PanelSelection.Profile p => new PanelContent.Profile(p.Id),
         PanelSelection.Tenant t => new PanelContent.Tenant(t.Key),
+        PanelSelection.Settings => new PanelContent.Settings(),
         _ => Browsing || IsFiltering || SelectMode || (HomeIsEmpty && !_activeOverview) ? new PanelContent.RoleList() : new PanelContent.Home(),
     };
 

@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - macOS and Windows: the sidebar is one scrolling list with **Active access** and **All tenants** on
   top, then Favorites, Profiles and Accounts. **Settings…** moved from the bottom of the main view
   to the bottom of the sidebar.
+- macOS and Windows: **Settings** opens inside the panel instead of in a window of its own. It is
+  a sidebar destination like a tenant or a profile; the tray menu, ⌘, / Ctrl+, and the link in
+  Manage profiles open the panel on it.
 - macOS and Windows: the "Tenants" section is called **Accounts**, the filter field reads
   "Search roles", and the "Active now" section is called **Active access**. The main view's header
   names what it shows.

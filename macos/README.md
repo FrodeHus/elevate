@@ -6,7 +6,7 @@ Elevate is a macOS 26 menu bar app for activating Microsoft Entra PIM roles acro
 (with the active count) and "All tenants" under Overview, then Favorites (the roles you starred),
 Profiles (pinned profiles and "All N"), and Accounts, every account with its tenants, each tenant
 row showing its active count (or a warning when its roles could not be read). "Add account…" and
-"Settings…" stay at the bottom. Favorites, Profiles and Accounts collapse; Profiles and Accounts
+"Settings" stay at the bottom; Settings opens in the main view. Favorites, Profiles and Accounts collapse; Profiles and Accounts
 remember it. The main view on the right shows one of Active access, the role list, one tenant, one
 profile, or a tenant's access packages, and its header names which. Active access lists Approvals
 and an "Active access" section sorted by soonest expiry across every account, each row with its own

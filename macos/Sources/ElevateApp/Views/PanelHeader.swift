@@ -15,7 +15,7 @@ struct PanelHeader: View {
                 profileTitle(profile)
             } else {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(model.identities.isEmpty || model.startupError != nil ? "Elevate" : model.panelContent == .home ? "Active access" : "All tenants").font(.title3.bold())
+                    Text(model.panelContent == .settings ? "Settings" : model.identities.isEmpty || model.startupError != nil ? "Elevate" : model.panelContent == .home ? "Active access" : "All tenants").font(.title3.bold())
                     if let caption = model.branding?.headerCaption {
                         Text(caption)
                             .font(.caption2)

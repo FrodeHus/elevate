@@ -215,10 +215,22 @@ public sealed partial class PanelView : UserControl
 
         // Same precedence as the macOS panel: first run wins, then a startup failure stands in for the
         // body (the error bar above is what the user sees), then the empty state, then the list.
-        var setup = !model.IsConfigured && model.Identities.Count == 0;
+        // Settings is reachable in every one of those states, so it stands in for all of them.
+        var inSettings = model.PanelContent is PanelContent.Settings;
+        var setup = !inSettings && !model.IsConfigured && model.Identities.Count == 0;
         var failed = !setup && model.StartupError is not null;
-        var noAccounts = !setup && !failed && model.Identities.Count == 0;
-        var bodyHidden = setup || failed || noAccounts;
+        var noAccounts = !inSettings && !setup && !failed && model.Identities.Count == 0;
+        var bodyHidden = setup || failed || noAccounts || inSettings;
+        SettingsHost.Visibility = inSettings ? Visibility.Visible : Visibility.Collapsed;
+        if (!inSettings)
+        {
+            SettingsHost.Content = null;
+        }
+        else if (SettingsHost.Content is null)
+        {
+            SettingsHost.Content = new SettingsView(model);
+        }
+
         SetupView.Visibility = setup ? Visibility.Visible : Visibility.Collapsed;
         SetupOrganizationLine.Text = model.FirstRunLine ?? string.Empty;
         SetupOrganizationLine.Visibility = model.HasFirstRunLine ? Visibility.Visible : Visibility.Collapsed;
@@ -244,7 +256,7 @@ public sealed partial class PanelView : UserControl
         Sidebar.Draw(model);
         DrawNotice(model);
 
-        BulkBar.Visibility = model.SelectMode && profileId is null && !inPackages ? Visibility.Visible : Visibility.Collapsed;
+        BulkBar.Visibility = model.SelectMode && profileId is null && !inPackages && !inSettings ? Visibility.Visible : Visibility.Collapsed;
         if (model.SelectMode)
         {
             var count = model.SelectionCount;
@@ -370,10 +382,11 @@ public sealed partial class PanelView : UserControl
         var inPackages = model.PanelContent is PanelContent.AccessPackages or PanelContent.RequestPackage;
         var tenant = key is { } shown ? model.Tenant(shown) : null;
         var identity = tenant is null ? null : model.Identity(tenant.IdentityId);
-        HeaderTitle.Text = profile?.Name ?? tenant?.DisplayName ?? (model.Identities.Count == 0 ? "Elevate"
+        var inSettings = model.PanelContent is PanelContent.Settings;
+        HeaderTitle.Text = profile?.Name ?? tenant?.DisplayName ?? (inSettings ? "Settings" : model.Identities.Count == 0 ? "Elevate"
             : model.PanelContent is PanelContent.Home ? "Active access" : "All tenants");
         ProfileIcon.Visibility = profile is null ? Visibility.Collapsed : Visibility.Visible;
-        SelectToggle.Visibility = profile is null && !inPackages ? Visibility.Visible : Visibility.Collapsed;
+        SelectToggle.Visibility = profile is null && !inPackages && !inSettings ? Visibility.Visible : Visibility.Collapsed;
         BackButton.Visibility = inPackages ? Visibility.Visible : Visibility.Collapsed;
         PinButton.Visibility = Visibility.Collapsed;
         if (profile is not null)

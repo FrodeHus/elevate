@@ -9,8 +9,8 @@ using Windows.ApplicationModel.DataTransfer;
 
 namespace Elevate.App.Views;
 
-/// <summary>The client id with the redirect URIs the registration needs, run at sign-in, and the version. Port of the macOS <c>SettingsView</c>.</summary>
-public sealed partial class SettingsWindow : Window
+/// <summary>The client id with the redirect URIs the registration needs, run at sign-in, and the version, shown in the flyout's main view. Port of the macOS <c>SettingsView</c>.</summary>
+public sealed partial class SettingsView : UserControl
 {
     private sealed record ProfileOption(Guid? Id, string Name)
     {
@@ -21,13 +21,12 @@ public sealed partial class SettingsWindow : Window
     private bool _syncingToggle;
     private bool _syncingHotKey;
     private bool _applyingClientId;
+    private ContentDialog? _confirm;
 
-    public SettingsWindow(AppModel model)
+    public SettingsView(AppModel model)
     {
         InitializeComponent();
         _model = model;
-        DialogWindows.Configure(this, "Settings", 520, 760, Root, autoHeight: true);
-        DialogWindows.DefaultButton(Root, CloseButton);
         ClientId.Text = model.Settings.ClientId;
         LoopbackUri.Text = AppSettings.LoopbackRedirectUri;
         QuickStartShared.Content = SharedAppConsent.QuickStartLabel;
@@ -39,8 +38,16 @@ public sealed partial class SettingsWindow : Window
         UpdateSharedApp();
         UpdateOperations();
         ApplyManaged();
-        _model.Changed += OnModelChanged;
-        Closed += (_, _) => _model.Changed -= OnModelChanged;
+        Loaded += (_, _) =>
+        {
+            _model.Changed -= OnModelChanged;
+            _model.Changed += OnModelChanged;
+        };
+        Unloaded += (_, _) =>
+        {
+            _model.Changed -= OnModelChanged;
+            _confirm?.Hide();
+        };
     }
 
     private static string VersionText()
@@ -51,6 +58,12 @@ public sealed partial class SettingsWindow : Window
 
     private void OnModelChanged(object? sender, EventArgs e)
     {
+        // A confirmation raised by the focus loss that hid the flyout must not be waiting when it comes back; hiding it reads as Cancel.
+        if (!_model.PanelIsOpen)
+        {
+            _confirm?.Hide();
+        }
+
         UpdateOperations();
         // The profile list changes under the picker when profiles are added or deleted elsewhere.
         var ids = HotKeyProfile.Items.OfType<ProfileOption>().Select(o => o.Id).ToList();
@@ -461,15 +474,6 @@ public sealed partial class SettingsWindow : Window
         }
     }
 
-    /// <summary>Close waits while the client id confirmation is up: the click's focus loss is what raised it.</summary>
-    private void OnClose(object sender, RoutedEventArgs e)
-    {
-        if (!_applyingClientId)
-        {
-            Close();
-        }
-    }
-
     /// <summary>
     /// Applies the field on commit, like the other settings on this page. An empty field puts the
     /// stored value back; an invalid one shows the error and keeps the text for correction; a
@@ -522,7 +526,10 @@ public sealed partial class SettingsWindow : Window
                 CloseButtonText = "Cancel",
                 DefaultButton = ContentDialogButton.Close,
             };
-            if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+            _confirm = dialog;
+            var result = await dialog.ShowAsync();
+            _confirm = null;
+            if (result != ContentDialogResult.Primary)
             {
                 ClientId.Text = _model.Settings.ClientId;
                 return;

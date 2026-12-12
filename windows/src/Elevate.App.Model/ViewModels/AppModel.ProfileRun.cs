@@ -154,6 +154,7 @@ public sealed partial class AppModel
     public void PanelClosed()
     {
         PanelIsOpen = false;
+        _showingSettings = false;
         Touch();
     }
 

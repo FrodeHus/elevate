@@ -40,7 +40,7 @@ Elevate signs in with this registration through MSAL:
 - On Windows, the own-app sign-in goes through the Windows account picker (the WAM broker), which
   needs the redirect `ms-appx-web://microsoft.aad.brokerplugin/<client id>`, with the
   `http://localhost` loopback redirect as the fallback when the broker is unavailable. Elevate's
-  Windows Settings window shows both, ready to copy.
+  Windows Settings view shows both, ready to copy.
 - For the custom-app sign-in method on either platform, sign-in uses the `http://localhost`
   loopback redirect.
 

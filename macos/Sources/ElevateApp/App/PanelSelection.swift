@@ -6,6 +6,7 @@ enum PanelSelection: Hashable {
     case allTenants
     case tenant(TenantKey)
     case profile(UUID)
+    case settings
 }
 
 /// The access packages view's tabs; held by the model so the list comes back on the same tab after the request form.
@@ -22,6 +23,7 @@ enum PanelContent: Hashable {
     case profile(UUID)
     case accessPackages(TenantKey)
     case requestPackage(TenantKey, AccessPackage)
+    case settings
 }
 
 extension PanelContent {
@@ -29,7 +31,7 @@ extension PanelContent {
     var isRoleView: Bool {
         switch self {
         case .home, .roleList, .tenant: true
-        case .profile, .accessPackages, .requestPackage: false
+        case .profile, .accessPackages, .requestPackage, .settings: false
         }
     }
 }

@@ -19,6 +19,22 @@ struct AppModelSelectionStateTests {
         return model
     }
 
+    @Test func settingsIsASidebarDestinationThatDoesNotSurviveAReopen() async {
+        let model = await makeTwoTenantModel()
+        defer { cleanup(model) }
+        model.select(.tenant(Sample.tenantKey))
+        model.select(.settings)
+        #expect(model.panelSelection == .settings)
+        #expect(model.panelContent == .settings)
+        #expect(model.navigableRoles.isEmpty)
+        #expect(!model.handleEscape())   // nothing transient: Escape closes the panel
+        model.select(.tenant(Sample.tenantKey))
+        #expect(model.panelContent == .tenant(Sample.tenantKey))
+        model.select(.settings)
+        model.panelClosed()
+        #expect(model.panelContent == .tenant(Sample.tenantKey))
+    }
+
     @Test func explicitActiveOverviewCanShowEmptyAccess() async {
         let model = await makeTwoTenantModel()
         defer { cleanup(model) }

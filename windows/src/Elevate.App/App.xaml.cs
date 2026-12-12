@@ -331,7 +331,15 @@ public partial class App : Application
         DialogWindows.Front(window);
     }
 
-    public void OpenSettings() => Open("settings", () => new SettingsWindow(Model!));
+    /// <summary>Settings is a destination in the flyout, not a window: select it and make sure the flyout is showing.</summary>
+    public void OpenSettings()
+    {
+        Model!.Select(new PanelSelection.Settings());
+        if (_flyout is { IsOpen: false })
+        {
+            _flyout.Show(_tray?.IconRect);
+        }
+    }
 
     public void OpenAddAccount(SignInMethod? preselected = null) => Open("add-account", () => new AddAccountWindow(Model!, preselected));
 

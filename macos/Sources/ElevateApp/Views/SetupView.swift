@@ -29,7 +29,7 @@ struct SetupView: View {
             DocsLinksRow()
             // Stacked buttons share one width; the primary path is prominent, the others plain.
             VStack(spacing: 8) {
-                SettingsLink { Text("Open Settings…").frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent)
+                Button { model.select(.settings) } label: { Text("Open Settings").frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent)
                 Button {
                     confirmSharedApp = true
                 } label: { Text(SharedAppConsent.quickStartLabel).frame(maxWidth: .infinity) }

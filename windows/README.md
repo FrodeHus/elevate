@@ -88,7 +88,7 @@ Sign in from the flyout's **Add account…** with one of:
 
 Choose **Active access** for approvals and current assignments, **All tenants** to browse every
 account, or a tenant under **Accounts** to narrow the list. The sidebar keeps **Add account…**
-and **Settings…** within reach. Drag the top or left edge to resize the flyout. Elevate remembers
+and **Settings** within reach; Settings opens in the main view. Drag the top or left edge to resize the flyout. Elevate remembers
 the size across views and launches, limiting the height to 85% of the current work area.
 
 Use the star beside a role to add or remove it from **Favorites**. A favorite shows the role and

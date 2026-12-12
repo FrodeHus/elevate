@@ -76,8 +76,10 @@ public sealed partial class PanelSidebar : UserControl
         add.Margin = new Thickness(0, 6, 0, 6);
         add.Content = Line(Icon("", 11, "TextFillColorSecondaryBrush"), Label("Add account…", "TextFillColorSecondaryBrush", semibold: false), null);
         FooterPanel.Children.Add(add);
-        var settings = Row(false, 30, "Settings", () => App.Current.OpenSettings());
-        settings.Content = Line(Icon("\uE713", 12, "TextFillColorSecondaryBrush"), Label("Settings…", "TextFillColorSecondaryBrush", false), null);
+        var inSettings = model.PanelSelection is PanelSelection.Settings;
+        var settings = Row(inSettings, 30, "Settings", () => App.Current.OpenSettings());
+        var settingsFg = inSettings ? OnAccent : "TextFillColorSecondaryBrush";
+        settings.Content = Line(Icon("\uE713", 12, settingsFg), Label("Settings", settingsFg, false), null);
         ToolTipService.SetToolTip(settings, "Settings (Ctrl+,)");
         FooterPanel.Children.Add(settings);
         // The rebuilt content is measured now so the scroll position can be put back.

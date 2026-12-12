@@ -149,7 +149,7 @@ such as deleting a profile, are dialogs rather than cards inside the panel.
 ## A global keyboard shortcut
 
 One profile can be bound to a system-wide shortcut, so you can run it without opening the
-panel. In **Settings…** under **Global shortcut**:
+panel. In **Settings** under **Global shortcut**:
 
 1. Click **Record shortcut** and press a combination that includes ⌘, ⌃ or ⌥ (Ctrl, Alt or Win on
    Windows).

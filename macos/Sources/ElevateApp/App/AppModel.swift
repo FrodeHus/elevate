@@ -113,6 +113,8 @@ final class AppModel {
     /// True while the user is browsing the full role list rather than the home view. Never persisted.
     var browsing = false
     var showActiveOverview = false
+    /// Settings is shown in the main view. Never persisted: the panel does not reopen on it by itself.
+    var showingSettings = false
     var startupError: String?
     /// Transient, dismissible message (failed sign-in, unreadable state file). Never blocks the panel.
     var notice: String?

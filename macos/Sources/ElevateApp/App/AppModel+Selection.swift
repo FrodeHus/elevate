@@ -18,6 +18,7 @@ extension AppModel {
     }
 
     var panelSelection: PanelSelection {
+        if showingSettings { return .settings }
         if let selectedProfile, profile(id: selectedProfile) != nil { return .profile(selectedProfile) }
         if let scopeTenant { return .tenant(scopeTenant) }
         return .allTenants
@@ -28,7 +29,9 @@ extension AppModel {
     func select(_ selection: PanelSelection) {
         closeAccessPackages()
         showActiveOverview = false
+        showingSettings = selection == .settings
         switch selection {
+        case .settings: break
         case .allTenants:
             scopeTenant = nil
             browsing = false
@@ -83,6 +86,7 @@ extension AppModel {
         switch panelSelection {
         case .profile(let id): return .profile(id)
         case .tenant(let key): return .tenant(key)
+        case .settings: return .settings
         case .allTenants: return browsing || isFiltering || selectMode || (homeIsEmpty && !showActiveOverview) ? .roleList : .home
         }
     }
