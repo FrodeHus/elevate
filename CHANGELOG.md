@@ -19,6 +19,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CLI: `elevate roles` marks roles not used for 90 days with `rarely used` and lists them last in
   their tenant; `--json` gains `rarelyUsed` and `lastUsed`.
 
+### Changed
+
+- macOS and Windows: a role row shows the activation animation where its spinner was while a
+  request runs, with the activation card open or collapsed, beside what the request is doing:
+  "activating", "extending" or "withdrawing". The card shows its status text once there is a result.
+
 ### Fixed
 
 - macOS, Windows and CLI: when Microsoft Graph refuses to list a tenant's PIM app roles, **Apps**
@@ -41,9 +47,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- macOS and Windows: a role row shows the activation animation where its spinner was while a
-  request runs, with the activation card open or collapsed, beside what the request is doing:
-  "activating", "extending" or "withdrawing". The card shows its status text once there is a result.
 - macOS and Windows: a tenant's **Active access** list follows the selected tab, so **Apps** shows
   only active app roles. **All**, and Home, still show every kind.
 - macOS and Windows: the sidebar is one scrolling list with **Active access** and **All tenants** on
