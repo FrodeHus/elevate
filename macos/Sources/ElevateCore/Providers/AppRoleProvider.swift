@@ -42,19 +42,25 @@ public struct AppRoleProvider: PIMProvider {
     static let base = "/identityGovernance/privilegedAccess/appRole"
     static let eligibilityPath = "\(base)/eligibilityScheduleInstances/filterByCurrentUser(on='principal')?$expand=servicePrincipal($select=id,displayName)"
 
+    public static let refusedMessage = "Microsoft Graph refused to list app roles in this tenant. PIM for app roles is a preview: the tenant may not have it, or may not permit this app."
+
     func url(_ path: String) throws -> URL { try transport.graphBetaURL(path) }
 
     /// A tenant without the preview (no licence, or not rolled out) refuses these reads. That is the
     /// normal case, not a fault, so it reads as "no app roles" instead of an error on every refresh.
     /// Only a refusal counts: a 5xx or an unreadable answer is a failed read and must surface, or a
     /// passing fault would blank the user's app roles.
-    func listOrEmpty<T: Decodable & Sendable>(_ type: T.Type, identity: Identity, tenantId: String, path: String) async throws -> [T] {
+    /// The eligibility read passes `refusalIsEmpty: false`: its 403 is reported, so the Apps tab can
+    /// say why it is empty instead of claiming there are no app roles.
+    func listOrEmpty<T: Decodable & Sendable>(_ type: T.Type, identity: Identity, tenantId: String, path: String, refusalIsEmpty: Bool = true) async throws -> [T] {
         do {
             return try await transport.listAll(type, identity: identity, tenantId: tenantId, url: try url(path), scopes: scopes)
-        } catch PIMError.consentRequired {
+        } catch PIMError.consentRequired where refusalIsEmpty {
             return []
-        } catch PIMError.forbidden {
+        } catch PIMError.forbidden where refusalIsEmpty {
             return []
+        } catch PIMError.consentRequired, PIMError.forbidden {
+            throw PIMError.forbidden(Self.refusedMessage)
         } catch PIMError.unexpected(let status, _) where status == 400 || status == 404 {
             return []
         }
@@ -63,7 +69,7 @@ public struct AppRoleProvider: PIMProvider {
     // MARK: Reads
 
     public func eligibleRoles(identity: Identity, tenant: TenantContext) async throws -> [EligibleRole] {
-        let items = try await listOrEmpty(Instance.self, identity: identity, tenantId: tenant.tenantId, path: Self.eligibilityPath)
+        let items = try await listOrEmpty(Instance.self, identity: identity, tenantId: tenant.tenantId, path: Self.eligibilityPath, refusalIsEmpty: false)
         var seen = Set<RoleScope>()
         var roles: [EligibleRole] = []
         for i in items {

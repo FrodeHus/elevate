@@ -238,6 +238,11 @@ public sealed partial class AppModel
                     }
 
                     discoveredByKind[kind] = withPolicies.ToList();
+                    if (kind == RoleScopeKind.AppRole)
+                    {
+                        AppRolesRefused.Remove(key);
+                    }
+
                     if (isEntra && await ProbeEntraActivationAsync(identity, key.TenantId) is { } support
                         && support != tenant.EntraActivation)
                     {
@@ -293,6 +298,17 @@ public sealed partial class AppModel
                     // Claim the kind so the tail filter drops group rows we read before consent was refused.
                     kindsWithActive.Add(kind);
                     continue; // skip the active read for this provider
+                }
+                catch (PimException e) when (kind == RoleScopeKind.AppRole && e.Kind == PimErrorKind.Forbidden)
+                {
+                    // Not a refresh failure: a tenant without the preview answers this way every time.
+                    if (generation != ConfigGeneration)
+                    {
+                        return;
+                    }
+
+                    discoveredByKind[kind] = [];
+                    AppRolesRefused.Add(key);
                 }
                 catch (OperationCanceledException)
                 {

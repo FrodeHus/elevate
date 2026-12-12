@@ -5,6 +5,7 @@ using Elevate.App.Services;
 using Elevate.App.ViewModels;
 using Elevate.Core.Catalogue;
 using Elevate.Core.Models;
+using Elevate.Core.Providers;
 using Elevate.Core.Support;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -1154,7 +1155,9 @@ public static class PanelListBuilder
     {
         var roles = model.RolesFor(tenant.Key, model.PanelTab);
         var prefix = group.Key + ":";
-        if (model.PanelTab == PanelTab.Groups && model.GroupsUnavailableReason(tenant.Key) is { } reason)
+        var reason = model.PanelTab == PanelTab.Groups ? model.GroupsUnavailableReason(tenant.Key)
+            : model.PanelTab == PanelTab.Apps && model.AppRolesRefused.Contains(tenant.Key) ? AppRoleProvider.RefusedMessage : null;
+        if (reason is not null)
         {
             group.Add(new NoteRow(prefix + "note", reason));
         }
