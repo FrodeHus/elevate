@@ -25,7 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - macOS and Windows: a tenant's **Active access** list follows the selected tab, so **Apps** shows
   only active app roles. **All**, and Home, still show every kind.
 - macOS and Windows: the sidebar is one scrolling list with **Active access** and **All tenants** on
-  top, then Favorites, Profiles and Accounts. **Settings…** moved from the bottom of the main view
+  top, then Favorites, Profiles and Accounts. **Settings** moved from the bottom of the main view
   to the bottom of the sidebar.
 - macOS and Windows: **Settings** opens inside the panel instead of in a window of its own. It is
   a sidebar destination like a tenant or a profile; the tray menu, ⌘, / Ctrl+, and the link in
