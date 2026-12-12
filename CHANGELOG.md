@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   used · n** row at the bottom of their kind when at least three qualify. Active roles, favorites,
   roles in your profiles and roles first seen under 90 days ago stay in the list, and search finds
   every role. The row stays empty for 90 days after upgrading.
+- macOS and Windows: **Settings** ends with an **About** section naming who makes Elevate and its
+  license, with links to the website, the GitHub repository, the issue tracker and the license.
 - CLI: `elevate roles` marks roles not used for 90 days with `rarely used` and lists them last in
   their tenant; `--json` gains `rarelyUsed` and `lastUsed`.
 

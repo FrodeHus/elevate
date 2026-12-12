@@ -154,8 +154,23 @@
                         BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="1" />
         </StackPanel>
 
+        <!-- About: who makes Elevate and where it lives. The version sits with the update check above. -->
+        <StackPanel Grid.Row="5" Spacing="8">
+            <TextBlock Text="ABOUT" FontSize="11" FontWeight="SemiBold" CharacterSpacing="80" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+            <StackPanel Padding="14,12" Spacing="4" CornerRadius="4" Background="{ThemeResource LayerOnMicaBaseAltFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="1">
+                <TextBlock x:Name="AboutText" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                <StackPanel Orientation="Horizontal" Spacing="4" Margin="-12,0,0,0">
+                    <HyperlinkButton Content="Website" NavigateUri="https://elevate.reothor.no/" />
+                    <HyperlinkButton Content="GitHub" NavigateUri="https://github.com/FrodeHus/elevate" />
+                    <HyperlinkButton Content="Report an issue" NavigateUri="https://github.com/FrodeHus/elevate/issues" />
+                    <HyperlinkButton Content="License" NavigateUri="https://github.com/FrodeHus/elevate/blob/main/LICENSE" />
+                </StackPanel>
+            </StackPanel>
+        </StackPanel>
+
         <!-- The company mark lives here only, below everything the user came to change. -->
-        <Image Grid.Row="5" Source="{ThemeResource ReothorLabsLogo}" Height="28" Stretch="Uniform" HorizontalAlignment="Center"
+        <Image Grid.Row="6" Source="{ThemeResource ReothorLabsLogo}" Height="28" Stretch="Uniform" HorizontalAlignment="Center"
                Margin="0,4,0,0" AutomationProperties.Name="Reothor Labs" />
     </Grid>
     </ScrollViewer>

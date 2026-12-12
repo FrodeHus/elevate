@@ -147,16 +147,7 @@ struct SettingsView: View {
                 }
             }
             ManagedSection()
-            // The company mark lives here only: the HIG keeps logos out of the working UI.
-            // A footer of a row-less section: a grouped form draws a card behind any row.
-            Section {
-            } footer: {
-                Image("ReothorLabs")
-                    .resizable().scaledToFit()
-                    .frame(height: 28)
-                    .frame(maxWidth: .infinity)
-                    .accessibilityLabel("Reothor Labs")
-            }
+            AboutSection()
         }
         .formStyle(.grouped)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -254,5 +245,27 @@ struct SettingsView: View {
 
     private func apply() {
         do { try model.applyClientId(draft); error = nil; saved = true } catch { self.error = (error as? PIMError)?.userMessage ?? error.localizedDescription }
+    }
+}
+
+/// Who makes Elevate and where it lives. A view of its own: one more section inline pushes the
+/// settings form past what the type checker handles.
+private struct AboutSection: View {
+    var body: some View {
+        // The company mark lives here only: the HIG keeps logos out of the working UI.
+        // In the section's footer: a grouped form draws a card behind any row.
+        Section {
+            Text("Elevate \(BuildInfo.version) is made by Frode Hus at Reothor Labs and released under the MIT License.")
+                .font(.caption).foregroundStyle(.secondary)
+            AboutLinksRow()
+        } header: {
+            Text("About")
+        } footer: {
+            Image("ReothorLabs")
+                .resizable().scaledToFit()
+                .frame(height: 28)
+                .frame(maxWidth: .infinity)
+                .accessibilityLabel("Reothor Labs")
+        }
     }
 }
