@@ -207,7 +207,7 @@ one, remove or review an eligibility nobody uses, or, for service principals, re
 identity's need for the role.
 
 A sample report from a fictional tenant is at
-<https://elevate.reothor.no/audit-sample.html>.
+<https://frodehus.github.io/elevate/audit-sample.html>.
 
 ## 7. Troubleshooting
 
