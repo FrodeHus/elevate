@@ -271,14 +271,24 @@ public sealed partial class ElevateSession
             var usageBefore = State.RoleUsage;
             State.RoleUsage = State.RoleUsage.Observe(
                 key, full ? seen : [.. seen, .. State.RoleUsage.Entries.Select(e => e.RoleKey).Where(k => k.TenantKey == key)], Clock());
-            foreach (var a in current.Where(a => a.Status.Kind == AssignmentStatusKind.Active))
+            // A day's precision is ample against the 90-day window, and keeps a listing from rewriting the state on every read.
+            var stamp = Clock();
+            foreach (var a in current.Where(a => a.Status.Kind == AssignmentStatusKind.Active
+                && (State.RoleUsage.Entry(a.RoleKey)?.LastUsed is not { } last || last < stamp - TimeSpan.FromDays(1))))
             {
-                State.RoleUsage = State.RoleUsage.MarkUsed(a.RoleKey, direct: false, Clock());
+                State.RoleUsage = State.RoleUsage.MarkUsed(a.RoleKey, direct: false, stamp);
             }
 
             if (State.RoleUsage != usageBefore)
             {
-                _store.Save(State);
+                try
+                {
+                    _store.Save(State);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    LogError($"Could not save role usage: {e.Message}");
+                }
             }
 
             if (errors.Count > 0)

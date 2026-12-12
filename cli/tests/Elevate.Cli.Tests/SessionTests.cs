@@ -268,6 +268,49 @@ public class SessionTests
     }
 
     [Fact]
+    public async Task SeenActiveIsStampedAtMostDailyAndNotSavedOtherwise()
+    {
+        using var t = new TestSession();
+        var now = UsageNow;
+        t.Session.Clock = () => now;
+        t.Entra.Eligible.Add(TestSession.Role("r1", "Global Reader"));
+        t.Entra.Assignments.Add(new ActiveAssignment(TestSession.EntraKey("r1"), "a", UsageNow, UsageNow.AddHours(8), AssignmentStatus.Active));
+        var file = Path.Combine(t.Directory, "state.json");
+
+        await t.Session.RefreshAllAsync();
+        t.Session.State.RoleUsage.Entry(TestSession.EntraKey("r1"))!.LastUsed.Should().Be(UsageNow);
+        var marker = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(file, marker);
+
+        now = UsageNow.AddMinutes(5);
+        await t.Session.RefreshAllAsync();
+        t.Session.State.RoleUsage.Entry(TestSession.EntraKey("r1"))!.LastUsed.Should().Be(UsageNow);
+        File.GetLastWriteTimeUtc(file).Should().Be(marker, "nothing changed, so nothing was written");
+
+        now = UsageNow.AddDays(1).AddMinutes(1);
+        await t.Session.RefreshAllAsync();
+        t.Session.State.RoleUsage.Entry(TestSession.EntraKey("r1"))!.LastUsed.Should().Be(now);
+        File.GetLastWriteTimeUtc(file).Should().NotBe(marker);
+    }
+
+    [Fact]
+    public async Task FailedUsageSaveDoesNotFailARefresh()
+    {
+        using var t = new TestSession();
+        t.Session.Clock = () => UsageNow;
+        t.Entra.Eligible.Add(TestSession.Role("r1", "Global Reader"));
+        var file = Path.Combine(t.Directory, "state.json");
+        // A directory in the way of the file makes the save fail.
+        File.Delete(file);
+        Directory.CreateDirectory(file);
+
+        await t.Session.RefreshAllAsync();
+
+        t.Session.Roles[TestSession.Tenant.Key].Should().ContainSingle();
+        t.Session.TenantErrors.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task RarelyUsedRolesSortLastAndAreMarked()
     {
         using var t = new TestSession();
@@ -281,6 +324,7 @@ public class SessionTests
         t.Session.State.UpsertProfile(new ActivationProfile("Mine", [new ActivationProfile.Entry(TestSession.EntraKey("b"))]));
         t.Entra.Assignments.Add(new ActiveAssignment(TestSession.EntraKey("c"), "x", UsageNow, UsageNow.AddHours(1), AssignmentStatus.Active));
         await t.Session.RefreshAllAsync();
+        // The refresh stamped first-seen for every role; put the aged records back.
         t.Session.State.RoleUsage = new RoleUsageLog([Seen("a", 100), Seen("b", 100), Seen("c", 100), Seen("d", 10)]);
 
         var roles = Views.ListingOrder(t.Session, t.Session.Roles[TestSession.Tenant.Key], UsageNow).ToList();
