@@ -32,6 +32,8 @@ public class AppModelUsageTests
         var state = new AppState { Identities = [Sample.Identity()], Tenants = [Sample.Tenant()] };
         var test = await TestModel.BootstrappedAsync(state, http: http ?? ActivationHttp(), online: true);
         test.Model.UsageNow = () => Now;
+        // Bootstrapping refreshed on the real clock; start the record from the test's.
+        test.Model.State.RoleUsage = RoleUsageLog.Empty;
         test.Model.Roles[Sample.TenantKey] = [.. keys.Select(k => Sample.Role(k, "R-" + k.Scope switch
         {
             EntraDirectoryScope e => e.RoleDefinitionId,
@@ -77,8 +79,8 @@ public class AppModelUsageTests
         model.State.RoleUsage.Entry(Sample.GroupKey).Should().NotBeNull();
     }
 
-    [Fact]
-    public async Task SeenActiveOnRefreshSetsLastUsed()
+    /// <summary>Every read succeeds; the Entra role is active.</summary>
+    private static StubHttpClient ActiveEntraHttp()
     {
         var http = new StubHttpClient();
         http.On("GET", "/me", """{"id":"principal-1"}""");
@@ -89,11 +91,58 @@ public class AppModelUsageTests
             {"value":[{"id":"i","roleAssignmentScheduleId":"s","roleDefinitionId":"role-def","directoryScopeId":"/",
             "assignmentType":"Activated","startDateTime":"{{start}}","endDateTime":"{{end}}"}]}
             """);
-        using var test = await SeededAsync([Sample.EntraKey], http);
+        return http;
+    }
+
+    [Fact]
+    public async Task SeenActiveOnRefreshSetsLastUsed()
+    {
+        using var test = await SeededAsync([Sample.EntraKey], ActiveEntraHttp());
         await test.Model.RefreshAsync(Sample.TenantKey, interactive: false);
         var entry = test.Model.State.RoleUsage.Entry(Sample.EntraKey)!;
         entry.LastUsed.Should().Be(Now);
         entry.RecentDirect.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task SeenActiveIsStampedAtMostDaily()
+    {
+        using var test = await SeededAsync([Sample.EntraKey], ActiveEntraHttp());
+        var model = test.Model;
+        await model.RefreshAsync(Sample.TenantKey, interactive: false);
+        model.UsageNow = () => Now.AddMinutes(5);
+        await model.RefreshAsync(Sample.TenantKey, interactive: false);
+        model.State.RoleUsage.Entry(Sample.EntraKey)!.LastUsed.Should().Be(Now);
+        var nextDay = Now.AddDays(1).AddMinutes(1);
+        model.UsageNow = () => nextDay;
+        await model.RefreshAsync(Sample.TenantKey, interactive: false);
+        model.State.RoleUsage.Entry(Sample.EntraKey)!.LastUsed.Should().Be(nextDay);
+    }
+
+    [Fact]
+    public async Task ConsentBlockedOrFailedRefreshStillStampsFirstSeen()
+    {
+        var http = new StubHttpClient();
+        http.On("GET", "https://", "{}", 500);
+        using var test = await SeededAsync([Sample.EntraKey], http);
+        var model = test.Model;
+        var recorded = Entra("recorded");
+        model.State.RoleUsage = model.State.RoleUsage.MarkUsed(recorded, direct: false, Now.AddDays(-1));
+
+        // Every read fails: the roles already listed stay, and are stamped.
+        await model.RefreshAsync(Sample.TenantKey, interactive: false);
+        model.State.RoleUsage.Entry(Sample.EntraKey)!.FirstSeen.Should().Be(Now);
+        model.State.RoleUsage.Entry(recorded).Should().NotBeNull();
+
+        // Consent blocked: the same holds for a role that appears while it is.
+        var later = Entra("later");
+        model.State.Tenants[0] = model.State.Tenants[0] with { DiscoveryMode = DiscoveryMode.ManualRoles };
+        model.Roles[Sample.TenantKey] = [.. model.Roles[Sample.TenantKey], Sample.Role(later, "Later")];
+        model.UsageNow = () => Now.AddMinutes(1);
+        await model.RefreshAsync(Sample.TenantKey, interactive: false);
+        model.State.RoleUsage.Entry(later)!.FirstSeen.Should().Be(Now.AddMinutes(1));
+        model.State.RoleUsage.Entry(recorded).Should().NotBeNull();
+        model.State.RoleUsage.Entry(Sample.EntraKey)!.FirstSeen.Should().Be(Now);
     }
 
     [Fact]

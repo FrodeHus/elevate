@@ -73,7 +73,8 @@ struct AppModelUsageTests {
         #expect(model.state.roleUsage.entry(Sample.groupKey) != nil)
     }
 
-    @Test func seenActiveOnRefreshSetsLastUsed() async throws {
+    /// Every read succeeds; the Entra role is active.
+    private func activeEntraHTTP() async throws -> StubHTTPClient {
         let http = StubHTTPClient()
         await http.on("GET", "", body: Data(#"{"value":[]}"#.utf8))
         await http.on("GET", "/me?", body: Data(#"{"id":"principal"}"#.utf8))
@@ -84,11 +85,50 @@ struct AppModelUsageTests {
         ]]
         await http.on("GET", "roleAssignmentScheduleInstances", body: try JSONSerialization.data(withJSONObject: instances))
         await http.on("GET", "roleAssignmentScheduleRequests", body: Data(#"{"value":[]}"#.utf8))
-        let model = await seeded([Sample.entraKey], http: http)
+        return http
+    }
+
+    @Test func seenActiveOnRefreshSetsLastUsed() async throws {
+        let model = await seeded([Sample.entraKey], http: try await activeEntraHTTP())
         defer { cleanup(model) }
         await model.refresh(Sample.tenantKey, interactive: false)
         #expect(model.state.roleUsage.entry(Sample.entraKey)?.lastUsed == Self.now)
         #expect(model.state.roleUsage.entry(Sample.entraKey)?.recentDirect.isEmpty == true)
+    }
+
+    @Test func seenActiveIsStampedAtMostDaily() async throws {
+        let model = await seeded([Sample.entraKey], http: try await activeEntraHTTP())
+        defer { cleanup(model) }
+        await model.refresh(Sample.tenantKey, interactive: false)
+        model.usageNow = { Self.now.addingTimeInterval(300) }
+        await model.refresh(Sample.tenantKey, interactive: false)
+        #expect(model.state.roleUsage.entry(Sample.entraKey)?.lastUsed == Self.now)
+        let nextDay = Self.now.addingTimeInterval(Self.day + 60)
+        model.usageNow = { nextDay }
+        await model.refresh(Sample.tenantKey, interactive: false)
+        #expect(model.state.roleUsage.entry(Sample.entraKey)?.lastUsed == nextDay)
+    }
+
+    @Test func consentBlockedOrFailedRefreshStillStampsFirstSeen() async {
+        let http = StubHTTPClient()
+        await http.on("GET", "", status: 500)
+        let model = await seeded([Sample.entraKey], http: http)
+        defer { cleanup(model) }
+        let recorded = entra("recorded")
+        model.state.roleUsage.markUsed(recorded, direct: false, now: Self.now.addingTimeInterval(-Self.day))
+        // Every read fails: the roles already listed stay, and are stamped.
+        await model.refresh(Sample.tenantKey, interactive: false)
+        #expect(model.state.roleUsage.entry(Sample.entraKey)?.firstSeen == Self.now)
+        #expect(model.state.roleUsage.entry(recorded) != nil)
+        // Consent blocked: the same holds for a role that appears while it is.
+        let later = entra("later")
+        model.state.tenants[0].discoveryMode = .manualRoles
+        model.roles[Sample.tenantKey]?.append(Sample.role(later, name: "Later"))
+        model.usageNow = { Self.now.addingTimeInterval(60) }
+        await model.refresh(Sample.tenantKey, interactive: false)
+        #expect(model.state.roleUsage.entry(later)?.firstSeen == Self.now.addingTimeInterval(60))
+        #expect(model.state.roleUsage.entry(recorded) != nil)
+        #expect(model.state.roleUsage.entry(Sample.entraKey)?.firstSeen == Self.now)
     }
 
     @Test func directActivationCountsTowardsSuggestion() async {

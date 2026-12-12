@@ -283,13 +283,25 @@ extension AppModel {
         // read would otherwise report the missing kinds as new when they come back.
         if requestedKinds == nil, errors.isEmpty, !consentBlocked {
             await observeDiscoveredRoles(key, discovered: discovered)
+        } else if self.tenant(key) != nil {
+            // Still stamps roles seen for the first time, but drops nothing: every key already
+            // recorded for this tenant is in the set.
+            let before = state.roleUsage
+            let recorded = state.roleUsage.entries.map(\.roleKey).filter { $0.tenantKey == key }
+            state.roleUsage.observe(tenant: key, discovered: Set(roles(for: key).map(\.key) + recorded), now: usageNow())
+            if state.roleUsage != before { persist() }
         }
         // Replace only the kinds we successfully re-read; keep the rest.
         active = active.filter { !($0.key.tenantKey == key && kindsWithActive.contains($0.key.scope.kind)) }
         for a in current where !Self.isStaleRead(a, deactivated: deactivated[a.roleKey]) { active[a.roleKey] = a }
         // Seen active, e.g. activated in the portal: it is in use even though we did not activate it.
+        // A day's precision is ample against the 90-day window, and keeps a refresh from rewriting the state every time.
         let before = state.roleUsage
-        for a in current where a.status == .active { state.roleUsage.markUsed(a.roleKey, direct: false, now: usageNow()) }
+        let stamp = usageNow()
+        for a in current where a.status == .active {
+            if let last = state.roleUsage.entry(a.roleKey)?.lastUsed, last >= stamp.addingTimeInterval(-86_400) { continue }
+            state.roleUsage.markUsed(a.roleKey, direct: false, now: stamp)
+        }
         if state.roleUsage != before { persist() }
         if !errors.isEmpty {
             let message = errors.joined(separator: " · ")
@@ -393,7 +405,8 @@ extension AppModel {
         var tracker = state.roleTracker(key)
         let added = tracker.observe(discovered: Set(discovered.map(\.key)))
         state.setRoleTracker(key, tracker)
-        state.roleUsage.observe(tenant: key, discovered: Set(discovered.map(\.key)), now: usageNow())
+        // Usage keeps manual roles too: the tenant's full list, not just what discovery returned.
+        state.roleUsage.observe(tenant: key, discovered: Set((discovered + roles(for: key)).map(\.key)), now: usageNow())
         persist()
         guard !added.isEmpty else { return }
         let names = discovered.filter { added.contains($0.key) }.map(\.displayName).sorted()
