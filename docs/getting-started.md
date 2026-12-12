@@ -204,7 +204,7 @@ closes the panel.
 Select **Settings** at the bottom of the sidebar (on Windows, also from the tray icon's right-click
 menu). It opens inside the panel; pick anything else in the sidebar to leave it.
 
-![Settings with General, Entra app registration and Global shortcut sections](images/tutorials/settings.png)
+![Settings with General, Entra app registration, Global shortcut and About sections](images/tutorials/settings.png)
 
 - **Launch at login** (on Windows: **Start Elevate when I sign in**) keeps Elevate in the menu
   bar or tray after a restart. macOS may ask you to approve it under System Settings, and Elevate
@@ -224,6 +224,8 @@ menu). It opens inside the panel; pick anything else in the sidebar to leave it.
   URIs your registration must carry.
 - **Global shortcut** runs a profile from anywhere; see
   [Profiles and shortcuts](profiles-and-shortcuts.md).
+- **About** names who makes Elevate and its license, and links to the website, the GitHub
+  repository, the issue tracker and the license.
 
 Settings that your organization manages are locked with a "Managed by your organization"
 caption; see [enterprise/README.md](enterprise/README.md).
