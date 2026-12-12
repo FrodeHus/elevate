@@ -20,7 +20,10 @@ collapse it for that tenant, which is remembered, and a search opens every group
 subscriptions with the same name show the end of their IDs. The search field is always shown and
 focused when the panel opens. It searches by name, caption, tenant and account, hiding any account
 or tenant that has no match; on a tenant's own view it searches that tenant and ends with "N more
-in other tenants". The star on a role row adds it to Favorites or removes it. Extend appears next
+in other tenants". The star on a role row adds it to Favorites or removes it. A role you activate directly three times
+in 30 days shows at the end of Favorites as "Suggested" with add and dismiss buttons (at most two).
+In a tenant's list, roles unused for 90 days fold behind "Rarely used · n" once at least three of a
+kind qualify; search still finds them. Extend appears next
 to the countdown once a role is within 15 minutes of expiring and re-activates it with the
 remembered reason; when a role expires anyway, a notification offers "Activate again". A shield
 after a role's name marks a privileged role (the Entra roles Microsoft flags as privileged, and

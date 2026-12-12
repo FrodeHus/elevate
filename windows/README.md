@@ -91,7 +91,10 @@ account, or a tenant under **Accounts** to narrow the list. The sidebar keeps **
 and **Settings** within reach; Settings opens in the main view. Drag the top or left edge to resize the flyout. Elevate remembers
 the size across views and launches, limiting the height to 85% of the current work area.
 
-Use the star beside a role to add or remove it from **Favorites**. A favorite shows the role and
+Use the star beside a role to add or remove it from **Favorites**. A role you activate directly
+three times in 30 days appears there as "Suggested", with add and dismiss buttons. In a tenant's
+list, roles unused for 90 days fold behind **Rarely used · n** once at least three of a kind
+qualify; search still finds them. A favorite shows the role and
 tenant in the sidebar and opens a single-role activation form. **Profiles** lists other saved
 selections. A shield marks privileged roles. Hover over **Activate** to highlight the action.
 
