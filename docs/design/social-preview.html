@@ -1,0 +1,31 @@
+<!doctype html>
+<!-- Source of docs/images/social-preview.png (and site/assets/). Render at 1280x640:
+     chrome --headless --screenshot=out.png --window-size=1280,640 --hide-scrollbars docs/design/social-preview.html -->
+<meta charset="utf-8" />
+<style>
+  body {
+    margin: 0;
+    width: 1280px;
+    height: 640px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    background: radial-gradient(120% 140% at 15% 0%, #1f3f93, #142a6b 55%, #0f1f52);
+    color: #fff;
+    font-family: "Segoe UI", "Open Sans", system-ui, sans-serif;
+  }
+  .copy { width: 560px; padding-left: 84px; }
+  .name { display: flex; align-items: center; gap: 38px; font-size: 104px; font-weight: 700; letter-spacing: -2px; }
+  .name img { width: 132px; height: 132px; }
+  p { font-size: 30px; line-height: 40px; margin: 36px 0 0; }
+  p + p { font-size: 26px; }
+  span { display: inline-block; margin: 30px 8px 0 0; padding: 7px 16px; border: 1px solid #ffffff66; border-radius: 99px; font-size: 17px; font-weight: 600; }
+  .panel { position: absolute; right: 44px; top: 40px; height: 560px; border-radius: 14px; box-shadow: 0 30px 70px #0008; }
+</style>
+<div class="copy">
+  <div class="name"><img src="../images/icon.png" alt="" />Elevate</div>
+  <p>Just-in-time Entra and Azure PIM activation from your menu bar or system tray.</p>
+  <p>Entra roles · Azure roles · PIM for Groups<br />Multiple accounts and tenants · Profiles</p>
+  <span>macOS</span><span>Windows</span>
+</div>
+<img class="panel" src="../images/tutorials/panel-home.png" alt="" />

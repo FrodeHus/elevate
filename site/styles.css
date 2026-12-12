@@ -2250,22 +2250,16 @@ td {
   padding: 0 4px;
   font-size: 10.5px;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   color: var(--ep-muted);
 }
 .ep-rail-head small {
   margin-left: auto;
   font-size: inherit;
   font-weight: 400;
-  letter-spacing: 0;
-  text-transform: none;
 }
 .ep-account {
   font-size: 11px;
   font-weight: 400;
-  letter-spacing: 0;
-  text-transform: none;
   white-space: nowrap;
 }
 .ep-item {
@@ -2282,6 +2276,9 @@ td {
 }
 .ep-item svg {
   fill: var(--ep-muted);
+}
+.ep-item .ep-fav {
+  fill: #e8912d;
 }
 .ep-item .ep-warning {
   fill: none;
@@ -2470,10 +2467,13 @@ td {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.ep-crown {
-  width: 13px;
-  height: 10px;
-  fill: #e8912d;
+.ep-shield {
+  width: 11px;
+  height: 12px;
+  fill: none;
+  stroke: #e8912d;
+  stroke-width: 1.3;
+  stroke-linejoin: round;
 }
 .ep-right {
   flex: none;

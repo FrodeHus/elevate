@@ -215,6 +215,7 @@ if (story) {
     const active = activeRows.filter((row) => !row.hidden).length + 1;
     const text = {
       typed,
+      title: b === 1 || b === 2 ? "All tenants" : "Active access",
       eligible: `Eligible · ${findRows.filter((row) => !row.hidden).length}`,
       active,
       contoso: b === 5 ? 5 : active,
@@ -229,7 +230,8 @@ if (story) {
       run: state.done ? "Activated" : state.sending ? "Activating…" : "Activate 3",
     };
     for (const el of fills) el.textContent = text[el.dataset.fill];
-    story.querySelector(".ep-all").classList.toggle("is-selected", b !== 4);
+    story.querySelector(".ep-home").classList.toggle("is-selected", b === 0 || b === 3 || b === 5);
+    story.querySelector(".ep-all").classList.toggle("is-selected", b === 1 || b === 2);
     story.querySelector(".ep-morning").classList.toggle("is-selected", b === 4);
 
     terminalOutput.replaceChildren(
