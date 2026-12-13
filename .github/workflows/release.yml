@@ -422,6 +422,126 @@ jobs:
             macos/dist/Elevate-*.pkg.sha256
           if-no-files-found: error
 
+  # The Mac App Store build: the Store configuration (App Sandbox, no update check), without the
+  # bundled CLI, signed for distribution and uploaded to App Store Connect, where it still has
+  # to be submitted for review by hand. Optional: without MACOS_STORE_CERT_P12 every step is
+  # skipped. Nothing needs this job, so a failed upload never holds the GitHub release back.
+  macos-store:
+    name: macOS app (Mac App Store)
+    if: github.event_name == 'push'
+    needs: check
+    runs-on: macos-26
+    defaults:
+      run:
+        working-directory: macos
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Detect Store signing secrets
+        env:
+          P12: ${{ secrets.MACOS_STORE_CERT_P12 }}
+        run: |
+          if [ -n "$P12" ]; then
+            echo "HAVE_STORE=1" >> "$GITHUB_ENV"
+          else
+            echo "Mac App Store secrets not configured; skipping the Store build."
+          fi
+          echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
+          echo "BUILD=${{ github.run_number }}" >> "$GITHUB_ENV"
+
+      - name: Select Xcode
+        if: env.HAVE_STORE == '1'
+        run: sudo xcode-select -s /Applications/Xcode_26.app || sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+
+      - name: Generate project
+        if: env.HAVE_STORE == '1'
+        run: brew install xcodegen && xcodegen generate
+
+      - name: Import the distribution certificates
+        if: env.HAVE_STORE == '1'
+        env:
+          P12: ${{ secrets.MACOS_STORE_CERT_P12 }}
+          P12_PASSWORD: ${{ secrets.MACOS_STORE_CERT_PASSWORD }}
+          INSTALLER_P12: ${{ secrets.MACOS_STORE_INSTALLER_CERT_P12 }}
+          INSTALLER_P12_PASSWORD: ${{ secrets.MACOS_STORE_INSTALLER_CERT_PASSWORD }}
+          PROFILE: ${{ secrets.MACOS_STORE_PROVISIONING_PROFILE }}
+        run: |
+          test -n "$INSTALLER_P12" || { echo "::error::MACOS_STORE_INSTALLER_CERT_P12 secret missing"; exit 1; }
+          test -n "$PROFILE" || { echo "::error::MACOS_STORE_PROVISIONING_PROFILE secret missing"; exit 1; }
+          security create-keychain -p ci build.keychain
+          security set-keychain-settings -lut 21600 build.keychain
+          security default-keychain -s build.keychain
+          security unlock-keychain -p ci build.keychain
+          security list-keychains -d user -s build.keychain $(security list-keychains -d user | tr -d '"')
+          echo "$P12" | base64 --decode > cert.p12
+          security import cert.p12 -k build.keychain -P "$P12_PASSWORD" -T /usr/bin/codesign
+          echo "$INSTALLER_P12" | base64 --decode > installer.p12
+          security import installer.p12 -k build.keychain -P "$INSTALLER_P12_PASSWORD" -T /usr/bin/productbuild
+          security set-key-partition-list -S apple-tool:,apple: -s -k ci build.keychain
+          rm -f cert.p12 installer.p12
+          echo "$PROFILE" | base64 --decode > store.provisionprofile
+
+      # Built with signing off and signed below, for the reasons given in the macos job.
+      - name: Build
+        if: env.HAVE_STORE == '1'
+        run: |
+          set -o pipefail
+          xcodebuild -project Elevate.xcodeproj -scheme ElevateApp -configuration Store -derivedDataPath build \
+            MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD" \
+            CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO build | tail -5
+          echo "APP=build/Build/Products/Store/Elevate.app" >> "$GITHUB_ENV"
+
+      # With signing off Xcode adds no entitlements, so the sandbox ones the Store configuration
+      # in project.yml turns on are spelled out here; keep the two in step.
+      - name: Sign (Apple Distribution)
+        if: env.HAVE_STORE == '1'
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          test -n "$APPLE_TEAM_ID" || { echo "::error::APPLE_TEAM_ID secret missing"; exit 1; }
+          BUNDLE_ID=$(plutil -extract CFBundleIdentifier raw "$APP/Contents/Info.plist")
+          cat > store-entitlements.plist <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+          <key>com.apple.application-identifier</key><string>$APPLE_TEAM_ID.$BUNDLE_ID</string>
+          <key>com.apple.developer.team-identifier</key><string>$APPLE_TEAM_ID</string>
+          <key>com.apple.security.app-sandbox</key><true/>
+          <key>com.apple.security.network.client</key><true/>
+          <key>com.apple.security.network.server</key><true/>
+          <key>keychain-access-groups</key><array>
+          <string>$APPLE_TEAM_ID.$BUNDLE_ID</string>
+          <string>$APPLE_TEAM_ID.com.microsoft.identity.universalstorage</string>
+          </array>
+          </dict></plist>
+          EOF
+          test ! -e "$APP/Contents/Helpers"
+          test -f "$APP/Contents/Resources/container-migration.plist"
+          cp store.provisionprofile "$APP/Contents/embedded.provisionprofile"
+          for fw in "$APP"/Contents/Frameworks/*.framework; do
+            [ -d "$fw" ] && codesign --force --timestamp -s "Apple Distribution" "$fw"
+          done
+          codesign --force --timestamp --entitlements store-entitlements.plist -s "Apple Distribution" "$APP"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          codesign -dvv "$APP" 2>&1 | grep -E "Authority=Apple Distribution|TeamIdentifier"
+          codesign -d --entitlements :- "$APP" | grep -q com.apple.security.app-sandbox
+
+      - name: Package
+        if: env.HAVE_STORE == '1'
+        run: |
+          mkdir -p dist
+          productbuild --component "$APP" /Applications --sign "3rd Party Mac Developer Installer" "dist/Elevate-$VERSION-store.pkg"
+          pkgutil --check-signature "dist/Elevate-$VERSION-store.pkg"
+
+      - name: Upload to App Store Connect
+        if: env.HAVE_STORE == '1'
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: xcrun altool --upload-app -f "dist/Elevate-$VERSION-store.pkg" -t macos -u "$APPLE_ID" -p "@env:APPLE_APP_PASSWORD"
+
   windows:
     name: Windows app
     if: github.event_name == 'push'
