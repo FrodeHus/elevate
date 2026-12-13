@@ -438,6 +438,9 @@ public sealed partial class RunProfileContent : UserControl
         TicketRow.Visibility = session.NeedsTicket ? Visibility.Visible : Visibility.Collapsed;
         SubmitButton.Content = _favorite ? "Activate" : $"Activate {session.ToActivate.Count}";
         SubmitButton.IsEnabled = session.CanSubmit(DateTimeOffset.Now) && _model!.IsOnline;
+        var counter = JustificationCounter.Text(session.Justification, session.MinimumJustification);
+        ReasonCounter.Text = counter ?? string.Empty;
+        ReasonCounter.Visibility = counter is null ? Visibility.Collapsed : Visibility.Visible;
         SubmitButton.Visibility = session.Finished ? Visibility.Collapsed : Visibility.Visible;
         CancelButton.Content = session.Finished ? "Done" : "Cancel";
         CancelButton.IsEnabled = !session.Running;

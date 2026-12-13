@@ -8,6 +8,7 @@
   <resources>
     <stringTable>
       <string id="SUPPORTED_Elevate_1_6">Elevate 1.6 or later</string>
+      <string id="SUPPORTED_Elevate_1_15">Elevate 1.15 or later</string>
       <string id="Reothor">Reothor</string>
       <string id="Elevate">Elevate</string>
       <string id="Elevate_Help">Organization-managed settings for Elevate. A policy you leave Not configured leaves the choice to the user; a policy you enable is locked, and Elevate shows the setting disabled with a "Managed by your organization" caption.</string>
@@ -101,6 +102,13 @@ If you enable this policy, enter an email address, for example it@contoso.com. I
 If you disable or do not configure this policy, no support address is shown.
 
 Requires the Organization name policy.</string>
+
+      <string id="MinimumJustificationLength">Minimum reason length</string>
+      <string id="MinimumJustificationLength_Help">Sets the fewest characters an activation reason may have, so that reasons say something.
+
+If you enable this policy, Elevate does not send an activation, an extension or a profile run until the reason has at least this many characters (1 to 500, counted without leading and trailing spaces). This applies to every role, including roles whose own policy does not ask for a reason.
+
+If you disable or do not configure this policy, a reason is needed only where the role's policy asks for one, and any length is accepted.</string>
     </stringTable>
     <presentationTable>
       <presentation id="ClientId">
@@ -144,6 +152,9 @@ Requires the Organization name policy.</string>
         <textBox refId="OrganizationSupportEmail">
           <label>Help desk email address:</label>
         </textBox>
+      </presentation>
+      <presentation id="MinimumJustificationLength">
+        <decimalTextBox refId="MinimumJustificationLength" defaultValue="80">Minimum characters:</decimalTextBox>
       </presentation>
     </presentationTable>
   </resources>

@@ -784,7 +784,22 @@ public sealed partial class PanelView : UserControl
 
     private void OnCollapseClick(object sender, RoutedEventArgs e) => _model?.CollapseActivation();
 
-    private void OnExtendClick(object sender, RoutedEventArgs e) => OnActivateClick(sender, e);
+    /// <summary>Extend re-uses the last duration and reason in one click, and opens the form when they cannot be re-used.</summary>
+    private async void OnExtendClick(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is RoleRow row && _model is not null && !await _model.QuickActivateAsync(row.RoleKey))
+        {
+            _model.ExpandActivation(row.RoleKey, row.Place);
+        }
+    }
+
+    private void OnChangeExtendClick(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is RoleRow row)
+        {
+            _model?.ExpandActivation(row.RoleKey, row.Place);
+        }
+    }
 
     private void OnDeactivateClick(object sender, RoutedEventArgs e)
     {

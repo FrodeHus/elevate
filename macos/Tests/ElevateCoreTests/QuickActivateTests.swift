@@ -24,6 +24,12 @@ import Foundation
         #expect(QuickActivate.decide(role: role(approval: true), memory: memory) == .needsDialog("approval required"))
     }
 
+    @Test func aReasonShorterThanTheManagedMinimumNeedsTheDialog() {
+        #expect(QuickActivate.decide(role: role(), memory: memory, minimumJustification: 6) == .needsDialog("reason too short"))
+        #expect(QuickActivate.decide(role: role(justification: false), memory: nil, minimumJustification: 6) == .needsDialog("no remembered reason"))
+        guard case .ready = QuickActivate.decide(role: role(), memory: memory, minimumJustification: 5) else { Issue.record("expected ready"); return }
+    }
+
     @Test func profileDecision() {
         let r = role()
         let ok = ProfilePlanItem(roleKey: key, role: r, duration: .seconds(3600), disposition: .activate)

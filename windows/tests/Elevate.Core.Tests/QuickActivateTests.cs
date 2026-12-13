@@ -31,6 +31,14 @@ public class QuickActivateTests
     }
 
     [Fact]
+    public void AReasonShorterThanTheManagedMinimumNeedsTheDialog()
+    {
+        QuickActivate.Decide(Role(), Memory, minimumJustification: 6).Should().Be(new QuickActivateDecision.NeedsDialog("reason too short"));
+        QuickActivate.Decide(Role(justification: false), null, minimumJustification: 6).Should().Be(new QuickActivateDecision.NeedsDialog("no remembered reason"));
+        QuickActivate.Decide(Role(), Memory, minimumJustification: 5).Should().BeOfType<QuickActivateDecision.Ready>();
+    }
+
+    [Fact]
     public void DialogReasons()
     {
         QuickActivate.Decide(Role(), null).Should().Be(new QuickActivateDecision.NeedsDialog("no remembered reason"));

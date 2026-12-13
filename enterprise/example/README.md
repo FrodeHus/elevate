@@ -23,6 +23,7 @@ how you manage the machine.
 | `AllowedTenants` | `["contoso.com", "fabrikam.com"]` | Only the corporate tenant and the subsidiary can be added or discovered. An account's own home tenant is always allowed. |
 | `PinnedTenants` | `["contoso.com", "fabrikam.com"]` | Both tenants are tracked automatically for every account that can reach them, so a new hire sees them without adding anything. |
 | `ManagedProfiles` | the "Prod incident" profile | Published to every machine: runnable and bindable to the hot key, but not editable, renamable, pinnable or deletable. |
+| `MinimumJustificationLength` | `10` | An activation reason needs at least ten characters, for every role. The published profile's own reason ("Incident response") is long enough to run in one click. |
 | `ManagedProfilesUrl` | `https://example.com/elevate/profiles.json` | The same document, fetched once a day, so the set can change without touching policy. Entries merge by `id`, the fetched one winning. |
 
 ## The profile

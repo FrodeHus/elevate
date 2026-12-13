@@ -40,6 +40,9 @@ public sealed class ExpiryNotifier : IExpiryNotifier, IDisposable
     /// <summary>Receives the role to re-activate when the user presses Extend or Activate again; raised on the UI thread.</summary>
     public Action<RoleKey>? OnExtend { get; set; }
 
+    /// <summary>The toast's Extend button, as against a click on its body; falls back to <see cref="OnExtend"/>.</summary>
+    public Action<RoleKey>? OnQuickExtend { get; set; }
+
     /// <summary>Whether Windows currently lets Elevate show notifications.</summary>
     public bool IsEnabled
     {
@@ -145,7 +148,8 @@ public sealed class ExpiryNotifier : IExpiryNotifier, IDisposable
         }
 
         App.Log($"Toast action '{arguments[ExpiryPlan.ActionArgument]}' for {key.TenantId}");
-        _dispatcher.TryEnqueue(() => OnExtend?.Invoke(key));
+        var quick = arguments[ExpiryPlan.ActionArgument] == ExpiryPlan.ExtendAction;
+        _dispatcher.TryEnqueue(() => ((quick ? OnQuickExtend : null) ?? OnExtend)?.Invoke(key));
     }
 
     public Task RescheduleAsync(

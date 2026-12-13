@@ -295,4 +295,32 @@ public class ManagedConfigurationTests
         config.OrganizationName.Should().BeNull();
         config.Warnings.Should().BeEmpty();
     }
+
+    [Fact]
+    public void MinimumJustificationLengthAcceptsNumbersInRange()
+    {
+        var fromNumber = ManagedConfiguration.Load(new DictionaryManagedSource(new Dictionary<string, object?> { ["MinimumJustificationLength"] = 80 }));
+        fromNumber.MinimumJustificationLength.Should().Be(80);
+        fromNumber.KeysInEffect.Should().Equal(ManagedKey.MinimumJustificationLength);
+        ManagedConfiguration.Load(new DictionaryManagedSource(new Dictionary<string, object?> { ["MinimumJustificationLength"] = "80" }))
+            .MinimumJustificationLength.Should().Be(80);
+
+        foreach (var bad in new object[] { 0, 501, "many", -3 })
+        {
+            var config = ManagedConfiguration.Load(new DictionaryManagedSource(new Dictionary<string, object?> { ["MinimumJustificationLength"] = bad }));
+            config.MinimumJustificationLength.Should().Be(0);
+            config.IsEmpty.Should().BeTrue();
+            config.Warnings.Should().HaveCount(1);
+        }
+    }
+
+    [Fact]
+    public void JustificationFloorAppliesEvenWhenThePolicyAsksForNone()
+    {
+        ManagedPolicy.JustificationAccepted("", required: false, minimum: 0).Should().BeTrue();
+        ManagedPolicy.JustificationAccepted("  ", required: true, minimum: 0).Should().BeFalse();
+        ManagedPolicy.JustificationAccepted("short", required: false, minimum: 10).Should().BeFalse();
+        ManagedPolicy.JustificationAccepted("  123456789  ", required: true, minimum: 10).Should().BeFalse();
+        ManagedPolicy.JustificationAccepted("1234567890", required: false, minimum: 10).Should().BeTrue();
+    }
 }

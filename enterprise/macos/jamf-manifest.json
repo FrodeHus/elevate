@@ -157,6 +157,19 @@
           "href": "https://github.com/FrodeHus/elevate/blob/main/docs/enterprise/keys.md#organizationsupportemail"
         }
       ]
+    },
+    "MinimumJustificationLength": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 500,
+      "title": "Minimum reason length",
+      "description": "The fewest characters an activation reason may have, for every role. Leave out to leave it to each role's policy.",
+      "links": [
+        {
+          "rel": "MinimumJustificationLength",
+          "href": "https://github.com/FrodeHus/elevate/blob/main/docs/enterprise/keys.md#minimumjustificationlength"
+        }
+      ]
     }
   }
 }

@@ -156,7 +156,8 @@ that was the last thing you looked at:
   [Approving requests](approvals.md).
 - **Active now** lists everything currently active, pending or scheduled across all accounts,
   with a countdown. When a role is in its last fifteen minutes, the first row becomes a card with
-  **Extend** as its main button.
+  **Extend** as its main button: one click re-uses the last duration and reason, and **Change…**
+  opens the form.
 - **Browse all roles** opens the list of eligible roles. When nothing is active, Home shows a
   **Nothing active** card with that list directly under it.
 - A crown after a role's name marks a **privileged role**: a built-in Entra role that Microsoft

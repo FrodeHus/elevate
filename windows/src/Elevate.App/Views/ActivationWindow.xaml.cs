@@ -1,6 +1,7 @@
 using Elevate.App.Shell;
 using Elevate.App.ViewModels;
 using Elevate.Core.Coordination;
+using Elevate.Core.Managed;
 using Elevate.Core.Models;
 using Elevate.Core.Support;
 using Microsoft.UI.Xaml;
@@ -111,7 +112,7 @@ public sealed partial class ActivationWindow : Window
 
     private bool CanSubmit =>
         !_running && _items.Count > 0
-        && (!JustificationRequired || !string.IsNullOrWhiteSpace(Reason.Text))
+        && ManagedPolicy.JustificationAccepted(Reason.Text, JustificationRequired, _model.Managed.MinimumJustificationLength)
         && (!NeedsTicket || !string.IsNullOrWhiteSpace(TicketNumber.Text))
         // A start that has slipped into the past while the window sat open is not submittable.
         && !(IsScheduling && StartAt <= DateTimeOffset.Now)
@@ -339,6 +340,9 @@ public sealed partial class ActivationWindow : Window
     private void UpdateSubmit()
     {
         SubmitButton.IsEnabled = CanSubmit;
+        var counter = JustificationCounter.Text(Reason.Text, _model.Managed.MinimumJustificationLength);
+        ReasonCounter.Text = counter ?? string.Empty;
+        ReasonCounter.Visibility = counter is null ? Visibility.Collapsed : Visibility.Visible;
         CancelButton.IsEnabled = !_running;
         Running.IsActive = _running;
         Running.Visibility = _running ? Visibility.Visible : Visibility.Collapsed;

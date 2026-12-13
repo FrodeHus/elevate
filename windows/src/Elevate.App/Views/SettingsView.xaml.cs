@@ -214,6 +214,11 @@ public sealed partial class SettingsView : UserControl
             AddManagedRow("Update check", "Disabled");
         }
 
+        if (managed.MinimumJustificationLength > 0)
+        {
+            AddManagedRow("Minimum reason length", $"{managed.MinimumJustificationLength} characters");
+        }
+
         if (managed.AllowedSignInMethods is { Count: > 0 } methods)
         {
             AddManagedRow("Allowed sign-in methods", MethodNames(methods));

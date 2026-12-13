@@ -4,6 +4,7 @@ using Elevate.Cli.Rendering;
 using Elevate.Cli.Selection;
 using Elevate.Cli.Session;
 using Elevate.Core.Coordination;
+using Elevate.Core.Managed;
 using Elevate.Core.Models;
 using Elevate.Core.Support;
 using Spectre.Console;
@@ -291,15 +292,7 @@ public static class ActivationCommands
         }
 
         var justification = (reason ?? memory?.Justification ?? string.Empty).Trim();
-        if (justification.Length == 0 && policy.RequiresJustification)
-        {
-            if (!context.Output.CanPrompt)
-            {
-                throw new CliException($"{role.DisplayName} needs a reason: pass --reason.", ExitCodes.Usage);
-            }
-
-            justification = context.Output.Stderr.Prompt(new TextPrompt<string>($"Reason for [bold]{Markup.Escape(role.DisplayName)}[/]:"));
-        }
+        justification = RequireReason(context, role.DisplayName, justification, policy.RequiresJustification);
 
         if (policy.RequiresTicket && ticket is null)
         {
@@ -314,6 +307,34 @@ public static class ActivationCommands
         }
 
         return new ActivationRequest(role.Key, duration, justification, ticket, policy.AuthenticationContext, start);
+    }
+
+    /// <summary>
+    /// The reason to send: the one given when the policy and the organization's minimum length
+    /// accept it, else a prompt, else a usage error.
+    /// </summary>
+    internal static string RequireReason(CommandContext context, string name, string justification, bool required)
+    {
+        var minimum = context.Session.Settings.Managed.MinimumJustificationLength;
+        while (!ManagedPolicy.JustificationAccepted(justification, required, minimum))
+        {
+            var need = minimum > 1
+                ? $"a reason of at least {minimum} characters (your organization's minimum; this one has {justification.Length})"
+                : "a reason";
+            if (!context.Output.CanPrompt)
+            {
+                throw new CliException($"{name} needs {need}: pass --reason.", ExitCodes.Usage);
+            }
+
+            if (justification.Length > 0)
+            {
+                context.Output.Note($"{Markup.Escape(name)} needs {need}.");
+            }
+
+            justification = context.Output.Stderr.Prompt(new TextPrompt<string>($"Reason for [bold]{Markup.Escape(name)}[/]:")).Trim();
+        }
+
+        return justification;
     }
 
     internal static TicketInfo? TicketFrom(string? number, string? system) =>

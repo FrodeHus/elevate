@@ -19,6 +19,8 @@
         </StackPanel>
         <TextBox x:Name="Reason" Header="Reason" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="56" MaxHeight="120"
                  TextChanged="OnReasonChanged" PlaceholderText="Why you need this access" />
+        <TextBlock x:Name="ReasonCounter" Visibility="Collapsed" FontSize="12" TextWrapping="Wrap"
+                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.LiveSetting="Polite" />
         <Grid x:Name="TicketRow" Visibility="Collapsed" ColumnSpacing="14">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />

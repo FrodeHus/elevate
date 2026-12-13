@@ -14,6 +14,7 @@ public enum ManagedKey: String, CaseIterable, Hashable, Sendable {
     case organizationTitleStyle = "OrganizationTitleStyle"
     case organizationSupportUrl = "OrganizationSupportUrl"
     case organizationSupportEmail = "OrganizationSupportEmail"
+    case minimumJustificationLength = "MinimumJustificationLength"
 }
 
 /// How an organization's name is phrased beside Elevate's own. `none` keeps the support contact and

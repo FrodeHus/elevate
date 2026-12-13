@@ -35,6 +35,9 @@ public sealed record ManagedConfiguration
 
     public string? OrganizationSupportEmail { get; init; }
 
+    /// <summary>The fewest characters an activation reason may have, 1-500; 0 when not managed.</summary>
+    public int MinimumJustificationLength { get; init; }
+
     /// <summary>The keys that carried a valid, in-effect value, in <see cref="ManagedKeys.All"/> order.</summary>
     public IReadOnlyList<ManagedKey> KeysInEffect { get; init; } = [];
 
@@ -244,6 +247,23 @@ public sealed record ManagedConfiguration
             }
         }
 
+        var minimumJustificationLength = 0;
+        var rawMinimum = source.String(ManagedKey.MinimumJustificationLength);
+        if (rawMinimum is not null)
+        {
+            // 500 is the longest justification PIM accepts: a higher floor could never be met.
+            if (int.TryParse(rawMinimum.Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var length)
+                && length is >= 1 and <= 500)
+            {
+                minimumJustificationLength = length;
+                keysInEffect.Add(ManagedKey.MinimumJustificationLength);
+            }
+            else
+            {
+                warnings.Add($"MinimumJustificationLength: '{rawMinimum}' is not a whole number from 1 to 500");
+            }
+        }
+
         return new ManagedConfiguration
         {
             ClientId = clientId,
@@ -257,6 +277,7 @@ public sealed record ManagedConfiguration
             OrganizationTitleStyle = organizationTitleStyle,
             OrganizationSupportUrl = organizationSupportUrl,
             OrganizationSupportEmail = organizationSupportEmail,
+            MinimumJustificationLength = minimumJustificationLength,
             KeysInEffect = keysInEffect,
             Warnings = warnings,
             Origin = keysInEffect.Count > 0 ? source.Origin : null,

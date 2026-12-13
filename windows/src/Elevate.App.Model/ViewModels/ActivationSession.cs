@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using Elevate.Core.Coordination;
+using Elevate.Core.Managed;
 using Elevate.Core.Models;
 
 namespace Elevate.App.ViewModels;
@@ -118,11 +119,25 @@ public sealed class ActivationSession : ObservableObject
 
     public bool JustificationRequired => Role.Policy.RequiresJustification;
 
+    /// <summary>The organization's floor for the reason's length; 0 when not managed.</summary>
+    public int MinimumJustification { get; internal set; }
+
     /// <summary>An Extend deactivates first, so a scheduled start would revoke access now: scheduling is ignored there.</summary>
     public bool CanSubmit(bool isExtend, DateTimeOffset now) =>
         !Running
-        && (!JustificationRequired || !string.IsNullOrWhiteSpace(Justification))
+        && ManagedPolicy.JustificationAccepted(Justification, JustificationRequired, MinimumJustification)
         && (!NeedsTicket || !string.IsNullOrWhiteSpace(TicketNumber))
         // A start that has slipped into the past while the flyout sat hidden is not submittable.
         && !(ScheduleStart && !isExtend && StartAt <= now);
+}
+
+/// <summary>The line under a reason field while the organization's minimum length is not met.</summary>
+public static class JustificationCounter
+{
+    /// <summary>Null when there is nothing to say: no minimum, or the reason is long enough.</summary>
+    public static string? Text(string? reason, int minimum)
+    {
+        var count = (reason ?? string.Empty).Trim().Length;
+        return count < minimum ? $"{count} / {minimum} characters. Your organization requires at least {minimum}." : null;
+    }
 }

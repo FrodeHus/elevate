@@ -196,7 +196,7 @@ extension AppModel {
     func quickActivate(_ key: RoleKey) async -> Bool {
         guard isOnline, !inFlight.contains(key) else { return true }
         guard let role = role(for: key) else { return false }
-        guard case .ready(let requests) = QuickActivate.decide(role: role, memory: remembered(for: key)) else { return false }
+        guard case .ready(let requests) = QuickActivate.decide(role: role, memory: remembered(for: key), minimumJustification: managed.minimumJustificationLength) else { return false }
         let outcomes = await activate(requests)
         await notifyOutcome(title: role.displayName, outcomes: outcomes, attempted: requests.count)
         return true
@@ -209,7 +209,7 @@ extension AppModel {
         // A tenant that was never read (its account needs a sign-in) plans as not eligible. The dialog
         // has to show that; a shortcut must not quietly run the rest of the profile.
         guard !items.contains(where: { $0.role == nil && roles[$0.roleKey.tenantKey] == nil }) else { return false }
-        guard case .ready(let requests) = QuickActivate.decide(items: items, justification: profile.lastJustification) else { return false }
+        guard case .ready(let requests) = QuickActivate.decide(items: items, justification: profile.lastJustification, minimumJustification: managed.minimumJustificationLength) else { return false }
         guard !requests.contains(where: { inFlight.contains($0.roleKey) }) else { return true }
         let outcomes = await runProfile(id: profileId, items: items, justification: requests.first?.justification ?? "", ticket: nil)
         await notifyOutcome(title: profile.name, outcomes: outcomes, attempted: requests.count)

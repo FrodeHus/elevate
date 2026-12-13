@@ -8,6 +8,7 @@ extension AppModel {
         if let existing = runSessions[id] { return existing }
         let items = plan(for: id)
         let session = ProfileRunSession(profileId: id, items: items, justification: profile(id: id)?.lastJustification ?? "")
+        session.minimumJustification = managed.minimumJustificationLength
         runSessions[id] = session
         clearProgress(items.map(\.roleKey))
         return session
