@@ -4,6 +4,8 @@ What to enter in App Store Connect for the macOS app. The build comes from the `
 job described in [releasing.md](../releasing.md#mac-app-store-upload-optional). Text marked
 **Decide** is a declaration only the account holder can make.
 
+The whole process, from certificates to release, is in [submitting.md](submitting.md).
+
 ## App information
 
 | Field | Value |
@@ -79,10 +81,9 @@ from the fictional-data panel renders in `site/assets/` by
 
 ## Export compliance
 
-**Decide.** The app uses only encryption provided by macOS (HTTPS, Keychain, SHA-256 for
-sign-in), which qualifies for the exemption. Answering the question once per build can be
-avoided by adding `ITSAppUsesNonExemptEncryption: false` to the `info.properties` in
-`macos/project.yml`.
+The app uses only encryption provided by macOS (HTTPS, Keychain, SHA-256 for sign-in), which
+qualifies for the exemption. `macos/project.yml` declares this with
+`ITSAppUsesNonExemptEncryption: false`, so App Store Connect does not ask per build.
 
 ## App Review information
 
@@ -126,6 +127,6 @@ The app has no account creation, purchases or ads, and collects no data. It is n
   [releasing.md](../releasing.md#mac-app-store-upload-optional).
 - Walk through the review notes on the uploaded build with the demo account; the steps were
   written from the guides, not from a Store build.
-- The setup panel also offers "Continue with the Azure CLI app", which signs in with a
-  Microsoft-owned client ID. A reviewer may question it; consider hiding it in the Store
-  build.
+- The Store build does not offer the Azure CLI and Azure PowerShell sign-in methods, which use
+  Microsoft-owned client IDs. Accounts that used them before moving to the Store build have
+  to be added again with an Entra app registration.

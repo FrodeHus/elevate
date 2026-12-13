@@ -60,7 +60,8 @@ enum BuildInfo {
 
     /// A short phrase for the diagnostics report and the settings version line.
     nonisolated static var signingDescription: String {
-        switch signingState {
+        if isAppStore { return "Mac App Store" }
+        return switch signingState {
         case .developerID: "Developer ID"
         case .development: "development"
         case .adHoc: "ad-hoc (unsigned)"

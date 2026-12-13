@@ -15,10 +15,17 @@ extension AppModel {
 
     /// Whether `method` may be used at all under the managed configuration. A method that is not
     /// permitted is never offered, never signed in with, and never signed in again with.
-    func isMethodAllowed(_ method: SignInMethod) -> Bool { ManagedPolicy.isAllowed(method, by: managed) }
+    func isMethodAllowed(_ method: SignInMethod) -> Bool {
+        // The Mac App Store build never signs in with Microsoft's own client IDs (Azure CLI,
+        // Azure PowerShell): borrowing another publisher's app identity does not pass review.
+        if BuildInfo.isAppStore && method.sharesToolTokenCache { return false }
+        return ManagedPolicy.isAllowed(method, by: managed)
+    }
 
-    static let disallowedMethodNotice = "That sign-in method is not permitted by your organization"
-    static let disallowedMethodCaption = "Sign-in method no longer permitted by your organization"
+    static let disallowedMethodNotice = BuildInfo.isAppStore
+        ? "That sign-in method is not available" : "That sign-in method is not permitted by your organization"
+    static let disallowedMethodCaption = BuildInfo.isAppStore
+        ? "Sign-in method not available" : "Sign-in method no longer permitted by your organization"
 
     // MARK: Tenants
 
