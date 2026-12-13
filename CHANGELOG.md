@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - macOS: a `Store` build configuration for the Mac App Store. It runs in the App Sandbox, leaves
   updates to the Store (no update check, no **Updates** row in Settings) and, on first launch,
   moves existing state from `~/Library/Application Support/Elevate` into the app's container.
+  It does not offer the Azure CLI and Azure PowerShell sign-in methods, and Settings shows
+  "Mac App Store" in the version line.
 - Enterprise: a `MinimumJustificationLength` managed key (1 to 500) sets the fewest characters an
   activation reason may have, for every role, on macOS, Windows and the CLI. Forms show a counter
   until the reason is long enough; the CLI prompts again or fails with a usage error. The key is in

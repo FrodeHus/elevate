@@ -40,6 +40,8 @@ targets:
         LSMinimumSystemVersion: "26.0"
         NSHumanReadableCopyright: Copyright © 2026 Frode Hus
         LSApplicationCategoryType: public.app-category.utilities
+        # Only encryption macOS provides (HTTPS, Keychain); skips the export question per build.
+        ITSAppUsesNonExemptEncryption: false
         CFBundleURLTypes:
           - CFBundleURLName: no.reothor.elevate.auth
             CFBundleURLSchemes:
