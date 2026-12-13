@@ -360,6 +360,27 @@ What a Developer ID signature adds on top is therefore not functionality but
 polish: a silent first launch (no Gatekeeper prompt), MSAL's embedded webview
 instead of the default browser, and SSO with other MSAL apps on the Mac.
 
+## Mac App Store upload (optional)
+
+The `macos-store` job builds the `Store` configuration (App Sandbox, no update check, no
+bundled CLI), signs it for distribution and uploads the pkg to App Store Connect. The build
+then appears under the app's builds; submitting it for review is done by hand there. The job
+is skipped unless `MACOS_STORE_CERT_P12` is set, and the GitHub release does not wait for it.
+
+It needs an app record for `no.reothor.elevate` in App Store Connect, the `APPLE_ID`,
+`APPLE_TEAM_ID` and `APPLE_APP_PASSWORD` secrets above, and:
+
+| Secret | Value |
+| --- | --- |
+| `MACOS_STORE_CERT_P12` | Base64 of an "Apple Distribution" certificate exported as a `.p12` (with its private key) |
+| `MACOS_STORE_CERT_PASSWORD` | The password set when exporting that `.p12` |
+| `MACOS_STORE_INSTALLER_CERT_P12` | Base64 of a "Mac Installer Distribution" certificate (shown in the keychain as "3rd Party Mac Developer Installer") exported as a `.p12` |
+| `MACOS_STORE_INSTALLER_CERT_PASSWORD` | The password set when exporting that `.p12` |
+| `MACOS_STORE_PROVISIONING_PROFILE` | Base64 of a "Mac App Store Connect" provisioning profile for `no.reothor.elevate` |
+
+The job signs with an entitlements list written in the workflow; it must match what the
+`Store` configuration in `macos/project.yml` turns on.
+
 ## The Homebrew cask and formula
 
 `Casks/elevate.rb` (the macOS app) and `Formula/elevate-cli.rb` (the CLI, macOS

@@ -133,7 +133,7 @@ extension AppModel {
     func checkForUpdates(force: Bool = false) async {
         // An organization can turn the check off entirely; then GitHub is never contacted, not
         // even by an explicit "Check for updates" (the button is replaced by a caption anyway).
-        guard !settings.updateCheckDisabled else { return }
+        guard !BuildInfo.isAppStore, !settings.updateCheckDisabled else { return }
         if !force {
             if let last = settings.lastUpdateCheck, abs(Date().timeIntervalSince(last)) < 24 * 60 * 60 { return }
             guard isOnline else { return }
