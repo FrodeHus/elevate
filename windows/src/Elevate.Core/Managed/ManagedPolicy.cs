@@ -29,4 +29,13 @@ public static class ManagedPolicy
     public static bool IsTenantAllowed(string tenantId, IReadOnlySet<string>? allowedIds)
         => allowedIds is null
             || allowedIds.Any(id => string.Equals(id, tenantId, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// Whether <paramref name="text"/> may be sent as an activation reason: non-blank when the
+    /// role's policy asks for one, and at least <paramref name="minimum"/> characters (trimmed)
+    /// when the organization set a floor. The floor applies even to roles that do not themselves
+    /// require a reason.
+    /// </summary>
+    public static bool JustificationAccepted(string? text, bool required, int minimum)
+        => (text ?? string.Empty).Trim().Length >= Math.Max(minimum, required ? 1 : 0);
 }

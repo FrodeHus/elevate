@@ -89,7 +89,13 @@
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
                     <Button Content="Extend" Style="{StaticResource SmallButtonStyle}" Visibility="{x:Bind ExtendVisibility, Mode=OneWay}"
                             IsEnabled="{x:Bind ExtendEnabled, Mode=OneWay}" Click="OnExtendClick"
-                            ToolTipService.ToolTip="Extend by activating again; Ctrl-click to extend with the last reason" />
+                            ToolTipService.ToolTip="{x:Bind ExtendTooltip, Mode=OneWay}" />
+                    <!-- A row has no room for a third word; the card spells it out. -->
+                    <Button Style="{StaticResource SmallButtonStyle}" Visibility="{x:Bind ChangeVisibility, Mode=OneWay}"
+                            IsEnabled="{x:Bind ExtendEnabled, Mode=OneWay}" Click="OnChangeExtendClick"
+                            AutomationProperties.Name="Change duration or reason" ToolTipService.ToolTip="Extend with a different duration or reason">
+                        <FontIcon Glyph="&#xE713;" FontSize="12" />
+                    </Button>
                     <Button Content="Deactivate" Style="{StaticResource SmallButtonStyle}" Visibility="{x:Bind DeactivateVisibility, Mode=OneWay}"
                             IsEnabled="{x:Bind DeactivateEnabled, Mode=OneWay}" Click="OnDeactivateClick"
                             ToolTipService.ToolTip="{x:Bind DeactivateTooltip, Mode=OneWay}" />
@@ -233,6 +239,10 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
                 <StackPanel Grid.Column="0" Spacing="1" VerticalAlignment="Center">
                     <views:NameLine>
                         <TextBlock Text="{x:Bind Role.Name, Mode=OneWay}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" VerticalAlignment="Center" />
@@ -243,10 +253,17 @@
                     <TextBlock Text="{x:Bind Role.Countdown, Mode=OneWay}" FontSize="22" FontWeight="SemiBold" Margin="0,4,0,0"
                                Foreground="{ThemeResource SystemFillColorCautionBrush}" />
                 </StackPanel>
+                <!-- Under the row, at the card's full width: beside three buttons there is no room for a reason. -->
+                <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{x:Bind Role.ExtendSummaryText, Mode=OneWay}" Visibility="{x:Bind Role.ExtendSummaryVisibility, Mode=OneWay}" FontSize="12"
+                           Margin="0,4,0,0" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis"
+                           ToolTipService.ToolTip="{x:Bind Role.ExtendSummary, Mode=OneWay}" />
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                     <Button Content="Extend" Style="{StaticResource SmallAccentButtonStyle}" Visibility="{x:Bind Role.ExtendVisibility, Mode=OneWay}"
                             IsEnabled="{x:Bind Role.ExtendEnabled, Mode=OneWay}" Click="OnExtendClick"
-                            ToolTipService.ToolTip="Extend by activating again; Ctrl-click to extend with the last reason" />
+                            ToolTipService.ToolTip="{x:Bind Role.ExtendTooltip, Mode=OneWay}" />
+                    <Button Content="Change…" Style="{StaticResource SmallButtonStyle}" Visibility="{x:Bind Role.ChangeVisibility, Mode=OneWay}"
+                            IsEnabled="{x:Bind Role.ExtendEnabled, Mode=OneWay}" Click="OnChangeExtendClick"
+                            ToolTipService.ToolTip="Extend with a different duration or reason" />
                     <Button Content="Deactivate" Style="{StaticResource SmallButtonStyle}" Visibility="{x:Bind Role.DeactivateVisibility, Mode=OneWay}"
                             IsEnabled="{x:Bind Role.DeactivateEnabled, Mode=OneWay}" Click="OnDeactivateClick"
                             ToolTipService.ToolTip="{x:Bind Role.DeactivateTooltip, Mode=OneWay}" />

@@ -17,4 +17,11 @@ public enum ManagedPolicy {
         guard let allowedIds else { return true }
         return allowedIds.contains { $0.caseInsensitiveCompare(tenantId) == .orderedSame }
     }
+
+    /// Whether `text` may be sent as an activation reason: non-blank when the role's policy asks
+    /// for one, and at least `minimum` characters (trimmed) when the organization set a floor.
+    /// The floor applies even to roles that do not themselves require a reason.
+    public static func justificationAccepted(_ text: String, required: Bool, minimum: Int) -> Bool {
+        text.trimmingCharacters(in: .whitespacesAndNewlines).count >= max(minimum, required ? 1 : 0)
+    }
 }

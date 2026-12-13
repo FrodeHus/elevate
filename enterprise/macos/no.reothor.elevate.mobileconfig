@@ -101,6 +101,11 @@
                 <string>https://help.contoso.com</string>
                 <key>OrganizationSupportEmail</key>
                 <string>it@contoso.com</string>
+
+                <!-- Delete this key to leave the length of an activation reason to each role's policy.
+                     A whole number from 1 to 500: the fewest characters a reason may have. -->
+                <key>MinimumJustificationLength</key>
+                <integer>80</integer>
                 <key>ManagedProfilesUrl</key>
                 <string>https://example.com/elevate/profiles.json</string>
               </dict>

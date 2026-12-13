@@ -43,6 +43,7 @@ EXPECTED_KEYS = {
     "OrganizationTitleStyle",
     "OrganizationSupportUrl",
     "OrganizationSupportEmail",
+    "MinimumJustificationLength",
 }
 TITLE_STYLES = {"by", "managedBy", "none"}
 ORGANIZATION_NAME_MAX = 32
@@ -290,6 +291,11 @@ def check_values(values: dict, where: str, errors: Errors, *, placeholders_allow
         elif not placeholders_allowed and client_id == "00000000-0000-0000-0000-000000000000":
             errors.add(f"{where}: ClientId is the all-zero GUID, which the app rejects")
 
+    minimum = values.get("MinimumJustificationLength")
+    # bool is an int in Python; a plist <true/> is not a length.
+    if minimum is not None and (isinstance(minimum, bool) or not isinstance(minimum, int) or not 1 <= minimum <= 500):
+        errors.add(f"{where}: MinimumJustificationLength must be a whole number from 1 to 500, not {minimum!r}")
+
     disable = values.get("DisableUpdateCheck")
     if disable is not None and not isinstance(disable, bool):
         errors.add(f"{where}: DisableUpdateCheck must be a boolean, not {type(disable).__name__}")
@@ -469,6 +475,10 @@ def check_admx(admx_path: Path, adml_path: Path, keys: list[str], errors: Errors
                         f"{admx_path}: policy '{name}' must offer exactly "
                         f"{sorted(TITLE_STYLES)}, not {sorted(items)}"
                     )
+        elif name == "MinimumJustificationLength":
+            element = policy.find(f"{ADMX_NS}elements/{ADMX_NS}decimal")
+            if element is None or element.get("valueName") != name:
+                errors.add(f"{admx_path}: policy '{name}' must use a decimal element named {name}")
         elif name in (
             "ClientId",
             "ManagedProfilesUrl",
@@ -483,7 +493,7 @@ def check_admx(admx_path: Path, adml_path: Path, keys: list[str], errors: Errors
     # Presentations reference the elements they present.
     for presentation in adml.iter(f"{ADMX_NS}presentation"):
         for node in presentation:
-            if node.tag.split("}")[-1] in ("textBox", "listBox", "multiTextBox") and not node.get("refId"):
+            if node.tag.split("}")[-1] in ("textBox", "listBox", "multiTextBox", "decimalTextBox") and not node.get("refId"):
                 errors.add(f"{adml_path}: presentation '{presentation.get('id')}' has an element with no refId")
 
 

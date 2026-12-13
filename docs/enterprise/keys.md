@@ -39,6 +39,7 @@ Where the values come from:
 | `OrganizationTitleStyle` | string | `by`, `managedBy` or `none`; absent means `by` | macOS, Windows, CLI | 4 | `managedBy` |
 | `OrganizationSupportUrl` | string | An `https://` URL for your help desk | macOS, Windows, CLI | 4 | `https://help.contoso.com` |
 | `OrganizationSupportEmail` | string | An email address for your help desk | macOS, Windows, CLI | 4 | `it@contoso.com` |
+| `MinimumJustificationLength` | integer | The fewest characters an activation reason may have, `1` to `500` | macOS, Windows, CLI | 5 | `80` |
 
 Anything else in the payload is ignored.
 
@@ -424,4 +425,42 @@ JSON:
 
 ```json
 { "OrganizationSupportEmail": "it@contoso.com" }
+```
+
+## `MinimumJustificationLength`
+
+The fewest characters an activation reason may have, so that reasons say
+something. Elevate does not send an activation, an extension or a profile run
+until the reason is at least this long, counted without leading and trailing
+whitespace. The forms show a counter ("21 / 80") and keep the button disabled;
+the CLI prompts again, or fails with a usage error when it cannot prompt.
+
+The minimum applies to every role, including roles whose own policy does not
+ask for a reason. It is a floor on top of each role's policy, never a
+replacement for it. A remembered reason, or a managed profile's `reason`, that
+is shorter than the minimum is not sent as it is: one-click Extend, quick
+activate and quick run open the form instead.
+
+A whole number from `1` to `500` (the longest justification PIM accepts);
+anything else is rejected with a warning. It does not apply to approval
+decisions or access package requests.
+
+Plist (macOS):
+
+```xml
+<key>MinimumJustificationLength</key>
+<integer>80</integer>
+```
+
+Registry (Windows), `REG_DWORD`:
+
+```
+[HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Reothor\Elevate]
+"MinimumJustificationLength"=dword:00000050
+```
+
+JSON:
+
+```json
+{ "MinimumJustificationLength": 80 }
 ```

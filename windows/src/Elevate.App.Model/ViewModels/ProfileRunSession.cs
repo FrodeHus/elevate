@@ -86,9 +86,12 @@ public sealed class ProfileRunSession : ObservableObject
 
     public bool JustificationRequired => ToActivate.Any(i => i.Role?.Policy.RequiresJustification == true);
 
+    /// <summary>The organization's floor for the reason's length; 0 when not managed.</summary>
+    public int MinimumJustification { get; internal set; }
+
     public bool CanSubmit(DateTimeOffset now) =>
         !Running && !Finished && ToActivate.Count > 0
-        && (!JustificationRequired || !string.IsNullOrWhiteSpace(Justification))
+        && Elevate.Core.Managed.ManagedPolicy.JustificationAccepted(Justification, JustificationRequired, MinimumJustification)
         && (!NeedsTicket || !string.IsNullOrWhiteSpace(TicketNumber))
         // A start that has slipped into the past while the flyout sat open is not submittable.
         && !(ScheduleStart && StartAt <= now);

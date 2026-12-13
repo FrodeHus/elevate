@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Enterprise: a `MinimumJustificationLength` managed key (1 to 500) sets the fewest characters an
+  activation reason may have, for every role, on macOS, Windows and the CLI. Forms show a counter
+  until the reason is long enough; the CLI prompts again or fails with a usage error. The key is in
+  the mobileconfig, Intune preference file, Jamf manifest, ADMX and `managed.json` templates.
+
+### Changed
+
+- macOS and Windows: **Extend**, on a row, on the expiring-soon card and on the expiry notification,
+  re-activates in one click with the last duration and reason, which the card shows. A new
+  **Change…** button opens the form for a different duration or reason. Extend still opens the form
+  when there is nothing to re-use, such as a ticket requirement or a reason shorter than your
+  organization's minimum. Option-click and Ctrl-click on Extend are no longer needed.
+
 ### Fixed
 
 - macOS: the panel's tooltips appear while another app is the active one, which is the usual case

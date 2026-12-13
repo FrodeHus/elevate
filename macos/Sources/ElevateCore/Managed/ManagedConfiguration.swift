@@ -17,6 +17,8 @@ public struct ManagedConfiguration: Hashable, Sendable {
     public var organizationTitleStyle: OrganizationTitleStyle?
     public var organizationSupportUrl: URL?
     public var organizationSupportEmail: String?
+    /// The fewest characters an activation reason may have, 1-500; 0 when not managed.
+    public var minimumJustificationLength: Int
     /// The keys that carried a valid, in-effect value, in `ManagedKey.allCases` order.
     public var keysInEffect: [ManagedKey]
     /// Human-readable notes about values that were present but rejected.
@@ -36,6 +38,7 @@ public struct ManagedConfiguration: Hashable, Sendable {
         organizationTitleStyle = nil
         organizationSupportUrl = nil
         organizationSupportEmail = nil
+        minimumJustificationLength = 0
         keysInEffect = []
         warnings = []
         origin = nil
@@ -163,6 +166,16 @@ public struct ManagedConfiguration: Hashable, Sendable {
                 config.keysInEffect.append(.organizationSupportEmail)
             } else {
                 config.warnings.append("OrganizationSupportEmail: '\(raw)' is not an email address")
+            }
+        }
+
+        if let raw = source.string(.minimumJustificationLength) {
+            // 500 is the longest justification PIM accepts: a higher floor could never be met.
+            if let length = Int(raw.trimmingCharacters(in: .whitespacesAndNewlines)), (1...500).contains(length) {
+                config.minimumJustificationLength = length
+                config.keysInEffect.append(.minimumJustificationLength)
+            } else {
+                config.warnings.append("MinimumJustificationLength: '\(raw)' is not a whole number from 1 to 500")
             }
         }
 

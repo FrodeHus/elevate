@@ -35,6 +35,8 @@
   <string>https://help.contoso.com</string>
   <key>OrganizationSupportEmail</key>
   <string>it@contoso.com</string>
+  <key>MinimumJustificationLength</key>
+  <integer>80</integer>
   <key>ManagedProfilesUrl</key>
   <string>https://example.com/elevate/profiles.json</string>
 </dict>

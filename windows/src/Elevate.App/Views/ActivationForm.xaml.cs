@@ -189,6 +189,9 @@ public sealed partial class ActivationForm : UserControl
         Reason.IsEnabled = TicketNumber.IsEnabled = TicketSystem.IsEnabled = !running;
         CancelButton.Visibility = running ? Visibility.Collapsed : Visibility.Visible;
         SubmitButton.IsEnabled = session.CanSubmit(isExtend, DateTimeOffset.Now) && model.IsOnline;
+        var counter = JustificationCounter.Text(session.Justification, session.MinimumJustification);
+        ReasonCounter.Text = counter ?? string.Empty;
+        ReasonCounter.Visibility = counter is null ? Visibility.Collapsed : Visibility.Visible;
 
         Error.Message = session.FailureMessage ?? string.Empty;
         Error.IsOpen = session.FailureMessage is not null;

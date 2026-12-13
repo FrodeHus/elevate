@@ -263,17 +263,7 @@ public static class ProfileCommands
     internal static string RequireJustification(CommandContext context, ActivationProfile profile, IReadOnlyList<ProfilePlanItem> toRun, string? reason)
     {
         var justification = (reason ?? profile.LastJustification ?? string.Empty).Trim();
-        if (justification.Length == 0 && toRun.Any(i => i.Role?.Policy.RequiresJustification ?? true))
-        {
-            if (!context.Output.CanPrompt)
-            {
-                throw new CliException("The profile needs a reason: pass --reason.", ExitCodes.Usage);
-            }
-
-            justification = context.Output.Stderr.Prompt(new TextPrompt<string>($"Reason for [bold]{Markup.Escape(profile.Name)}[/]:"));
-        }
-
-        return justification;
+        return ActivationCommands.RequireReason(context, profile.Name, justification, toRun.Any(i => i.Role?.Policy.RequiresJustification ?? true));
     }
 
     /// <summary>The ticket for a profile run: the one given, else a prompt when a policy needs one.</summary>

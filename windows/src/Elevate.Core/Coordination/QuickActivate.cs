@@ -1,3 +1,4 @@
+using Elevate.Core.Managed;
 using Elevate.Core.Models;
 using Elevate.Core.Storage;
 
@@ -23,7 +24,7 @@ public abstract record QuickActivateDecision
 /// <summary>Decides whether an activation can go ahead without the dialog, and builds the requests when it can.</summary>
 public static class QuickActivate
 {
-    public static QuickActivateDecision Decide(EligibleRole role, RoleMemory? memory)
+    public static QuickActivateDecision Decide(EligibleRole role, RoleMemory? memory, int minimumJustification = 0)
     {
         ArgumentNullException.ThrowIfNull(role);
         var p = role.Policy;
@@ -38,9 +39,9 @@ public static class QuickActivate
         }
 
         var reason = memory?.Justification.Trim() ?? "";
-        if (p.RequiresJustification && reason.Length == 0)
+        if (!ManagedPolicy.JustificationAccepted(reason, p.RequiresJustification, minimumJustification))
         {
-            return new QuickActivateDecision.NeedsDialog("no remembered reason");
+            return new QuickActivateDecision.NeedsDialog(reason.Length == 0 ? "no remembered reason" : "reason too short");
         }
 
         var wanted = memory?.LastDuration ?? p.DefaultDuration;
@@ -49,7 +50,7 @@ public static class QuickActivate
             [new ActivationRequest(role.Key, duration, reason, null, p.AuthenticationContext)]);
     }
 
-    public static QuickActivateDecision Decide(IReadOnlyList<ProfilePlanItem> items, string? justification)
+    public static QuickActivateDecision Decide(IReadOnlyList<ProfilePlanItem> items, string? justification, int minimumJustification = 0)
     {
         ArgumentNullException.ThrowIfNull(items);
         if (items.Any(i => i.Disposition == ProfilePlanDisposition.NotLoaded))
@@ -69,9 +70,9 @@ public static class QuickActivate
         }
 
         var reason = justification?.Trim() ?? "";
-        if (reason.Length == 0 && toRun.Any(i => i.Role?.Policy.RequiresJustification ?? true))
+        if (!ManagedPolicy.JustificationAccepted(reason, toRun.Any(i => i.Role?.Policy.RequiresJustification ?? true), minimumJustification))
         {
-            return new QuickActivateDecision.NeedsDialog("no remembered reason");
+            return new QuickActivateDecision.NeedsDialog(reason.Length == 0 ? "no remembered reason" : "reason too short");
         }
 
         return new QuickActivateDecision.Ready(

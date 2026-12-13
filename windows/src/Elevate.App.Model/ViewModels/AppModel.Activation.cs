@@ -340,7 +340,7 @@ public sealed partial class AppModel
             return false;
         }
 
-        if (QuickActivate.Decide(role, Remembered(key)) is not QuickActivateDecision.Ready ready)
+        if (QuickActivate.Decide(role, Remembered(key), Managed.MinimumJustificationLength) is not QuickActivateDecision.Ready ready)
         {
             return false;
         }
@@ -370,7 +370,7 @@ public sealed partial class AppModel
             return false;
         }
 
-        if (QuickActivate.Decide(items, profile.LastJustification) is not QuickActivateDecision.Ready ready)
+        if (QuickActivate.Decide(items, profile.LastJustification, Managed.MinimumJustificationLength) is not QuickActivateDecision.Ready ready)
         {
             return false;
         }

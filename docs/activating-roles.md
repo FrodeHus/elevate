@@ -68,8 +68,8 @@ again and the row is as you left it, whether you were still typing or the activa
 If an activation ends while you are not looking at it, a notification tells you how it went, and a
 row whose activation failed reads **failed** until you open it to see why.
 
-**Extend** on an active role opens the same form under that row. Activating several roles at once
-and the Extend action on an expiry notification still open a window.
+**Change…** beside **Extend** on an active role opens the same form under that row. Activating
+several roles at once, and clicking an expiry notification, still open a window.
 
 The row turns green with a countdown. Roles that need approval show **awaiting approval** with a
 **Cancel** button to withdraw the request; Elevate polls every minute and flips the row to active
@@ -126,16 +126,19 @@ If you activate the same set regularly, save it as a profile instead. See
 
 - **Deactivate** ends an active role now. Entra enforces a five-minute minimum, so the button
   waits, with a tooltip counting down, when a role was activated less than five minutes ago.
-- **Extend** appears during the last fifteen minutes of an activation. It activates the role
-  again for a fresh duration; Option-click (Ctrl-click on Windows) to reuse the last reason without the sheet. Roles
-  that need approval do not offer it, since the re-activation would only be pending.
+- **Extend** appears during the last fifteen minutes of an activation. One click activates the
+  role again with the last duration and reason. **Change…** beside it (a sliders icon on a plain
+  row) opens the form, so you can pick another duration or reason. When there is nothing to
+  re-use (no remembered reason, a ticket is required, or the reason is shorter than your
+  organization's minimum) Extend opens the form itself. Roles that need approval do not offer
+  Extend, since the re-activation would only be pending.
 - **Cancel** withdraws a request that is awaiting approval, or a scheduled activation that has not
   started.
 
 The **Active now** section on Home collects every active, pending and scheduled role across
 all accounts, with the same controls. A tenant's own view shows that tenant's. When the first
 active role is inside its last fifteen minutes, Home draws it as a card with the time left in
-larger type and **Extend** as its main button.
+larger type, what Extend will re-use, and **Extend** as its main button.
 
 ## All, Entra, Azure, Groups and Apps
 
@@ -238,7 +241,8 @@ upgrade, so the Rarely used row stays empty for the first 90 days.
 
 Elevate sends macOS notifications:
 
-- **"<Role> expires in 5 minutes"** with an **Extend** button.
+- **"<Role> expires in 5 minutes"** with an **Extend** button, which extends with the last
+  duration and reason; clicking the notification itself opens the form.
 - **"<Role> expired"** with an **Activate again** button.
 - The outcome of a quick activation or a profile run.
 - **"Approval requested"** when someone needs your decision.

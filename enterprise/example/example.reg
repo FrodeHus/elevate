@@ -15,6 +15,7 @@ Windows Registry Editor Version 5.00
 "OrganizationTitleStyle"="managedBy"
 "OrganizationSupportUrl"="https://help.contoso.com"
 "OrganizationSupportEmail"="it@contoso.com"
+"MinimumJustificationLength"=dword:0000000a
 ; ManagedProfiles is a REG_MULTI_SZ; a .reg file spells it as UTF-16LE hex(7) bytes.
 ; The decoded value is the document in profiles.json.
 "ManagedProfiles"=hex(7):7b,00,22,00,76,00,65,00,72,00,73,00,69,00,6f,00,\

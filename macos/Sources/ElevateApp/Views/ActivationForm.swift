@@ -50,6 +50,7 @@ struct ActivationForm: View {
             TextField("Reason", text: $session.justification, axis: .vertical).lineLimit(2...4)
                 .focused($reasonFocused)
                 .onSubmit { submit() }
+            JustificationCounter(text: session.justification)
             if session.needsTicket {
                 HStack {
                     TextField("Ticket number", text: $session.ticketNumber)
@@ -122,6 +123,21 @@ struct ActivationForm: View {
         Task {
             await model.submitActivation(key, reduceMotion: reduceMotion)
             if model.activationSessions[key] == nil { onDone?() }
+        }
+    }
+}
+
+/// Under a reason field while the organization's minimum length is not met.
+struct JustificationCounter: View {
+    @Environment(AppModel.self) private var model
+    let text: String
+
+    var body: some View {
+        let minimum = model.managed.minimumJustificationLength
+        let count = text.trimmingCharacters(in: .whitespacesAndNewlines).count
+        if count < minimum {
+            Text("\(count) / \(minimum) characters. Your organization requires at least \(minimum).")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
 }

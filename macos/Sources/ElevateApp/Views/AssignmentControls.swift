@@ -91,7 +91,7 @@ struct AssignmentControls: View {
                             Text("failed").font(.caption).foregroundStyle(.red)
                         }
                         if model.canExtendNow(key, now: ctx.date) {
-                            if hero { extendButton(key).buttonStyle(.borderedProminent) } else { extendButton(key) }
+                            extendButtons(key)
                         }
                         Button("Deactivate") { Task { await model.deactivate(key) } }
                             .controlSize(.small)
@@ -142,15 +142,25 @@ struct AssignmentControls: View {
         }
     }
 
-    private func extendButton(_ key: RoleKey) -> some View {
-        Button("Extend") {
-            if NSEvent.modifierFlags.contains(.option) {
-                Task { if await !model.quickActivate(key) { model.expandActivation(key, in: place) } }
-            } else { model.expandActivation(key, in: place) }
+    /// Extend re-uses the last duration and reason in one click, falling back to the form when
+    /// they cannot be re-used; Change opens the form.
+    @ViewBuilder private func extendButtons(_ key: RoleKey) -> some View {
+        let summary = model.extendSummary(for: key)
+        let extend = Button("Extend") {
+            Task { if await !model.quickActivate(key) { model.expandActivation(key, in: place) } }
         }
-        .controlSize(.small)
-        .disabled(!model.isOnline)
-        .help("Extend by activating again; Option-click to extend with the last reason")
+        .controlSize(.small).disabled(!model.isOnline)
+        .help(summary.map { "Extend with the last settings: \($0)" } ?? "Extend by activating again")
+        if hero { extend.buttonStyle(.borderedProminent) } else { extend }
+        // The form is the only way when nothing can be re-used: a second button would do the same.
+        if summary != nil {
+            Button { model.expandActivation(key, in: place) } label: {
+                // A row has no room for a third word; the card does.
+                if hero { Text("Change…") } else { Image(systemName: "slider.horizontal.3") }
+            }
+            .controlSize(.small).disabled(!model.isOnline)
+            .accessibilityLabel("Change duration or reason").help("Extend with a different duration or reason")
+        }
     }
 }
 

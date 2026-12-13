@@ -34,7 +34,7 @@ struct ActivationView: View {
     private var justificationRequired: Bool { items.contains { $0.role.policy.requiresJustification } }
     private var canSubmit: Bool {
         !running && !items.isEmpty
-            && (!justificationRequired || !justification.trimmingCharacters(in: .whitespaces).isEmpty)
+            && ManagedPolicy.justificationAccepted(justification, required: justificationRequired, minimum: model.managed.minimumJustificationLength)
             && (!needsTicket || !ticketNumber.trimmingCharacters(in: .whitespaces).isEmpty)
             // A start that has slipped into the past while the sheet sat open is not submittable.
             && !(isScheduling && startAt <= Date.now)
@@ -66,6 +66,7 @@ struct ActivationView: View {
             TextField("Reason", text: $justification, axis: .vertical).lineLimit(2...4)
                 .focused($reasonFocused)
                 .onSubmit { Task { await submit() } }
+            JustificationCounter(text: justification)
             if needsTicket {
                 HStack {
                     TextField("Ticket number", text: $ticketNumber)

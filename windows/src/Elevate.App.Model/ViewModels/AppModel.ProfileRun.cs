@@ -25,7 +25,10 @@ public sealed partial class AppModel
         }
 
         var items = Plan(id);
-        var session = new ProfileRunSession(id, items, Profile(id)?.LastJustification ?? string.Empty);
+        var session = new ProfileRunSession(id, items, Profile(id)?.LastJustification ?? string.Empty)
+        {
+            MinimumJustification = Managed.MinimumJustificationLength,
+        };
         _runSessions[id] = session;
         ClearProgress(items.Select(i => i.RoleKey));
         return session;

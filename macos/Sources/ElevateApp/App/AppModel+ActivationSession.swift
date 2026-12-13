@@ -11,6 +11,7 @@ extension AppModel {
         let remembered = remembered(for: key)
         let duration = min(remembered?.lastDuration ?? role.policy.defaultDuration, role.policy.maximumDuration)
         let session = ActivationSession(role: role, duration: duration, justification: remembered?.justification ?? "")
+        session.minimumJustification = managed.minimumJustificationLength
         activationSessions[key] = session
         clearProgress([key])
         return session

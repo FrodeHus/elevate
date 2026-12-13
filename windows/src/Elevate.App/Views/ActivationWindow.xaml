@@ -56,6 +56,8 @@
             <TextBlock Text="Reason" FontSize="13" />
             <TextBox x:Name="Reason" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" MaxHeight="120" TextChanged="OnInputChanged"
                      PlaceholderText="Why you need this access" />
+            <TextBlock x:Name="ReasonCounter" Visibility="Collapsed" FontSize="12" TextWrapping="Wrap"
+                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.LiveSetting="Polite" />
         </StackPanel>
 
         <!-- Ticket, when a policy demands it -->
