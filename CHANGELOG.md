@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- macOS: a `Store` build configuration for the Mac App Store. It runs in the App Sandbox, leaves
+  updates to the Store (no update check, no **Updates** row in Settings) and, on first launch,
+  moves existing state from `~/Library/Application Support/Elevate` into the app's container.
+
 ## [1.14.1] - 2026-12-12
 
 ### Added

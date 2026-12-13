@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Read by macOS once, when the sandboxed (Mac App Store) build first creates its container:
+     moves the state the unsandboxed build kept in ~/Library/Application Support/Elevate into it.
+     Preferences move on their own; unsandboxed builds ignore this file. -->
+<plist version="1.0">
+<dict>
+	<key>Move</key>
+	<array>
+		<string>${ApplicationSupport}/Elevate</string>
+	</array>
+</dict>
+</plist>

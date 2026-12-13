@@ -51,19 +51,21 @@ struct SettingsView: View {
                     Text("\(BuildInfo.version) (\(BuildInfo.build)) · \(BuildInfo.signingDescription)\(model.ownAppViaLoopback ? " · via loopback" : "")")
                         .textSelection(.enabled)
                 }
-                LabeledContent("Updates") {
-                    if model.settings.updateCheckDisabled {
-                        Text("Updates are managed by your organization").font(.caption).foregroundStyle(.secondary)
-                    } else {
-                        HStack {
-                            Button("Check for updates") { checkForUpdates() }
-                                .disabled(checkingUpdates)
-                            if checkingUpdates { ProgressView().controlSize(.small) }
+                if !BuildInfo.isAppStore {
+                    LabeledContent("Updates") {
+                        if model.settings.updateCheckDisabled {
+                            Text("Updates are managed by your organization").font(.caption).foregroundStyle(.secondary)
+                        } else {
+                            HStack {
+                                Button("Check for updates") { checkForUpdates() }
+                                    .disabled(checkingUpdates)
+                                if checkingUpdates { ProgressView().controlSize(.small) }
+                            }
                         }
                     }
-                }
-                if let message = model.updateCheckMessage {
-                    Text(message).font(.caption).foregroundStyle(.secondary)
+                    if let message = model.updateCheckMessage {
+                        Text(message).font(.caption).foregroundStyle(.secondary)
+                    }
                 }
                 LabeledContent("Diagnostics") {
                     HStack {

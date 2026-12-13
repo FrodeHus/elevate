@@ -4,6 +4,11 @@ options:
   deploymentTarget:
     macOS: "26.0"
   createIntermediateGroups: true
+# Store is Release plus the App Sandbox, for the Mac App Store. Swift packages build as Release.
+configs:
+  Debug: debug
+  Release: release
+  Store: release
 packages:
   ElevateCore:
     path: .
@@ -33,7 +38,8 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSUIElement: true
         LSMinimumSystemVersion: "26.0"
-        NSHumanReadableCopyright: ""
+        NSHumanReadableCopyright: Copyright © 2026 Frode Hus
+        LSApplicationCategoryType: public.app-category.utilities
         CFBundleURLTypes:
           - CFBundleURLName: no.reothor.elevate.auth
             CFBundleURLSchemes:
@@ -61,6 +67,13 @@ targets:
         MACOSX_DEPLOYMENT_TARGET: "26.0"
         ENABLE_APP_SANDBOX: false
         GENERATE_INFOPLIST_FILE: false
+      configs:
+        Store:
+          ENABLE_APP_SANDBOX: true
+          # Graph/ARM calls, and the loopback listener for browser sign-in.
+          ENABLE_OUTGOING_NETWORK_CONNECTIONS: true
+          ENABLE_INCOMING_NETWORK_CONNECTIONS: true
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) APP_STORE
   ElevateAppTests:
     type: bundle.unit-test
     platform: macOS

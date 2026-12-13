@@ -19,6 +19,16 @@ enum BuildInfo {
         case adHoc
     }
 
+    /// True in the Mac App Store build (the `Store` configuration). The Store delivers its
+    /// updates, so that build never asks GitHub for releases.
+    nonisolated static let isAppStore: Bool = {
+        #if APP_STORE
+        true
+        #else
+        false
+        #endif
+    }()
+
     /// `CFBundleShortVersionString`, e.g. "1.0.0".
     nonisolated static let version: String =
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.0"
