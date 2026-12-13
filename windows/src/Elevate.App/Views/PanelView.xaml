@@ -362,7 +362,7 @@
                                FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource SystemFillColorCautionBrush}" VerticalAlignment="Center" />
                 </StackPanel>
                 <Button Grid.Column="4" Style="{StaticResource SubtleButtonStyle}" Width="28" Height="28" Click="OnGroupMenu"
-                        Visibility="{x:Bind MenuVisibility, Mode=OneWay}" AutomationProperties.Name="Actions">
+                        Visibility="{x:Bind MenuVisibility, Mode=OneWay}" ToolTipService.ToolTip="Actions" AutomationProperties.Name="Actions">
                     <FontIcon Glyph="&#xE712;" FontSize="14" />
                 </Button>
             </Grid>
@@ -438,7 +438,7 @@
                 <FontIcon x:Name="PinGlyph" Glyph="&#xE734;" FontSize="14" />
             </Button>
             <Button Grid.Row="0" Grid.RowSpan="2" Grid.Column="3" x:Name="TenantMenuButton" Visibility="Collapsed" Style="{StaticResource SubtleButtonStyle}"
-                    Width="32" Height="32" Padding="0" VerticalAlignment="Center" Click="OnHeaderTenantMenu" AutomationProperties.Name="Tenant menu">
+                    Width="32" Height="32" Padding="0" VerticalAlignment="Center" Click="OnHeaderTenantMenu" ToolTipService.ToolTip="Tenant actions" AutomationProperties.Name="Tenant menu">
                 <FontIcon Glyph="&#xE712;" FontSize="14" />
             </Button>
             <StackPanel Grid.Row="0" Grid.RowSpan="2" Grid.Column="4" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">

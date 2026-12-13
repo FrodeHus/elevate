@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- macOS: the panel's tooltips appear while another app is the active one, which is the usual case
+  for a menu bar app; before, hovering its icon buttons showed nothing.
+- macOS and Windows: the **…** menu buttons on tenant, profile and account headers have a tooltip.
+
 ## [1.14.1] - 2026-12-12
 
 ### Added

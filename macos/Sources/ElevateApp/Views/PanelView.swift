@@ -409,6 +409,8 @@ private struct PanelWindowReader: NSViewRepresentable {
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             host?.window = window
+            // A menu bar app is rarely the active one while its panel is open; AppKit otherwise shows no tooltips.
+            window?.allowsToolTipsWhenApplicationIsInactive = true
         }
     }
 }
