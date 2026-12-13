@@ -22,6 +22,7 @@
   <supportedOn>
     <definitions>
       <definition name="SUPPORTED_Elevate_1_6" displayName="$(string.SUPPORTED_Elevate_1_6)" />
+      <definition name="SUPPORTED_Elevate_1_15" displayName="$(string.SUPPORTED_Elevate_1_15)" />
     </definitions>
   </supportedOn>
   <categories>
@@ -146,6 +147,16 @@
       <supportedOn ref="SUPPORTED_Elevate_1_6" />
       <elements>
         <text id="OrganizationSupportEmail" valueName="OrganizationSupportEmail" />
+      </elements>
+    </policy>
+
+    <policy name="MinimumJustificationLength" class="Both" displayName="$(string.MinimumJustificationLength)"
+            explainText="$(string.MinimumJustificationLength_Help)" presentation="$(presentation.MinimumJustificationLength)"
+            key="Software\Policies\Reothor\Elevate">
+      <parentCategory ref="Elevate" />
+      <supportedOn ref="SUPPORTED_Elevate_1_15" />
+      <elements>
+        <decimal id="MinimumJustificationLength" valueName="MinimumJustificationLength" minValue="1" maxValue="500" required="true" />
       </elements>
     </policy>
   </policies>

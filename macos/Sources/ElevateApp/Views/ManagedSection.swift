@@ -16,6 +16,9 @@ struct ManagedSection: View {
                 if managed.disableUpdateCheck {
                     LabeledContent("Update check") { Text("Disabled") }
                 }
+                if managed.minimumJustificationLength > 0 {
+                    LabeledContent("Minimum reason length") { Text("\(managed.minimumJustificationLength) characters") }
+                }
                 ManagedListRows()
                 BrandingRows()
                 ForEach(managed.warnings, id: \.self) { Text($0).font(.caption).foregroundStyle(.orange) }

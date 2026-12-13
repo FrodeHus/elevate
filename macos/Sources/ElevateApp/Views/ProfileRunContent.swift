@@ -39,6 +39,7 @@ struct ProfileRunContent: View {
                 TextField("Reason", text: $session.justification, axis: .vertical).lineLimit(2...4)
                     .focused($reasonFocused)
                     .onSubmit { Task { await model.submitRun(profileId) } }
+                JustificationCounter(text: session.justification)
                 if session.needsTicket {
                     HStack { TextField("Ticket number", text: $session.ticketNumber); TextField("Ticket system", text: $session.ticketSystem) }
                 }

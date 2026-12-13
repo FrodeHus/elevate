@@ -90,6 +90,7 @@ struct ActiveHeroCard: View {
 
     var body: some View {
         let key = assignment.roleKey
+        VStack(alignment: .leading, spacing: 4) {
         HStack(alignment: .center, spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
                 RoleNameLabel(model.summaryName(for: key), isPrivileged: model.isPrivileged(key)).font(.body.weight(.semibold))
@@ -103,6 +104,14 @@ struct ActiveHeroCard: View {
             Spacer(minLength: 4)
             AssignmentControls(key: key, assignment: assignment, policy: model.role(for: key)?.policy ?? .manualDefault,
                                allowActivate: false, hero: true, place: .activeNow)
+                // Three buttons: the captions beside them give way, never a button's own label.
+                .fixedSize().layoutPriority(1)
+        }
+            // Under the row, at the card's full width: beside three buttons there is no room for a reason.
+            if let summary = model.extendSummary(for: key) {
+                Text("Extend re-uses \(summary)").font(.caption).foregroundStyle(.secondary)
+                    .lineLimit(1).truncationMode(.tail).help(summary)
+            }
         }
         .padding(10)
         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.orange, lineWidth: 1.5))

@@ -23,6 +23,9 @@ final class ProfileRunSession {
     var attempted = 0
     var rowResults: [RoleKey: ActivationOutcome.Result] = [:]
 
+    /// The organization's floor for the reason's length; 0 when not managed.
+    var minimumJustification = 0
+
     init(profileId: UUID, items: [ProfilePlanItem], justification: String) {
         self.profileId = profileId
         self.items = items
@@ -34,7 +37,7 @@ final class ProfileRunSession {
     var justificationRequired: Bool { toActivate.contains { $0.role?.policy.requiresJustification == true } }
     var canSubmit: Bool {
         !running && !finished && !toActivate.isEmpty
-            && (!justificationRequired || !justification.trimmingCharacters(in: .whitespaces).isEmpty)
+            && ManagedPolicy.justificationAccepted(justification, required: justificationRequired, minimum: minimumJustification)
             && (!needsTicket || !ticketNumber.trimmingCharacters(in: .whitespaces).isEmpty)
             // A start that has slipped into the past while the panel sat open is not submittable.
             && !(scheduleStart && startAt <= Date.now)

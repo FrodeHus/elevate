@@ -36,6 +36,8 @@ final class ActivationSession {
     /// Set when the form is opened; the form takes the keyboard once and clears it, so a row that
     /// scrolls back into the lazy list does not pull focus again.
     var wantsFocus = false
+    /// The organization's floor for the reason's length; 0 when not managed.
+    var minimumJustification = 0
 
     init(role: EligibleRole, duration: Duration, justification: String) {
         self.roleKey = role.key
@@ -51,7 +53,7 @@ final class ActivationSession {
     /// An Extend deactivates first, so a scheduled start would revoke access now: scheduling is ignored there.
     func canSubmit(isExtend: Bool, now: Date = .now) -> Bool {
         !running
-            && (!justificationRequired || !justification.trimmingCharacters(in: .whitespaces).isEmpty)
+            && ManagedPolicy.justificationAccepted(justification, required: justificationRequired, minimum: minimumJustification)
             && (!needsTicket || !ticketNumber.trimmingCharacters(in: .whitespaces).isEmpty)
             // A start that has slipped into the past while the panel sat closed is not submittable.
             && !(scheduleStart && !isExtend && startAt <= now)

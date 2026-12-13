@@ -20,6 +20,7 @@ public enum ManagedKey
     OrganizationTitleStyle,
     OrganizationSupportUrl,
     OrganizationSupportEmail,
+    MinimumJustificationLength,
 }
 
 /// <summary>
@@ -71,6 +72,7 @@ public static class ManagedKeys
         ManagedKey.OrganizationTitleStyle => "OrganizationTitleStyle",
         ManagedKey.OrganizationSupportUrl => "OrganizationSupportUrl",
         ManagedKey.OrganizationSupportEmail => "OrganizationSupportEmail",
+        ManagedKey.MinimumJustificationLength => "MinimumJustificationLength",
         _ => throw new ArgumentOutOfRangeException(nameof(key), key, message: null),
     };
 
@@ -88,5 +90,6 @@ public static class ManagedKeys
         ManagedKey.OrganizationTitleStyle,
         ManagedKey.OrganizationSupportUrl,
         ManagedKey.OrganizationSupportEmail,
+        ManagedKey.MinimumJustificationLength,
     ];
 }

@@ -48,7 +48,10 @@ public sealed partial class AppModel
             duration = role.Policy.MaximumDuration;
         }
 
-        var session = new ActivationSession(role, duration, remembered?.Justification ?? string.Empty);
+        var session = new ActivationSession(role, duration, remembered?.Justification ?? string.Empty)
+        {
+            MinimumJustification = Managed.MinimumJustificationLength,
+        };
         _activationSessions[key] = session;
         ClearProgress([key]);
         return session;

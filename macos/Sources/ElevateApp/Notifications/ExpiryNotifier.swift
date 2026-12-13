@@ -13,6 +13,8 @@ final class ExpiryNotifier: NSObject, ExpiryNotifying, UNUserNotificationCenterD
 
     /// Set by the app on launch; receives the role to re-activate.
     @MainActor var onExtend: ((RoleKey) -> Void)?
+    /// The notification's Extend button, as against a click on its body.
+    @MainActor var onQuickExtend: ((RoleKey) -> Void)?
     /// Called when the user has refused notification permission, so the panel can explain the silence.
     @MainActor var onAuthorizationDenied: (() -> Void)?
     /// Access package end dates, re-added after every `reschedule` (which clears the center).
@@ -121,7 +123,8 @@ final class ExpiryNotifier: NSObject, ExpiryNotifying, UNUserNotificationCenterD
         guard response.actionIdentifier == Self.extendAction || response.actionIdentifier == Self.activateAgainAction || response.actionIdentifier == UNNotificationDefaultActionIdentifier,
               let json = response.notification.request.content.userInfo["roleKey"] as? String,
               let key = try? JSONDecoder().decode(RoleKey.self, from: Data(json.utf8)) else { return }
-        await MainActor.run { onExtend?(key) }
+        let quick = response.actionIdentifier == Self.extendAction
+        await MainActor.run { (quick ? onQuickExtend ?? onExtend : onExtend)?(key) }
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {

@@ -144,4 +144,22 @@ import Foundation
         let c = ManagedConfiguration.load(from: DictionaryManagedSource(["ClientId": "11111111-2222-3333-4444-555555555555"]))
         #expect(c.organizationName == nil); #expect(c.warnings.isEmpty)
     }
+
+    @Test func minimumJustificationLengthAcceptsNumbersInRange() {
+        let fromNumber = ManagedConfiguration.load(from: DictionaryManagedSource(["MinimumJustificationLength": 80]))
+        #expect(fromNumber.minimumJustificationLength == 80); #expect(fromNumber.keysInEffect == [.minimumJustificationLength])
+        #expect(ManagedConfiguration.load(from: DictionaryManagedSource(["MinimumJustificationLength": "80"])).minimumJustificationLength == 80)
+        for bad: Any in [0, 501, "many", -3] {
+            let c = ManagedConfiguration.load(from: DictionaryManagedSource(["MinimumJustificationLength": bad]))
+            #expect(c.minimumJustificationLength == 0); #expect(c.isEmpty); #expect(c.warnings.count == 1)
+        }
+    }
+
+    @Test func justificationFloorAppliesEvenWhenThePolicyAsksForNone() {
+        #expect(ManagedPolicy.justificationAccepted("", required: false, minimum: 0))
+        #expect(!ManagedPolicy.justificationAccepted("  ", required: true, minimum: 0))
+        #expect(!ManagedPolicy.justificationAccepted("short", required: false, minimum: 10))
+        #expect(!ManagedPolicy.justificationAccepted("  123456789  ", required: true, minimum: 10))
+        #expect(ManagedPolicy.justificationAccepted("1234567890", required: false, minimum: 10))
+    }
 }

@@ -16,6 +16,7 @@
   "OrganizationTitleStyle": "managedBy",
   "OrganizationSupportUrl": "https://help.contoso.com",
   "OrganizationSupportEmail": "it@contoso.com",
+  "MinimumJustificationLength": 10,
   "ManagedProfiles": {
     "version": 1,
     "profiles": [
