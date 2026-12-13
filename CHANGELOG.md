@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Enterprise: a `MinimumJustificationLength` managed key (1 to 500) sets the fewest characters an
+  activation reason may have, for every role, on macOS, Windows and the CLI. Forms show a counter
+  until the reason is long enough; the CLI prompts again or fails with a usage error. The key is in
+  the mobileconfig, Intune preference file, Jamf manifest, ADMX and `managed.json` templates.
+
+### Changed
+
+- macOS and Windows: **Extend**, on a row, on the expiring-soon card and on the expiry notification,
+  re-activates in one click with the last duration and reason, which the card shows. A new
+  **Change…** button opens the form for a different duration or reason. Extend still opens the form
+  when there is nothing to re-use, such as a ticket requirement or a reason shorter than your
+  organization's minimum. Option-click and Ctrl-click on Extend are no longer needed.
+
 ### Fixed
 
 - macOS: the panel's tooltips appear while another app is the active one, which is the usual case
@@ -26,20 +41,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   every role. The row stays empty for 90 days after upgrading.
 - macOS and Windows: **Settings** ends with an **About** section naming who makes Elevate and its
   license, with links to the website, the GitHub repository, the issue tracker and the license.
-- Enterprise: a `MinimumJustificationLength` managed key (1 to 500) sets the fewest characters an
-  activation reason may have, for every role, on macOS, Windows and the CLI. Forms show a counter
-  until the reason is long enough; the CLI prompts again or fails with a usage error. The key is in
-  the mobileconfig, Intune preference file, Jamf manifest, ADMX and `managed.json` templates.
 - CLI: `elevate roles` marks roles not used for 90 days with `rarely used` and lists them last in
   their tenant; `--json` gains `rarelyUsed` and `lastUsed`.
 
 ### Changed
 
-- macOS and Windows: **Extend**, on a row, on the expiring-soon card and on the expiry notification,
-  re-activates in one click with the last duration and reason, which the card shows. A new
-  **Change…** button opens the form for a different duration or reason. Extend still opens the form
-  when there is nothing to re-use, such as a ticket requirement or a reason shorter than your
-  organization's minimum. Option-click and Ctrl-click on Extend are no longer needed.
 - macOS and Windows: a role row shows the activation animation where its spinner was while a
   request runs, with the activation card open or collapsed, beside what the request is doing:
   "activating", "extending" or "withdrawing". The card shows its status text once there is a result.
@@ -51,9 +57,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   address no longer answers.
 - macOS, Windows and CLI: when Microsoft Graph refuses to list a tenant's PIM app roles, **Apps**
   (and `elevate roles`) says so instead of showing "No eligible app roles."
-- macOS: the panel's tooltips appear while another app is the active one, which is the usual case
-  for a menu bar app; before, hovering its icon buttons showed nothing.
-- macOS and Windows: the **…** menu buttons on tenant, profile and account headers have a tooltip.
 
 ## [1.14.0] - 2026-12-12
 
