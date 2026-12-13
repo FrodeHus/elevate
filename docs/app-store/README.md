@@ -1,0 +1,131 @@
+# Mac App Store listing
+
+What to enter in App Store Connect for the macOS app. The build comes from the `macos-store`
+job described in [releasing.md](../releasing.md#mac-app-store-upload-optional). Text marked
+**Decide** is a declaration only the account holder can make.
+
+## App information
+
+| Field | Value |
+| --- | --- |
+| Name (30) | `Elevate` — if taken, `Elevate: PIM Activation` |
+| Subtitle (30) | `PIM roles from your menu bar` |
+| Bundle ID | `no.reothor.elevate` |
+| Primary category | Utilities |
+| Secondary category | Developer Tools |
+| Price | Free |
+| Age rating | 4+ (no restricted content) |
+| Privacy Policy URL | https://frodehus.github.io/elevate/privacy.html |
+| Marketing URL | https://frodehus.github.io/elevate/ |
+| Support URL | https://github.com/FrodeHus/elevate/issues |
+| Copyright | `2026 Frode Hus` |
+
+## Promotional text (170)
+
+```text
+Activate the Microsoft Entra and Azure roles you are eligible for in a few clicks, across every account and tenant, without opening the portal.
+```
+
+## Keywords (100)
+
+```text
+PIM,Entra,Azure,privileged,role,activation,just-in-time,JIT,admin,tenant,access,approval,menu bar
+```
+
+## Description
+
+```text
+Elevate puts just-in-time access in your menu bar. It lists every role you are eligible for in Microsoft Entra Privileged Identity Management and lets you activate it, with the duration and reason your organization requires, without opening a portal.
+
+WHAT YOU CAN DO
+• Activate Entra directory roles, Azure resource roles and PIM for Groups memberships.
+• Work across several accounts and tenants from one panel.
+• See what is active, how long it has left, and what is waiting for approval.
+• Extend or deactivate access when you are done.
+• Activate several roles at once, and save the set as a profile for next time.
+• Approve or deny requests that are waiting for you.
+• Request and track access packages.
+• Open the panel with a global keyboard shortcut and search by typing.
+
+YOUR TENANT'S RULES
+Elevate acts as you, with delegated permissions. It cannot grant anything you are not already eligible for, and every activation follows the policy your administrators set: multi-factor authentication, justification, approval and maximum duration.
+
+PRIVATE BY DESIGN
+There is no Elevate backend and no telemetry. The app talks to Microsoft sign-in, Microsoft Graph and Azure Resource Manager, and keeps tokens in the macOS Keychain.
+
+FOR ORGANIZATIONS
+Elevate reads managed configuration from your device management tool, so the app registration, sign-in options and shared profiles can be set centrally.
+
+REQUIREMENTS
+A Microsoft Entra work or school account with eligible assignments in Privileged Identity Management. An administrator grants consent once per tenant.
+
+Elevate is an independent open-source project. It is not affiliated with or endorsed by Microsoft. Microsoft, Entra and Azure are trademarks of the Microsoft group of companies.
+```
+
+## Screenshots
+
+Five 2880 × 1800 pictures in [screenshots/](screenshots/), in upload order. They are composed
+from the fictional-data panel renders in `site/assets/` by
+`python3 scripts/app-store-screenshots.py`; rerun it after those renders change.
+
+## App privacy
+
+**Decide.** The answers below follow the [privacy statement](https://frodehus.github.io/elevate/privacy.html).
+
+- **Data collection:** *Data Not Collected*. The app sends nothing to the developer or to
+  third-party partners. Account, role and request data go from the device to Microsoft
+  services in the user's own tenant, at the user's request.
+- **Tracking:** none.
+
+## Export compliance
+
+**Decide.** The app uses only encryption provided by macOS (HTTPS, Keychain, SHA-256 for
+sign-in), which qualifies for the exemption. Answering the question once per build can be
+avoided by adding `ITSAppUsesNonExemptEncryption: false` to the `info.properties` in
+`macos/project.yml`.
+
+## App Review information
+
+Sign-in required: **yes**. The reviewer needs a demo account, because the app shows nothing
+without a Microsoft Entra tenant that uses Privileged Identity Management.
+
+Before submitting, prepare a test tenant with:
+
+- a user without standing admin roles, with an MFA method the reviewer can use (a Temporary
+  Access Pass avoids a phone) — enter its name and credential in the demo account fields;
+- two or three eligible Entra role assignments for that user, at least one that needs no
+  approval;
+- admin consent granted for the app registration the reviewer will use.
+
+### Review notes
+
+```text
+Elevate is a menu bar app with no Dock icon and no main window. After launch, click the double-chevron icon in the menu bar to open its panel.
+
+It activates roles a user is eligible for in Microsoft Entra Privileged Identity Management. It needs a Microsoft Entra work account; a demo account in a test tenant is provided above.
+
+To test:
+1. Launch Elevate and click its menu bar icon.
+2. In the setup panel choose "Quick start with the shared Elevate app…" and confirm.
+3. Click "Add account…" and sign in with the demo account. Sign-in opens Microsoft's sign-in page.
+4. The panel lists the tenant and the roles the account is eligible for.
+5. Click a role, choose a duration, type a reason and activate it. It appears under "Active access" with a countdown.
+6. Click "Deactivate" on the active role to end it.
+
+Entitlements:
+- com.apple.security.network.client: calls to Microsoft sign-in, Microsoft Graph and Azure Resource Manager.
+- com.apple.security.network.server: one sign-in method completes in the browser and returns to a listener on 127.0.0.1, as OAuth for native apps (RFC 8252) describes. The listener accepts loopback connections only and is closed when sign-in ends.
+- keychain-access-groups: tokens are stored in the Keychain; the Microsoft shared group allows single sign-on with other Microsoft apps from the same team.
+
+The app has no account creation, purchases or ads, and collects no data. It is not affiliated with Microsoft; Microsoft product names are used only to describe what it works with.
+```
+
+## Before the first submission
+
+- Create the app record for `no.reothor.elevate` and set the secrets in
+  [releasing.md](../releasing.md#mac-app-store-upload-optional).
+- Walk through the review notes on the uploaded build with the demo account; the steps were
+  written from the guides, not from a Store build.
+- The setup panel also offers "Continue with the Azure CLI app", which signs in with a
+  Microsoft-owned client ID. A reviewer may question it; consider hiding it in the Store
+  build.
