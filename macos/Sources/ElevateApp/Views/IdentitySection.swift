@@ -251,6 +251,7 @@ struct HeaderMenu<Content: View>: View {
             .menuIndicator(.hidden)
             .frame(width: 22, height: 20)
             .fixedSize()
+            .help(label)
             .accessibilityLabel(label)
     }
 }
