@@ -91,9 +91,12 @@ you raise its lifetime first; the README has the steps.
 
 ## 7. Upload the first build
 
-Cut a release as usual ([releasing.md](../releasing.md#cutting-a-release)). With the secrets
-in place the **macOS app (Mac App Store)** job builds the `Store` configuration, signs it and
-uploads it. This job has not run before, so read its log on the first release:
+Run the **Mac App Store** workflow by hand first (Actions → Mac App Store → *Run workflow*,
+mode **validate**): it builds the `Store` configuration, signs it and has Apple validate the
+package without uploading, so a secret or signing problem shows up without cutting a release.
+When that passes, run it again in **upload** mode, or cut a release as usual
+([releasing.md](../releasing.md#cutting-a-release)), which uploads as part of the release.
+Read the log on the first runs:
 
 - a signing error usually means a certificate or profile secret does not match the others;
 - an upload error names an `ITMS-` code; Apple also emails the Apple ID about problems found
