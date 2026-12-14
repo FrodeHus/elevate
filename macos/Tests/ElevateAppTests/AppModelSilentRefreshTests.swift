@@ -43,6 +43,14 @@ struct AppModelSilentRefreshTests {
         }
     }
 
+    @Test func theGroupsOffNoteBlamesConsentOnlyWhenGraphDid() {
+        let consent = AppModel.groupsOffReason(.consentRequired, ownApp: true)
+        #expect(consent.contains("until an admin consents"))
+        #expect(AppModel.groupsOffReason(.forbidden("Licence missing."), ownApp: true) == "PIM for Groups is off in this tenant: Licence missing.")
+        // A first-party sign-in keeps the note it had.
+        #expect(AppModel.groupsOffReason(.forbidden("x"), ownApp: false) == consent)
+    }
+
     @Test func aRefreshThatNeverAnswersEndsWithAnErrorInsteadOfSpinning() async {
         let http = StubHTTPClient()
         await http.hang("GET", "https://")

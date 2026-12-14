@@ -222,6 +222,7 @@ public sealed partial class AppModel
                     // A first-party sign-in refused for the write scope: the tenant's Entra rows become view-only.
                     if (error.Kind == PimErrorKind.Forbidden
                         && request.RoleKey.Scope.Kind == RoleScopeKind.EntraDirectory
+                        && Identity(request.RoleKey.IdentityId) is { SignInMethod.IsOwnApp: false }
                         && Tenant(request.RoleKey.TenantKey) is { } t)
                     {
                         State.UpsertTenant(t with { EntraActivation = EntraActivationSupport.Unsupported(error.UserMessage) });

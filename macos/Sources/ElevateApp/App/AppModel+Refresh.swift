@@ -200,7 +200,7 @@ extension AppModel {
                 } catch let error as PIMError where isGroup && Self.isGroupConsentFailure(error) {
                     guard generation == configGeneration, self.tenant(key) != nil else { return }
                     discoveredByKind[kind] = []
-                    latchGroupsOff(&tenant)
+                    latchGroupsOff(&tenant, error, ownApp: identity.signInMethod.isOwnApp)
                     // Claim the kind so the tail filter drops group rows we read before consent was refused.
                     kindsWithActive.insert(kind)
                     continue   // skip the active read for this provider
@@ -248,7 +248,7 @@ extension AppModel {
                 return
             } catch let error as PIMError where isGroup && Self.isGroupConsentFailure(error) {
                 guard generation == configGeneration, self.tenant(key) != nil else { return }
-                latchGroupsOff(&tenant)
+                latchGroupsOff(&tenant, error, ownApp: identity.signInMethod.isOwnApp)
                 // Claim the kind so the tail filter drops any group rows read before consent was refused.
                 kindsWithActive.insert(kind)
             } catch let error as PIMError where isAzure && Self.azureUnavailableReason(for: error) != nil {
@@ -337,8 +337,8 @@ extension AppModel {
 
     /// Latches PIM for Groups off for this tenant. Callers must already have checked
     /// `generation == configGeneration` and that the tenant still exists.
-    private func latchGroupsOff(_ tenant: inout TenantContext) {
-        tenant.groupsUnavailableReason = "PIM for Groups is not permitted in this tenant until an admin consents to the group permissions."
+    private func latchGroupsOff(_ tenant: inout TenantContext, _ error: PIMError, ownApp: Bool) {
+        tenant.groupsUnavailableReason = Self.groupsOffReason(error, ownApp: ownApp)
         state.upsertTenant(tenant)
         persist()
     }
@@ -347,6 +347,13 @@ extension AppModel {
     /// A first-party or custom app without the group scopes answers 403 rather than a consent challenge.
     /// `GraphTransport.send` substitutes `.forbidden` for a 403 on non-own-app identities, so a missing
     /// group permission surfaces here as `.forbidden` rather than `.consentRequired`.
+    /// Why groups are off. An app registration refused for anything but a missing permission scope
+    /// gets Graph's own reason; consent would not help there.
+    static func groupsOffReason(_ error: PIMError, ownApp: Bool) -> String {
+        if ownApp, case .forbidden(let reason) = error { return "PIM for Groups is off in this tenant: \(reason)" }
+        return "PIM for Groups is not permitted in this tenant until an admin consents to the group permissions."
+    }
+
     private static func isGroupConsentFailure(_ error: PIMError) -> Bool {
         switch error {
         case .consentRequired, .forbidden: true

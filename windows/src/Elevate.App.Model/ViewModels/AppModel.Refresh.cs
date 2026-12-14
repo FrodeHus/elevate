@@ -299,7 +299,7 @@ public sealed partial class AppModel
                     }
 
                     discoveredByKind[kind] = [];
-                    tenant = LatchGroupsOff(tenant);
+                    tenant = LatchGroupsOff(tenant, e, identity);
                     // Claim the kind so the tail filter drops group rows we read before consent was refused.
                     kindsWithActive.Add(kind);
                     continue; // skip the active read for this provider
@@ -387,7 +387,7 @@ public sealed partial class AppModel
                     return;
                 }
 
-                tenant = LatchGroupsOff(tenant);
+                tenant = LatchGroupsOff(tenant, e, identity);
                 // Claim the kind so the tail filter drops any group rows read before consent was refused.
                 kindsWithActive.Add(kind);
             }
@@ -635,12 +635,9 @@ public sealed partial class AppModel
     /// Latches PIM for Groups off for this tenant. Callers must already have checked the
     /// generation and that the tenant still exists.
     /// </summary>
-    private TenantContext LatchGroupsOff(TenantContext tenant)
+    private TenantContext LatchGroupsOff(TenantContext tenant, PimException error, Identity identity)
     {
-        tenant = tenant with
-        {
-            GroupsUnavailableReason = "PIM for Groups is not permitted in this tenant until an admin consents to the group permissions.",
-        };
+        tenant = tenant with { GroupsUnavailableReason = GroupsOffReason(error, identity.SignInMethod.IsOwnApp) };
         State.UpsertTenant(tenant);
         Persist();
         return tenant;
@@ -651,6 +648,15 @@ public sealed partial class AppModel
     /// first-party or custom app without the group scopes answers 403 rather than a consent
     /// challenge, which the transport reports as Forbidden.
     /// </summary>
+    /// <summary>
+    /// Why groups are off. An app registration refused for anything but a missing permission scope
+    /// gets Graph's own reason; consent would not help there.
+    /// </summary>
+    internal static string GroupsOffReason(PimException error, bool ownApp) =>
+        ownApp && error.Kind == PimErrorKind.Forbidden
+            ? $"PIM for Groups is off in this tenant: {error.Detail}"
+            : "PIM for Groups is not permitted in this tenant until an admin consents to the group permissions.";
+
     private static bool IsGroupConsentFailure(PimException e) =>
         e.Kind is PimErrorKind.ConsentRequired or PimErrorKind.Forbidden;
 

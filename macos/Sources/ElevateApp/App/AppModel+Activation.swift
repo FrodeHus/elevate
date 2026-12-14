@@ -127,6 +127,7 @@ extension AppModel {
                 if error == .consentRequired { consentBlocked.insert(request.roleKey.tenantKey) }
                 // A first-party sign-in refused for the write scope: the tenant's Entra rows become view-only.
                 if case .forbidden(let message) = error, request.roleKey.scope.kind == .entraDirectory,
+                   identity(request.roleKey.identityId)?.signInMethod.isOwnApp == false,
                    var t = self.tenant(request.roleKey.tenantKey) {
                     t.entraActivation = .unsupported(reason: message)
                     state.upsertTenant(t)
