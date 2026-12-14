@@ -305,4 +305,14 @@ import Foundation
         #expect(m.contains("try the Azure PowerShell app"))
         #expect(GraphTransport.firstPartyForbiddenMessage(body: #"{"error":{"code":"x","message":"plain"}}"#, method: .azureCLI) == "plain")
     }
+
+    @Test func aRefusalThatNamesAnotherReasonIsNotAConsentProblem() {
+        let scope = #"{"error":{"code":"UnknownError","message":"{\"errorCode\":\"PermissionScopeNotGranted\",\"message\":\"Authorization failed due to missing permission scope PrivilegedEligibilitySchedule.Read.AzureADGroup.\"}"}}"#
+        #expect(GraphTransport.refusal(body: scope, method: .ownApp) == .consentRequired)
+        // Nothing to quote: keep the old reading.
+        #expect(GraphTransport.refusal(body: "", method: .ownApp) == .consentRequired)
+        let licence = #"{"error":{"code":"Forbidden","message":"The tenant needs an Entra ID Governance licence."}}"#
+        #expect(GraphTransport.refusal(body: licence, method: .ownApp) == .forbidden("The tenant needs an Entra ID Governance licence."))
+        #expect(GraphTransport.refusal(body: licence, method: .azureCLI) == .forbidden("The tenant needs an Entra ID Governance licence."))
+    }
 }

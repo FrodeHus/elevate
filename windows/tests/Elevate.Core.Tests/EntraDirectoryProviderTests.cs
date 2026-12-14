@@ -452,4 +452,21 @@ public class FirstPartyScopeMessageTests
         GraphTransport.FirstPartyForbiddenMessage("""{"error":{"code":"x","message":"plain"}}""", SignInMethod.AzureCLI)
             .Should().Be("plain");
     }
+
+    [Fact]
+    public void ARefusalThatNamesAnotherReasonIsNotAConsentProblem()
+    {
+        const string scope = """{"error":{"code":"UnknownError","message":"{\"errorCode\":\"PermissionScopeNotGranted\",\"message\":\"Authorization failed due to missing permission scope PrivilegedEligibilitySchedule.Read.AzureADGroup.\"}"}}""";
+        const string licence = """{"error":{"code":"Forbidden","message":"The tenant needs an Entra ID Governance licence."}}""";
+
+        GraphTransport.Refusal(scope, SignInMethod.OwnApp).Kind.Should().Be(PimErrorKind.ConsentRequired);
+        // Nothing to quote: keep the old reading.
+        GraphTransport.Refusal(string.Empty, SignInMethod.OwnApp).Kind.Should().Be(PimErrorKind.ConsentRequired);
+        foreach (var method in new[] { SignInMethod.OwnApp, SignInMethod.AzureCLI })
+        {
+            var error = GraphTransport.Refusal(licence, method);
+            error.Kind.Should().Be(PimErrorKind.Forbidden);
+            error.Detail.Should().Be("The tenant needs an Entra ID Governance licence.");
+        }
+    }
 }

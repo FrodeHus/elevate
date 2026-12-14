@@ -94,11 +94,7 @@ public struct GraphTransport: Sendable {
         let response = try await http.send(req)
         if (200..<300).contains(response.status) { return response }
         let error = mapper(response)
-        // Admin consent only helps an Entra app registration (the Settings one or a pinned one);
-        // for a first-party or company sign-in a 403 is a plain refusal.
-        if case .consentRequired = error, !identity.signInMethod.isOwnApp {
-            throw PIMError.forbidden(Self.firstPartyForbiddenMessage(body: response.bodyText, method: identity.signInMethod))
-        }
+        if case .consentRequired = error { throw Self.refusal(body: response.bodyText, method: identity.signInMethod) }
         throw error
     }
 
@@ -148,6 +144,17 @@ public struct GraphTransport: Sendable {
 }
 
 extension GraphTransport {
+    /// What a Graph 403 means for this sign-in. Admin consent only helps an Entra app registration (the
+    /// Settings one or a pinned one), and only when Graph may mean a missing permission scope; a refusal
+    /// that names another reason is reported as Graph worded it.
+    static func refusal(body: String, method: SignInMethod) -> PIMError {
+        guard method.isOwnApp else { return .forbidden(firstPartyForbiddenMessage(body: body, method: method)) }
+        // Authorization_RequestDenied is Graph's generic denial, used for a missing scope too: still read as consent.
+        let namesScope = ["PermissionScopeNotGranted", "missing permission scope", "Authorization_RequestDenied"].contains { body.contains($0) }
+        if !namesScope, let reason = graphMessage(body), !reason.isEmpty { return .forbidden(reason) }
+        return .consentRequired
+    }
+
     /// Explains a 403 for a Microsoft first-party sign-in. `PermissionScopeNotGranted` means the Microsoft app is not
     /// pre-authorised for the scope; only an admin can grant it, so say what the user can do instead.
     static func firstPartyForbiddenMessage(body: String, method: SignInMethod) -> String {

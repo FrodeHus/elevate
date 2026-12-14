@@ -87,6 +87,33 @@ public class AppModelRefreshTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task OnlyTheRefreshButtonAsksARefusedTenantForGroupsAgain(bool userInitiated)
+    {
+        var http = new StubHttpClient();
+        var state = new AppState { Identities = [Sample.Identity()], Tenants = [Sample.Tenant() with { GroupsUnavailableReason = "no consent" }] };
+        var tokens = new FakeTokenProvider();
+        tokens.AddIdentity(Sample.Identity());
+        using var test = await TestModel.BootstrappedAsync(state, http: http, online: true, tokens: tokens);
+
+        await test.Model.RefreshAllAsync(userInitiated);
+
+        http.RequestsMatching("privilegedAccess/group").Any().Should().Be(userInitiated);
+    }
+
+    [Fact]
+    public void TheGroupsOffNoteBlamesConsentOnlyWhenGraphDid()
+    {
+        var consent = Elevate.App.ViewModels.AppModel.GroupsOffReason(new PimException(PimErrorKind.ConsentRequired), ownApp: true);
+        consent.Should().Contain("until an admin consents");
+        Elevate.App.ViewModels.AppModel.GroupsOffReason(new PimException(PimErrorKind.Forbidden, "Licence missing."), ownApp: true)
+            .Should().Be("PIM for Groups is off in this tenant: Licence missing.");
+        // A first-party sign-in keeps the note it had.
+        Elevate.App.ViewModels.AppModel.GroupsOffReason(new PimException(PimErrorKind.Forbidden, "x"), ownApp: false).Should().Be(consent);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task AppRolesAreReadUnlessTheTenantRefusedTheGroupPermissions(bool refused)
     {
         var http = new StubHttpClient();
