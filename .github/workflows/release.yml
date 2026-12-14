@@ -925,26 +925,35 @@ jobs:
           } > notes.md
           cat notes.md
 
+      # Re-runnable: when an earlier attempt already created the release (a later step failed),
+      # the assets are uploaded over it and it is published, instead of failing on "already exists".
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: >
-          gh release create "$TAG"
-          "dist/Elevate-$VERSION.dmg"
-          "dist/Elevate-$VERSION.dmg.sha256"
-          "dist/Elevate-$VERSION.pkg"
-          "dist/Elevate-$VERSION.pkg.sha256"
-          "dist/Elevate-$VERSION-x64.msi"
-          "dist/Elevate-$VERSION-x64.msi.sha256"
-          "dist/Elevate-$VERSION-arm64.msi"
-          "dist/Elevate-$VERSION-arm64.msi.sha256"
-          dist/elevate-cli-$VERSION-*.tar.gz
-          dist/elevate-cli-$VERSION-*.zip
-          dist/elevate-cli-$VERSION-*.sha256
-          "dist/elevate-cli-$VERSION-checksums.txt"
-          "dist/Elevate-enterprise-kit-$VERSION.zip"
-          "dist/Elevate-enterprise-kit-$VERSION.zip.sha256"
-          --title "Elevate $VERSION" --notes-file notes.md
+        run: |
+          assets=(
+            "dist/Elevate-$VERSION.dmg"
+            "dist/Elevate-$VERSION.dmg.sha256"
+            "dist/Elevate-$VERSION.pkg"
+            "dist/Elevate-$VERSION.pkg.sha256"
+            "dist/Elevate-$VERSION-x64.msi"
+            "dist/Elevate-$VERSION-x64.msi.sha256"
+            "dist/Elevate-$VERSION-arm64.msi"
+            "dist/Elevate-$VERSION-arm64.msi.sha256"
+            dist/elevate-cli-$VERSION-*.tar.gz
+            dist/elevate-cli-$VERSION-*.zip
+            dist/elevate-cli-$VERSION-*.sha256
+            "dist/elevate-cli-$VERSION-checksums.txt"
+            "dist/Elevate-enterprise-kit-$VERSION.zip"
+            "dist/Elevate-enterprise-kit-$VERSION.zip.sha256"
+          )
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; uploading the assets over it."
+            gh release upload "$TAG" "${assets[@]}" --clobber
+            gh release edit "$TAG" --draft=false --title "Elevate $VERSION" --notes-file notes.md
+          else
+            gh release create "$TAG" "${assets[@]}" --title "Elevate $VERSION" --notes-file notes.md
+          fi
 
       # The winget manifests, generated and validated by the windows and cli jobs, go to
       # microsoft/winget-pkgs as one pull request per package, from the fork of the account behind
