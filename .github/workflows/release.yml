@@ -431,6 +431,8 @@ jobs:
     if: github.event_name == 'push'
     needs: check
     runs-on: macos-26
+    # A signing tool waiting on a keychain prompt hangs with no output; fail instead.
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: macos
@@ -478,7 +480,7 @@ jobs:
           echo "$P12" | base64 --decode > cert.p12
           security import cert.p12 -k build.keychain -P "$P12_PASSWORD" -T /usr/bin/codesign
           echo "$INSTALLER_P12" | base64 --decode > installer.p12
-          security import installer.p12 -k build.keychain -P "$INSTALLER_P12_PASSWORD" -T /usr/bin/productbuild
+          security import installer.p12 -k build.keychain -P "$INSTALLER_P12_PASSWORD" -T /usr/bin/productsign
           security set-key-partition-list -S apple-tool:,apple: -s -k ci build.keychain
           rm -f cert.p12 installer.p12
           echo "$PROFILE" | base64 --decode > store.provisionprofile
@@ -532,7 +534,12 @@ jobs:
         if: env.HAVE_STORE == '1'
         run: |
           mkdir -p dist
-          productbuild --component "$APP" /Applications --sign "3rd Party Mac Developer Installer" "dist/Elevate-$VERSION-store.pkg"
+          # Built unsigned, then signed with productsign as the macos job does: productbuild --sign
+          # hung here waiting on keychain access to the installer key.
+          productbuild --component "$APP" /Applications "dist/Elevate-$VERSION-store-unsigned.pkg"
+          productsign --sign "3rd Party Mac Developer Installer" --timestamp \
+            "dist/Elevate-$VERSION-store-unsigned.pkg" "dist/Elevate-$VERSION-store.pkg"
+          rm -f "dist/Elevate-$VERSION-store-unsigned.pkg"
           pkgutil --check-signature "dist/Elevate-$VERSION-store.pkg"
 
       - name: Upload to App Store Connect
