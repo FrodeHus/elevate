@@ -98,6 +98,25 @@ Before submitting, prepare a test tenant with:
   approval;
 - admin consent granted for the app registration the reviewer will use.
 
+### Demo account sign-in with a Temporary Access Pass
+
+A Temporary Access Pass (TAP) counts as MFA and needs no phone, but its default maximum
+lifetime is 8 hours and review can take days. Make it last:
+
+1. In the Entra admin center, open **Entra ID → Authentication methods → Policies →
+   Temporary Access Pass**, enable it for the demo user, and under **Configure** set
+   **Maximum lifetime** to 30 days (the highest allowed) and **One-time use** to **No**.
+2. On the demo user, **Authentication methods → Add authentication method → Temporary Access
+   Pass**, with a 30-day duration and one-time use off. Note the value; it is shown once.
+3. Enter the user name and the TAP in the demo account fields (the TAP goes in the password
+   field), and add this line to the review notes: "The sign-in page asks for a Temporary
+   Access Pass instead of a password; use the password given above."
+4. Issue a new TAP and update the fields if a review round outlasts it or you resubmit later.
+
+Tokens from a TAP sign-in expire with the TAP, so the reviewer is signed out when it ends.
+Keep the demo roles to Entra roles and groups; whether Azure resource roles activate with this
+account has not been tested.
+
 ### Review notes
 
 ```text
