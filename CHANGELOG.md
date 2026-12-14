@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- macOS: the Mac App Store version offers the **Azure CLI app** and **Azure PowerShell app**
+  sign-in methods again, like the Homebrew, pkg and DMG installs. They sign in through the
+  browser with Microsoft's public client IDs and need no Azure tool installed.
+  [Getting started](docs/getting-started.md#the-mac-app-store-version) lists what still differs.
+
 ### Fixed
 
 - macOS, Windows: the **Refresh** button asks a tenant for PIM for Groups again after the group
