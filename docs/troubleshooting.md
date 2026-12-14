@@ -5,6 +5,12 @@ What the panel's warnings mean and how to get past them.
 > The pictures in this guide are real renders of the app with sample data from a fictional
 > organization.
 
+## Something in the guides is missing from the Mac App Store version
+
+The Mac App Store version has no Azure CLI or Azure PowerShell sign-in, no bundled `elevate`
+command and no **Check for updates**. The full list is in
+[Getting started](getting-started.md#the-mac-app-store-version).
+
 ## A tenant shows "manual roles"
 
 ![A tenant header with a manual roles pill and a warning triangle](images/tutorials/panel-entra.png)

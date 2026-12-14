@@ -36,6 +36,29 @@ Pick your platform:
   [cli/README.md](../cli/README.md#install). The rest of this guide describes the apps; the CLI
   equivalent of each step is in [cli/README.md](../cli/README.md#sign-in).
 
+### The Mac App Store version
+
+Elevate from the Mac App Store is the same app, built to the App Store's rules. It differs from
+the Homebrew, pkg and DMG installs in these ways:
+
+- **Sign-in methods.** It signs in with your own app registration or the shared Elevate app
+  only. The **Azure CLI app** and **Azure PowerShell app** methods are not offered, and the
+  setup panel has no **Continue with the Azure CLI app** button. An account added with one of
+  those methods in another install shows "Sign-in method not available"; add it again.
+- **No bundled CLI.** It does not install the `elevate` command. Install the CLI on its own;
+  see [cli/README.md](../cli/README.md#install).
+- **Updates.** The App Store delivers them. Settings has no **Check for updates** and the app
+  makes no update check of its own.
+- **Where your data lives.** It runs in the App Sandbox and keeps its data in its own
+  container. On first launch it moves the data of an existing install into the container, so
+  accounts, profiles and settings carry over; an install from Homebrew, the pkg or the DMG on
+  the same Mac then starts empty. Use one or the other on a Mac, not both.
+- **Fleet deployment.** Managed configuration has not been verified in this version. To deploy
+  Elevate with Intune or Jamf, use the pkg; see [enterprise/README.md](enterprise/README.md).
+
+Settings shows "Mac App Store" in the version line. Everything else in this guide applies
+unchanged.
+
 ## 2. Choose how to sign in
 
 Elevate signs in with an Entra app registration. On first launch the panel asks you to complete
