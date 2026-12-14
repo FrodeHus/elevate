@@ -1,6 +1,6 @@
 cask "elevate" do
-  version "1.14.2"
-  sha256 "93cc6de7bccc309a1adc81f7799348301e2a69f9e40d453c4fd28b147d16de1d"
+  version "1.14.3"
+  sha256 "4ddbecf022d41b9ba780f1ba99b61ea2bb5f44f1967564bf3d127f0f4d5a258b"
 
   url "https://github.com/FrodeHus/elevate/releases/download/v#{version}/Elevate-#{version}.pkg"
   name "Elevate"
