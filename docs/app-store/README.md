@@ -146,6 +146,6 @@ The app has no account creation, purchases or ads, and collects no data. It is n
   [releasing.md](../releasing.md#mac-app-store-upload-optional).
 - Walk through the review notes on the uploaded build with the demo account; the steps were
   written from the guides, not from a Store build.
-- The Store build does not offer the Azure CLI and Azure PowerShell sign-in methods, which use
-  Microsoft-owned client IDs. Accounts that used them before moving to the Store build have
-  to be added again with an Entra app registration.
+- The Store build offers the Azure CLI and Azure PowerShell sign-in methods, like every other
+  build. They sign in with Microsoft's public client IDs through the browser and call no
+  external tool. If a reviewer asks, say so, and that the demo account does not need them.

@@ -41,10 +41,6 @@ Pick your platform:
 Elevate from the Mac App Store is the same app, built to the App Store's rules. It differs from
 the Homebrew, pkg and DMG installs in these ways:
 
-- **Sign-in methods.** It signs in with your own app registration or the shared Elevate app
-  only. The **Azure CLI app** and **Azure PowerShell app** methods are not offered, and the
-  setup panel has no **Continue with the Azure CLI app** button. An account added with one of
-  those methods in another install shows "Sign-in method not available"; add it again.
 - **No bundled CLI.** It does not install the `elevate` command. Install the CLI on its own;
   see [cli/README.md](../cli/README.md#install).
 - **Updates.** The App Store delivers them. Settings has no **Check for updates** and the app
