@@ -362,10 +362,22 @@ instead of the default browser, and SSO with other MSAL apps on the Mac.
 
 ## Mac App Store upload (optional)
 
-The `macos-store` job builds the `Store` configuration (App Sandbox, no update check, no
-bundled CLI), signs it for distribution and uploads the pkg to App Store Connect. The build
-then appears under the app's builds; submitting it for review is done by hand there. The job
-is skipped unless `MACOS_STORE_CERT_P12` is set, and the GitHub release does not wait for it.
+The **Mac App Store** workflow (`store.yml`) builds the `Store` configuration (App Sandbox, no
+update check, no bundled CLI), signs it for distribution, has App Store Connect validate the
+package, and in upload mode sends it there. The build then appears under the app's builds;
+submitting it for review is done by hand there. Uploading publishes nothing.
+
+It runs two ways:
+
+- **With every release.** `release.yml` calls it in upload mode for the tag. The GitHub release
+  does not wait for it.
+- **By hand**, to test without a release: Actions → Mac App Store → *Run workflow*. Pick the
+  branch or tag to build, enter the version (`1.14.3`), and choose the mode. **validate** (the
+  default) builds, signs and validates and sends nothing; **upload** also uploads, which is how
+  to put a build in TestFlight before releasing it.
+
+The build number is the UTC time of the run (`YYYYMMDDHHMM`), so every upload has a higher one
+than the last. Every step is skipped unless `MACOS_STORE_CERT_P12` is set.
 
 It needs an app record for `no.reothor.elevate` in App Store Connect, the `APPLE_ID`,
 `APPLE_TEAM_ID` and `APPLE_APP_PASSWORD` secrets above, and:
@@ -378,7 +390,7 @@ It needs an app record for `no.reothor.elevate` in App Store Connect, the `APPLE
 | `MACOS_STORE_INSTALLER_CERT_PASSWORD` | The password set when exporting that `.p12` |
 | `MACOS_STORE_PROVISIONING_PROFILE` | Base64 of a "Mac App Store Connect" provisioning profile for `no.reothor.elevate` |
 
-The job signs with an entitlements list written in the workflow; it must match what the
+The workflow signs with an entitlements list written in `store.yml`; it must match what the
 `Store` configuration in `macos/project.yml` turns on.
 
 ## The Homebrew cask and formula

@@ -1,7 +1,7 @@
 # Mac App Store listing
 
-What to enter in App Store Connect for the macOS app. The build comes from the `macos-store`
-job described in [releasing.md](../releasing.md#mac-app-store-upload-optional). Text marked
+What to enter in App Store Connect for the macOS app. The build comes from the Mac App Store
+workflow described in [releasing.md](../releasing.md#mac-app-store-upload-optional). Text marked
 **Decide** is a declaration only the account holder can make.
 
 The whole process, from certificates to release, is in [submitting.md](submitting.md).
