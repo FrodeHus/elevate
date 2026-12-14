@@ -1,7 +1,7 @@
 class ElevateCli < Formula
   desc "Just-in-time Entra, Azure and PIM for Groups activation from the terminal"
   homepage "https://github.com/FrodeHus/elevate"
-  version "1.14.2"
+  version "1.14.3"
   license "MIT"
 
   # The CLI now ships inside the Elevate cask (via the pkg) and the MSI. This formula is kept for
@@ -11,22 +11,22 @@ class ElevateCli < Formula
   on_macos do
     on_arm do
       url "https://github.com/FrodeHus/elevate/releases/download/v#{version}/elevate-cli-#{version}-osx-arm64.tar.gz"
-      sha256 "6c25246a674dcb7c73d1131d3b5052da14e14174aa95c3761b1e211c419830ec"
+      sha256 "61994dac9415eb5a2d6831683f3ae408e9cb32f4b119e06b98aaaa30931b136e"
     end
     on_intel do
       url "https://github.com/FrodeHus/elevate/releases/download/v#{version}/elevate-cli-#{version}-osx-x64.tar.gz"
-      sha256 "2950e51bfbab6fb01bbbe10d929dbc9a92c8f1bc5a71d0c91f927a4a3db4c1a9"
+      sha256 "6f0f58bfe7e10043f5daac9c7aa6718b157350c63a51ee8618e50735789f9f0b"
     end
   end
 
   on_linux do
     on_arm do
       url "https://github.com/FrodeHus/elevate/releases/download/v#{version}/elevate-cli-#{version}-linux-arm64.tar.gz"
-      sha256 "801623459c332652385bf22f248caa3e4860c84032571b06b31e18b12dc36007"
+      sha256 "aa6bee38066173a731f7464a1db6ef505b74ae4d5df85d2276331a613223035e"
     end
     on_intel do
       url "https://github.com/FrodeHus/elevate/releases/download/v#{version}/elevate-cli-#{version}-linux-x64.tar.gz"
-      sha256 "4d132e8ca67124902aec887613e5447538245e8a39d955bebb5f431b8f2f6e72"
+      sha256 "4caee40358d2e30bc43fd3b874f1cb3a7fb84d80e3e5ee859fae764ccff022de"
     end
   end
 
