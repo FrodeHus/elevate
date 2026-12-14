@@ -86,7 +86,8 @@ reused. Delete the `.p12` files afterwards, or keep them somewhere safe.
 
 The reviewer cannot use the app without an account. Set up the test user described under
 **App Review information** in [README.md](README.md): eligible roles, a sign-in method that
-needs no phone, and admin consent for the shared Elevate app.
+needs no phone, and admin consent for the shared Elevate app. A Temporary Access Pass works if
+you raise its lifetime first; the README has the steps.
 
 ## 7. Upload the first build
 
