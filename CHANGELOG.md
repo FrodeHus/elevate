@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.14.3] - 2026-12-14
+
+### Added
+
+- Docs: [docs/getting-started.md](docs/getting-started.md#the-mac-app-store-version) — how the Mac
+  App Store version differs from the Homebrew, pkg and DMG installs: no Azure CLI or Azure
+  PowerShell sign-in, no bundled `elevate` command, updates from the App Store, and data kept in
+  the sandbox container.
+
+## [1.14.2] - 2026-12-14
+
 ### Added
 
 - macOS: a `Store` build configuration for the Mac App Store. It runs in the App Sandbox, leaves
@@ -1113,7 +1124,9 @@ activation.
 - Distribution: ad-hoc signed DMG published by the tag-driven release workflow, and a Homebrew
   cask served from this repository as a tap.
 
-[Unreleased]: https://github.com/FrodeHus/elevate/compare/v1.14.1...HEAD
+[Unreleased]: https://github.com/FrodeHus/elevate/compare/v1.14.3...HEAD
+[1.14.3]: https://github.com/FrodeHus/elevate/compare/v1.14.2...v1.14.3
+[1.14.2]: https://github.com/FrodeHus/elevate/compare/v1.14.1...v1.14.2
 [1.14.1]: https://github.com/FrodeHus/elevate/compare/v1.14.0...v1.14.1
 [1.14.0]: https://github.com/FrodeHus/elevate/compare/v1.13.2...v1.14.0
 [1.13.2]: https://github.com/FrodeHus/elevate/compare/v1.13.1...v1.13.2
