@@ -48,6 +48,11 @@ public sealed partial class AppModel
         if (userInitiated)
         {
             DeclinedTenants.Clear();
+            // Consent granted since the refusal is only noticed by asking again; a read that is still refused latches again.
+            foreach (var tenant in State.Tenants.Where(t => t.GroupsUnavailableReason is not null).ToList())
+            {
+                State.UpsertTenant(tenant with { GroupsUnavailableReason = null });
+            }
         }
 
         LastRefresh = DateTimeOffset.UtcNow;

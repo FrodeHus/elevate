@@ -29,6 +29,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- macOS, Windows: the **Refresh** button asks a tenant for PIM for Groups again after the group
+  permissions were refused once. Before, consent granted afterwards went unnoticed until
+  **Retry discovery**, and the tenant kept saying an admin had not consented.
 - macOS: the panel's tooltips appear while another app is the active one, which is the usual case
   for a menu bar app; before, hovering its icon buttons showed nothing.
 - macOS and Windows: the **…** menu buttons on tenant, profile and account headers have a tooltip.

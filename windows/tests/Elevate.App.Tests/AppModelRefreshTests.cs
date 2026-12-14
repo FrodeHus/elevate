@@ -87,6 +87,22 @@ public class AppModelRefreshTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task OnlyTheRefreshButtonAsksARefusedTenantForGroupsAgain(bool userInitiated)
+    {
+        var http = new StubHttpClient();
+        var state = new AppState { Identities = [Sample.Identity()], Tenants = [Sample.Tenant() with { GroupsUnavailableReason = "no consent" }] };
+        var tokens = new FakeTokenProvider();
+        tokens.AddIdentity(Sample.Identity());
+        using var test = await TestModel.BootstrappedAsync(state, http: http, online: true, tokens: tokens);
+
+        await test.Model.RefreshAllAsync(userInitiated);
+
+        http.RequestsMatching("privilegedAccess/group").Any().Should().Be(userInitiated);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task AppRolesAreReadUnlessTheTenantRefusedTheGroupPermissions(bool refused)
     {
         var http = new StubHttpClient();

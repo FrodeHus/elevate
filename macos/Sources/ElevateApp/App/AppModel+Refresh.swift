@@ -43,7 +43,14 @@ extension AppModel {
     /// timer, wake, launch, the network coming back, a panel open — is silent, so no browser or
     /// auth sheet ever appears without the user having asked for it.
     func refreshAll(userInitiated: Bool = false) async {
-        if userInitiated { declinedTenants.removeAll() }
+        if userInitiated {
+            declinedTenants.removeAll()
+            // Consent granted since the refusal is only noticed by asking again; a read that is still refused latches again.
+            for var tenant in state.tenants where tenant.groupsUnavailableReason != nil {
+                tenant.groupsUnavailableReason = nil
+                state.upsertTenant(tenant)
+            }
+        }
         lastRefresh = .now
         let generation = configGeneration
         let keys = state.tenants.map(\.id)

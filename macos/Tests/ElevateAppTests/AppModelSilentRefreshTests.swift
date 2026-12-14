@@ -30,6 +30,19 @@ struct AppModelSilentRefreshTests {
         }
     }
 
+    @Test func onlyTheRefreshButtonAsksARefusedTenantForGroupsAgain() async {
+        for userInitiated in [false, true] {
+            var state = Self.stateWithTenant()
+            state.tenants[0].groupsUnavailableReason = "no consent"
+            let http = StubHTTPClient()
+            let model = await makeModel(state: state, http: http, online: true)
+            await model.refreshAll(userInitiated: userInitiated)
+            let asked = await !http.requests(matching: "privilegedAccess/group").isEmpty
+            #expect(asked == userInitiated)
+            cleanup(model)
+        }
+    }
+
     @Test func aRefreshThatNeverAnswersEndsWithAnErrorInsteadOfSpinning() async {
         let http = StubHTTPClient()
         await http.hang("GET", "https://")
