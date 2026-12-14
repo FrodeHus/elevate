@@ -126,6 +126,9 @@ Caveats:
 — to sign in with; the Microsoft Azure CLI or Azure PowerShell app needs no registration but covers
 Azure resource roles only (no Entra roles, no PIM for Groups). Building from source is [below](#build-and-run).
 
+The Mac App Store version differs in a few ways (no Azure CLI or Azure PowerShell sign-in, no
+bundled CLI); see [what differs](../docs/getting-started.md#the-mac-app-store-version).
+
 Homebrew (the cask lives in this repository, which doubles as a tap):
 
 ```bash
