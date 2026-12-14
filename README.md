@@ -25,7 +25,9 @@ tenants, and finding your way around the panel. The rest of the user guides are 
 [docs/README.md](docs/README.md).
 
 - **macOS 26**: Homebrew cask or DMG, see [macos/README.md](macos/README.md#install). The cask
-  and the pkg also install the `elevate` CLI; the DMG is the app alone.
+  and the pkg also install the `elevate` CLI; the DMG is the app alone. The Mac App Store
+  version leaves out a few things; see
+  [what differs](docs/getting-started.md#the-mac-app-store-version).
 - **Windows 11**: `winget install Reothor.Elevate`, or the MSI from the release; either
   installs the app and the `elevate` CLI, see [windows/README.md](windows/README.md#install).
 - **CLI on its own** (Linux, Intel Macs, servers): `winget install Reothor.Elevate.CLI` on
