@@ -219,11 +219,11 @@ public sealed partial class GraphTransport
         // Admin consent only helps Elevate's own app registration: the consent link the app offers
         // is built for that client id. For a Microsoft first-party sign-in, and for a custom
         // registration whose manifest the app cannot see, a 403 is a plain refusal instead.
-        if (error.Kind == PimErrorKind.ConsentRequired && identity.SignInMethod.Kind != SignInMethodKind.OwnApp)
+        // Even for the own registration it only helps when Graph may mean a missing permission scope;
+        // a refusal that names another reason is reported as Graph worded it.
+        if (error.Kind == PimErrorKind.ConsentRequired)
         {
-            throw new PimException(
-                PimErrorKind.Forbidden,
-                FirstPartyForbiddenMessage(response.BodyText, identity.SignInMethod));
+            throw Refusal(response.BodyText, identity.SignInMethod);
         }
 
         throw error;
@@ -312,6 +312,23 @@ public sealed partial class GraphTransport
         {
             return null;
         }
+    }
+
+    /// <summary>What a Graph 403 means for this sign-in; see the note in <c>SendAsync</c>.</summary>
+    internal static PimException Refusal(string body, SignInMethod method)
+    {
+        if (method.Kind != SignInMethodKind.OwnApp)
+        {
+            return new PimException(PimErrorKind.Forbidden, FirstPartyForbiddenMessage(body, method));
+        }
+
+        // Authorization_RequestDenied is Graph's generic denial, used for a missing scope too: still read as consent.
+        var namesScope = body.Contains("PermissionScopeNotGranted", StringComparison.Ordinal)
+            || body.Contains("missing permission scope", StringComparison.Ordinal)
+            || body.Contains("Authorization_RequestDenied", StringComparison.Ordinal);
+        return !namesScope && GraphMessage(body) is { Length: > 0 } reason
+            ? new PimException(PimErrorKind.Forbidden, reason)
+            : new PimException(PimErrorKind.ConsentRequired);
     }
 
     /// <summary>

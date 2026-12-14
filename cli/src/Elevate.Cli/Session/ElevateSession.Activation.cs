@@ -84,6 +84,7 @@ public sealed partial class ElevateSession
 
                         if (error.Kind == PimErrorKind.Forbidden
                             && request.RoleKey.Scope.Kind == RoleScopeKind.EntraDirectory
+                            && Identity(request.RoleKey.IdentityId) is { SignInMethod.IsOwnApp: false }
                             && Tenant(request.RoleKey.TenantKey) is { } t)
                         {
                             State.UpsertTenant(t with { EntraActivation = EntraActivationSupport.Unsupported(error.UserMessage) });

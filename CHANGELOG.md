@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- macOS, Windows: the **Refresh** button asks a tenant for PIM for Groups again after the group
+  permissions were refused once. Before, consent granted afterwards went unnoticed until
+  **Retry discovery**, and the tenant kept saying an admin had not consented.
+- A Microsoft Graph refusal (HTTP 403) that names a reason other than a missing permission is shown
+  as "Not permitted:" with Graph's own message, on macOS, Windows and the CLI, instead of "Admin
+  consent required". The "Groups off" note on a tenant carries that reason too. Such a refusal
+  during activation no longer puts the tenant in manual mode.
+
 ## [1.14.3] - 2026-12-14
 
 ### Added

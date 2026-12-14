@@ -142,7 +142,7 @@ public sealed partial class ElevateSession
                 catch (PimException e) when (isGroup && IsGroupConsentFailure(e))
                 {
                     discoveredByKind[kind] = [];
-                    tenant = LatchGroupsOff(tenant);
+                    tenant = LatchGroupsOff(tenant, e, identity);
                     kindsWithActive.Add(kind);
                     continue;
                 }
@@ -198,7 +198,7 @@ public sealed partial class ElevateSession
             }
             catch (PimException e) when (isGroup && IsGroupConsentFailure(e))
             {
-                tenant = LatchGroupsOff(tenant);
+                tenant = LatchGroupsOff(tenant, e, identity);
                 kindsWithActive.Add(kind);
             }
             catch (PimException e) when (isAzure && AzureUnavailableReason(e) is { } reason)
@@ -321,10 +321,8 @@ public sealed partial class ElevateSession
         return tenant;
     }
 
-    private TenantContext LatchGroupsOff(TenantContext tenant) => Upsert(tenant with
-    {
-        GroupsUnavailableReason = "PIM for Groups is not permitted in this tenant until an admin consents to the group permissions.",
-    });
+    private TenantContext LatchGroupsOff(TenantContext tenant, PimException error, Identity identity) =>
+        Upsert(tenant with { GroupsUnavailableReason = GroupsOffReason(error, identity.SignInMethod.IsOwnApp) });
 
     private static void AddDeclined(List<string> errors)
     {
@@ -334,6 +332,15 @@ public sealed partial class ElevateSession
             errors.Add(message);
         }
     }
+
+    /// <summary>
+    /// Why groups are off. An app registration refused for anything but a missing permission scope
+    /// gets Graph's own reason; consent would not help there.
+    /// </summary>
+    internal static string GroupsOffReason(PimException error, bool ownApp) =>
+        ownApp && error.Kind == PimErrorKind.Forbidden
+            ? $"PIM for Groups is off in this tenant: {error.Detail}"
+            : "PIM for Groups is not permitted in this tenant until an admin consents to the group permissions.";
 
     private static bool IsGroupConsentFailure(PimException e) =>
         e.Kind is PimErrorKind.ConsentRequired or PimErrorKind.Forbidden;
