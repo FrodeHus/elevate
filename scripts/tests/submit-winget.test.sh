@@ -21,6 +21,15 @@ source "$SCRIPT"
 
 pr_body Reothor.Elevate.CLI 1.7.0 v1.7.0 FrodeHus/elevate | grep -q 'releases/tag/v1.7.0' || fail "body links the release tag"
 
+# retry: a command that fails twice then succeeds is run three times and succeeds; one that
+# always fails is tried five times and fails.
+calls=0; flaky() { calls=$((calls + 1)); [ "$calls" -ge 3 ]; }
+RETRY_DELAY=0 retry flaky 2>/dev/null || fail "retry must succeed once the command does"
+[ "$calls" -eq 3 ] || fail "retry ran the command $calls times, expected 3"
+calls=0; broken() { calls=$((calls + 1)); return 1; }
+RETRY_DELAY=0 retry broken 2>/dev/null && fail "retry must fail when the command never succeeds" || true
+[ "$calls" -eq 5 ] || fail "retry tried $calls times, expected 5"
+
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 for f in Reothor.Elevate.yaml Reothor.Elevate.installer.yaml Reothor.Elevate.locale.en-US.yaml; do echo "x: 1" > "$TMP/$f"; done
 out="$(WINGET_TOKEN= "$SCRIPT" "$TMP" Reothor.Elevate 1.7.0)" || fail "no token must exit 0"

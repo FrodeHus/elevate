@@ -59,6 +59,31 @@ $id version $version, generated and validated (\`winget validate\`) by the relea
 MD
 }
 
+# Run a command up to five times, waiting longer after each failure. Writes to the huge
+# winget-pkgs fork answer with a 502 or a timeout often enough to fail a release.
+retry() {
+  local attempt
+  for attempt in 1 2 3 4; do
+    "$@" && return 0
+    echo "Attempt $attempt failed; retrying: $1" >&2
+    sleep $((attempt * ${RETRY_DELAY:-15}))
+  done
+  "$@"
+}
+
+# Write one manifest file to the branch. The existing blob's sha is read on every call, so a
+# retry after a write that landed despite its error updates the file instead of conflicting.
+put_file() {
+  local fork="$1" branch="$2" path="$3" file="$4" title="$5"
+  local name sha content payload
+  name="$(basename "$file")"
+  sha="$(gh api "repos/$fork/contents/$path/$name?ref=$branch" -q .sha 2>/dev/null || true)"
+  content="$(base64 < "$file" | tr -d '\n')"
+  payload="$(jq -n --arg m "$title" --arg b "$branch" --arg c "$content" --arg s "$sha" \
+    '{message: $m, branch: $b, content: $c} + (if $s == "" then {} else {sha: $s} end)')"
+  printf '%s' "$payload" | gh api -X PUT "repos/$fork/contents/$path/$name" --input - -q '.content.path'
+}
+
 main() {
   [ "$#" -eq 3 ] || usage
   local dir="$1" id="$2" version="$3"
@@ -105,18 +130,12 @@ main() {
   local title
   title="$(pr_title "$id" "$version" "$existing")"
 
-  local name sha content payload
   for f in "${files[@]}"; do
-    name="$(basename "$f")"
-    sha="$(gh api "repos/$fork/contents/$path/$name?ref=$branch" -q .sha 2>/dev/null || true)"
-    content="$(base64 < "$f" | tr -d '\n')"
-    payload="$(jq -n --arg m "$title" --arg b "$branch" --arg c "$content" --arg s "$sha" \
-      '{message: $m, branch: $b, content: $c} + (if $s == "" then {} else {sha: $s} end)')"
-    printf '%s' "$payload" | gh api -X PUT "repos/$fork/contents/$path/$name" --input - -q '.content.path'
+    retry put_file "$fork" "$branch" "$path" "$f" "$title"
   done
 
   local url
-  url="$(gh pr create --repo "$UPSTREAM" --base master --head "$owner:$branch" --title "$title" --body "$(pr_body "$id" "$version" "$tag" "$repo")")"
+  url="$(retry gh pr create --repo "$UPSTREAM" --base master --head "$owner:$branch" --title "$title" --body "$(pr_body "$id" "$version" "$tag" "$repo")")"
   echo "Opened $url"
   [ -n "${GITHUB_STEP_SUMMARY:-}" ] && echo "- winget-pkgs: [$title]($url)" >> "$GITHUB_STEP_SUMMARY"
   return 0
