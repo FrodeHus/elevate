@@ -1,100 +1,101 @@
 import SwiftUI
 import ElevateCore
 
-/// Pinned per-tenant header: one line with the tenant name, its status and the tenant menu. The
-/// account is named once on its own row above; repeating it here read as noise.
+/// The heading over one tenant's rows in All tenants: its monogram, name and account on one line,
+/// then its status, active count and menu. Pinned while its rows scroll.
 struct TenantHeader: View {
     @Environment(AppModel.self) private var model
     let tenant: TenantContext
-    let identity: Identity
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var confirmRemove = false
-    private var expanded: Bool { !model.collapsedTenants.contains(tenant.id) }
-
-    // Counts the current tab's kinds only, so the number matches the rows under the header
-    // (the tab labels carry the per-kind totals).
-    private var activeCount: Int {
-        model.roles(for: tenant.id, tab: model.panelTab).filter { model.assignment(for: $0.key)?.status == .active }.count
-    }
+    /// Something narrowing the list shows every match, whatever was collapsed.
+    private var expanded: Bool { model.isNarrowing || !model.collapsedTenants.contains(tenant.id) }
+    private var account: String { model.identity(tenant.identityId)?.upn ?? tenant.identityId }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 6) {
-                // One plain button for chevron + name: a bare tap gesture next to a borderless Menu
-                // loses to the menu's hit area, which stretches across the row.
-                Button { withAnimation(reduceMotion ? nil : .snappy) { model.toggleTenant(tenant.id) } } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "chevron.right").rotationEffect(.degrees(expanded ? 90 : 0))
-                            .font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(width: 12)
-                        Text(tenant.displayName).font(.subheadline)
-                    }
-                    .contentShape(Rectangle())
+        // The current tab's kinds only, so the numbers match the rows under the heading.
+        let counts = model.rowCounts(model.roles(for: tenant.id, tab: model.panelTab))
+        HStack(spacing: 8) {
+            // One plain button for the whole title: a bare tap gesture next to a borderless Menu
+            // loses to the menu's hit area, which stretches across the row.
+            Button { withAnimation(reduceMotion ? nil : .snappy) { model.toggleTenant(tenant.id) } } label: {
+                HStack(spacing: 8) {
+                    TenantMonogram(name: tenant.displayName, tenantId: tenant.tenantId, size: 22)
+                    Text(tenant.displayName).font(.headline).lineLimit(1).layoutPriority(1)
+                    Text("·").foregroundStyle(.tertiary)
+                    Text(account).font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(expanded ? "Collapse tenant" : "Expand tenant")
-                if tenant.source == .home { Text("home").font(.caption2).foregroundStyle(.secondary) }
-                TenantPills(tenant: tenant)
-                Spacer()
-                // Secondary, not green: 10 pt green text fails contrast on the light ground, and the
-                // green dots on the rows below already carry the colour.
-                if activeCount > 0 { Text("\(activeCount) active").font(.caption).foregroundStyle(.secondary) }
-                if tenant.accessPackagesAvailable == true {
-                    Button { model.openAccessPackages(tenant.id) } label: {
-                        Image(systemName: "shippingbox")
-                    }
-                    .buttonStyle(.bordered).controlSize(.small)
-                    .help("Access packages")
-                    .accessibilityLabel("Access packages")
-                }
-                HeaderMenu(label: "Tenant actions") {
-                    TenantMenuItems(tenant: tenant, confirmRemove: $confirmRemove)
-                }
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .disabled(model.isNarrowing)
+            .accessibilityLabel("\(tenant.displayName), \(account), \(counts.rows) roles, \(counts.active) active")
+            .accessibilityValue(expanded ? "Expanded" : "Collapsed")
+            .accessibilityAddTraits(.isHeader)
+            TenantPills(tenant: tenant)
+            Spacer(minLength: 4)
+            if counts.active > 0 {
+                Text("\(counts.active) active").font(.caption.weight(.medium)).foregroundStyle(PanelTheme.active).fixedSize()
+            }
+            Text("\(counts.rows)").font(.caption.monospacedDigit()).foregroundStyle(.secondary).fixedSize()
+            if tenant.accessPackagesAvailable == true {
+                Button { model.openAccessPackages(tenant.id) } label: { Image(systemName: "shippingbox") }
+                    .buttonStyle(.borderless).help("Access packages").accessibilityLabel("Access packages, \(tenant.displayName)")
+            }
+            HeaderMenu(label: "Tenant actions") { TenantMenuItems(tenant: tenant, confirmRemove: $confirmRemove) }
+            Image(systemName: "chevron.right").rotationEffect(.degrees(expanded ? 90 : 0))
+                .font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(width: 12)
+                .accessibilityHidden(true)
         }
-        .pinnedHeaderChrome()
+        .padding(.horizontal, 12).padding(.vertical, 7)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(PanelTheme.content)
+        .overlay(alignment: .bottom) { Rectangle().fill(PanelTheme.separator).frame(height: 1) }
         .removeTenantConfirmation(tenant, isPresented: $confirmRemove)
     }
 }
 
-/// The rows for one tenant: its roles or an empty-state caption. Errors live in the header pill.
+/// The rows for one tenant: its categories, scope headings and role lines, or what to say when
+/// there are none. In a tenant's own view the top scopes are sections, so the subscription a row
+/// belongs to stays pinned above it; under a pinned tenant heading the rows name it themselves.
 struct TenantRoles: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openWindow) private var openWindow
     let tenant: TenantContext
+    var pinsScopes = false
     private var roles: [EligibleRole] { model.roles(for: tenant.id, tab: model.panelTab) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if let reason = model.panelTab == .groups ? model.groupsUnavailableReason(for: tenant.id)
-                : model.panelTab == .apps && model.appRolesRefused.contains(tenant.id) ? AppRoleProvider.refusedMessage : nil {
-                Label(reason, systemImage: "info.circle").font(.caption).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.leading, PanelMetrics.roleInset).padding(.trailing, PanelMetrics.trailingInset).padding(.vertical, 6)
-            } else if roles.isEmpty {
-                HStack(spacing: 8) {
-                    Text(emptyText).font(.caption).foregroundStyle(.secondary)
-                    if tenant.discoveryMode == .manualRoles, model.panelTab != .apps {
-                        // The fix for "No roles configured." should not hide two clicks away in the menu.
-                        Button("Configure…") {
-                            openWindow(value: PanelRoute.configureRoles(tenant.id))
-                            NSApp.activate(ignoringOtherApps: true)
-                        }
-                        .buttonStyle(.borderless).controlSize(.small)
+        if let reason = model.panelTab == .groups ? model.groupsUnavailableReason(for: tenant.id)
+            : model.panelTab == .apps && model.appRolesRefused.contains(tenant.id) ? AppRoleProvider.refusedMessage : nil {
+            Label(reason, systemImage: "info.circle").font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.leading, PanelMetrics.roleInset).padding(.trailing, PanelMetrics.trailingInset).padding(.vertical, 6)
+        } else if roles.isEmpty {
+            HStack(spacing: 8) {
+                Text(emptyText).font(.caption).foregroundStyle(.secondary)
+                if tenant.discoveryMode == .manualRoles, model.panelTab != .apps, !model.isNarrowing {
+                    // The fix for "No roles configured." should not hide two clicks away in the menu.
+                    Button("Configure…") {
+                        openWindow(value: PanelRoute.configureRoles(tenant.id))
+                        NSApp.activate(ignoringOtherApps: true)
                     }
+                    .buttonStyle(.borderless).controlSize(.small)
                 }
-                .padding(.leading, PanelMetrics.roleInset).padding(.vertical, 6)
             }
-            if model.panelTab == .all {
-                ForEach(PanelTab.categories, id: \.self) { tab in
-                    let items = model.roles(for: tenant.id, tab: tab)
-                    if !items.isEmpty {
-                        category(tab, count: items.count)
-                        if !model.isCategoryCollapsed(tab, in: tenant.id) { kindRows(tab) }
-                    }
+            .padding(.leading, PanelMetrics.roleInset).padding(.vertical, 8)
+        }
+        if model.panelTab == .all {
+            ForEach(PanelTab.categories, id: \.self) { tab in
+                let items = model.roles(for: tenant.id, tab: tab)
+                if !items.isEmpty {
+                    category(tab, items: items)
+                    if !model.isCategoryCollapsed(tab, in: tenant.id) { kindRows(tab) }
                 }
-            } else {
-                kindRows(model.panelTab)
             }
+        } else {
+            // A dedicated tab says its kind once, in the tab itself.
+            kindRows(model.panelTab)
         }
     }
 
@@ -113,7 +114,15 @@ struct TenantRoles: View {
         if tab == .azure {
             azureTreeRows(roles)
         } else {
-            ForEach(roles) { role in RoleRow(role: role) }
+            ForEach(roles) { role in lines(role) }
+        }
+    }
+
+    /// One line per assignment instance in the role's place, or the eligibility itself.
+    @ViewBuilder private func lines(_ role: EligibleRole, parent: String? = nil, underHeading: Bool = false, subscriptionID: String? = nil) -> some View {
+        let rows = model.rows(for: role)
+        ForEach(rows) { row in
+            RoleRow(row: row, parent: parent, underHeading: underHeading, subscriptionID: subscriptionID, isFirst: row.id == rows.first?.id)
         }
     }
 
@@ -136,35 +145,39 @@ struct TenantRoles: View {
         .accessibilityAddTraits(.isHeader)
     }
 
-    private func category(_ tab: PanelTab, count: Int) -> some View {
+    private func category(_ tab: PanelTab, items: [EligibleRole]) -> some View {
         let (title, icon) = switch tab {
-        case .roles: ("Entra roles", "person.badge.key")
-        case .azure: ("Azure resources", "cloud")
-        case .groups: ("Groups", "person.2")
+        case .roles: ("Entra roles", "person.2")
+        case .azure: ("Azure resources", "cube.transparent")
+        case .groups: ("Groups", "person.3")
         case .apps: ("Applications", "square.grid.2x2")
         case .all: ("All", "list.bullet")
         }
         let collapsed = model.isCategoryCollapsed(tab, in: tenant.id)
+        let counts = model.rowCounts(items)
+        // The Azure category says how many subscriptions its matches are spread over.
+        let subscriptions = tab == .azure ? model.azureTree(from: items).count { $0.kind == .subscription } : 0
+        var summary = "\(counts.rows)"
+        if subscriptions > 0 { summary += " in \(subscriptions) subscription\(subscriptions == 1 ? "" : "s")" }
         return Button { model.toggleCategory(tab, in: tenant.id) } label: {
             HStack(spacing: 7) {
-                if !model.isFiltering {
-                    Image(systemName: collapsed ? "chevron.right" : "chevron.down")
-                        .font(.caption2.bold()).frame(width: 10)
-                }
-                Image(systemName: icon).frame(width: 14)
-                Text(title)
-                Text("\(count)").monospacedDigit().padding(.horizontal, 6)
-                    .background(.quaternary, in: Capsule())
+                Image(systemName: collapsed ? "chevron.right" : "chevron.down").font(.caption2.bold()).frame(width: 10)
+                    .opacity(model.isFiltering ? 0.35 : 1)
+                Image(systemName: icon).frame(width: 18)
+                Text(title).foregroundStyle(.primary)
+                Text(summary).monospacedDigit().font(.caption)
+                if counts.active > 0 { Text("\(counts.active) active").font(.caption).foregroundStyle(PanelTheme.active) }
                 Spacer(minLength: 0)
             }
-            .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-            .padding(.horizontal, PanelMetrics.headerInset).padding(.vertical, 7)
+            .font(.callout.weight(.semibold)).foregroundStyle(.secondary)
+            .padding(.horizontal, 10).padding(.vertical, 6)
+            .background(PanelTheme.band, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(model.isFiltering)
-        .overlay(alignment: .top) { Divider() }
-        .accessibilityLabel("\(title), \(count)")
+        .padding(.horizontal, 8).padding(.top, 6).padding(.bottom, 2)
+        .accessibilityLabel("\(title), \(summary)\(counts.active > 0 ? ", \(counts.active) active" : "")")
         .accessibilityValue(collapsed ? "Collapsed" : "Expanded")
         .accessibilityAddTraits(.isHeader)
     }
@@ -183,35 +196,64 @@ struct TenantRoles: View {
         return identifiers
     }
 
-    /// The Azure tab reads its scope strings as the hierarchy they are; the tree is
-    /// flattened back into rows so it still lives in the panel's one list.
+    /// A top scope and everything the tree draws beneath it.
+    private struct ScopeGroup: Identifiable {
+        let head: ScopeTreeEntry
+        var rest: [ScopeTreeEntry] = []
+        var id: String { head.id }
+    }
+
+    /// The Azure rows read their scope strings as the hierarchy they are, on the All tab and the
+    /// Azure tab alike; the tree is flattened back into rows so it still lives in the panel's one list.
     @ViewBuilder private func azureTreeRows(_ roles: [EligibleRole]) -> some View {
-        let entries = ScopeTree.flatten(model.azureTree(from: roles), isCollapsed: { model.isScopeCollapsed(tenant.id, $0) })
+        let tree = model.azureTree(from: roles)
+        let entries = ScopeTree.flatten(tree, isCollapsed: { model.isScopeCollapsed(tenant.id, $0) })
         let identifiers = Self.subscriptionIdentifiers(entries.map(\.node))
-        ForEach(entries) { entry in
-            let identifier = entry.node.kind == .subscription ? identifiers[entry.node.scope] : nil
-            if let role = entry.role {
-                let grouped = ScopeTree.isRendered(entry.node) && entry.node.kind == .subscription
-                RoleRow(role: role, subscriptionHeader: grouped, subscriptionID: grouped ? nil : identifier)
-                    .padding(.leading, PanelIndent.for(entry.depth))
+        let groups = entries.reduce(into: [ScopeGroup]()) { groups, entry in
+            if entry.depth == 0 || groups.isEmpty { groups.append(ScopeGroup(head: entry)) } else { groups[groups.count - 1].rest.append(entry) }
+        }
+        ForEach(groups) { group in
+            if pinsScopes, group.head.isScope {
+                Section {
+                    ForEach(group.rest) { treeRow($0, identifiers: identifiers, headingPinned: true) }
+                } header: {
+                    treeRow(group.head, identifiers: identifiers, headingPinned: true)
+                }
             } else {
-                ScopeRow(tenant: tenant, node: entry.node, depth: entry.depth, subscriptionID: identifier)
+                treeRow(group.head, identifiers: identifiers, headingPinned: false)
+                ForEach(group.rest) { treeRow($0, identifiers: identifiers, headingPinned: false) }
             }
         }
     }
 
+    @ViewBuilder private func treeRow(_ entry: ScopeTreeEntry, identifiers: [String: String], headingPinned: Bool) -> some View {
+        let identifier = entry.node.kind == .subscription ? identifiers[entry.node.scope] : nil
+        if let role = entry.role {
+            // On its own subscription, under that subscription's heading: the name is right above.
+            let own = entry.node.kind == .subscription
+            // A pinned heading names the subscription for everything beneath it; otherwise the row does.
+            let parent = own || headingPinned ? nil : model.subscriptionName(for: role.key)
+            lines(role, parent: parent, underHeading: own && headingPinned, subscriptionID: own && !headingPinned ? identifier : nil)
+                .padding(.leading, PanelIndent.for(entry.depth))
+        } else {
+            let counts = model.rowCounts(entry.node.allRoles)
+            ScopeRow(tenant: tenant, node: entry.node, depth: entry.depth, subscriptionID: identifier, rows: counts.rows, active: counts.active)
+        }
+    }
+
     private var emptyText: String {
-        switch (model.panelTab, tenant.discoveryMode) {
-        case (.all, _): "No eligible roles or groups."
-        case (.groups, _): "No eligible groups."
-        case (.apps, _): "No eligible app roles."
+        if model.isNarrowing { return "No matches." }
+        return switch (model.panelTab, tenant.discoveryMode) {
+        case (.all, _): "No roles or groups."
+        case (.groups, _): "No groups."
+        case (.apps, _): "No app roles."
         case (.azure, .manualRoles): "No roles configured."
-        case (.azure, _): tenant.azureUnavailableReason ?? "No eligible Azure resource roles."
+        case (.azure, _): tenant.azureUnavailableReason ?? "No Azure resource roles."
         case (.roles, .manualRoles): "No roles configured."
         case (.roles, .automatic):
             model.entraViewOnlyReason(for: tenant.id) != nil
                 ? "This account supports Azure resource roles only; see the Azure tab."
-                : "No eligible Entra roles."
+                : "No Entra roles."
         }
     }
 }

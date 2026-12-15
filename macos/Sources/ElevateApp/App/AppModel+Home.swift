@@ -32,6 +32,21 @@ extension AppModel {
     /// The sidebar's counts: what "Active now" would list, whatever the filter says.
     var totalActiveCount: Int { activeNowCount() }
 
+    enum SyncState { case synced, syncing, attention, offline }
+
+    /// The footer's line, from what the refresh actually did: never "synced" over a failed or
+    /// withheld read. `now` is the footer's own clock.
+    func syncStatus(now: Date = .now) -> (state: SyncState, text: String) {
+        if !isOnline { return (.offline, "Offline · showing what was last read") }
+        if !busy.isEmpty { return (.syncing, "Syncing…") }
+        if !signInNeeded.isEmpty { return (.attention, "Sign-in needed · some rows may be out of date") }
+        let failed = state.tenants.count { hasError($0.id) }
+        if failed > 0 { return (.attention, "\(failed) tenant\(failed == 1 ? "" : "s") could not be read · showing what was last read") }
+        guard lastRefresh != .distantPast else { return (.syncing, "Not synced yet") }
+        let minutes = Int(now.timeIntervalSince(lastRefresh) / 60)
+        return (.synced, minutes < 1 ? "Synced just now" : "Synced \(minutes) min ago")
+    }
+
     private func hasError(_ key: TenantKey) -> Bool { (tenantErrors[key] ?? tenant(key)?.lastDiscoveryError) != nil }
 
     /// What a collapsed TENANTS header warns about: an account that must sign in again, or any tenant with an error.
