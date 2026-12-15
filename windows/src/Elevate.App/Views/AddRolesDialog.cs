@@ -78,7 +78,7 @@ internal sealed partial class AddRolesDialog : ContentDialog
             {
                 var roles = _model.RolesFor(tenant.Key)
                     .Where(r => _kind is null || r.Key.Scope.Kind == _kind)
-                    .Where(r => PanelFilter.Matches(_search.Text, r, tenant.DisplayName, identity.Upn, [_model.SubscriptionName(r.Key) ?? string.Empty]))
+                    .Where(r => PanelFilter.Matches(_search.Text, r, tenant.DisplayName, identity.Upn, new[] { _model.SubscriptionName(r.Key) ?? string.Empty }))
                     .OrderBy(r => r.Key.Scope.Kind)
                     .ThenBy(r => r.DisplayName, StringComparer.CurrentCultureIgnoreCase)
                     .ToList();
