@@ -354,6 +354,40 @@ public sealed partial class NameLine : Panel
 /// mixed-tenant window reads at a glance instead of by parsing "user · tenant" lines. Port of the
 /// macOS <c>TenantGroup</c>; the activation and profile run windows both build their tables from it.
 /// </summary>
+/// <summary>A tenant's mark: two letters on a colour fixed by the tenant id, so the same tenant looks the same everywhere.</summary>
+public static class TenantMonogram
+{
+    // Fluent shared colours dark enough for white text.
+    private static readonly Windows.UI.Color[] Palette =
+    [
+        ColorHelper.FromArgb(255, 0x87, 0x64, 0xB8), ColorHelper.FromArgb(255, 0x00, 0x78, 0xD4),
+        ColorHelper.FromArgb(255, 0x03, 0x83, 0x87), ColorHelper.FromArgb(255, 0x4F, 0x6B, 0xED),
+        ColorHelper.FromArgb(255, 0xC2, 0x39, 0xB3), ColorHelper.FromArgb(255, 0xCA, 0x50, 0x10),
+        ColorHelper.FromArgb(255, 0x10, 0x7C, 0x10), ColorHelper.FromArgb(255, 0x8E, 0x56, 0x2E),
+    ];
+
+    public static Brush Brush(string tenantId) =>
+        new SolidColorBrush(Palette[Elevate.Core.Support.Monogram.ColorIndex(tenantId, Palette.Length)]);
+
+    public static Border Create(string name, string tenantId, double size) => new()
+    {
+        Width = size,
+        Height = size,
+        CornerRadius = new CornerRadius(size * 0.28),
+        Background = Brush(tenantId),
+        VerticalAlignment = VerticalAlignment.Center,
+        Child = new TextBlock
+        {
+            Text = Elevate.Core.Support.Monogram.Initials(name),
+            FontSize = size * 0.42,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            Foreground = new SolidColorBrush(Colors.White),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        },
+    };
+}
+
 public static class TenantGroupBox
 {
     /// <summary>The box for one tenant; add the rows to <paramref name="rows"/>.</summary>
@@ -362,13 +396,7 @@ public static class TenantGroupBox
         ArgumentNullException.ThrowIfNull(model);
         var resources = Application.Current.Resources;
         var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Padding = new Thickness(10, 6, 10, 4) };
-        header.Children.Add(new FontIcon
-        {
-            Glyph = "",
-            FontSize = 12,
-            Foreground = (Brush)resources["AccentFillColorDefaultBrush"],
-            VerticalAlignment = VerticalAlignment.Center,
-        });
+        header.Children.Add(TenantMonogram.Create(model.Tenant(tenantKey)?.DisplayName ?? tenantKey.TenantId, tenantKey.TenantId, 18));
         header.Children.Add(new TextBlock
         {
             Text = model.Tenant(tenantKey)?.DisplayName ?? tenantKey.TenantId,

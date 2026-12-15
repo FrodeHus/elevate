@@ -44,6 +44,19 @@ public sealed partial class AppModel
 
     public bool CollapsedActive => Settings.CollapsedActive;
 
+    /// <summary>Tenants folded away in Active access; not kept between launches, as on macOS.</summary>
+    public HashSet<TenantKey> CollapsedActiveGroups { get; } = [];
+
+    public void ToggleActiveGroup(TenantKey key)
+    {
+        if (!CollapsedActiveGroups.Remove(key))
+        {
+            CollapsedActiveGroups.Add(key);
+        }
+
+        Touch();
+    }
+
     public void ToggleActive()
     {
         Settings.CollapsedActive = !Settings.CollapsedActive;

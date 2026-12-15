@@ -7,6 +7,8 @@ namespace Elevate.App.ViewModels;
 
 public enum TenantMarkKind { None, Active, Error }
 
+public enum SyncState { Synced, Syncing, Attention, Offline }
+
 /// <summary>What the sidebar shows beside a tenant: its active count, else an error dot.</summary>
 public readonly record struct TenantMark(TenantMarkKind Kind, int Count);
 
@@ -78,6 +80,22 @@ public sealed partial class AppModel
 
     /// <summary>Every entry Active now can show, whatever the filter, so it matches the per-tenant marks.</summary>
     public int TotalActiveCount => ActiveNowCount();
+
+    /// <summary>
+    /// The footer's line, from what the refresh actually did: never "synced" over a failed or
+    /// withheld read. <paramref name="now"/> is the footer's own clock.
+    /// </summary>
+    public (SyncState State, string Text) SyncStatus(DateTimeOffset now)
+    {
+        if (!IsOnline) return (SyncState.Offline, "Offline · showing what was last read");
+        if (Busy.Count > 0) return (SyncState.Syncing, "Syncing…");
+        if (Identities.Any(i => NeedsSignIn(i.Id))) return (SyncState.Attention, "Sign-in needed · some rows may be out of date");
+        var failed = State.Tenants.Count(t => TenantErrors.ContainsKey(t.Key) || t.LastDiscoveryError is not null);
+        if (failed > 0) return (SyncState.Attention, $"{failed} tenant{(failed == 1 ? string.Empty : "s")} could not be read · showing what was last read");
+        if (LastRefresh == DateTimeOffset.MinValue) return (SyncState.Syncing, "Not synced yet");
+        var minutes = (int)(now - LastRefresh).TotalMinutes;
+        return (SyncState.Synced, minutes < 1 ? "Synced just now" : $"Synced {minutes} min ago");
+    }
 
     public bool ProfilesCollapsed => Settings.CollapsedProfiles;
 

@@ -60,6 +60,8 @@ public sealed partial class RunProfileContent : UserControl
     /// <summary>Raised by Cancel and by Done; the host closes itself.</summary>
     public event EventHandler? Done;
 
+    public void ScrollToTop() => BodyScroll.ChangeView(0, 0, null, disableAnimation: true);
+
     public void Bind(AppModel model, Guid profileId, bool compact)
     {
         ArgumentNullException.ThrowIfNull(model);
@@ -70,6 +72,11 @@ public sealed partial class RunProfileContent : UserControl
         // The flyout scrolls the whole form; the run window caps the role list on its own.
         RowsScroll.MaxHeight = compact ? double.PositiveInfinity : 320;
         RowsScroll.VerticalScrollBarVisibility = compact ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
+        // In the panel the form takes the height there is and scrolls; the footer below it never leaves.
+        BodyRow.Height = compact ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
+        BodyScroll.VerticalScrollBarVisibility = compact ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
+        Footer.BorderThickness = new Thickness(0, compact ? 1 : 0, 0, 0);
+        Footer.Padding = new Thickness(0, compact ? 8 : 0, 0, 0);
         _session = null;
         _layout = string.Empty;
         Attach();
@@ -230,7 +237,7 @@ public sealed partial class RunProfileContent : UserControl
                     };
                 }
 
-                row.Name = TenantGroupBox.NameCell(name, item.Role?.Detail, key, model.IsPrivileged(key));
+                row.Name = TenantGroupBox.NameCell(name, item.Role is { } known ? Elevate.Core.Support.RoleCaption.Text(known) : null, key, model.IsPrivileged(key));
                 var line = _compact ? CompactRow(row) : FullRow(row);
                 if (!first)
                 {
@@ -436,7 +443,10 @@ public sealed partial class RunProfileContent : UserControl
     {
         Inputs.Visibility = session.Finished ? Visibility.Collapsed : Visibility.Visible;
         TicketRow.Visibility = session.NeedsTicket ? Visibility.Visible : Visibility.Collapsed;
-        SubmitButton.Content = _favorite ? "Activate" : $"Activate {session.ToActivate.Count}";
+        var chosen = session.ToActivate.Count;
+        var roles = chosen == 1 ? "1 role" : $"{chosen} roles";
+        SubmitButton.Content = _favorite ? "Activate" : $"Activate {roles}";
+        SelectionText.Text = _favorite || session.Finished ? string.Empty : $"{roles} selected";
         SubmitButton.IsEnabled = session.CanSubmit(DateTimeOffset.Now) && _model!.IsOnline;
         var counter = JustificationCounter.Text(session.Justification, session.MinimumJustification);
         ReasonCounter.Text = counter ?? string.Empty;
