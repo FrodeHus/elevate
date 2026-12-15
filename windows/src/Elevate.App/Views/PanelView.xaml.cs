@@ -402,6 +402,24 @@ public sealed partial class PanelView : UserControl
         var request = !bodyHidden && content is PanelContent.ReviewRequest rr ? rr.Key : null;
         var deactivating = !bodyHidden && content is PanelContent.DeactivateProfile dp ? dp.Id : (Guid?)null;
         var knownRoles = !bodyHidden && content is PanelContent.KnownRoles ? model.KnownRolesDraft : null;
+        var profilesPage = !bodyHidden && content is PanelContent.Profiles pp ? pp.Page : null;
+        ProfilesHost.Visibility = profilesPage is null ? Visibility.Collapsed : Visibility.Visible;
+        if (profilesPage is null)
+        {
+            ProfilesHost.Content = null;
+        }
+        else if (model.AddingProfileRoles && profilesPage is ProfilesPage.Edit adding && model.Profile(adding.Id) is { } target)
+        {
+            if ((ProfilesHost.Content as AddRolesContent)?.ProfileId != adding.Id)
+            {
+                ProfilesHost.Content = new AddRolesContent(model, target);
+            }
+        }
+        else if (ProfilesHost.Content is not ManageProfilesContent)
+        {
+            ProfilesHost.Content = new ManageProfilesContent(model);
+        }
+
         KnownRolesHost.Visibility = knownRoles is null ? Visibility.Collapsed : Visibility.Visible;
         if (knownRoles is null)
         {
@@ -438,7 +456,7 @@ public sealed partial class PanelView : UserControl
         var tenantBody = rolesState?.Body is { } b
             && !(b == TenantRolesBody.NoRoles && model.Tenant(tenantKey!.Value)?.DiscoveryMode == DiscoveryMode.ManualRoles) ? b : (TenantRolesBody?)null;
         DrawTenantStatus(model, tenantKey, rolesState, tenantBody);
-        List.Visibility = bodyHidden || profileId is not null || inPackages || review || request is not null || deactivating is not null || knownRoles is not null || tenantBody is not null ? Visibility.Collapsed : Visibility.Visible;
+        List.Visibility = bodyHidden || profileId is not null || inPackages || review || request is not null || deactivating is not null || knownRoles is not null || profilesPage is not null || tenantBody is not null ? Visibility.Collapsed : Visibility.Visible;
         List.IsItemClickEnabled = model.SelectMode;
         var step = review ? model.SelectionStep : null;
         StepHost.Visibility = step is null ? Visibility.Collapsed : Visibility.Visible;
@@ -460,7 +478,7 @@ public sealed partial class PanelView : UserControl
             // The role list is left as it was underneath: Back finds its rows and position unchanged.
             DrawReview(model);
         }
-        else if (!bodyHidden && profileId is null && !inPackages && request is null && deactivating is null && knownRoles is null)
+        else if (!bodyHidden && profileId is null && !inPackages && request is null && deactivating is null && knownRoles is null && profilesPage is null)
         {
             PanelListBuilder.Reconcile(_groups, PanelListBuilder.Build(model, DateTimeOffset.UtcNow));
         }
@@ -623,15 +641,23 @@ public sealed partial class PanelView : UserControl
         var request = model.PanelContent is PanelContent.ReviewRequest;
         var deactivation = model.PanelContent is PanelContent.DeactivateProfile;
         var knownRolesPage = model.PanelContent is PanelContent.KnownRoles;
+        var profilesTitle = model.PanelContent is PanelContent.Profiles shownPage ? shownPage.Page switch
+        {
+            ProfilesPage.New => "New profile",
+            ProfilesPage.Edit e when model.AddingProfileRoles => "Add roles",
+            ProfilesPage.Edit e => model.Profile(e.Id) is { Source: ProfileSource.Managed } m ? m.Name : "Edit profile",
+            _ => "Profiles",
+        } : null;
+        knownRolesPage |= profilesTitle is not null;
         var tenant = key is { } shown ? model.Tenant(shown) : null;
         var identity = tenant is null ? null : model.Identity(tenant.IdentityId);
         var inSettings = model.PanelContent is PanelContent.Settings;
         // Select mode on the role list: the tenant's actions give way to the count, Clear and Done.
         var selecting = model.SelectMode && profile is null && !inPackages && !inSettings && !review;
-        HeaderTitle.Text = knownRolesPage ? "Known roles" : deactivation ? "Deactivate roles" : request ? (model.RequestDecision is { } approve ? approve ? "Approve request" : "Deny request" : "Review request")
+        HeaderTitle.Text = profilesTitle ?? (knownRolesPage ? "Known roles" : null) ?? (deactivation ? "Deactivate roles" : request ? (model.RequestDecision is { } approve ? approve ? "Approve request" : "Deny request" : "Review request")
             : review ? (model.SelectionStep is { } step ? AppModel.Title(step) : "Review selection") : packageList ? "Access packages"
             : profile?.Name ?? tenant?.DisplayName ?? (inSettings ? model.SettingsTitle : model.Identities.Count == 0 ? "Elevate"
-            : model.PanelContent is PanelContent.Home ? "Active access" : "All tenants");
+            : model.PanelContent is PanelContent.Home ? "Active access" : "All tenants"));
         ProfileIcon.Visibility = profile is null ? Visibility.Collapsed : Visibility.Visible;
         SelectToggle.Visibility = profile is null && !inPackages && !inSettings && !review && !request && !deactivation && !knownRolesPage ? Visibility.Visible : Visibility.Collapsed;
         InfoButton.Visibility = packageList ? Visibility.Visible : Visibility.Collapsed;

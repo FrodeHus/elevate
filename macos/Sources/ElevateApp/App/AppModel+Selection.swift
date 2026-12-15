@@ -40,6 +40,7 @@ extension AppModel {
         closeRequestReview()
         deactivatingProfile = nil
         knownRolesDraft = nil
+        closeProfilesPages()
         showActiveOverview = false
         switch selection {
         case .settings: break
@@ -103,6 +104,7 @@ extension AppModel {
     /// The view underneath Settings. The panel keeps it alive while Settings is open, so its
     /// scroll position is still there afterwards.
     var rolesContent: PanelContent {
+        if let page = shownProfilesPage { return .profiles(page) }
         if selectMode && reviewingSelection { return .reviewSelection }
         if let key = accessPackagesTenant, rolesSelection == .tenant(key) {
             if let package = requestingPackage { return .requestPackage(key, package) }
@@ -142,6 +144,8 @@ extension AppModel {
             else { return false }
         } else if case .requestPackage = content {
             endPackageRequest()
+        } else if case .profiles = content {
+            profilesPageBack()
         } else if case .knownRoles = content {
             // The search first, then the page; what was checked goes with it.
             if knownRolesDraft?.search.isEmpty == false { knownRolesDraft?.search = "" } else { closeKnownRoles() }

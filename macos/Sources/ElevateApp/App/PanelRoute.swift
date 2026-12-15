@@ -6,8 +6,6 @@ enum PanelRoute: Codable, Hashable {
     case changeRegistration(String)  // identity id
     case addAccount
     case runProfile(UUID)
-    case deactivateProfile(UUID)
-    case manageProfiles
 }
 
 /// A scheduled "access package expired" notification: the assignment id keys it, so repeated

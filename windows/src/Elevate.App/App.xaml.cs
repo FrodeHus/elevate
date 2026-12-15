@@ -452,15 +452,14 @@ public partial class App : Application
         }
     }
 
-    /// <summary>The Profiles window, opened on <paramref name="profileId"/> when given; an open window selects it instead.</summary>
+    /// <summary>The flyout at the profile library, or at <paramref name="profileId"/>'s editor when given.</summary>
     public void OpenManageProfiles(Guid? profileId = null)
     {
-        if (profileId is not null)
+        Model!.OpenProfiles(profileId);
+        if (_flyout is { IsOpen: false })
         {
-            Model!.ProfileToEdit = profileId;
+            _flyout.Show(_tray?.IconRect);
         }
-
-        Open("manage-profiles", () => new ManageProfilesWindow(Model!));
     }
 
     public void OpenRunProfile(Guid profileId) => Open("run-profile:" + profileId, () => new RunProfileWindow(Model!, profileId));

@@ -8,7 +8,6 @@ namespace Elevate.App.ViewModels;
 /// <summary>Activation profiles. Port of <c>AppModel+Profiles.swift</c>.</summary>
 public sealed partial class AppModel
 {
-    private Guid? _profileToEdit;
 
     // MARK: Profiles
 
@@ -19,22 +18,6 @@ public sealed partial class AppModel
     public IReadOnlyList<ActivationProfile> Profiles => [.. State.Profiles, .. ManagedProfiles];
 
     public ActivationProfile? Profile(Guid id) => State.Profile(id) ?? ManagedProfiles.FirstOrDefault(p => p.Id == id);
-
-    /// <summary>
-    /// The profile "Edit…" asked the Profiles window to select. The window reads and clears it, on
-    /// open and again when the existing window is fronted with a new request.
-    /// </summary>
-    public Guid? ProfileToEdit
-    {
-        get => _profileToEdit;
-        set
-        {
-            if (SetProperty(ref _profileToEdit, value))
-            {
-                Touch();
-            }
-        }
-    }
 
     /// <summary>
     /// Bumped each time the user asks to run a profile, so an open Run window re-plans on that

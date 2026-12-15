@@ -31,6 +31,8 @@ enum PanelContent: Hashable {
     case deactivateProfile(UUID)
     /// The roles a manual-roles tenant is believed to hold, over the tenant's roles.
     case knownRoles(TenantKey)
+    /// The profile library, a profile's editor, or a new profile, over the view they were opened from.
+    case profiles(ProfilesPage)
     case settings
 }
 
@@ -39,7 +41,7 @@ extension PanelContent {
     var isRoleView: Bool {
         switch self {
         case .home, .roleList, .tenant: true
-        case .profile, .accessPackages, .requestPackage, .settings, .reviewSelection, .reviewRequest, .deactivateProfile, .knownRoles: false
+        case .profile, .accessPackages, .requestPackage, .settings, .reviewSelection, .reviewRequest, .deactivateProfile, .knownRoles, .profiles: false
         }
     }
 }

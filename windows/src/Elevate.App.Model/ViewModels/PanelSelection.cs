@@ -41,6 +41,9 @@ public abstract record PanelContent
     /// <summary>The roles a manual-roles tenant is believed to hold, over the tenant's roles.</summary>
     public sealed record KnownRoles(TenantKey Key) : PanelContent;
 
+    /// <summary>The profile library, a profile's editor, or a new profile, over the view they were opened from.</summary>
+    public sealed record Profiles(ProfilesPage Page) : PanelContent;
+
     public sealed record Settings : PanelContent;
 }
 

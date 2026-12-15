@@ -312,9 +312,6 @@ public class AppModelProfileTests
         model.DeleteProfile(fresh.Id);
         test.Settings.HotKeyProfileId.Should().BeNull();
         model.Profiles.Should().BeEmpty();
-
-        model.ProfileToEdit = fresh.Id;
-        model.ProfileToEdit.Should().Be(fresh.Id);
     }
 
     [Fact]

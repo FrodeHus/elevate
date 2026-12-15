@@ -9,38 +9,37 @@ using Microsoft.UI.Xaml.Media;
 namespace Elevate.App.Views;
 
 /// <summary>
-/// Picks eligible roles from every account and tenant to add to a profile. Roles the profile
-/// already holds are listed but disabled, so a search that finds nothing new says why. Port of
-/// the macOS <c>AddRolesPicker</c>.
+/// Picks eligible roles from every account and tenant to add to a profile, as a page over its
+/// editor in the flyout. Roles the profile already holds are listed but disabled, so a search that
+/// finds nothing new says why. Cancel or Back adds nothing. Port of the macOS <c>AddRolesPicker</c>.
 /// </summary>
-internal sealed partial class AddRolesDialog : ContentDialog
+internal sealed partial class AddRolesContent : UserControl
 {
     private readonly AppModel _model;
     private readonly HashSet<RoleKey> _inProfile;
     private readonly HashSet<RoleKey> _picked = [];
     private readonly TextBox _search = new() { PlaceholderText = "Search roles, tenants or subscriptions" };
-    private readonly TextBlock _count = new() { FontSize = 12 };
+    private readonly TextBlock _count = new() { VerticalAlignment = VerticalAlignment.Center };
+    private readonly Button _add = new() { Content = "Add roles", IsEnabled = false, MinWidth = 90 };
     private readonly StackPanel _groups = new() { Spacing = 8 };
     private readonly SelectorBar _kinds = new();
     private RoleScopeKind? _kind;
 
-    public AddRolesDialog(AppModel model, ActivationProfile profile)
+    public AddRolesContent(AppModel model, ActivationProfile profile)
     {
         ArgumentNullException.ThrowIfNull(profile);
         _model = model;
+        ProfileId = profile.Id;
         _inProfile = profile.Entries.Select(e => e.RoleKey).ToHashSet();
-        // The profile the roles go to, under the title.
-        var title = new StackPanel { Spacing = 1 };
-        title.Children.Add(new TextBlock { Text = "Add roles" });
-        title.Children.Add(new TextBlock { Text = profile.Name, FontSize = 13, FontWeight = Microsoft.UI.Text.FontWeights.Normal, Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"] });
-        Title = title;
-        PrimaryButtonText = "Add roles";
-        CloseButtonText = "Cancel";
-        IsPrimaryButtonEnabled = false;
-        DefaultButton = ContentDialogButton.Primary;
+        var resources = Application.Current.Resources;
 
-        var content = new StackPanel { Spacing = 8, Width = 440 };
+        var root = new Grid();
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var content = new StackPanel { Spacing = 8, Padding = new Thickness(12, 12, 12, 8) };
         _search.TextChanged += (_, _) => Fill();
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_search, "Search roles");
         content.Children.Add(_search);
         _kinds.Items.Add(new SelectorBarItem { Text = "All", Tag = null });
         _kinds.Items.Add(new SelectorBarItem { Text = "Entra", Tag = RoleScopeKind.EntraDirectory });
@@ -54,16 +53,41 @@ internal sealed partial class AddRolesDialog : ContentDialog
             Fill();
         };
         content.Children.Add(_kinds);
-        content.Children.Add(new ScrollViewer { MaxHeight = 320, Content = _groups, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        root.Children.Add(content);
+        _groups.Padding = new Thickness(12, 0, 12, 12);
+        var scroll = new ScrollViewer { Content = _groups, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        Grid.SetRow(scroll, 1);
+        root.Children.Add(scroll);
+
         // Checked roles stay checked while a search hides them, so the count covers them all.
-        _count.Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
-        content.Children.Add(_count);
-        Content = content;
+        var footer = new Grid
+        {
+            ColumnSpacing = 8,
+            Padding = new Thickness(12, 8, 12, 8),
+            BorderThickness = new Thickness(0, 1, 0, 0),
+            BorderBrush = (Brush)resources["DividerStrokeColorDefaultBrush"],
+        };
+        footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        _count.Foreground = (Brush)resources["TextFillColorSecondaryBrush"];
+        footer.Children.Add(_count);
+        var cancel = new Button { Content = "Cancel", MinWidth = 90 };
+        cancel.Click += (_, _) => _model.CloseAddProfileRoles([]);
+        Grid.SetColumn(cancel, 1);
+        footer.Children.Add(cancel);
+        _add.Style = (Style)resources["AccentButtonStyle"];
+        _add.Click += (_, _) => _model.CloseAddProfileRoles((RoleKey[])[.. _picked]);
+        Grid.SetColumn(_add, 2);
+        footer.Children.Add(_add);
+        Grid.SetRow(footer, 2);
+        root.Children.Add(footer);
+        Content = root;
         Fill();
+        Loaded += (_, _) => _search.Focus(FocusState.Programmatic);
     }
 
-    /// <summary>The keys ticked when the dialog closed with Add.</summary>
-    public IReadOnlyList<RoleKey> Picked => (RoleKey[])[.. _picked];
+    public Guid ProfileId { get; }
 
     private void Fill()
     {
@@ -195,7 +219,7 @@ internal sealed partial class AddRolesDialog : ContentDialog
     private void UpdateButton()
     {
         _count.Text = $"{_picked.Count} selected";
-        PrimaryButtonText = _picked.Count == 0 ? "Add roles" : $"Add {SaveProfileContent.Plural(_picked.Count, "role")}";
-        IsPrimaryButtonEnabled = _picked.Count > 0;
+        _add.Content = _picked.Count == 0 ? "Add roles" : $"Add {SaveProfileContent.Plural(_picked.Count, "role")}";
+        _add.IsEnabled = _picked.Count > 0;
     }
 }

@@ -18,7 +18,7 @@ that cost time, and what is left.
 | Settings, network monitor, notifier seam, hot-key seam, update checker, build info | `src/Elevate.App.Model/Services` |
 | Tray icon, hot key, flyout, window chrome | `src/Elevate.App/Tray`, `Shell` |
 | Flyout content: the sidebar, Home (Approvals, Active now), the role list, the profile view, bulk bar, update banner | `src/Elevate.App/Views/PanelView.xaml`, `PanelItems.cs`, `Widgets.cs` |
-| Windows: activation, add account, settings, tenants, save / manage / run profile | `src/Elevate.App/Views/*Window.xaml` |
+| Windows: activation, add account, settings, tenants, save / run profile | `src/Elevate.App/Views/*Window.xaml` |
 | Expiry and approval toasts, run at login | `src/Elevate.App/Notifications`, `Services/StartupRegistration.cs` |
 | Installer, winget, CI | `installer/`, `winget/`, `.github/workflows/windows.yml`, `README.md` |
 
@@ -48,7 +48,7 @@ src\Elevate.App\bin\x64\Debug\net10.0-windows10.0.22621.0\win-x64\Elevate.exe --
 src\Elevate.App\bin\x64\Debug\net10.0-windows10.0.22621.0\win-x64\Elevate.exe --show settings
 ```
 
-- `--flyout` opens the flyout at once; `--show <settings|add-account|registration|configure|access-packages|activation|bulk|add-tenant|discover|save-profile|manage-profiles|run-profile|decision>` opens one window (`settings`, `access-packages`, `bulk`, `add-tenant`, `discover`, `save-profile`, `configure` and `decision` open the flyout on that page). Both exist for screenshots and smoke tests and are harmless in production.
+- `--flyout` opens the flyout at once; `--show <settings|add-account|registration|configure|access-packages|activation|bulk|add-tenant|discover|save-profile|manage-profiles|run-profile|decision>` opens one window (`settings`, `access-packages`, `bulk`, `add-tenant`, `discover`, `save-profile`, `configure`, `manage-profiles` and `decision` open the flyout on that page). Both exist for screenshots and smoke tests and are harmless in production.
 - A second launch does not start twice: it broadcasts `Reothor.Elevate.Open` and the running instance opens its flyout. **The installed app counts**: quit it (tray menu) before running a dev build, or the dev build just opens the installed one's flyout.
 - The tray icon starts in the taskbar's overflow (the `^` chevron) like every new app; drag it out or open it from there.
 - Shell failures (unhandled exceptions, toast failures) go to `%LOCALAPPDATA%\Elevate\elevate.log`; user-visible errors also accumulate in `AppModel.ErrorLog`, which Settings → Copy diagnostics renders.

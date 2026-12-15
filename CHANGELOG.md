@@ -31,6 +31,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - macOS, Windows: **Save as profile…** in select mode opens a page in the panel instead of a
   window. Back or Cancel returns to the list or review page with every role still checked; a
   refused name keeps the page and what you entered.
+- macOS, Windows: **Manage profiles…** and a profile's **Edit…** open the profile library and
+  editor as pages in the panel instead of the Profiles window. The library lists your profiles
+  and the organization's with a search and **New profile**; a profile opens its editor, and
+  **Add roles** is a page over the editor instead of a popover or dialog. Done, Back or Escape
+  steps back one page, to the list or to where **Edit…** was chosen; a name being typed is kept
+  if the panel closes and reopens. **Run…** in the editor shows the run form in the panel.
 - macOS, Windows: **Configure known PIM roles…** opens a **Known roles** page over the tenant in
   the panel instead of a window. Entra roles, Azure resources and Groups are a segmented choice,
   Azure scopes get a full-width line above the role name, and the count with Cancel and Save stays

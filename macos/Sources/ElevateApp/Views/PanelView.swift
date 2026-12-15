@@ -144,7 +144,7 @@ struct PanelView: View {
                 PanelHeader()
                 // The confirmation cards for the sidebar's menus render here: the sidebar is too narrow for them.
                 Color.clear.frame(height: 0)
-                    .rowLevelProfileDeleteConfirmation(pinned: model.pinnedProfiles + shownUnpinnedProfile, suppressedByPopover: model.allProfilesOpen)
+                    .rowLevelProfileDeleteConfirmation(pinned: model.pinnedProfiles + shownUnpinnedProfile, suppressedByPopover: model.allProfilesOpen || model.profilesPage != nil)
                     .signOutConfirmation()
                 // Always there while there is a list to filter, and focused when the panel opens.
                 if !model.identities.isEmpty && model.panelContent.isRoleView {
@@ -284,6 +284,17 @@ struct PanelView: View {
             case .reviewRequest(let key): DecisionView(key: key) { model.closeRequestReview() }
             case .deactivateProfile(let id): DeactivateProfileView(profileId: id) { model.handleEscape() }
             case .knownRoles(let key): ConfigureRolesView(tenantKey: key)
+            case .profiles(.library): ProfilesLibraryView()
+            case .profiles(.new): NewProfilePage()
+            case .profiles(.edit(let id)):
+                if model.addingProfileRoles, let profile = model.profile(id: id) {
+                    AddRolesPicker(profile: profile) { keys in
+                        if !keys.isEmpty { model.addProfileEntries(id: id, keys: keys) }
+                        model.addingProfileRoles = false
+                    }
+                } else if let profile = model.profile(id: id) {
+                    ProfileEditor(profile: profile).id(id)
+                }
             case .accessPackages, .requestPackage, .settings: EmptyView()   // drawn above
             }
         }

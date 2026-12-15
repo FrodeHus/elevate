@@ -112,6 +112,7 @@ public sealed partial class AppModel
         ClearRequestReview();
         DeactivatingProfile = null;
         KnownRolesDraft = null;
+        ClearProfilesPages();
         switch (selection)
         {
             case PanelSelection.AllTenants:
@@ -207,7 +208,8 @@ public sealed partial class AppModel
     public PanelContent PanelContent => _showingSettings ? new PanelContent.Settings() : RolesContent;
 
     /// <summary>The view underneath Settings; the flyout leaves it as it was while Settings is open.</summary>
-    public PanelContent RolesContent => SelectMode && ReviewingSelection ? new PanelContent.ReviewSelection()
+    public PanelContent RolesContent => ShownProfilesPage is { } page ? new PanelContent.Profiles(page)
+        : SelectMode && ReviewingSelection ? new PanelContent.ReviewSelection()
         : AccessPackagesTenant is { } packages && RolesSelection is PanelSelection.Tenant tenant && tenant.Key == packages
         ? RequestingPackage is { } package ? new PanelContent.RequestPackage(packages, package) : new PanelContent.AccessPackages(packages)
         : RolesSelection switch
@@ -297,6 +299,10 @@ public sealed partial class AppModel
             {
                 CloseAccessPackages();
             }
+        }
+        else if (content is PanelContent.Profiles)
+        {
+            ProfilesPageBack();
         }
         else if (content is PanelContent.KnownRoles)
         {

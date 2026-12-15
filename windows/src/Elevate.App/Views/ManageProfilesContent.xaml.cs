@@ -55,10 +55,11 @@ public sealed class ProfileListItem(Guid id) : ObservableObject
 }
 
 /// <summary>
-/// The Profiles window: every profile on the left, the selected one edited in place on the right.
-/// Changes apply as they are made; Done only closes. Port of the macOS <c>ManageProfilesView</c>.
+/// The profile library, a new profile and a profile's editor, as pages in the flyout. Changes
+/// apply as they are made; the page shown and the name typed live in the model. Port of the macOS
+/// <c>ManageProfilesView</c>.
 /// </summary>
-public sealed partial class ManageProfilesWindow : Window
+public sealed partial class ManageProfilesContent : UserControl
 {
     private const double DurationColumn = 130;
     private const double RemoveColumn = 36;
@@ -66,84 +67,82 @@ public sealed partial class ManageProfilesWindow : Window
     private readonly AppModel _model;
     private readonly ObservableCollection<ProfileListItem> _items = [];
     private readonly ObservableCollection<ProfileListItem> _published = [];
-    private Guid? _selected;
-    /// <summary>A new profile exists only as this draft until Create succeeds; Cancel leaves nothing behind.</summary>
-    private bool _drafting;
     private bool _filling;
     private string _rolesSignature = string.Empty;
-    /// <summary>The profile the editor currently shows, so a switch resets the name box and a model change does not.</summary>
-    private Guid? _shown;
 
-    public ManageProfilesWindow(AppModel model)
+    public ManageProfilesContent(AppModel model)
     {
         InitializeComponent();
         _model = model;
-        DialogWindows.Configure(this, "Profiles", 760, 480, Root);
         ProfileList.ItemsSource = _items;
         PublishedList.ItemsSource = _published;
-        _selected = model.ProfileToEdit ?? model.Profiles.FirstOrDefault()?.Id;
-        model.ProfileToEdit = null;
-        FillList();
-        ShowEditor();
-        _model.Changed += OnModelChanged;
-        Closed += (_, _) => _model.Changed -= OnModelChanged;
+        Sync();
+        Loaded += (_, _) => _model.Changed += OnModelChanged;
+        Unloaded += (_, _) => _model.Changed -= OnModelChanged;
     }
 
-    private ActivationProfile? Selected => _selected is { } id ? _model.Profile(id) : null;
+    private ActivationProfile? Selected => _model.ShownProfilesPage is ProfilesPage.Edit edit ? _model.Profile(edit.Id) : null;
 
     private List<ActivationProfile> Matching(IEnumerable<ActivationProfile> profiles) =>
-        [.. profiles.Where(p => PanelFilter.Matches(Search.Text, p.Name))];
+        [.. profiles.Where(p => PanelFilter.Matches(_model.ProfilesSearch, p.Name))];
 
-    private void OnModelChanged(object? sender, EventArgs e)
+    private void OnModelChanged(object? sender, EventArgs e) => Sync();
+
+    /// <summary>Shows the page the model names, with what was typed there.</summary>
+    public void Sync()
     {
-        if (_model.ProfileToEdit is { } wanted)
-        {
-            _selected = wanted;
-            _drafting = false;
-            _model.ProfileToEdit = null;
-            Search.Text = string.Empty;
-        }
-
-        if (!_drafting && _selected is { } current && _model.Profile(current) is null)
-        {
-            _selected = _model.Profiles.FirstOrDefault()?.Id;
-        }
-
-        FillList();
-        ShowEditor();
-    }
-
-    // MARK: The list
-
-    private void FillList()
-    {
+        var page = _model.ShownProfilesPage;
+        Library.Visibility = page is ProfilesPage.Library ? Visibility.Visible : Visibility.Collapsed;
+        Draft.Visibility = page is ProfilesPage.New ? Visibility.Visible : Visibility.Collapsed;
+        Editor.Visibility = page is ProfilesPage.Edit ? Visibility.Visible : Visibility.Collapsed;
         _filling = true;
         try
         {
-            var mine = Matching(_model.State.Profiles);
-            var published = Matching(_model.ManagedProfiles);
-            Reconcile(_items, mine);
-            Reconcile(_published, published);
+            if (Search.Text != _model.ProfilesSearch)
+            {
+                Search.Text = _model.ProfilesSearch;
+            }
 
-            // Reordering only makes sense over the whole list; while filtering the handles are off.
-            var unfiltered = Search.Text.Trim().Length == 0;
-            ProfileList.CanReorderItems = unfiltered;
-            ProfileList.CanDragItems = unfiltered;
-            ProfileList.SelectedItem = _items.FirstOrDefault(i => i.Id == _selected);
-            PublishedList.SelectedItem = _published.FirstOrDefault(i => i.Id == _selected);
-
-            MineHeader.Visibility = ProfileList.Visibility = mine.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-            PublishedHeader.Visibility = PublishedList.Visibility = published.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-            ListEmpty.Visibility = mine.Count + published.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-            ListEmpty.Text = unfiltered ? "No profiles yet." : $"No profile matches \"{Search.Text.Trim()}\".";
+            if (page is ProfilesPage.New && DraftName.Text != _model.ProfileNameDraft)
+            {
+                DraftName.Text = _model.ProfileNameDraft;
+            }
         }
         finally
         {
             _filling = false;
         }
+
+        DraftRefusal.Text = _model.ProfileNameRefusalText ?? string.Empty;
+        DraftRefusal.Visibility = page is ProfilesPage.New && _model.ProfileNameRefusalText is not null ? Visibility.Visible : Visibility.Collapsed;
+        DraftCreate.IsEnabled = !string.IsNullOrWhiteSpace(_model.ProfileNameDraft);
+        FillList();
+        ShowEditor();
     }
 
-    /// <summary>Reconciles by id so the ListView keeps its elements, its selection and its scroll position.</summary>
+    // MARK: The library
+
+    private void FillList()
+    {
+        var mine = Matching(_model.State.Profiles);
+        var published = Matching(_model.ManagedProfiles);
+        Reconcile(_items, mine);
+        Reconcile(_published, published);
+
+        // Reordering only makes sense over the whole list; while filtering the handles are off.
+        var unfiltered = _model.ProfilesSearch.Trim().Length == 0;
+        ProfileList.CanReorderItems = unfiltered;
+        ProfileList.CanDragItems = unfiltered;
+        MineHeader.Visibility = ProfileList.Visibility = mine.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        PublishedHeader.Visibility = PublishedList.Visibility = published.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ListEmpty.Visibility = mine.Count + published.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        EmptyTitle.Text = unfiltered ? "No profiles yet" : $"No profile matches \"{_model.ProfilesSearch.Trim()}\".";
+        EmptyHint.Visibility = unfiltered ? Visibility.Visible : Visibility.Collapsed;
+        var total = _model.Profiles.Count;
+        LibraryCount.Text = unfiltered ? SaveProfileContent.Plural(total, "profile") : $"{mine.Count + published.Count} of {total}";
+    }
+
+    /// <summary>Reconciles by id so the ListView keeps its elements and its scroll position.</summary>
     private static void Reconcile(ObservableCollection<ProfileListItem> items, List<ActivationProfile> wanted)
     {
         for (var i = items.Count - 1; i >= 0; i--)
@@ -180,32 +179,21 @@ public sealed partial class ManageProfilesWindow : Window
         }
     }
 
-    private void OnSearchChanged(object sender, TextChangedEventArgs e) => FillList();
-
-    private void OnSelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void OnSearchChanged(object sender, TextChangedEventArgs e)
     {
-        if (_filling)
+        if (!_filling)
         {
-            return;
-        }
-
-        // The two lists share one selection; a deselection caused by the other list is not a choice.
-        if (((ListView)sender).SelectedItem is not ProfileListItem picked)
-        {
-            return;
-        }
-
-        // A refused rename keeps its editor, with the name typed and the reason, instead of being left behind.
-        if (!_drafting && !CommitName())
-        {
+            _model.ProfilesSearch = Search.Text;
             FillList();
-            return;
         }
+    }
 
-        _drafting = false;
-        _selected = picked.Id;
-        FillList();
-        ShowEditor();
+    private void OnProfileClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is ProfileListItem picked)
+        {
+            _model.EditProfileFromLibrary(picked.Id);
+        }
     }
 
     private void OnReordered(ListViewBase sender, DragItemsCompletedEventArgs args)
@@ -226,25 +214,19 @@ public sealed partial class ManageProfilesWindow : Window
         _model.MoveProfiles((int[])[from], to > from ? to + 1 : to);
     }
 
-    // MARK: The draft
+    // MARK: New profile
 
-    private void OnNewProfile(object sender, RoutedEventArgs e)
+    private void OnNewProfile(object sender, RoutedEventArgs e) => _model.StartNewProfile();
+
+    private void OnDraftNameChanged(object sender, TextChangedEventArgs e)
     {
-        if (!_drafting && !CommitName())
+        if (_filling)
         {
             return;
         }
 
-        _drafting = true;
-        _selected = null;
-        DraftName.Text = string.Empty;
-        FillList();
-        ShowEditor();
-        DraftName.Focus(FocusState.Programmatic);
-    }
-
-    private void OnDraftNameChanged(object sender, TextChangedEventArgs e)
-    {
+        _model.ProfileNameDraft = DraftName.Text;
+        _model.ProfileNameRefusalText = null;
         DraftCreate.IsEnabled = !string.IsNullOrWhiteSpace(DraftName.Text);
         DraftRefusal.Visibility = Visibility.Collapsed;
     }
@@ -258,47 +240,23 @@ public sealed partial class ManageProfilesWindow : Window
         }
     }
 
-    private void OnDraftCancel(object sender, RoutedEventArgs e)
-    {
-        _drafting = false;
-        _selected = _model.Profiles.FirstOrDefault()?.Id;
-        FillList();
-        ShowEditor();
-    }
+    private void OnDraftCancel(object sender, RoutedEventArgs e) => _model.ProfilesPageBack();
 
     private void OnDraftCreate(object sender, RoutedEventArgs e)
     {
-        // Checked first, so a refused name stores nothing and leaves the panel's notice alone.
-        var refusal = _model.ProfileNameRefusal(DraftName.Text);
-        var created = refusal is null ? _model.SaveProfile(DraftName.Text, []) : null;
-        if (created is null)
+        if (!_model.CreateProfileFromDraft())
         {
-            DraftRefusal.Text = refusal ?? "The profile could not be created.";
-            DraftRefusal.Visibility = Visibility.Visible;
             DraftName.Focus(FocusState.Programmatic);
             DraftName.SelectAll();
-            return;
         }
-
-        _drafting = false;
-        Search.Text = string.Empty;
-        _selected = created.Id;
-        FillList();
-        ShowEditor();
     }
 
     // MARK: The editor
 
     private void ShowEditor()
     {
-        var profile = _drafting ? null : Selected;
-        Draft.Visibility = _drafting ? Visibility.Visible : Visibility.Collapsed;
-        Editor.Visibility = profile is null ? Visibility.Collapsed : Visibility.Visible;
-        EmptyEditor.Visibility = profile is null && !_drafting ? Visibility.Visible : Visibility.Collapsed;
-        if (profile is null)
+        if (Selected is not { } profile)
         {
-            _shown = null;
-            EmptyTitle.Text = _model.Profiles.Count == 0 ? "No profiles yet" : "Select a profile";
             _rolesSignature = string.Empty;
             return;
         }
@@ -306,18 +264,14 @@ public sealed partial class ManageProfilesWindow : Window
         _filling = true;
         try
         {
-            // A rename in progress, or one that was refused, must not be thrown away by a model change.
-            if (profile.Id != _shown)
+            // The name typed lives in the model: a rename in progress or a refused one survives a model change.
+            if (NameBox.Text != _model.ProfileNameDraft)
             {
-                _shown = profile.Id;
-                NameBox.Text = profile.Name;
-                NameRefusal.Visibility = Visibility.Collapsed;
+                NameBox.Text = _model.ProfileNameDraft;
             }
-            else if (NameBox.FocusState == FocusState.Unfocused && NameRefusal.Visibility == Visibility.Collapsed
-                && !string.Equals(NameBox.Text, profile.Name, StringComparison.Ordinal))
-            {
-                NameBox.Text = profile.Name;
-            }
+
+            NameRefusal.Text = _model.ProfileNameRefusalText ?? string.Empty;
+            NameRefusal.Visibility = _model.ProfileNameRefusalText is null ? Visibility.Collapsed : Visibility.Visible;
 
             // Everything that would change the organization's document is out: the name, the pin,
             // the roles, the durations and Delete. Run and the shortcut stay.
@@ -353,8 +307,10 @@ public sealed partial class ManageProfilesWindow : Window
     /// <summary>"Changes saved" only while nothing typed is waiting on a refusal.</summary>
     private void ShowSaveHint(bool managed)
     {
-        var refused = NameRefusal.Visibility == Visibility.Visible;
-        SaveHint.Text = managed ? "Managed by your organization. Read-only here." : refused ? "Name not saved" : "✓ Changes saved";
+        var refused = _model.ProfileNameRefusalText is not null;
+        var typing = Selected is { } p && !string.Equals(_model.ProfileNameDraft.Trim(), p.Name, StringComparison.Ordinal);
+        SaveHint.Text = managed ? "Managed by your organization. Read-only here." : refused ? "Name not saved"
+            : typing ? "Press Enter to save the name" : "✓ Changes saved";
         SaveHint.Foreground = (Brush)Application.Current.Resources[refused && !managed ? "ElevateDangerBrush" : "TextFillColorSecondaryBrush"];
     }
 
@@ -475,41 +431,26 @@ public sealed partial class ManageProfilesWindow : Window
     /// <summary>Stores the name; false when it was refused, with the name typed and the reason left in place.</summary>
     private bool CommitName()
     {
-        if (Selected is not { } profile || profile.Source == ProfileSource.Managed)
-        {
-            return true;
-        }
-
-        var trimmed = NameBox.Text.Trim();
-        string? refusal = null;
-        if (trimmed.Length == 0)
-        {
-            NameBox.Text = profile.Name;
-        }
-        else if (!string.Equals(trimmed, profile.Name, StringComparison.Ordinal))
-        {
-            refusal = _model.RenameProfile(profile.Id, trimmed);
-        }
-
-        NameRefusal.Text = refusal ?? string.Empty;
-        NameRefusal.Visibility = refusal is null ? Visibility.Collapsed : Visibility.Visible;
-        ShowSaveHint(managed: false);
-        if (refusal is null)
-        {
-            // The list shows the new name at once; a rename alone does not raise Changed.
-            FillList();
-        }
-
-        return refusal is null;
+        var stored = _model.CommitProfileName();
+        Sync();
+        return stored;
     }
 
     private void OnNameChanged(object sender, TextChangedEventArgs e)
     {
-        if (!_filling && NameRefusal.Visibility == Visibility.Visible)
+        if (_filling)
         {
-            NameRefusal.Visibility = Visibility.Collapsed;
-            ShowSaveHint(managed: false);
+            return;
         }
+
+        _model.ProfileNameDraft = NameBox.Text;
+        if (_model.ProfileNameRefusalText is not null)
+        {
+            _model.ProfileNameRefusalText = null;
+            NameRefusal.Visibility = Visibility.Collapsed;
+        }
+
+        ShowSaveHint(Selected?.Source == ProfileSource.Managed);
     }
 
     private void OnNameLostFocus(object sender, RoutedEventArgs e) => CommitName();
@@ -578,22 +519,10 @@ public sealed partial class ManageProfilesWindow : Window
             return;
         }
 
-        _ = ProfileActions.RunAsync(_model, profile.Id, silentlyIfPossible: false, inPanel: false);
+        _ = ProfileActions.RunAsync(_model, profile.Id, silentlyIfPossible: false, inPanel: true);
     }
 
-    private async void OnAddRoles(object sender, RoutedEventArgs e)
-    {
-        if (Selected is not { } profile || !CommitName())
-        {
-            return;
-        }
-
-        var dialog = new AddRolesDialog(_model, profile) { XamlRoot = Root.XamlRoot };
-        if (await dialog.ShowAsync() == ContentDialogResult.Primary && _model.Profile(profile.Id) is not null)
-        {
-            _model.AddProfileEntries(profile.Id, dialog.Picked);
-        }
-    }
+    private void OnAddRoles(object sender, RoutedEventArgs e) => _model.OpenAddProfileRoles();
 
     private void OnMore(object sender, RoutedEventArgs e)
     {
@@ -621,7 +550,13 @@ public sealed partial class ManageProfilesWindow : Window
             menu.Items.Add(new MenuFlyoutSeparator());
         }
 
-        Add("Deactivate roles from run…", () => ProfileActions.OpenDeactivation(_model, id), _model.ProfileRuns(id).Count > 0);
+        Add("Deactivate roles from run…", () =>
+        {
+            if (CommitName())
+            {
+                ProfileActions.OpenDeactivation(_model, id);
+            }
+        }, _model.ProfileRuns(id).Count > 0);
         if (!managed)
         {
             menu.Items.Add(new MenuFlyoutSeparator());
@@ -631,11 +566,5 @@ public sealed partial class ManageProfilesWindow : Window
         menu.ShowAt(MoreButton);
     }
 
-    private void OnDone(object sender, RoutedEventArgs e)
-    {
-        if (CommitName())
-        {
-            Close();
-        }
-    }
+    private void OnDone(object sender, RoutedEventArgs e) => _model.ProfilesPageBack();
 }

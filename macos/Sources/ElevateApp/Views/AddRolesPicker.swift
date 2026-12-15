@@ -1,8 +1,9 @@
 import SwiftUI
 import ElevateCore
 
-/// Picks eligible roles from every account and tenant to add to a profile. Roles the profile
-/// already holds are listed but disabled, so a search that finds nothing new says why.
+/// Picks eligible roles from every account and tenant to add to a profile, as a page over its
+/// editor. Roles the profile already holds are listed but disabled, so a search that finds
+/// nothing new says why. Cancel or Back adds nothing.
 struct AddRolesPicker: View {
     @Environment(AppModel.self) private var model
     let profile: ActivationProfile
@@ -39,10 +40,6 @@ struct AddRolesPicker: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 8) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("Add roles").font(.headline)
-                    Text(profile.name).font(.subheadline).foregroundStyle(.secondary)
-                }
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                     TextField("Search roles, tenants or subscriptions", text: $query).textFieldStyle(.plain).focused($searchFocused)
@@ -56,7 +53,7 @@ struct AddRolesPicker: View {
                 }
                 .pickerStyle(.segmented).labelsHidden().controlSize(.small)
             }
-            .padding(10)
+            .padding(12)
             Divider()
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
@@ -76,20 +73,15 @@ struct AddRolesPicker: View {
                 }
                 .padding(8)
             }
-            .frame(height: 300)
             Divider()
-            HStack {
-                // Checked roles stay checked while a search hides them, so the count covers them all.
-                Text("\(picked.count) selected").font(.caption).foregroundStyle(.secondary)
-                Spacer()
-                Button("Cancel") { onAdd([]) }.keyboardShortcut(.cancelAction)
+            // Checked roles stay checked while a search hides them, so the count covers them all.
+            RunFooterBar(text: "\(picked.count) selected") {
+                Button("Cancel") { onAdd([]) }.controlSize(.large)
                 Button(picked.isEmpty ? "Add roles" : "Add \(Plural.count(picked.count, "role"))") { onAdd(Array(picked)) }
-                    .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
+                    .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent).controlSize(.large)
                     .disabled(picked.isEmpty)
             }
-            .padding(10)
         }
-        .frame(width: 440)
         .onAppear { searchFocused = true }
     }
 

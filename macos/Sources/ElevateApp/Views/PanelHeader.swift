@@ -27,6 +27,16 @@ struct PanelHeader: View {
         ) { model.selectMode = false }
     }
 
+    private func profilesTitle(_ page: ProfilesPage) -> String {
+        switch page {
+        case .library: "Profiles"
+        case .new: "New profile"
+        case .edit(let id):
+            if model.addingProfileRoles { "Add roles" }
+            else { model.profile(id: id)?.source == .managed ? (model.profile(id: id)?.name ?? "Profile") : "Edit profile" }
+        }
+    }
+
     /// Where you are: the tenant with its account, the profile, or the place's name.
     @ViewBuilder private var title: some View {
         if model.panelContent == .reviewSelection {
@@ -40,6 +50,15 @@ struct PanelHeader: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text("Known roles").font(.title3.bold()).lineLimit(1)
                 Text(model.tenant(key)?.displayName ?? key.tenantId).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+        } else if case .profiles(let page) = model.panelContent {
+            backButton
+            VStack(alignment: .leading, spacing: 0) {
+                Text(profilesTitle(page)).font(.title3.bold()).lineLimit(1)
+                if case .edit(let id) = page, let profile = model.profile(id: id), model.addingProfileRoles || profile.source == .managed {
+                    Text(model.addingProfileRoles ? profile.name : "Published by your organization")
+                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
             }
         } else if case .deactivateProfile(let id) = model.panelContent {
             backButton

@@ -258,7 +258,16 @@ final class AppModel {
 
     /// The profile "Edit…" asked the Profiles window to select. The window reads and clears it,
     /// on open and again when the existing window is refocused with a new request.
-    var profileToEdit: UUID?
+    /// The profile library or editor, over the view it was opened from.
+    var profilesPage: ProfilesPage?
+    /// The editor was opened straight away (a profile's Edit…): Back leaves the pages instead of showing the library.
+    var profilesPageReturnsToCaller = false
+    /// Add roles, over the editor. What is checked there is the picker's own until Add.
+    var addingProfileRoles = false
+    var profilesSearch = ""
+    /// The name typed in the editor or on New profile, and why it was refused.
+    var profileNameDraft = ""
+    var profileNameRefusal: String?
     /// The profile a chip or list menu asked to delete; the confirmation dialog reads it. Lives
     /// here because the menu and the dialog are on different views.
     var profileToDelete: UUID?

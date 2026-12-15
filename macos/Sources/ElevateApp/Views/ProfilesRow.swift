@@ -49,7 +49,7 @@ struct AllProfilesPopover: View {
             .frame(maxHeight: 320)
             Divider()
             HStack {
-                Button("Manage profiles…") { dismiss(); ProfileActions.open(.manageProfiles, openWindow: openWindow) }
+                Button("Manage profiles…") { dismiss(); model.openProfiles() }
                     .buttonStyle(.borderless)
                 Spacer()
                 Text(pinHint ?? "⏎ runs the first match · ⌥⏎ runs it silently").font(.caption2).foregroundStyle(pinHint == nil ? Color.secondary : Color.orange)
@@ -156,7 +156,7 @@ struct ProfileMenuItems: View {
         Button("Run with last reason") { ProfileActions.run(profile.id, model: model, openWindow: openWindow, silentlyIfPossible: true, inPanel: true) }
             .disabled(profile.lastJustification == nil)
         Divider()
-        Button(profile.source == .managed ? "Show…" : "Edit…") { model.profileToEdit = profile.id; ProfileActions.open(.manageProfiles, openWindow: openWindow) }
+        Button(profile.source == .managed ? "Show…" : "Edit…") { model.openProfiles(editing: profile.id) }
         // A published profile is the organization's: it cannot be pinned, unpinned or deleted here.
         if profile.source != .managed {
             if profile.pinned {
@@ -166,7 +166,7 @@ struct ProfileMenuItems: View {
                     .disabled(!model.canPinAnotherProfile)
             }
         }
-        Button("Manage profiles…") { ProfileActions.open(.manageProfiles, openWindow: openWindow) }
+        Button("Manage profiles…") { model.openProfiles() }
         if profile.source != .managed {
             Divider()
             Button("Delete…", role: .destructive) { model.profileToDelete = profile.id }
@@ -202,12 +202,6 @@ enum ProfileActions {
 }
 
 extension View {
-    /// The "Delete profile?" dialog, attached to whatever view offers the menu that asks for it.
-    /// For `ManageProfilesView` only: it opens in a real window, where a `confirmationDialog` works.
-    func profileDeleteConfirmation(_ profile: ActivationProfile) -> some View {
-        modifier(ProfileDeleteConfirmation(profile: profile))
-    }
-
     /// Same confirmation, inline: for the "All profiles" popover row, where a `confirmationDialog`
     /// steals key focus from the MenuBarExtra window and dismisses the panel before its buttons can
     /// be clicked. See InlineConfirm.swift. A pinned sidebar button uses `rowLevelProfileDeleteConfirmation`
@@ -222,23 +216,6 @@ extension View {
     /// shows the same pinned profile and presents its own card for it instead.
     func rowLevelProfileDeleteConfirmation(pinned: [ActivationProfile], suppressedByPopover: Bool) -> some View {
         modifier(RowLevelProfileDeleteConfirmation(pinned: pinned, suppressedByPopover: suppressedByPopover))
-    }
-}
-
-private struct ProfileDeleteConfirmation: ViewModifier {
-    @Environment(AppModel.self) private var model
-    let profile: ActivationProfile
-
-    func body(content: Content) -> some View {
-        content.confirmationDialog("Delete \"\(profile.name)\"?",
-                                   isPresented: Binding(get: { model.profileToDelete == profile.id },
-                                                        set: { if !$0, model.profileToDelete == profile.id { model.profileToDelete = nil } }),
-                                   titleVisibility: .visible) {
-            Button("Delete", role: .destructive) { model.deleteProfile(id: profile.id) }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text(model.profileDeleteMessage(profile))
-        }
     }
 }
 
