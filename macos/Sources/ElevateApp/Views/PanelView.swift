@@ -281,6 +281,7 @@ struct PanelView: View {
                 case .activate: BulkActivationView(keys: model.selectionToSave) { model.closeSelectionStep() }
                 case nil: ReviewSelectionView()
                 }
+            case .reviewRequest(let key): DecisionView(key: key) { model.closeRequestReview() }
             case .accessPackages, .requestPackage, .settings: EmptyView()   // drawn above
             }
         }

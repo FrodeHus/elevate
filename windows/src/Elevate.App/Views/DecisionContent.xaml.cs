@@ -10,51 +10,57 @@ using Microsoft.UI.Xaml.Media;
 namespace Elevate.App.Views;
 
 /// <summary>
-/// One incoming request in full, then the decision on it. Port of the macOS <c>DecisionView</c>.
-/// Nothing is sent by Enter: only the button with the verb on it decides.
+/// One incoming request in full, then the decision on it, as a page over To review. Port of the
+/// macOS <c>DecisionView</c>. Nothing is sent by Enter: only the button with the verb on it decides.
+/// The step and the draft live in the model, so a flyout that closes and reopens comes back to them.
 /// </summary>
-public sealed partial class DecisionWindow : Window
+public sealed partial class DecisionContent : UserControl
 {
     private enum Step { Details, Decide, Done }
 
     private readonly AppModel _model;
     private readonly ApprovalKey _key;
-    private Step _step = Step.Details;
-    private bool _approve;
-
-    /// <summary>What was on screen when the reviewer started to decide: the decision is sent for exactly this.</summary>
-    private ApprovalRequest? _reviewed;
-
-    // One draft per decision: what was typed for a denial never ends up on an approval.
-    private string _approveReason = string.Empty;
-    private string _denyReason = string.Empty;
-    private bool _running;
+    /// <summary>How the decision ended, for this page only.</summary>
+    private string? _done;
     private bool _refreshing;
     private bool _filling;
 
-    public DecisionWindow(AppModel model, ApprovalKey key)
+    public DecisionContent(AppModel model, ApprovalKey key)
     {
         InitializeComponent();
         _model = model;
         _key = key;
-        DialogWindows.Configure(this, "Review request", 480, 520, Root, autoHeight: true);
-        Fill();
-        _model.Changed += OnModelChanged;
-        Closed += (_, _) => _model.Changed -= OnModelChanged;
+        Loaded += (_, _) =>
+        {
+            _model.Changed -= OnModelChanged;
+            _model.Changed += OnModelChanged;
+            Fill();
+        };
+        Unloaded += (_, _) => _model.Changed -= OnModelChanged;
     }
 
     public ApprovalKey Key => _key;
 
+    private Step CurrentStep => _done is not null ? Step.Done : _model.RequestDecision is null ? Step.Details : Step.Decide;
+
+    private bool IsApprove => _model.RequestDecision == true;
+
+    /// <summary>What was on screen when the reviewer started to decide: the decision is sent for exactly this.</summary>
+    private ApprovalRequest? ReviewedRequest => _model.RequestDraft.Reviewed;
+
+    private bool IsRunning => _model.DecisionInFlight.Contains(_key);
+
     /// <summary>Looked up in the unfiltered set so an active panel search never hides the request shown here.</summary>
     private ApprovalRequest? Live => _model.Approval(_key);
 
+    // One draft per decision: what was typed for a denial never ends up on an approval.
     private string Draft
     {
-        get => _approve ? _approveReason : _denyReason;
+        get => IsApprove ? _model.RequestDraft.ApproveReason : _model.RequestDraft.DenyReason;
         set
         {
-            if (_approve) _approveReason = value;
-            else _denyReason = value;
+            if (IsApprove) _model.RequestDraft.ApproveReason = value;
+            else _model.RequestDraft.DenyReason = value;
         }
     }
 
@@ -64,7 +70,7 @@ public sealed partial class DecisionWindow : Window
         get
         {
             var source = AppModel.SourceOf(_key);
-            if (_running || _model.CanAct(source)) return null;
+            if (IsRunning || _model.CanAct(source)) return null;
             if (!_model.IsOnline) return "Offline. Reconnect to make changes.";
             var read = _model.StaleCaption(source) is { } stale ? $" {stale}." : string.Empty;
             return _model.Problem(source)?.Kind == AccessProblemKind.SignIn
@@ -91,8 +97,14 @@ public sealed partial class DecisionWindow : Window
         Details.Children.Clear();
         Hide(Inputs, RefreshButton, PortalButton, DenyButton, ApproveButton, SubmitButton);
         ReasonBlock.Visibility = Visibility.Collapsed;
-        Title = Heading.Text = _step == Step.Decide ? (_approve ? "Approve request" : "Deny request") : "Review request";
-        if (_step == Step.Done)
+        // The model's outcome stands in when the page was rebuilt while the decision was sent.
+        if (_done is null && Live is null && !IsRunning && _model.AccessOutcome is { } outcome)
+        {
+            Finish(outcome);
+            return;
+        }
+
+        if (CurrentStep == Step.Done)
         {
             return;
         }
@@ -103,7 +115,7 @@ public sealed partial class DecisionWindow : Window
             return;
         }
 
-        if ((_running ? _reviewed : Live) is not { } r)
+        if ((IsRunning ? ReviewedRequest : Live) is not { } r)
         {
             Closing(AppModel.NoLongerPending);
             return;
@@ -139,19 +151,19 @@ public sealed partial class DecisionWindow : Window
             RefreshButton.IsEnabled = !_refreshing && _model.IsOnline;
         }
 
-        if (_step == Step.Decide)
+        if (CurrentStep == Step.Decide)
         {
             Inputs.Visibility = Visibility.Visible;
-            ReasonLabel.Text = _approve ? "Your reason (optional)" : "Your reason (required)";
-            AutomationProperties.SetName(Justification, _approve ? "Your reason, optional" : "Your reason, required");
+            ReasonLabel.Text = IsApprove ? "Your reason (optional)" : "Your reason (required)";
+            AutomationProperties.SetName(Justification, IsApprove ? "Your reason, optional" : "Your reason, required");
             if (Justification.Text != Draft) Justification.Text = Draft;
-            Justification.IsEnabled = !_running;
+            Justification.IsEnabled = !IsRunning;
             CloseButton.Content = "Back";
             SubmitButton.Visibility = Visibility.Visible;
-            SubmitButton.Content = _approve ? "Approve" : "Deny";
-            AutomationProperties.SetName(SubmitButton, $"{(_approve ? "Approve" : "Deny")} {r.TargetName} for {r.RequesterName}");
-            SubmitButton.IsEnabled = !_running && Blocked is null && (_approve || !string.IsNullOrWhiteSpace(Draft));
-            CloseButton.IsEnabled = !_running;
+            SubmitButton.Content = IsApprove ? "Approve" : "Deny";
+            AutomationProperties.SetName(SubmitButton, $"{(IsApprove ? "Approve" : "Deny")} {r.TargetName} for {r.RequesterName}");
+            SubmitButton.IsEnabled = !IsRunning && Blocked is null && (IsApprove || !string.IsNullOrWhiteSpace(Draft));
+            CloseButton.IsEnabled = !IsRunning;
         }
         else if (r.PortalReason is { } reason)
         {
@@ -173,8 +185,8 @@ public sealed partial class DecisionWindow : Window
             DenyButton.IsEnabled = ApproveButton.IsEnabled = Blocked is null;
         }
 
-        Running.IsActive = _running;
-        Running.Visibility = Sending.Visibility = _running ? Visibility.Visible : Visibility.Collapsed;
+        Running.IsActive = IsRunning;
+        Running.Visibility = Sending.Visibility = IsRunning ? Visibility.Visible : Visibility.Collapsed;
         if (_model.ApprovalErrors.TryGetValue(_key, out var error))
         {
             Error.Message = error;
@@ -191,7 +203,7 @@ public sealed partial class DecisionWindow : Window
     private void Closing(string message)
     {
         Details.Children.Add(new TextBlock { Text = message, FontSize = 13, TextWrapping = TextWrapping.Wrap });
-        CloseButton.Content = "Close";
+        CloseButton.Content = "Back to To review";
         CloseButton.IsEnabled = true;
         Error.IsOpen = false;
         Running.Visibility = Sending.Visibility = Visibility.Collapsed;
@@ -219,18 +231,18 @@ public sealed partial class DecisionWindow : Window
     private void OnModelChanged(object? sender, EventArgs e)
     {
         // A refresh that brings the same request leaves the draft alone; a changed one is read again first.
-        if (_step == Step.Decide && !_running && Live is var now && now != _reviewed)
+        if (CurrentStep == Step.Decide && !IsRunning && Live is var now && now != ReviewedRequest)
         {
-            // Gone: the window says so and Close closes. Changed: it is read again before deciding.
+            // Gone: the page says so and Back returns to the list. Changed: it is read again before deciding.
             if (now is not null)
             {
                 _model.ApprovalErrors[_key] = AppModel.RequestChanged;
             }
 
-            _step = Step.Details;
+            _model.RequestDecision = null;
         }
 
-        if (_step != Step.Done) Fill();
+        if (CurrentStep != Step.Done) Fill();
     }
 
     private void OnInputChanged(object sender, TextChangedEventArgs e)
@@ -243,10 +255,9 @@ public sealed partial class DecisionWindow : Window
     private void Begin(bool approve)
     {
         if (Live is not { } r || Blocked is not null) return;
-        _reviewed = r;
-        _approve = approve;
+        _model.RequestDraft.Reviewed = r;
         _model.ApprovalErrors.Remove(_key);
-        _step = Step.Decide;
+        _model.RequestDecision = approve;
         Fill();
         Justification.Focus(FocusState.Programmatic);
     }
@@ -257,15 +268,9 @@ public sealed partial class DecisionWindow : Window
 
     private void OnClose(object sender, RoutedEventArgs e)
     {
-        if (_step == Step.Decide)
-        {
-            if (_running) return;
-            _step = Step.Details;
-            Fill();
-            return;
-        }
-
-        Close();
+        // The same one Back step as Escape and the header's arrow.
+        if (CurrentStep == Step.Done) _model.CloseRequestReview();
+        else _model.HandleEscape();
     }
 
     private void OnPortal(object sender, RoutedEventArgs e) =>
@@ -282,29 +287,27 @@ public sealed partial class DecisionWindow : Window
         finally
         {
             _refreshing = false;
-            if (_step != Step.Done) Fill();
+            if (CurrentStep != Step.Done) Fill();
         }
     }
 
     private async void OnSubmit(object sender, RoutedEventArgs e)
     {
-        if (_running || _reviewed is not { } reviewed) return;
-        _running = true;
+        if (IsRunning || ReviewedRequest is not { } reviewed) return;
+        var approve = IsApprove;
+        var task = _model.DecideAsync(reviewed, approve, Draft);
         Fill();
-        var outcome = await _model.DecideAsync(reviewed, _approve, Draft);
-        // A sign-in prompt may have taken the focus to the browser.
-        DialogWindows.Front(this);
-        _running = false;
+        var outcome = await task;
         switch (outcome)
         {
             case DecisionOutcome.Submitted:
-                Finish(_approve ? "Approval submitted" : "Denial submitted");
+                Finish(approve ? "Approval submitted" : "Denial submitted");
                 break;
             case DecisionOutcome.NoLongerPending:
                 Finish(AppModel.NoLongerPending);
                 break;
             case DecisionOutcome.Changed:
-                _step = Step.Details;
+                _model.RequestDecision = null;
                 Fill();
                 break;
             default:
@@ -315,10 +318,13 @@ public sealed partial class DecisionWindow : Window
 
     private void Finish(string message)
     {
-        _approveReason = _denyReason = string.Empty;
-        _step = Step.Done;
+        _done = message;
+        _model.RequestDecision = null;
+        _model.RequestDraft.Reviewed = null;
+        _model.RequestDraft.ApproveReason = _model.RequestDraft.DenyReason = string.Empty;
         Fill();
         Heading.Text = message;
+        Heading.Visibility = Visibility.Visible;
         if (message == "Approval submitted")
         {
             Details.Children.Add(new TextBlock
@@ -330,7 +336,7 @@ public sealed partial class DecisionWindow : Window
             });
         }
 
-        CloseButton.Content = "Close";
+        CloseButton.Content = "Back to To review";
         CloseButton.IsEnabled = true;
         Error.IsOpen = false;
         Running.Visibility = Sending.Visibility = Visibility.Collapsed;

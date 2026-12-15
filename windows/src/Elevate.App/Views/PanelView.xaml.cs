@@ -399,13 +399,24 @@ public sealed partial class PanelView : UserControl
         var profileId = !bodyHidden && content is PanelContent.Profile p ? p.Id : (Guid?)null;
         var inPackages = !bodyHidden && content is PanelContent.AccessPackages or PanelContent.RequestPackage;
         var review = !bodyHidden && content is PanelContent.ReviewSelection;
+        var request = !bodyHidden && content is PanelContent.ReviewRequest rr ? rr.Key : null;
+        RequestHost.Visibility = request is null ? Visibility.Collapsed : Visibility.Visible;
+        if (request is null)
+        {
+            RequestHost.Content = null;
+        }
+        else if ((RequestHost.Content as DecisionContent)?.Key != request)
+        {
+            RequestHost.Content = new DecisionContent(model, request);
+        }
+
         var tenantKey = !bodyHidden && content is PanelContent.Tenant shown ? shown.Key : (TenantKey?)null;
         var rolesState = tenantKey is { } stateKey ? model.RolesState(stateKey) : null;
         // A manual-roles tenant keeps its own "No roles configured." and its Configure link.
         var tenantBody = rolesState?.Body is { } b
             && !(b == TenantRolesBody.NoRoles && model.Tenant(tenantKey!.Value)?.DiscoveryMode == DiscoveryMode.ManualRoles) ? b : (TenantRolesBody?)null;
         DrawTenantStatus(model, tenantKey, rolesState, tenantBody);
-        List.Visibility = bodyHidden || profileId is not null || inPackages || review || tenantBody is not null ? Visibility.Collapsed : Visibility.Visible;
+        List.Visibility = bodyHidden || profileId is not null || inPackages || review || request is not null || tenantBody is not null ? Visibility.Collapsed : Visibility.Visible;
         List.IsItemClickEnabled = model.SelectMode;
         var step = review ? model.SelectionStep : null;
         StepHost.Visibility = step is null ? Visibility.Collapsed : Visibility.Visible;
@@ -427,7 +438,7 @@ public sealed partial class PanelView : UserControl
             // The role list is left as it was underneath: Back finds its rows and position unchanged.
             DrawReview(model);
         }
-        else if (!bodyHidden && profileId is null && !inPackages)
+        else if (!bodyHidden && profileId is null && !inPackages && request is null)
         {
             PanelListBuilder.Reconcile(_groups, PanelListBuilder.Build(model, DateTimeOffset.UtcNow));
         }
@@ -587,18 +598,20 @@ public sealed partial class PanelView : UserControl
         // The package list names the page and carries tenant and account itself; the request form keeps the tenant's header.
         var packageList = model.PanelContent is PanelContent.AccessPackages;
         var review = model.PanelContent is PanelContent.ReviewSelection;
+        var request = model.PanelContent is PanelContent.ReviewRequest;
         var tenant = key is { } shown ? model.Tenant(shown) : null;
         var identity = tenant is null ? null : model.Identity(tenant.IdentityId);
         var inSettings = model.PanelContent is PanelContent.Settings;
         // Select mode on the role list: the tenant's actions give way to the count, Clear and Done.
         var selecting = model.SelectMode && profile is null && !inPackages && !inSettings && !review;
-        HeaderTitle.Text = review ? (model.SelectionStep is { } step ? AppModel.Title(step) : "Review selection") : packageList ? "Access packages"
+        HeaderTitle.Text = request ? (model.RequestDecision is { } approve ? approve ? "Approve request" : "Deny request" : "Review request")
+            : review ? (model.SelectionStep is { } step ? AppModel.Title(step) : "Review selection") : packageList ? "Access packages"
             : profile?.Name ?? tenant?.DisplayName ?? (inSettings ? model.SettingsTitle : model.Identities.Count == 0 ? "Elevate"
             : model.PanelContent is PanelContent.Home ? "Active access" : "All tenants");
         ProfileIcon.Visibility = profile is null ? Visibility.Collapsed : Visibility.Visible;
-        SelectToggle.Visibility = profile is null && !inPackages && !inSettings && !review ? Visibility.Visible : Visibility.Collapsed;
+        SelectToggle.Visibility = profile is null && !inPackages && !inSettings && !review && !request ? Visibility.Visible : Visibility.Collapsed;
         InfoButton.Visibility = packageList ? Visibility.Visible : Visibility.Collapsed;
-        BackButton.Visibility = inPackages || review ? Visibility.Visible : Visibility.Collapsed;
+        BackButton.Visibility = inPackages || review || request ? Visibility.Visible : Visibility.Collapsed;
         HeaderTools.Visibility = selecting ? Visibility.Collapsed : Visibility.Visible;
         SelectTools.Visibility = selecting ? Visibility.Visible : Visibility.Collapsed;
         SelectCount.Text = $"{model.SelectionCount} selected";
@@ -1044,7 +1057,7 @@ public sealed partial class PanelView : UserControl
     {
         if (ApprovalOf(sender) is { } row)
         {
-            App.Current.OpenDecision(row.Request);
+            _model?.OpenRequestReview(row.Request);
         }
     }
 

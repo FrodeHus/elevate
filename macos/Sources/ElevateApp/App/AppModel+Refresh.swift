@@ -9,7 +9,8 @@ extension AppModel {
     func panelOpened() {
         // A stale filter must never survive a reopen: the panel always opens showing everything.
         // The one exception is a return from reviewing a request, which comes back to its list.
-        let returning = keepsAccessView
+        // So does a request's review page, with its draft: the panel closes on its own when it loses focus.
+        let returning = keepsAccessView || (panelSelection == .allTenants && reviewingRequest != nil && accessView == .review)
         keepsAccessView = false
         if !returning {
             searchQuery = ""
@@ -19,6 +20,7 @@ extension AppModel {
             accessOutcome = nil
             lastReviewed = nil
             reviewAnchor = nil
+            closeRequestReview()
         }
         confirmingRequest = nil
         requestErrors = [:]

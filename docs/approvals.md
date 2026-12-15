@@ -42,11 +42,13 @@ requested duration and type of request, the scope, the tenant and the account th
 and when it was submitted (**Time unavailable** when the service did not say). When two requests
 would read the same, the row also shows the exact path or ID.
 
-There is no Approve or Deny on the row. **Review** opens the request in full:
+There is no Approve or Deny on the row. **Review** opens the request in full, on a page of its
+own in the panel. The back arrow or Escape returns to **To review** at the same request; if the
+panel closes while you are deciding, it opens on the same page with what you typed.
 
-![The review window: requester, role, scope, deciding account, tenant, request type, duration, submission time and the requester's reason, with Close, Deny… and Approve…](images/tutorials/approve.png)
+![The review page: requester, role, scope, deciding account, tenant, request type, duration, submission time and the requester's reason, with Close, Deny… and Approve…](images/tutorials/approve.png)
 
-- The window shows the scope as the service sent it (an Azure request names its subscription
+- The page shows the scope as the service sent it (an Azure request names its subscription
   only when Elevate already knows it from your own roles), the account you decide as, and the
   requester's full reason, which you can select and copy.
 - **Approve…** and **Deny…** open the decision. Each starts with an empty reason: Elevate does
@@ -54,11 +56,11 @@ There is no Approve or Deny on the row. **Review** opens the request in full:
 - Nothing is sent by pressing Return. Only the **Approve** or **Deny** button decides.
 
 Before sending, Elevate reads the request again. If someone else decided it first, or the
-requester withdrew it, the window says **This request is no longer pending.** and nothing is
+requester withdrew it, the page says **This request is no longer pending.** and nothing is
 sent. If the request changed since you opened it, you see it again with what changed before you
-decide. A decision cannot be sent twice, even from two windows.
+decide. A decision cannot be sent twice.
 
-After a decision the window says **Approval submitted** or **Denial submitted**. An approval does
+After a decision the page says **Approval submitted** or **Denial submitted**. An approval does
 not mean the requester has access yet: a further approval stage, if the policy has one, shows up
 in **To review** again on the next read.
 
@@ -69,7 +71,7 @@ refresh before trying again, so a decision is never sent twice by accident.
 
 Elevate decides activation requests. Requests to **extend** or **renew** an assignment, requests
 of a type Elevate does not know, and Azure requests without the approval reference Elevate needs,
-show **Details** instead of **Review**. The window explains why and opens the Entra admin center or
+show **Details** instead of **Review**. The page explains why and opens the Entra admin center or
 the Azure Portal, where you open Privileged Identity Management and then **Approve requests**.
 
 Accounts added with the Azure CLI or Azure PowerShell app see Azure resource approvals only,

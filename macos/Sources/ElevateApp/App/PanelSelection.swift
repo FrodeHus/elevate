@@ -25,6 +25,8 @@ enum PanelContent: Hashable {
     case profile(UUID)
     case accessPackages(TenantKey)
     case requestPackage(TenantKey, AccessPackage)
+    /// One incoming request in full, then the decision on it, over To review.
+    case reviewRequest(ApprovalKey)
     case settings
 }
 
@@ -33,7 +35,7 @@ extension PanelContent {
     var isRoleView: Bool {
         switch self {
         case .home, .roleList, .tenant: true
-        case .profile, .accessPackages, .requestPackage, .settings, .reviewSelection: false
+        case .profile, .accessPackages, .requestPackage, .settings, .reviewSelection, .reviewRequest: false
         }
     }
 }

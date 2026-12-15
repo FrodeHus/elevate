@@ -132,9 +132,7 @@ struct ReviewRow: View {
                     ProgressView().controlSize(.small).accessibilityLabel("Sending a decision")
                 } else {
                     Button(request.canDecide ? "Review" : "Details") {
-                        model.reviewOpened(request.key)
-                        openWindow(value: PanelRoute.review(request.key))
-                        NSApp.activate(ignoringOtherApps: true)
+                        model.openRequestReview(request.key)
                     }
                     .accessibilityLabel("\(request.canDecide ? "Review" : "Details"), \(request.requesterName), \(summary), \(scope), \(owner), \(submitted)")
                 }

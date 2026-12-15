@@ -240,7 +240,7 @@ public class AppModelApprovalTests
     }
 
     [Fact]
-    public async Task AReviewRoutesToToReviewAndThePanelComesBackToIt()
+    public async Task AReviewRoutesToToReviewAndThePanelComesBackToAnOpenRequest()
     {
         using var test = await TestModel.BootstrappedAsync(new AppState { Identities = [Sample.Identity()], Tenants = [Sample.Tenant()] });
         var model = test.Model;
@@ -250,16 +250,45 @@ public class AppModelApprovalTests
         model.AccessScope.Should().Be(Sample.TenantKey);
 
         model.SearchQuery = "ann";
-        model.ReviewOpened(Key("areq-1"));
+        model.OpenRequestReview(Key("areq-1"));
+        model.RequestDecision = false;
+        model.RequestDraft.DenyReason = "not now";
+        model.PanelContent.Should().Be(new PanelContent.ReviewRequest(Key("areq-1")));
+
+        // The flyout closes when it loses focus: the page and its draft are still there.
         model.PanelOpened();
-        model.AccessView.Should().Be(AccessView.Review);
+        model.PanelContent.Should().Be(new PanelContent.ReviewRequest(Key("areq-1")));
+        model.RequestDecision.Should().BeFalse();
+        model.RequestDraft.DenyReason.Should().Be("not now");
         model.SearchQuery.Should().Be("ann");
+
+        // Escape steps back from the decision, then to the list, at the request that was open.
+        model.HandleEscape().Should().BeTrue();
+        model.RequestDecision.Should().BeNull();
+        model.PanelContent.Should().Be(new PanelContent.ReviewRequest(Key("areq-1")));
+        model.HandleEscape().Should().BeTrue();
+        model.PanelContent.Should().BeOfType<PanelContent.Home>();
+        model.AccessView.Should().Be(AccessView.Review);
         model.LastReviewed.Should().Be(Key("areq-1"));
+        model.RequestDraft.DenyReason.Should().BeEmpty();
 
         // Any other opening starts on Active, for every tenant, unfiltered.
         model.PanelOpened();
         model.AccessView.Should().Be(AccessView.Active);
         model.AccessScope.Should().BeNull();
         model.SearchQuery.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task LeavingToReviewClosesTheRequestPage()
+    {
+        using var test = await TestModel.BootstrappedAsync(new AppState { Identities = [Sample.Identity()], Tenants = [Sample.Tenant()] });
+        var model = test.Model;
+        model.OpenReview(Key("areq-1"));
+        model.OpenRequestReview(Key("areq-1"));
+        model.AccessView = AccessView.Active;
+        model.PanelContent.Should().NotBe(new PanelContent.ReviewRequest(Key("areq-1")));
+        model.Select(new PanelSelection.AllTenants());
+        model.ReviewingRequest.Should().BeNull();
     }
 }

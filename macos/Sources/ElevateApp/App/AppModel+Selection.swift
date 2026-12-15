@@ -37,6 +37,7 @@ extension AppModel {
         closeSettings()
         closeAccessPackages()
         reviewingSelection = false
+        closeRequestReview()
         showActiveOverview = false
         switch selection {
         case .settings: break
@@ -110,7 +111,10 @@ extension AppModel {
         case .tenant(let key): return .tenant(key)
         case .settings: return .settings
         // Active access is searched in place; only browsing or selecting leaves it.
-        case .allTenants: return browsing || selectMode || (homeIsEmpty && !showActiveOverview) ? .roleList : .home
+        case .allTenants:
+            let base: PanelContent = browsing || selectMode || (homeIsEmpty && !showActiveOverview) ? .roleList : .home
+            if base == .home, accessView == .review, let key = reviewingRequest { return .reviewRequest(key) }
+            return base
         }
     }
 
@@ -136,6 +140,10 @@ extension AppModel {
             else { return false }
         } else if case .requestPackage = content {
             endPackageRequest()
+        } else if case .reviewRequest(let key) = content {
+            // Never while a decision is being sent: the page shows how it ended.
+            guard !decisionInFlight.contains(key) else { return true }
+            if requestDecision != nil { requestDecision = nil } else { closeRequestReview() }
         } else if case .reviewSelection = content {
             if selectionStep != nil { closeSelectionStep() }
             else { reviewingSelection = false }   // back to the list, selection as it was

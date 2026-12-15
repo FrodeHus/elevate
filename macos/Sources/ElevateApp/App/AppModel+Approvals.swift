@@ -194,6 +194,21 @@ extension AppModel {
         accessView = .review
     }
 
+    /// Opens a request's review page over To review.
+    func openRequestReview(_ key: ApprovalKey) {
+        reviewOpened(key)
+        requestDecision = nil
+        requestDraft = RequestDraft()
+        reviewingRequest = key
+    }
+
+    /// Back to To review, at the request that was open. The draft goes with it.
+    func closeRequestReview() {
+        reviewingRequest = nil
+        requestDecision = nil
+        requestDraft = RequestDraft()
+    }
+
     /// A notification was clicked: To review on the request's account and tenant, at the request
     /// when it is still there. The panel opens right after and must not reset what is set here.
     func openReview(_ key: ApprovalKey) {
@@ -206,9 +221,17 @@ extension AppModel {
     func reviewOpened(_ key: ApprovalKey) {
         accessOutcome = nil
         lastReviewed = key
-        keepsAccessView = true
         if !decisionInFlight.contains(key) { approvalErrors[key] = nil }
     }
 
     static func message(_ error: any Error) -> String { (error as? PIMError)?.userMessage ?? error.localizedDescription }
+}
+
+/// A decision being written on a request's review page.
+struct RequestDraft {
+    /// What was on screen when the reviewer started to decide: the decision is sent for exactly this.
+    var reviewed: ApprovalRequest?
+    /// One reason per decision: what was typed for a denial never ends up on an approval.
+    var approveReason = ""
+    var denyReason = ""
 }

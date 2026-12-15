@@ -596,6 +596,9 @@
             <!-- A step on the review page (Save as profile): created when it opens, let go when it closes. -->
             <ContentControl x:Name="StepHost" Visibility="Collapsed" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
 
+            <!-- A request's review page over To review: created when it opens, let go when it closes. -->
+            <ContentControl x:Name="RequestHost" Visibility="Collapsed" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+
             <!-- Every checked role, per tenant, before saving or activating; the bulk bar below stays in place. -->
             <ListView x:Name="ReviewList" Visibility="Collapsed" SelectionMode="None" IsItemClickEnabled="True" ItemClick="OnListItemClick"
                       PreviewKeyDown="OnListKeyDown" AutomationProperties.Name="Selected roles"

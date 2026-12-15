@@ -35,6 +35,9 @@ struct PanelHeader: View {
                 Text(model.selectionStep?.title ?? "Review selection").font(.title3.bold())
                 Text(reviewCaption).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
+        } else if case .reviewRequest = model.panelContent {
+            backButton
+            Text(model.requestDecision.map { $0 ? "Approve request" : "Deny request" } ?? "Review request").font(.title3.bold()).lineLimit(1)
         } else if showsAccessPackages {
             backButton
             Text("Access packages").font(.title3.bold()).lineLimit(1)

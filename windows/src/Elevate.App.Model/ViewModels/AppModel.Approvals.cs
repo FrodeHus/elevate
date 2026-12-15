@@ -361,12 +361,43 @@ public sealed partial class AppModel
         _keepsAccessView = !PanelIsOpen;
     }
 
-    /// <summary>The review window takes the panel's place: the panel comes back to the same list.</summary>
+    /// <summary>The request open on its review page over To review; the list underneath keeps its place.</summary>
+    public ApprovalKey? ReviewingRequest { get; private set; }
+
+    /// <summary>Approve… or Deny… pressed on that page: true approves, false denies, null is the request's details.</summary>
+    public bool? RequestDecision { get; set; }
+
+    /// <summary>The decision being written, held here so closing and reopening the flyout keeps it.</summary>
+    public RequestDraft RequestDraft { get; private set; } = new();
+
+    /// <summary>Opens a request's review page over To review.</summary>
+    public void OpenRequestReview(ApprovalKey key)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        ClearRequestReview();
+        ReviewingRequest = key;
+        ReviewOpened(key);
+    }
+
+    /// <summary>Back to To review, at the request that was open. The draft goes with it.</summary>
+    public void CloseRequestReview()
+    {
+        ClearRequestReview();
+        Touch();
+    }
+
+    private void ClearRequestReview()
+    {
+        ReviewingRequest = null;
+        RequestDecision = null;
+        RequestDraft = new RequestDraft();
+    }
+
+    /// <summary>Marks the request as the one last reviewed, so To review comes back to it.</summary>
     public void ReviewOpened(ApprovalKey key)
     {
         AccessOutcome = null;
         LastReviewed = key;
-        _keepsAccessView = true;
         if (!DecisionInFlight.Contains(key))
         {
             ApprovalErrors.Remove(key);
@@ -377,4 +408,16 @@ public sealed partial class AppModel
 
     /// <summary>Set when the panel should reopen on the list it left rather than on Active.</summary>
     private bool _keepsAccessView;
+}
+
+/// <summary>A decision being written on a request's review page. Port of the macOS <c>RequestDraft</c>.</summary>
+public sealed class RequestDraft
+{
+    /// <summary>What was on screen when the reviewer started to decide: the decision is sent for exactly this.</summary>
+    public ApprovalRequest? Reviewed { get; set; }
+
+    // One reason per decision: what was typed for a denial never ends up on an approval.
+    public string ApproveReason { get; set; } = string.Empty;
+
+    public string DenyReason { get; set; } = string.Empty;
 }

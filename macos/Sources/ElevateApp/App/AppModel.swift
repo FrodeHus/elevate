@@ -76,6 +76,12 @@ final class AppModel {
     var accessOutcome: String?
     /// The request last opened for review: the list comes back to it, or to where it was.
     var lastReviewed: ApprovalKey?
+    /// The request open on its review page over To review; the list underneath keeps its place.
+    var reviewingRequest: ApprovalKey?
+    /// Approve… or Deny… pressed on that page: true approves, false denies, nil is the request's details.
+    var requestDecision: Bool?
+    /// The decision being written, held here so closing and reopening the panel keeps it.
+    var requestDraft = RequestDraft()
     /// The first row in view of To review, held here so the list comes back at the same place.
     var reviewAnchor: ApprovalKey?
     /// The next time the panel opens it keeps the list, search and scope it was left on.

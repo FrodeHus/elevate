@@ -32,6 +32,9 @@ public abstract record PanelContent
 
     public sealed record RequestPackage(TenantKey Key, AccessPackage Package) : PanelContent;
 
+    /// <summary>One incoming request in full, then the decision on it, over To review.</summary>
+    public sealed record ReviewRequest(ApprovalKey Key) : PanelContent;
+
     public sealed record Settings : PanelContent;
 }
 

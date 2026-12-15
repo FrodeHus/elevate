@@ -31,6 +31,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - macOS, Windows: **Save as profile…** in select mode opens a page in the panel instead of a
   window. Back or Cancel returns to the list or review page with every role still checked; a
   refused name keeps the page and what you entered.
+- macOS, Windows: **Review** and **Details** on a request in **To review** open the request as a
+  page in the panel instead of a window. **To review** stays selected in the sidebar, the header
+  names the step (**Review request**, **Approve request**, **Deny request**), and Back or Escape
+  steps out of the decision, then returns to the list at the same request. A panel that closes
+  while you decide reopens on the page with your reason as you left it.
 - macOS, Windows: **Activate** in select mode continues on the review page instead of opening a
   window, for one role as for several. Every checked role is listed; one already active or on its
   way stays in view as skipped, with its reason. Results stay until you press **Done**, and only

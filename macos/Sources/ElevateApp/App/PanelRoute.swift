@@ -9,7 +9,6 @@ enum PanelRoute: Codable, Hashable {
     case runProfile(UUID)
     case deactivateProfile(UUID)
     case manageProfiles
-    case review(ApprovalKey)
 }
 
 /// A scheduled "access package expired" notification: the assignment id keys it, so repeated

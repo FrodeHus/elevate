@@ -62,7 +62,8 @@ struct PanelSidebar: View {
             }
             // Its own line: what waits on this user is not access they hold.
             if model.pendingApprovalCount > 0 {
-                SidebarRowButton(selected: model.panelContent == .home && model.accessView == .review,
+                SidebarRowButton(selected: (model.panelContent == .home && model.accessView == .review)
+                                    || model.reviewingRequest.map { model.panelContent == .reviewRequest($0) } == true,
                                  accessibilityLabel: "To review, \(model.pendingApprovalCount)", action: {
                     model.openReview()
                 }) {

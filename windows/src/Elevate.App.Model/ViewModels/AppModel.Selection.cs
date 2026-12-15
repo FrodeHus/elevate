@@ -109,6 +109,7 @@ public sealed partial class AppModel
         _activeOverview = false;
         CloseAccessPackages();
         _reviewingSelection = false;
+        ClearRequestReview();
         switch (selection)
         {
             case PanelSelection.AllTenants:
@@ -213,7 +214,9 @@ public sealed partial class AppModel
         PanelSelection.Tenant t => new PanelContent.Tenant(t.Key),
         PanelSelection.Settings => new PanelContent.Settings(),
         // A search stays where it was typed: Active access filters its own rows.
-        _ => Browsing || SelectMode || (HomeIsEmpty && !_activeOverview) ? new PanelContent.RoleList() : new PanelContent.Home(),
+        _ => Browsing || SelectMode || (HomeIsEmpty && !_activeOverview) ? new PanelContent.RoleList()
+            : AccessView == AccessView.Review && ReviewingRequest is { } request ? new PanelContent.ReviewRequest(request)
+            : new PanelContent.Home(),
     };
 
     /// <summary>Roles matching the filter in every tracked tenant but the scoped one, so the list can offer to widen the search.</summary>
@@ -250,6 +253,24 @@ public sealed partial class AppModel
         else if (content is PanelContent.RequestPackage)
         {
             EndPackageRequest();
+        }
+        else if (content is PanelContent.ReviewRequest review)
+        {
+            // Never while a decision is being sent: the page shows how it ended.
+            if (DecisionInFlight.Contains(review.Key))
+            {
+                return true;
+            }
+
+            if (RequestDecision is not null)
+            {
+                RequestDecision = null;
+                Touch();
+            }
+            else
+            {
+                CloseRequestReview();
+            }
         }
         else if (content is PanelContent.ReviewSelection)
         {

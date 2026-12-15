@@ -457,11 +457,15 @@ public partial class App : Application
 
     public void OpenRunProfile(Guid profileId) => Open("run-profile:" + profileId, () => new RunProfileWindow(Model!, profileId));
 
-    /// <summary>One review window per request, whichever list or window asked for it.</summary>
+    /// <summary>The flyout on To review, at this request's review page.</summary>
     public void OpenDecision(ApprovalKey request)
     {
-        Model!.ReviewOpened(request);
-        Open($"decision:{request.TenantKey.IdentityId}:{request.TenantKey.TenantId}:{request.Kind}:{request.RequestId}", () => new DecisionWindow(Model!, request));
+        Model!.OpenReview(request);
+        Model.OpenRequestReview(request);
+        if (_flyout is { IsOpen: false })
+        {
+            _flyout.Show(_tray?.IconRect);
+        }
     }
 
     public void Quit()

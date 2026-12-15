@@ -189,7 +189,7 @@ public sealed partial class PanelSidebar : UserControl
         // Requests waiting for you, every account and tenant; there only while there are some.
         if (model.PendingApprovalCount is > 0 and var waiting)
         {
-            var reviewing = home && model.AccessView == AccessView.Review;
+            var reviewing = (home && model.AccessView == AccessView.Review) || model.PanelContent is PanelContent.ReviewRequest;
             var reviewRow = Row(reviewing, 32, $"To review, {waiting}", () => model.OpenReview());
             fg = reviewing ? OnAccent : "TextFillColorPrimaryBrush";
             var count = Count(waiting, reviewing);
