@@ -110,6 +110,7 @@ public class AppModelSettingsTests
         // Unchanged, malformed, or reviewed against a list that no longer holds: nothing is stored.
         FluentActions.Invoking(() => model.ChangeDefaultRegistration(SavedId.ToUpperInvariant(), ["own"])).Should().Throw<PimException>();
         FluentActions.Invoking(() => model.ChangeDefaultRegistration("not-a-guid", ["own"])).Should().Throw<PimException>();
+        FluentActions.Invoking(() => model.ChangeDefaultRegistration($"{{{NewId}}}", ["own"])).Should().Throw<PimException>();
         model.ChangeDefaultRegistration(NewId, []).Should().BeFalse();
         model.Settings.ClientId.Should().Be(SavedId);
         model.NeedsSignIn("own").Should().BeFalse();

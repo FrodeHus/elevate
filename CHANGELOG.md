@@ -158,6 +158,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Windows, CLI: a client ID in braces or without dashes is refused as malformed, as on macOS.
+  Previously it was accepted as a different registration, even when it was the one already in use.
 - CLI: `profiles rename` refuses a name your organization publishes, in any letter case, as
   saving a profile already did. Previously a profile could be renamed onto a published name.
 - macOS, Windows: the **Refresh** button asks a tenant for PIM for Groups again after the group
