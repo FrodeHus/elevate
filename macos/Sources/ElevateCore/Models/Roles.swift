@@ -65,6 +65,30 @@ public struct EligibleRole: Codable, Hashable, Sendable, Identifiable {
     }
 }
 
+/// How an assignment reaches the account, when the provider said so. Never guessed: nil means unknown.
+public enum AssignmentSource: Codable, Hashable, Sendable {
+    case direct
+    /// Through a group; the name when the provider supplied it.
+    case group(String?)
+
+    /// From a PIM `memberType`; anything but Direct or Group is left unknown.
+    public init?(memberType: String?, groupName: String? = nil) {
+        switch memberType?.lowercased() {
+        case "direct": self = .direct
+        case "group": self = .group(groupName)
+        default: return nil
+        }
+    }
+}
+
+/// One row's identity: the entitlement plus the provider's instance. Two activations of the same
+/// `RoleKey` (direct and through a group, say) are different rows.
+public struct AssignmentID: Hashable, Sendable {
+    public let roleKey: RoleKey
+    public let instance: String
+    public init(roleKey: RoleKey, instance: String) { self.roleKey = roleKey; self.instance = instance }
+}
+
 public struct ActiveAssignment: Codable, Hashable, Sendable, Identifiable {
     public enum Status: Codable, Hashable, Sendable {
         case active, pendingApproval, pendingProvisioning, scheduled, failed(String)
@@ -78,9 +102,23 @@ public struct ActiveAssignment: Codable, Hashable, Sendable, Identifiable {
     public var startDateTime: Date
     public var endDateTime: Date?
     public var status: Status
-    public var id: RoleKey { roleKey }
+    /// Direct or through a group, as the provider reported it; nil when it did not say.
+    public var source: AssignmentSource?
+    /// The request id first: it is the one identifier an activation's answer and the refreshed
+    /// instance both carry, so the row keeps its identity when the request becomes an instance.
+    public var id: AssignmentID { AssignmentID(roleKey: roleKey, instance: activationRequestId ?? scheduleId ?? assignmentId ?? "") }
 
-    public init(roleKey: RoleKey, assignmentId: String?, startDateTime: Date, endDateTime: Date?, status: Status, scheduleId: String? = nil, activationRequestId: String? = nil) {
+    /// Whether `other` is this same provider instance, by an identifier both carry. Never by
+    /// label, position or time.
+    public func isSameInstance(as other: ActiveAssignment) -> Bool {
+        guard roleKey == other.roleKey else { return false }
+        func shared(_ a: String?, _ b: String?) -> Bool { a != nil && a == b }
+        return shared(activationRequestId, other.activationRequestId) || shared(scheduleId, other.scheduleId)
+            || shared(assignmentId, other.assignmentId)
+    }
+
+    public init(roleKey: RoleKey, assignmentId: String?, startDateTime: Date, endDateTime: Date?, status: Status, scheduleId: String? = nil, activationRequestId: String? = nil, source: AssignmentSource? = nil) {
+        self.source = source
         self.roleKey = roleKey
         self.assignmentId = assignmentId
         self.scheduleId = scheduleId

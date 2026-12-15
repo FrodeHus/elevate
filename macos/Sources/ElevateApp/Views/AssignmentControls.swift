@@ -93,7 +93,7 @@ struct AssignmentControls: View {
                         if model.canExtendNow(key, now: ctx.date) {
                             extendButtons(key)
                         }
-                        Button("Deactivate") { Task { await model.deactivate(key) } }
+                        Button("Deactivate") { Task { if let assignment { await model.deactivate(assignment.id) } } }
                             .controlSize(.small)
                             .disabled(lockedFor > 0 || !model.isOnline)
                             .help(lockedFor > 0 ? "Can be deactivated in \(Int(lockedFor.rounded(.up))) s (Entra enforces 5 minutes)" : "Deactivate this role now")
@@ -105,7 +105,7 @@ struct AssignmentControls: View {
             TimelineView(.periodic(from: .now, by: 30)) { ctx in
                 HStack(spacing: 8) {
                     Text("starts in \(Countdown.until(start, now: ctx.date))").font(.caption).foregroundStyle(.secondary)
-                    Button("Cancel") { Task { await model.deactivate(key) } }.controlSize(.small).disabled(!model.isOnline)
+                    Button("Cancel") { Task { if let assignment { await model.deactivate(assignment.id) } } }.controlSize(.small).disabled(!model.isOnline)
                         .help("Cancel this scheduled activation")
                 }
             }

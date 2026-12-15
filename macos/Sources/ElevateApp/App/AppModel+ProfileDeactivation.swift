@@ -61,13 +61,15 @@ extension AppModel {
                 let assignments = try await provider.activeAssignments(identity: identity, tenant: tenant)
                 guard generation == configGeneration else { inFlight.remove(key); return }
                 let candidates = assignments.filter { $0.roleKey == key && !Self.isStaleRead($0, deactivated: deactivated[key]) }
-                let current = candidates.first { entry.matches($0) } ?? candidates.first
+                // The run's own instance; with a single candidate the entry decides whether it is a later activation.
+                let current = candidates.first { entry.matches($0) } ?? (candidates.count == 1 ? candidates.first : nil)
                 let disposition = entry.disposition(current: current, now: .now)
                 switch disposition {
                 case .ready:
-                    active[key] = current
+                    // The provider's truth for this entitlement, siblings included; the write names `current` alone.
+                    active.replace(key, with: candidates)
                     inFlight.remove(key)
-                    let result = await deactivate(key)
+                    let result = if let current { await deactivate(current.id) } else { await deactivate(key) }
                     guard generation == configGeneration else { return }
                     report(key, result)
                     if result == .succeeded { completeProfileEntry(runId: runId, key: key) }
@@ -76,12 +78,12 @@ extension AppModel {
                 case .skipped(let reason):
                     // Skips are not successful deactivations: show static explanatory text.
                     report(key, .blocked(reason))
-                    active[key] = current
+                    active.replace(key, with: candidates)
                     completeProfileEntry(runId: runId, key: key)
                     inFlight.remove(key)
                 case .blocked(let reason):
                     report(key, .blocked(reason))
-                    active[key] = current
+                    active.replace(key, with: candidates)
                     inFlight.remove(key)
                 }
             } catch {

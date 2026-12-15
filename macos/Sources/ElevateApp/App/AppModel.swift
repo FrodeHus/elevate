@@ -16,13 +16,15 @@ final class AppModel {
     // Session. Setters internal: mutated by the feature extensions listed above.
     // Also kept on disk (`rolesCacheFile`) so a launch shows last session's rows before the first refresh.
     var roles: [TenantKey: [EligibleRole]] = [:] { didSet { saveRolesCache() } }
-    var active: [RoleKey: ActiveAssignment] = [:]
+    var active = ActiveStore()
     var busy: Set<TenantKey> = []
     var tenantErrors: [TenantKey: String] = [:]
     /// Tenants whose last app role eligibility read Graph refused; the Apps tab says so.
     var appRolesRefused: Set<TenantKey> = []
     var progress: [RoleKey: ActivationOutcome.Result] = [:] { didSet { mirrorProgressIntoRunSessions() } }
     var deactivationProgress: [RoleKey: DeactivationPhase] = [:]
+    /// Which instance a role's deactivation progress belongs to, so a sibling row stays quiet.
+    var deactivationTargets: [RoleKey: AssignmentID] = [:]
     /// Assignments deactivated moments ago, kept so their "Active now" row can confirm in place.
     var recentlyDeactivated: [RoleKey: ActiveAssignment] = [:]
     /// What was deactivated here and when, so a read that still lists it cannot bring it back.
@@ -507,7 +509,7 @@ final class AppModel {
     func dropRuntime(_ identityId: String) {
         for key in roles.keys where key.identityId == identityId { roles[key] = nil }
         pruneActivationSessions()
-        active = active.filter { $0.key.identityId != identityId }
+        active.removeAll { $0.roleKey.identityId == identityId }
         progress = progress.filter { $0.key.identityId != identityId }
         deactivationProgress = deactivationProgress.filter { $0.key.identityId != identityId }
         recentlyDeactivated = recentlyDeactivated.filter { $0.key.identityId != identityId }
@@ -695,13 +697,14 @@ final class AppModel {
     /// A refresh that cannot read a tenant (a sign-in it cannot renew silently, a failed request)
     /// keeps that tenant's known rows. The end times are known, though: once one has passed, the
     /// row is gone whatever the service would say, and must not linger with a Deactivate button.
-    private func dropLapsedAssignments() async {
+    func dropLapsedAssignments() async {   // internal for tests
         let cutoff = Date.now.addingTimeInterval(-Self.lapseGrace)
-        let lapsed = active.values.filter { $0.hasLapsed(at: cutoff) }.map(\.roleKey)
+        let lapsed = active.values.filter { $0.hasLapsed(at: cutoff) }
         guard !lapsed.isEmpty else { return }
-        for key in lapsed {
-            active[key] = nil
-            stopWatchingPropagation(key)
+        for a in lapsed {
+            active.remove(a.id)
+            // A sibling instance still stands: the entitlement is still in effect.
+            if active[a.roleKey] == nil { stopWatchingPropagation(a.roleKey) }
         }
         await rescheduleNotifications()
     }

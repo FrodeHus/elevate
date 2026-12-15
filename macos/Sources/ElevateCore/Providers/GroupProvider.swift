@@ -67,33 +67,34 @@ public struct GroupProvider: PIMProvider {
         // turned into a schedule, is the source for the `.scheduled` rows below.
         let requests = try await transport.listAll(ScheduleRequest.self, identity: identity, tenantId: tenant.tenantId,
                                          url: try transport.graphURL("\(Self.base)/assignmentScheduleRequests/filterByCurrentUser(on='principal')?$filter=status eq 'PendingApproval' or status eq 'ScheduleCreated' or status eq 'Provisioned'"), scopes: scopes)
-        var result: [RoleKey: ActiveAssignment] = [:]
+        // Every activated instance is kept: two of one entitlement (direct and through a group) are two rows.
+        var result: [ActiveAssignment] = []
         for i in instances where i.assignmentType?.caseInsensitiveCompare("activated") == .orderedSame {
             let key = RoleKey(identityId: identity.id, tenantId: tenant.tenantId, scope: .group(groupId: i.groupId, accessId: Self.access(i.accessId)))
             let originatingRequest = requests.first {
                 i.assignmentScheduleId != nil && $0.targetScheduleId == i.assignmentScheduleId
                     && $0.action == "selfActivate"
             }
-            result[key] = ActiveAssignment(roleKey: key, assignmentId: i.id, startDateTime: i.startDateTime ?? .now,
-                                           endDateTime: i.endDateTime, status: .active, scheduleId: i.assignmentScheduleId, activationRequestId: originatingRequest?.id)
+            result.append(ActiveAssignment(roleKey: key, assignmentId: i.id, startDateTime: i.startDateTime ?? .now,
+                                           endDateTime: i.endDateTime, status: .active, scheduleId: i.assignmentScheduleId, activationRequestId: originatingRequest?.id, source: AssignmentSource(memberType: i.memberType)))
         }
         for r in requests where r.status == "PendingApproval" {
             let key = RoleKey(identityId: identity.id, tenantId: tenant.tenantId, scope: .group(groupId: r.groupId, accessId: Self.access(r.accessId)))
-            guard result[key] == nil else { continue }
-            result[key] = ActiveAssignment(roleKey: key, assignmentId: r.id,
+            guard !result.contains(where: { $0.roleKey == key }) else { continue }
+            result.append(ActiveAssignment(roleKey: key, assignmentId: r.id,
                                            startDateTime: r.scheduleInfo?.startDateTime ?? r.createdDateTime ?? .now,
-                                           endDateTime: nil, status: .pendingApproval, scheduleId: r.targetScheduleId, activationRequestId: r.id)
+                                           endDateTime: nil, status: .pendingApproval, scheduleId: r.targetScheduleId, activationRequestId: r.id))
         }
         for u in requests where !ScheduledStart.isSettledOrPending(u.status) {
             guard let start = u.scheduleInfo?.startDateTime, ScheduledStart.isFuture(start) else { continue }
             let key = RoleKey(identityId: identity.id, tenantId: tenant.tenantId, scope: .group(groupId: u.groupId, accessId: Self.access(u.accessId)))
-            guard result[key] == nil else { continue }
+            guard !result.contains(where: { $0.roleKey == key }) else { continue }
             let end = ScheduledStart.end(explicit: u.scheduleInfo?.expiration?.endDateTime,
                                          duration: u.scheduleInfo?.expiration?.duration, start: start, fallback: nil)
-            result[key] = ActiveAssignment(roleKey: key, assignmentId: u.id, startDateTime: start,
-                                           endDateTime: end, status: .scheduled, scheduleId: u.targetScheduleId, activationRequestId: u.id)
+            result.append(ActiveAssignment(roleKey: key, assignmentId: u.id, startDateTime: start,
+                                           endDateTime: end, status: .scheduled, scheduleId: u.targetScheduleId, activationRequestId: u.id))
         }
-        return Array(result.values)
+        return result
     }
 
     // MARK: Policy

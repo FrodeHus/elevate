@@ -168,6 +168,13 @@ extension AppModel {
         return isFiltering ? keys.first(where: offersActivate) : nil
     }
 
+    /// The deactivation progress that belongs to this instance's row; a sibling of the same role shows none.
+    func deactivationPhase(for a: ActiveAssignment) -> DeactivationPhase? {
+        guard let phase = deactivationProgress[a.roleKey] else { return nil }
+        if let target = deactivationTargets[a.roleKey], target != a.id { return nil }
+        return phase
+    }
+
     // MARK: Summary
 
     /// Name for the summary row; before the eligible list has loaded only the key is known.
@@ -204,7 +211,7 @@ extension AppModel {
         let items = activeAssignments(in: tenant)
         // An Extend deactivates first: its row stays while the form under it is still running.
         let extending = activationSessions.values.compactMap { $0.running ? $0.extending : nil }
-        let lingering = (Array(recentlyDeactivated.values) + extending).filter { a in !items.contains { $0.roleKey == a.roleKey } }
+        let lingering = (Array(recentlyDeactivated.values) + extending).filter { a in !items.contains { $0.id == a.id } }
         return items + summaryOrdered(lingering, in: tenant)
     }
 
@@ -231,6 +238,8 @@ extension AppModel {
     nonisolated static func isStaleRead(_ a: ActiveAssignment, deactivated: (assignment: ActiveAssignment, at: Date)?, now: Date = .now) -> Bool {
         guard let deactivated, now.timeIntervalSince(deactivated.at) < 300 else { return false }
         if let id = a.scheduleId, id == deactivated.assignment.scheduleId { return true }
+        // A different schedule is a sibling instance, not the one that was ended.
+        if a.scheduleId != nil, deactivated.assignment.scheduleId != nil { return false }
         return a.startDateTime <= deactivated.at
     }
 
