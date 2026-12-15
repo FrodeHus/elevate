@@ -162,9 +162,10 @@ extension AppModel {
 /// A step that acts on the bulk selection, on the review page.
 enum SelectionStep: Hashable {
     case saveProfile
+    case activate
 
     var title: String {
-        switch self { case .saveProfile: "Save as profile" }
+        switch self { case .saveProfile: "Save as profile"; case .activate: "Activate" }
     }
 }
 
@@ -172,13 +173,18 @@ enum SelectionStep: Hashable {
 extension AppModel {
     /// Opens a step on the review page, from the role list or the review page itself.
     func openSelectionStep(_ step: SelectionStep) {
+        selectionStepBusy = false
+        selectionStepFinished = false
         selectionStepReturnsToList = !reviewingSelection
         reviewingSelection = true
         selectionStep = step
     }
 
     /// One Back step: to the review page, or to the list the step was opened from. Checks stay as they were.
+    /// Never while the step is sending; once it has sent, the selection is done with.
     func closeSelectionStep() {
+        guard !selectionStepBusy else { return }
+        if selectionStepFinished { selectMode = false; return }
         selectionStep = nil
         if selectionStepReturnsToList { reviewingSelection = false }
     }

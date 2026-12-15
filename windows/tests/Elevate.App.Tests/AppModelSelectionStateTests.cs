@@ -302,6 +302,46 @@ public class AppModelSelectionStateTests
     }
 
     [Fact]
+    public async Task TheActivationStepKeepsItsResultsUntilClosed()
+    {
+        using var test = await FixtureAsync();
+        var model = test.Model;
+        model.Select(new PanelSelection.Tenant(Lab));
+        model.SelectMode = true;
+        model.ToggleSelection(ProdOwner);
+        model.ToggleSelection(ProdContributor);
+
+        // Before a run, Back returns to the list with both checks.
+        model.OpenSelectionStep(SelectionStep.Activate);
+        model.PanelContent.Should().Be(new PanelContent.ReviewSelection());
+        model.HandleEscape().Should().BeTrue();
+        model.PanelContent.Should().Be(new PanelContent.Tenant(Lab));
+        model.Selection.Should().HaveCount(2);
+
+        // A run from the step leaves select mode only when the step is closed.
+        model.OpenSelectionStep(SelectionStep.Activate);
+        model.SelectionStepBusy = true;
+        model.SelectionStepFinished = true;
+        await model.ActivateAsync([new ActivationRequest(ProdContributor, TimeSpan.FromHours(1), "j")]);
+        model.SelectMode.Should().BeTrue();
+        model.SelectionStep.Should().Be(SelectionStep.Activate);
+        // Back waits while the step is sending.
+        model.HandleEscape().Should().BeTrue();
+        model.SelectionStep.Should().Be(SelectionStep.Activate);
+        model.SelectionStepBusy = false;
+        model.HandleEscape().Should().BeTrue();
+        model.SelectMode.Should().BeFalse();
+        model.Selection.Should().BeEmpty();
+        model.PanelContent.Should().Be(new PanelContent.Tenant(Lab));
+
+        // Without the step, a run ends select mode as before.
+        model.SelectMode = true;
+        model.ToggleSelection(ProdContributor);
+        await model.ActivateAsync([new ActivationRequest(ProdContributor, TimeSpan.FromHours(1), "j")]);
+        model.SelectMode.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task ASelectionInOneTenantWithNothingHiddenActivatesWithoutReview()
     {
         using var test = await FixtureAsync();

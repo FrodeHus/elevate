@@ -415,7 +415,10 @@ public sealed partial class PanelView : UserControl
         }
         else if (StepHost.Content is null)
         {
-            StepHost.Content = new SaveProfileContent(model, [.. model.SelectionToSave]);
+            // Activation lists every checked role: one already active or on its way stays in view as skipped.
+            StepHost.Content = step == SelectionStep.Activate
+                ? new BulkActivationContent(model, [.. model.SelectionToSave])
+                : new SaveProfileContent(model, [.. model.SelectionToSave]);
         }
 
         ReviewList.Visibility = review && step is null ? Visibility.Visible : Visibility.Collapsed;
@@ -1256,7 +1259,7 @@ public sealed partial class PanelView : UserControl
             return;
         }
 
-        App.Current.OpenActivation((RoleKey[])[.. keys]);
+        _model.OpenSelectionStep(SelectionStep.Activate);
     }
 
     // MARK: Group actions

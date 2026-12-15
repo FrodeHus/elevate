@@ -31,6 +31,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - macOS, Windows: **Save as profile…** in select mode opens a page in the panel instead of a
   window. Back or Cancel returns to the list or review page with every role still checked; a
   refused name keeps the page and what you entered.
+- macOS, Windows: **Activate** in select mode continues on the review page instead of opening a
+  window, for one role as for several. Every checked role is listed; one already active or on its
+  way stays in view as skipped, with its reason. Results stay until you press **Done**, and only
+  confirmed failures can be retried. A notification's or shortcut's single-role form still opens
+  in a window of its own.
 
 - macOS, Windows: an "expires in 5 minutes" alert opened after that activation ended says the
   alert is out of date instead of opening a form, and one for a role not loaded yet says so instead

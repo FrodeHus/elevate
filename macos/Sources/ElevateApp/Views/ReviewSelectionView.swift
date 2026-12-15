@@ -133,7 +133,6 @@ struct ReviewSelectionView: View {
 /// action takes, and the two actions.
 struct SelectionBar: View {
     @Environment(AppModel.self) private var model
-    let open: (PanelRoute) -> Void
 
     var body: some View {
         let summary = model.selectionSummary
@@ -169,7 +168,7 @@ struct SelectionBar: View {
                     // A selection reaching beyond what the list shows is reviewed before its confirmation opens.
                     if !reviewing && (summary.hidden > 0 || Set(model.selection.map(\.tenantKey)).count > 1) {
                         model.reviewingSelection = true
-                    } else { open(.activate(toActivate)) }
+                    } else { model.openSelectionStep(.activate) }
                 } label: {
                     // Never "Activate 0 roles".
                     Text(toActivate.isEmpty ? "Activate" : "Activate \(toActivate.count) \(model.selectionNoun)\(toActivate.count == 1 ? "" : "s")")

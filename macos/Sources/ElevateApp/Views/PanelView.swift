@@ -245,7 +245,7 @@ struct PanelView: View {
             VStack(spacing: 0) {
                 if model.selectMode && model.selectionStep == nil && (model.panelContent.isRoleView || model.panelContent == .reviewSelection) {
                     Divider()
-                    SelectionBar(open: open)
+                    SelectionBar()
                 }
                 Divider()
                 footer
@@ -277,6 +277,8 @@ struct PanelView: View {
             case .reviewSelection:
                 switch model.selectionStep {
                 case .saveProfile: SaveProfileView(keys: model.selectionToSave) { model.closeSelectionStep() }
+                // Every checked role: one already active or on its way stays in view as skipped, with its reason.
+                case .activate: BulkActivationView(keys: model.selectionToSave) { model.closeSelectionStep() }
                 case nil: ReviewSelectionView()
                 }
             case .accessPackages, .requestPackage, .settings: EmptyView()   // drawn above

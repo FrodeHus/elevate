@@ -140,7 +140,7 @@ public partial class App : Application
                 _notifier?.HandleLaunch(toast);
             }
             // Developer switches, for screenshots and smoke tests: `--flyout` opens the flyout at once,
-            // `--show <settings|add-account|registration|configure|activation|bulk|add-tenant|discover|save-profile|manage-profiles|run-profile|decision>` opens one window
+            // `--show <settings|add-account|registration|configure|activation|bulk|add-tenant|discover|save-profile|manage-profiles|run-profile|decision>` opens one window, or the flyout on that page
             // (`access-packages` opens the flyout on the first tenant's packages),
             // `--test-toast <seconds>` schedules one Extend toast that far out (quit the app to prove the OS delivers it).
             var args = Environment.GetCommandLineArgs();
@@ -376,8 +376,15 @@ public partial class App : Application
             return;
         }
 
+        // Several roles: a step on the flyout's review page, over a selection of exactly those.
+        if (keys.Count > 1)
+        {
+            OpenSelectionStep(SelectionStep.Activate, keys);
+            return;
+        }
+
         // A single role that is not listed (its tenant has not been read yet) has no form to show.
-        if (keys.Count == 1 && Model?.Role(keys[0]) is null)
+        if (Model?.Role(keys[0]) is null)
         {
             return;
         }
@@ -420,12 +427,17 @@ public partial class App : Application
             return;
         }
 
-        // A step on the review page: the keys become the selection it saves.
+        OpenSelectionStep(SelectionStep.SaveProfile, keys);
+    }
+
+    /// <summary>A step on the review page, from outside the flyout: the keys become the selection it acts on.</summary>
+    private void OpenSelectionStep(SelectionStep step, IReadOnlyList<RoleKey> keys)
+    {
         var model = Model!;
         model.SelectMode = true;
         model.Selection.Clear();
         model.Selection.UnionWith(keys);
-        model.OpenSelectionStep(SelectionStep.SaveProfile);
+        model.OpenSelectionStep(step);
         if (_flyout is { IsOpen: false })
         {
             _flyout.Show(_tray?.IconRect);
