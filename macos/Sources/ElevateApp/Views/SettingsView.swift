@@ -226,7 +226,6 @@ private struct GeneralSettings: View {
 
 private struct AccountSettings: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.openWindow) private var openWindow
     @Binding var query: String
 
     var body: some View {
@@ -258,7 +257,6 @@ private struct AccountSettings: View {
 /// One account with its own state, sign-in and tenants: nothing here speaks for another account.
 private struct AccountCard: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.openWindow) private var openWindow
     let identity: Identity
     /// The tenants to list: all of them, or the ones the search matched.
     let tenants: [TenantContext]

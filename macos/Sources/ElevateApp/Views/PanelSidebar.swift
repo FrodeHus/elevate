@@ -5,7 +5,6 @@ import ElevateCore
 /// Keep navigation in a single scroll area so long account lists cannot push out Settings.
 struct PanelSidebar: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -253,7 +252,6 @@ private struct SectionHeader<Badge: View>: View {
 
 private struct ProfileButton: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.openWindow) private var openWindow
     let profile: ActivationProfile
 
     private var help: String {
@@ -266,8 +264,7 @@ private struct ProfileButton: View {
         SidebarRowButton(selected: model.panelSelection == .profile(profile.id), height: 40,
                          accessibilityLabel: "\(profile.name), \(ProfileSummary.caption(entries: profile.entries))",
                          action: {
-            ProfileActions.run(profile.id, model: model, openWindow: openWindow,
-                               silentlyIfPossible: NSEvent.modifierFlags.contains(.option), inPanel: true)
+            ProfileActions.run(profile.id, model: model, silentlyIfPossible: NSEvent.modifierFlags.contains(.option))
         }) {
             Image(systemName: profile.source == .managed ? "building.2" : "bolt").font(.caption)
                 .foregroundStyle(PanelTheme.profile).frame(width: 16)

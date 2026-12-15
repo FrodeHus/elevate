@@ -519,7 +519,7 @@ public sealed partial class ManageProfilesContent : UserControl
             return;
         }
 
-        _ = ProfileActions.RunAsync(_model, profile.Id, silentlyIfPossible: false, inPanel: true);
+        _ = ProfileActions.RunAsync(_model, profile.Id, silentlyIfPossible: false);
     }
 
     private void OnAddRoles(object sender, RoutedEventArgs e) => _model.OpenAddProfileRoles();

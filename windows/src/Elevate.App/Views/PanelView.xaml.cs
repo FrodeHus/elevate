@@ -751,7 +751,7 @@ public sealed partial class PanelView : UserControl
     {
         if (_model?.PanelContent is PanelContent.Profile p)
         {
-            ProfileActions.Menu(_model, p.Id, XamlRoot, inPanel: true).ShowAt((FrameworkElement)sender);
+            ProfileActions.Menu(_model, p.Id, XamlRoot).ShowAt((FrameworkElement)sender);
             return;
         }
 

@@ -6,7 +6,6 @@ import ElevateCore
 /// the tenant header is not shown at all.
 struct IdentityHeader: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.openWindow) private var openWindow
     let identity: Identity
     var soleTenant: TenantContext? = nil
 
@@ -143,7 +142,6 @@ extension Identity {
 /// renders the card (`signOutConfirmation()`), since the sidebar is too narrow for it.
 struct IdentityMenuItems<Extra: View>: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.openWindow) private var openWindow
     let identity: Identity
     @ViewBuilder var beforeSignOut: () -> Extra
 

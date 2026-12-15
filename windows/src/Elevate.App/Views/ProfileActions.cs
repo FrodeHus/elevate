@@ -14,9 +14,9 @@ internal static class ProfileActions
 {
     /// <summary>
     /// Runs a profile: silently with the remembered reason and durations when asked and possible,
-    /// otherwise in the flyout's main view (<paramref name="inPanel"/>) or the run window.
+    /// otherwise in the flyout's main view.
     /// </summary>
-    public static async Task RunAsync(AppModel model, Guid id, bool silentlyIfPossible, bool inPanel)
+    public static async Task RunAsync(AppModel model, Guid id, bool silentlyIfPossible)
     {
         ArgumentNullException.ThrowIfNull(model);
         if (silentlyIfPossible && await model.QuickRunAsync(id))
@@ -24,19 +24,12 @@ internal static class ProfileActions
             return;
         }
 
-        if (inPanel)
-        {
-            model.ShowProfile(id);
-            return;
-        }
-
-        model.RequestRun(id);
-        App.Current.OpenRunProfile(id);
+        model.ShowProfile(id);
     }
 
     /// <summary>The menu behind a sidebar profile row, an All-list row and its ⋯ button: run, edit, pin, manage, delete.</summary>
     /// <param name="beforeRun">Runs before either Run item acts; the All list closes itself with it.</param>
-    public static MenuFlyout Menu(AppModel model, Guid id, XamlRoot root, bool inPanel, Action? beforeRun = null)
+    public static MenuFlyout Menu(AppModel model, Guid id, XamlRoot root, Action? beforeRun = null)
     {
         ArgumentNullException.ThrowIfNull(model);
         var menu = new MenuFlyout();
@@ -46,8 +39,8 @@ internal static class ProfileActions
             return menu;
         }
 
-        menu.Items.Add(Item("Run…", () => { beforeRun?.Invoke(); _ = RunAsync(model, id, silentlyIfPossible: false, inPanel); }));
-        var last = Item("Run with last reason", () => { beforeRun?.Invoke(); _ = RunAsync(model, id, silentlyIfPossible: true, inPanel); });
+        menu.Items.Add(Item("Run…", () => { beforeRun?.Invoke(); _ = RunAsync(model, id, silentlyIfPossible: false); }));
+        var last = Item("Run with last reason", () => { beforeRun?.Invoke(); _ = RunAsync(model, id, silentlyIfPossible: true); });
         last.IsEnabled = profile.LastJustification is not null;
         menu.Items.Add(last);
         // One entry; the window picks the run. Ending a run's roles is not running or deleting the profile.

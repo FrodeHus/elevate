@@ -6,7 +6,6 @@ import ElevateCore
 /// first match; the star pins or unpins in place.
 struct AllProfilesPopover: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.openWindow) private var openWindow
     let dismiss: () -> Void
     @State private var query = ""
     @FocusState private var searchFocused: Bool
@@ -76,7 +75,7 @@ struct AllProfilesPopover: View {
 
     private func run(_ p: ActivationProfile, silently: Bool) {
         dismiss()
-        ProfileActions.run(p.id, model: model, openWindow: openWindow, silentlyIfPossible: silently, inPanel: true)
+        ProfileActions.run(p.id, model: model, silentlyIfPossible: silently)
     }
 
     private func togglePin(_ p: ActivationProfile) {
@@ -145,15 +144,14 @@ private struct ProfilePopoverRow: View {
 /// The menu behind a sidebar button, a popover row and its ⋯ button: run, pin, manage, delete.
 struct ProfileMenuItems: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.openWindow) private var openWindow
     let profile: ActivationProfile
 
     var body: some View {
         if !model.profileRuns(for: profile.id).isEmpty {
             Button("Deactivate roles from run…") { model.openProfileDeactivation(profile.id) }
         }
-        Button("Run…") { ProfileActions.run(profile.id, model: model, openWindow: openWindow, silentlyIfPossible: false, inPanel: true) }
-        Button("Run with last reason") { ProfileActions.run(profile.id, model: model, openWindow: openWindow, silentlyIfPossible: true, inPanel: true) }
+        Button("Run…") { ProfileActions.run(profile.id, model: model, silentlyIfPossible: false) }
+        Button("Run with last reason") { ProfileActions.run(profile.id, model: model, silentlyIfPossible: true) }
             .disabled(profile.lastJustification == nil)
         Divider()
         Button(profile.source == .managed ? "Show…" : "Edit…") { model.openProfiles(editing: profile.id) }
@@ -177,27 +175,14 @@ struct ProfileMenuItems: View {
 /// Shared entry points for running and opening, so sidebar buttons, rows and menus behave identically.
 enum ProfileActions {
     /// Runs a profile: silently with the remembered reason and durations when asked and possible,
-    /// otherwise through the run sheet, or, with `inPanel`, the profile view in the panel's main column.
+    /// otherwise through the profile view in the panel's main column.
     @MainActor
-    static func run(_ id: UUID, model: AppModel, openWindow: OpenWindowAction, silentlyIfPossible: Bool, inPanel: Bool) {
-        func askFirst() {
-            if inPanel {
-                model.showProfile(id)
-            } else {
-                model.requestRun(id); open(.runProfile(id), openWindow: openWindow)
-            }
-        }
+    static func run(_ id: UUID, model: AppModel, silentlyIfPossible: Bool) {
         if silentlyIfPossible {
-            Task { if await !model.quickRun(profileId: id) { askFirst() } }
+            Task { if await !model.quickRun(profileId: id) { model.showProfile(id) } }
         } else {
-            askFirst()
+            model.showProfile(id)
         }
-    }
-
-    @MainActor
-    static func open(_ route: PanelRoute, openWindow: OpenWindowAction) {
-        openWindow(value: route)
-        NSApp.activate(ignoringOtherApps: true)
     }
 }
 

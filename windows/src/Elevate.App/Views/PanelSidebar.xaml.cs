@@ -215,7 +215,7 @@ public sealed partial class PanelSidebar : UserControl
             var account = model.Identity(key.IdentityId)?.Upn ?? key.IdentityId;
             var selected = model.SelectedProfile == profile.Id;
             var button = Row(selected, 46, $"{profile.Name}, {tenant}, {account}",
-                () => _ = ProfileActions.RunAsync(model, profile.Id, PanelView.IsControlDown(), inPanel: true));
+                () => _ = ProfileActions.RunAsync(model, profile.Id, PanelView.IsControlDown()));
             var text = new StackPanel();
             text.Children.Add(Label(profile.Name, selected ? OnAccent : "TextFillColorPrimaryBrush", false));
             var detail = Label(tenant, selected ? OnAccent : "TextFillColorSecondaryBrush", false);
@@ -226,7 +226,7 @@ public sealed partial class PanelSidebar : UserControl
             button.ContextRequested += (sender, args) =>
             {
                 args.Handled = true;
-                ProfileActions.Menu(model, profile.Id, XamlRoot, inPanel: true).ShowAt((FrameworkElement)sender);
+                ProfileActions.Menu(model, profile.Id, XamlRoot).ShowAt((FrameworkElement)sender);
             };
             FavoritesPanel.Children.Add(button);
         }
@@ -382,7 +382,7 @@ public sealed partial class PanelSidebar : UserControl
     {
         var id = profile.Id;
         var caption = ProfileSummary.Caption(profile.Entries);
-        var button = Row(selected, height: 30, $"{profile.Name}, {caption}", () => _ = ProfileActions.RunAsync(model, id, PanelView.IsControlDown(), inPanel: true));
+        var button = Row(selected, height: 30, $"{profile.Name}, {caption}", () => _ = ProfileActions.RunAsync(model, id, PanelView.IsControlDown()));
         var fg = selected ? OnAccent : "TextFillColorPrimaryBrush";
         var icon = Icon(profile.Source == ProfileSource.Managed ? "\uE80F" : "\uE945", 12, selected ? fg : "TextFillColorSecondaryBrush");
         button.Content = Line(icon, Label(profile.Name, fg, semibold: true), null);
@@ -396,7 +396,7 @@ public sealed partial class PanelSidebar : UserControl
         button.ContextRequested += (s, e) =>
         {
             e.Handled = true;
-            ProfileActions.Menu(model, id, XamlRoot, inPanel: true).ShowAt((FrameworkElement)s);
+            ProfileActions.Menu(model, id, XamlRoot).ShowAt((FrameworkElement)s);
         };
         return button;
     }

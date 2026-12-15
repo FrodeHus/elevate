@@ -6,7 +6,6 @@ import ElevateCore
 /// registration change shows here at once. No tutorial and no first-run preference.
 struct WelcomeView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.openWindow) private var openWindow
     let state: EmptyPanel
 
     var body: some View {

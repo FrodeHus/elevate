@@ -100,7 +100,6 @@ struct ReviewList: View {
 
 struct ReviewRow: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.openWindow) private var openWindow
     let request: ApprovalRequest
     var showsReference = false
 

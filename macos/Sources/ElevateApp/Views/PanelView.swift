@@ -11,7 +11,6 @@ enum PanelMetrics {
 
 struct PanelView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.openWindow) private var openWindow
     @FocusState private var searchFocused: Bool
     @State private var host = PanelWindowReference()
     @State private var visibleSize = NSScreen.main?.visibleFrame.size ?? CGSize(width: 900, height: 900)
@@ -300,10 +299,6 @@ struct PanelView: View {
         }
     }
 
-    private func open(_ route: PanelRoute) {
-        openWindow(value: route)
-        NSApp.activate(ignoringOtherApps: true)
-    }
 
     /// The shown profile when it is not pinned: its header menu's Delete… has no sidebar button to host the card.
     private var shownUnpinnedProfile: [ActivationProfile] {

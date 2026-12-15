@@ -60,7 +60,6 @@ struct TenantHeader: View {
 /// belongs to stays pinned above it; under a pinned tenant heading the rows name it themselves.
 struct TenantRoles: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.openWindow) private var openWindow
     let tenant: TenantContext
     var pinsScopes = false
     private var roles: [EligibleRole] { model.roles(for: tenant.id, tab: model.panelTab) }
@@ -330,7 +329,6 @@ struct TenantPills: View {
 /// so the header that owns the menu attaches `removeTenantConfirmation`.
 struct TenantMenuItems: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.openWindow) private var openWindow
     let tenant: TenantContext
     @Binding var confirmRemove: Bool
     var body: some View {

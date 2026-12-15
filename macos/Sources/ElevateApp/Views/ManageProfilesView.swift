@@ -120,7 +120,6 @@ struct NewProfilePage: View {
 /// the field is left, or Back is chosen.
 struct ProfileEditor: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.openWindow) private var openWindow
     let profile: ActivationProfile
     @State private var pinHint: String?
     /// The profile the shortcut runs today, while the user is asked whether to move it here.
@@ -184,7 +183,7 @@ struct ProfileEditor: View {
                 }
                 // Runs what is stored: a refused rename keeps the editor here instead of running the old name.
                 Button("Run…") {
-                    if commitName() { ProfileActions.run(profile.id, model: model, openWindow: openWindow, silentlyIfPossible: false, inPanel: true) }
+                    if commitName() { ProfileActions.run(profile.id, model: model, silentlyIfPossible: false) }
                 }
                     .buttonStyle(.borderedProminent).disabled(profile.entries.isEmpty)
                     .help(profile.entries.isEmpty ? "Add roles before running" : "Review and activate this profile's roles")
