@@ -90,7 +90,7 @@ struct PanelHeader: View {
         let tenants = Set(profile.entries.map(\.roleKey.tenantKey)).count
         let caption = profile.isSidebarFavorite ? "Favorite" : "Activation profile · \(ProfileSummary.caption(entries: profile.entries)) in \(tenants) tenant\(tenants == 1 ? "" : "s")"
         return HStack(spacing: 8) {
-            if !profile.isSidebarFavorite { Image(systemName: "bolt").font(.title3).foregroundStyle(.purple) }
+            if !profile.isSidebarFavorite { Image(systemName: "bolt").font(.title3).foregroundStyle(PanelTheme.profile) }
             VStack(alignment: .leading, spacing: 1) {
                 Text(profile.name).font(.title3.bold()).lineLimit(1)
                 HStack(spacing: 6) {

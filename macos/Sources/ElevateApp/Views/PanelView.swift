@@ -3,9 +3,9 @@ import AppKit
 import ElevateCore
 
 enum PanelMetrics {
-    static let headerInset: CGFloat = 12      // account row, tenant header
-    static let roleInset: CGFloat = 28        // role rows: status-dot column
-    static let trailingInset: CGFloat = 12
+    static let headerInset = CGFloat(DesignTokens.Metrics.inset)      // account row, tenant header
+    static let roleInset = CGFloat(DesignTokens.Metrics.roleInset)    // role rows: status-dot column
+    static let trailingInset = CGFloat(DesignTokens.Metrics.inset)
     static let countdownWidth: CGFloat = 44
 }
 
@@ -32,7 +32,7 @@ struct PanelView: View {
             mainColumn.frame(width: panelWidth - sidebarWidth)
         }
         .frame(width: panelWidth, height: panelHeight)
-        .background(PanelTheme.content)
+        .background(PanelTheme.surface)
         .background(PanelWindowReader(host: host))
         .overlay(alignment: .leading) { resizeGrip(.leading) }
         .overlay(alignment: .trailing) { resizeGrip(.trailing) }
@@ -170,21 +170,21 @@ struct PanelView: View {
                         }
                     }
                     .padding(.horizontal, 9).padding(.vertical, 6)
-                    .background(PanelTheme.field, in: RoundedRectangle(cornerRadius: 8))
-                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(PanelTheme.fieldBorder))
+                    .background(PanelTheme.raised, in: RoundedRectangle(cornerRadius: 8))
+                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(PanelTheme.border))
                     .padding(.horizontal, 12).padding(.bottom, 8)
                     if model.panelContent != .home { PanelFilterBar() }
                 }
                 if let notice = model.panelNotice {
                     HStack(alignment: .top, spacing: 8) {
-                        Image(systemName: "exclamationmark.circle").foregroundStyle(.orange)
+                        Image(systemName: "exclamationmark.circle").foregroundStyle(PanelTheme.attention)
                         Text(notice).font(.caption).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                         Spacer()
                         Button { model.notice = nil } label: { Image(systemName: "xmark") }
                             .buttonStyle(.borderless).help("Dismiss").accessibilityLabel("Dismiss")
                     }
                     .padding(.horizontal, 12).padding(.vertical, 6)
-                    .background(.orange.opacity(0.12))
+                    .background(PanelTheme.attention.opacity(0.12))
                     Divider()
                 }
                 if let update = model.updateAvailable {
@@ -367,7 +367,7 @@ struct PanelView: View {
                 TimelineView(.periodic(from: .now, by: 30)) { context in
                     let status = model.syncStatus(now: context.date)
                     HStack(spacing: 7) {
-                        Circle().fill(status.state == .synced ? PanelTheme.active : status.state == .syncing ? Color.secondary : Color.orange)
+                        Circle().fill(status.state == .synced ? PanelTheme.active : status.state == .syncing ? Color.secondary : PanelTheme.attention)
                             .frame(width: 7, height: 7).accessibilityHidden(true)
                         Text(status.text).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     }

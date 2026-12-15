@@ -49,8 +49,8 @@ struct TenantHeader: View {
         }
         .padding(.horizontal, 12).padding(.vertical, 7)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(PanelTheme.content)
-        .overlay(alignment: .bottom) { Rectangle().fill(PanelTheme.separator).frame(height: 1) }
+        .background(PanelTheme.surface)
+        .overlay(alignment: .bottom) { Rectangle().fill(PanelTheme.divider).frame(height: 1) }
         .removeTenantConfirmation(tenant, isPresented: $confirmRemove)
     }
 }
@@ -171,7 +171,7 @@ struct TenantRoles: View {
             }
             .font(.callout.weight(.semibold)).foregroundStyle(.secondary)
             .padding(.horizontal, 10).padding(.vertical, 6)
-            .background(PanelTheme.band, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .background(PanelTheme.raised, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -296,7 +296,7 @@ struct TenantPills: View {
         if !issues.isEmpty {
             Button { showingIssues.toggle() } label: {
                 Image(systemName: hasError || needsSignIn ? "exclamationmark.triangle.fill" : "info.circle")
-                    .font(.caption).foregroundStyle(hasError ? .red : needsSignIn ? .orange : .secondary)
+                    .font(.caption).foregroundStyle(hasError ? PanelTheme.danger : needsSignIn ? PanelTheme.attention : .secondary)
                     .frame(width: 16, height: 16).contentShape(Rectangle())
             }
             .buttonStyle(.plain)

@@ -94,7 +94,7 @@ struct PanelSidebar: View {
                         Text("All \(profiles.count)").font(.caption)
                             .padding(.horizontal, 6).padding(.vertical, 2)
                             .foregroundStyle(Color.secondary)
-                            .background(unpinnedSelected ? PanelTheme.selection : .clear, in: Capsule())
+                            .background(unpinnedSelected ? PanelTheme.selected : .clear, in: Capsule())
                             .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
@@ -116,7 +116,7 @@ struct PanelSidebar: View {
                                          accessibilityLabel: "Favorite: \(profile.name), \(tenant), \(account)", action: {
                             model.showProfile(profile.id)
                         }) {
-                            Image(systemName: "star.fill").font(.caption).frame(width: 16).foregroundStyle(Color.orange)
+                            Image(systemName: "star.fill").font(.caption).frame(width: 16).foregroundStyle(PanelTheme.favorite)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(profile.name).lineLimit(1).truncationMode(.middle)
                                 Text(tenant).font(.caption).lineLimit(1).truncationMode(.middle).foregroundStyle(Color.secondary)
@@ -139,7 +139,7 @@ struct PanelSidebar: View {
         return SidebarRowButton(height: 40, grows: true, accessibilityLabel: "Suggested favorite: \(name), \(tenant)", action: {
             model.showSuggestion(key)
         }) {
-            Image(systemName: "star").font(.caption2).frame(width: 12).foregroundStyle(Color.orange)
+            Image(systemName: "star").font(.caption2).frame(width: 12).foregroundStyle(PanelTheme.favorite)
             VStack(alignment: .leading, spacing: 2) {
                 // A role name is too long for the space beside the buttons: wrap it once before cutting.
                 Text(name).lineLimit(2).truncationMode(.tail).fixedSize(horizontal: false, vertical: true)
@@ -189,7 +189,7 @@ private struct SidebarRowButton<Label: View>: View {
                 .padding(.horizontal, 8)
                 .frame(maxWidth: .infinity, minHeight: height, maxHeight: grows ? nil : height, alignment: .leading)
                 .foregroundStyle(tint ?? Color.primary)
-                .background(selected ? PanelTheme.selection : (hovering ? Color.primary.opacity(0.07) : .clear),
+                .background(selected ? PanelTheme.selected : (hovering ? PanelTheme.hover : .clear),
                             in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                 .onHover { hovering = $0 }
                 .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
@@ -250,7 +250,7 @@ private struct ProfileButton: View {
                                silentlyIfPossible: NSEvent.modifierFlags.contains(.option), inPanel: true)
         }) {
             Image(systemName: profile.source == .managed ? "building.2" : "bolt").font(.caption)
-                .foregroundStyle(.purple).frame(width: 16)
+                .foregroundStyle(PanelTheme.profile).frame(width: 16)
             VStack(alignment: .leading, spacing: 2) {
                 Text(profile.name).lineLimit(1).truncationMode(.tail)
                 Text("Profile · \(ProfileSummary.caption(entries: profile.entries))").font(.caption).lineLimit(1).foregroundStyle(Color.secondary)
@@ -275,10 +275,10 @@ private struct TenantsSection: View {
                           collapsed: Binding(get: { model.settings.sidebarTenantsCollapsed }, set: { model.settings.sidebarTenantsCollapsed = $0 })) {
                 HStack(spacing: 4) {
                     if model.sidebarNeedsAttention {
-                        Image(systemName: "exclamationmark.triangle.fill").font(.caption2).foregroundStyle(.orange)
+                        Image(systemName: "exclamationmark.triangle.fill").font(.caption2).foregroundStyle(PanelTheme.attention)
                             .accessibilityLabel("needs attention")
                     }
-                    if total > 0 { Text("\(total)").font(.caption).foregroundStyle(.green).monospacedDigit() }
+                    if total > 0 { Text("\(total)").font(.caption).foregroundStyle(PanelTheme.active).monospacedDigit() }
                 }
             }
             .padding(.horizontal, 8).padding(.bottom, 2)
@@ -320,7 +320,7 @@ private struct IdentityBlock: View {
             .padding(.leading, 8).padding(.trailing, 4).padding(.top, 12)
             if needsSignIn {
                 let allowed = model.isMethodAllowed(identity.signInMethod)
-                SidebarRowButton(tint: .orange, accessibilityLabel: "Sign in, \(identity.upn)", action: retry) {
+                SidebarRowButton(tint: PanelTheme.attention, accessibilityLabel: "Sign in, \(identity.upn)", action: retry) {
                     if signingIn {
                         ProgressView().controlSize(.mini)
                     } else {
@@ -328,7 +328,7 @@ private struct IdentityBlock: View {
                     }
                     Text("Sign in").fontWeight(.semibold).lineLimit(1)
                 }
-                .background(Color.orange.opacity(0.16), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .background(PanelTheme.attention.opacity(0.16), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                 .disabled(signingIn || !allowed)
                 .onScrollVisibilityChange(threshold: 0.9) { visible in
                     if visible && allowed { model.visibleSignInActions.insert(identity.id) }
@@ -382,7 +382,7 @@ private struct TenantButton: View {
             Spacer(minLength: 0)
             switch mark {
             case .active(let n): Text("\(n)").foregroundStyle(PanelTheme.active).monospacedDigit()
-            case .error: Image(systemName: "exclamationmark.triangle").font(.caption).foregroundStyle(Color.red)
+            case .error: Image(systemName: "exclamationmark.triangle").font(.caption).foregroundStyle(PanelTheme.danger)
             case .none: EmptyView()
             }
         }

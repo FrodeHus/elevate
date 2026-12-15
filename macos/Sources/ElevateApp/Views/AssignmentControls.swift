@@ -88,7 +88,7 @@ struct AssignmentControls: View {
                     } else {
                         // A collapsed Extend that failed: the row says so, as an eligible row does.
                         if model.activationSessions[key]?.failed == true {
-                            Text("failed").font(.caption).foregroundStyle(.red)
+                            Text("failed").font(.caption).foregroundStyle(PanelTheme.danger)
                         }
                         if model.canExtendNow(key, now: ctx.date) {
                             extendButtons(key)
@@ -123,7 +123,7 @@ struct AssignmentControls: View {
             ProgressView().controlSize(.small)
             Text("provisioning").font(.caption).foregroundStyle(.secondary)
         case .failed(let m):
-            Text(m).font(.caption).foregroundStyle(.red).lineLimit(1)
+            Text(m).font(.caption).foregroundStyle(PanelTheme.danger).lineLimit(1)
         case nil:
             if let viewOnlyReason {
                 Text("cannot activate").font(.caption).foregroundStyle(.secondary).help(viewOnlyReason)
@@ -132,7 +132,7 @@ struct AssignmentControls: View {
             } else if allowActivate && !model.selectMode {
                 // A collapsed card whose activation failed: the row says so; opening it shows why.
                 if model.activationSessions[key]?.failed == true {
-                    Text("failed").font(.caption).foregroundStyle(.red)
+                    Text("failed").font(.caption).foregroundStyle(PanelTheme.danger)
                 }
                 Button(PolicyNotes.actionTitle(for: policy)) {
                     if NSEvent.modifierFlags.contains(.option) {

@@ -31,8 +31,8 @@ struct HomeView: View {
                             Text("Requests · \(requests.count)").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
                                 .padding(.horizontal, 12).padding(.vertical, 7)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(PanelTheme.content)
-                                .overlay(alignment: .bottom) { Rectangle().fill(PanelTheme.separator).frame(height: 1) }
+                                .background(PanelTheme.surface)
+                                .overlay(alignment: .bottom) { Rectangle().fill(PanelTheme.divider).frame(height: 1) }
                                 .accessibilityAddTraits(.isHeader)
                         }
                     }
@@ -85,8 +85,8 @@ struct HomeView: View {
         .buttonStyle(.plain)
         .disabled(model.isFiltering)
         .padding(.horizontal, 12).padding(.vertical, 7)
-        .background(PanelTheme.content)
-        .overlay(alignment: .bottom) { Rectangle().fill(PanelTheme.separator).frame(height: 1) }
+        .background(PanelTheme.surface)
+        .overlay(alignment: .bottom) { Rectangle().fill(PanelTheme.divider).frame(height: 1) }
         .accessibilityLabel("\(name), \(account), \(count) active")
         .accessibilityValue(expanded ? "Expanded" : "Collapsed")
         .accessibilityAddTraits(.isHeader)

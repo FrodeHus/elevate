@@ -91,7 +91,7 @@ struct RoleRow: View {
         .background(Color.accentColor.opacity(expanded ? 0 : highlighted ? 0.25 : hovering ? 0.06 : model.isNewRole(role.key) ? 0.08 : 0),
                     in: RoundedRectangle(cornerRadius: 6))
         .padding(.horizontal, 4)
-        .overlay(alignment: .bottom) { Rectangle().fill(PanelTheme.separator).frame(height: 1).padding(.leading, 40) }
+        .overlay(alignment: .bottom) { Rectangle().fill(PanelTheme.divider).frame(height: 1).padding(.leading, 40) }
         .onHover { hovering = $0 }
         .accessibilityAddTraits(highlighted ? .isSelected : [])
         .modifier(RoleAnchor(key: role.key, isFirst: isFirst))

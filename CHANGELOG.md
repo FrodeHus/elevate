@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- macOS, Windows: the panel takes its colours from the Elevate design system, the same on both
+  platforms and in light and dark: the sidebar, list and heading surfaces, the selected row, and
+  the colours for active, pending or expiring, failed, favorite and profile. On Windows the panel
+  is now opaque instead of showing the desktop tint through it. Text keeps the system's own
+  colours, and high contrast keeps the system's.
 - macOS, Windows: the panel is redesigned. **Active access** lists what is in effect by account
   and tenant, with requests apart; the browse list takes a kind (All, Entra, Azure, Groups, Apps),
   a **Status** (All, Eligible, Active) and, on Azure, a subscription. Subscriptions are headings

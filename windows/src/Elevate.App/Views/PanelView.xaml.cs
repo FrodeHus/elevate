@@ -183,8 +183,8 @@ public sealed partial class PanelView : UserControl
         if (FooterHint.Text != text) FooterHint.Text = text;
         SyncDot.Fill = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources[state switch
         {
-            SyncState.Synced => "SystemFillColorSuccessBrush",
-            SyncState.Attention => "SystemFillColorCautionBrush",
+            SyncState.Synced => "ElevateActiveBrush",
+            SyncState.Attention => "ElevateAttentionBrush",
             SyncState.Offline => "TextFillColorTertiaryBrush",
             _ => "TextFillColorSecondaryBrush",
         }];

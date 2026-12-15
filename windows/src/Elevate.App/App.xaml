@@ -8,19 +8,80 @@
             <ResourceDictionary.MergedDictionaries>
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
             </ResourceDictionary.MergedDictionaries>
-            <!-- The macOS system orange, so a warning reads the same on both platforms; Fluent's caution colour turns yellow in dark mode. -->
+            <!-- Elevate UI Design System v1.0: one brush per colour of docs/design/Elevate-UI-Design-System-v1.0/tokens.json,
+                 named Elevate<Token>Brush. DesignTokensTests fails when the two drift; the macOS copy is DesignTokens.swift.
+                 ElevateOnSelectedBrush is not a token: text on ElevateSelectedBrush, which high contrast turns into the highlight. -->
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Light">
-                    <SolidColorBrush x:Key="ElevateWarningBrush" Color="#FF9500" />
+                    <SolidColorBrush x:Key="ElevateCanvasBrush" Color="#E9EFF6" />
+                    <SolidColorBrush x:Key="ElevateSurfaceBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="ElevateSidebarBrush" Color="#F1F5FA" />
+                    <SolidColorBrush x:Key="ElevateRaisedBrush" Color="#F5F7FB" />
+                    <SolidColorBrush x:Key="ElevateHoverBrush" Color="#E6EDF6" />
+                    <SolidColorBrush x:Key="ElevateSelectedBrush" Color="#DCEBFF" />
+                    <SolidColorBrush x:Key="ElevateDividerBrush" Color="#D0D9E4" />
+                    <SolidColorBrush x:Key="ElevateBorderBrush" Color="#697787" />
+                    <SolidColorBrush x:Key="ElevateTextBrush" Color="#17202E" />
+                    <SolidColorBrush x:Key="ElevateMutedBrush" Color="#46566B" />
+                    <SolidColorBrush x:Key="ElevateAccentBrush" Color="#0053AF" />
+                    <SolidColorBrush x:Key="ElevatePrimaryBrush" Color="#1265CD" />
+                    <SolidColorBrush x:Key="ElevatePrimaryHoverBrush" Color="#095ABF" />
+                    <SolidColorBrush x:Key="ElevateOnPrimaryBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="ElevateActiveBrush" Color="#00634B" />
+                    <SolidColorBrush x:Key="ElevateAttentionBrush" Color="#824600" />
+                    <SolidColorBrush x:Key="ElevateDangerBrush" Color="#A51D35" />
+                    <SolidColorBrush x:Key="ElevateProfileBrush" Color="#6B30A8" />
+                    <SolidColorBrush x:Key="ElevateFavoriteBrush" Color="#844900" />
+                    <SolidColorBrush x:Key="ElevateCriticalBrush" Color="#B32439" />
+                    <SolidColorBrush x:Key="ElevateOnSelectedBrush" Color="#17202E" />
                     <BitmapImage x:Key="ReothorLabsLogo" UriSource="ms-appx:///Assets/reothor-labs-light.png" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
-                    <SolidColorBrush x:Key="ElevateWarningBrush" Color="#FF9F0A" />
+                    <SolidColorBrush x:Key="ElevateCanvasBrush" Color="#101317" />
+                    <SolidColorBrush x:Key="ElevateSurfaceBrush" Color="#191C21" />
+                    <SolidColorBrush x:Key="ElevateSidebarBrush" Color="#202630" />
+                    <SolidColorBrush x:Key="ElevateRaisedBrush" Color="#262C35" />
+                    <SolidColorBrush x:Key="ElevateHoverBrush" Color="#303945" />
+                    <SolidColorBrush x:Key="ElevateSelectedBrush" Color="#183B5D" />
+                    <SolidColorBrush x:Key="ElevateDividerBrush" Color="#3B434F" />
+                    <SolidColorBrush x:Key="ElevateBorderBrush" Color="#8593A5" />
+                    <SolidColorBrush x:Key="ElevateTextBrush" Color="#F1F4F9" />
+                    <SolidColorBrush x:Key="ElevateMutedBrush" Color="#B2BFCE" />
+                    <SolidColorBrush x:Key="ElevateAccentBrush" Color="#79BCFF" />
+                    <SolidColorBrush x:Key="ElevatePrimaryBrush" Color="#1265CD" />
+                    <SolidColorBrush x:Key="ElevatePrimaryHoverBrush" Color="#095ABF" />
+                    <SolidColorBrush x:Key="ElevateOnPrimaryBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="ElevateActiveBrush" Color="#55E1AF" />
+                    <SolidColorBrush x:Key="ElevateAttentionBrush" Color="#FFCA72" />
+                    <SolidColorBrush x:Key="ElevateDangerBrush" Color="#FF979C" />
+                    <SolidColorBrush x:Key="ElevateProfileBrush" Color="#CCA3FF" />
+                    <SolidColorBrush x:Key="ElevateFavoriteBrush" Color="#FFD372" />
+                    <SolidColorBrush x:Key="ElevateCriticalBrush" Color="#B32439" />
+                    <SolidColorBrush x:Key="ElevateOnSelectedBrush" Color="#F1F4F9" />
                     <BitmapImage x:Key="ReothorLabsLogo" UriSource="ms-appx:///Assets/reothor-labs-dark.png" />
                 </ResourceDictionary>
-                <!-- High contrast draws the header glyphs in the window text colour whatever brush is set; this keeps the lookup resolving. -->
                 <ResourceDictionary x:Key="HighContrast">
-                    <SolidColorBrush x:Key="ElevateWarningBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="ElevateCanvasBrush" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="ElevateSurfaceBrush" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="ElevateSidebarBrush" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="ElevateRaisedBrush" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="ElevateHoverBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="ElevateSelectedBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="ElevateDividerBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="ElevateBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="ElevateTextBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="ElevateMutedBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="ElevateAccentBrush" Color="{ThemeResource SystemColorHotlightColor}" />
+                    <SolidColorBrush x:Key="ElevatePrimaryBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="ElevatePrimaryHoverBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="ElevateOnPrimaryBrush" Color="{ThemeResource SystemColorHighlightTextColor}" />
+                    <SolidColorBrush x:Key="ElevateActiveBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="ElevateAttentionBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="ElevateDangerBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="ElevateProfileBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="ElevateFavoriteBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="ElevateCriticalBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="ElevateOnSelectedBrush" Color="{ThemeResource SystemColorHighlightTextColor}" />
                     <BitmapImage x:Key="ReothorLabsLogo" UriSource="ms-appx:///Assets/reothor-labs-dark.png" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>

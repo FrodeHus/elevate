@@ -30,7 +30,7 @@ struct ActiveRow: View {
         .padding(.leading, 22)
         .padding(.trailing, PanelMetrics.trailingInset)
         .overlay(alignment: .leading) { if showsStatus { statusDot.frame(width: 22) } }
-        .overlay(alignment: .bottom) { Rectangle().fill(PanelTheme.separator).frame(height: 1).padding(.leading, 12) }
+        .overlay(alignment: .bottom) { Rectangle().fill(PanelTheme.divider).frame(height: 1).padding(.leading, 12) }
         .activationCard(for: key, place: .activeNow)
     }
 
@@ -54,11 +54,11 @@ struct StatusDot: View {
             switch status {
             // Hollow while it propagates: the same green, because it is active, but open because
             // the access behind it is not there yet. Filling it would be the lie this removes.
-            case .active: propagating ? AnyView(Circle().strokeBorder(.green, lineWidth: 1.5)) : AnyView(Circle().fill(.green))
+            case .active: propagating ? AnyView(Circle().strokeBorder(PanelTheme.active, lineWidth: 1.5)) : AnyView(Circle().fill(PanelTheme.active))
             case .scheduled: Circle().fill(.blue)
             // Orange, not yellow: system yellow is close to invisible on a light ground.
-            case .pendingApproval, .pendingProvisioning: Circle().fill(.orange)
-            case .failed: Circle().fill(.red)
+            case .pendingApproval, .pendingProvisioning: Circle().fill(PanelTheme.attention)
+            case .failed: Circle().fill(PanelTheme.danger)
             case nil: Circle().stroke(.secondary)
             }
         }

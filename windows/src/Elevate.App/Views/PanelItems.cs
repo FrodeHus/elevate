@@ -110,7 +110,7 @@ public sealed class RoleRow : PanelItem
     public string FavoriteTip => FavoriteEnabled ? FavoriteAction : ProfileActions.PinRefusedHint;
     public string FavoriteGlyph => Favorite ? "\uE735" : "\uE734";
     public string FavoriteAction => (Favorite ? "Remove from favorites: " : "Add to favorites: ") + Name;
-    public Brush FavoriteBrush => (Brush)Application.Current.Resources[Favorite ? "SystemFillColorCautionBrush" : "TextFillColorSecondaryBrush"];
+    public Brush FavoriteBrush => (Brush)Application.Current.Resources[Favorite ? "ElevateFavoriteBrush" : "TextFillColorSecondaryBrush"];
     public Visibility FavoriteVisibility => IsSummary || SelectMode ? Visibility.Collapsed : Visibility.Visible;
     public string FavoriteName { get; private set; } = string.Empty;
 
@@ -173,7 +173,7 @@ public sealed class RoleRow : PanelItem
 
     public Visibility TimeLeftVisibility => TimeLeft is null ? Visibility.Collapsed : Visibility.Visible;
 
-    public Brush TimeLeftBrush => (Brush)Application.Current.Resources[CountdownSoon ? "SystemFillColorCautionBrush" : "SystemFillColorSuccessBrush"];
+    public Brush TimeLeftBrush => (Brush)Application.Current.Resources[CountdownSoon ? "ElevateAttentionBrush" : "ElevateActiveBrush"];
 
     /// <summary>"awaiting approval", "provisioning", "starts in 2 h", "propagating (~3 min)".</summary>
     public string? StatusText { get => _statusText; set => SetProperty(ref _statusText, value); }
@@ -316,7 +316,7 @@ public sealed class RoleRow : PanelItem
 
     public Visibility ViewOnlyVisibility => Status == RowStatus.None && ViewOnlyReason is not null && !SelectMode ? Visibility.Visible : Visibility.Collapsed;
 
-    public Brush CountdownBrush => (Brush)Application.Current.Resources[CountdownSoon ? "SystemFillColorCautionBrush" : "TextFillColorSecondaryBrush"];
+    public Brush CountdownBrush => (Brush)Application.Current.Resources[CountdownSoon ? "ElevateAttentionBrush" : "TextFillColorSecondaryBrush"];
 
     public Windows.UI.Text.FontWeight CountdownWeight => CountdownSoon ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal;
 
@@ -763,7 +763,7 @@ public sealed class PanelGroup : ObservableCollection<PanelItem>
     public string IssuesGlyph => HasError || AwaitingSignIn ? "" : "";
 
     public Brush IssuesBrush => (Brush)Application.Current.Resources[
-        HasError ? "SystemFillColorCriticalBrush" : AwaitingSignIn ? "ElevateWarningBrush" : "TextFillColorSecondaryBrush"];
+        HasError ? "ElevateDangerBrush" : AwaitingSignIn ? "ElevateAttentionBrush" : "TextFillColorSecondaryBrush"];
 
     public string IssuesTooltip => string.Join("\n", Issues.Select(i => i.Title));
 
@@ -777,7 +777,7 @@ public sealed class PanelGroup : ObservableCollection<PanelItem>
     public string ChevronGlyph => Expanded ? "" : "";
 
     public Brush HeaderBrush => (Brush)Application.Current.Resources[
-        Kind == GroupKind.Identity ? "LayerOnMicaBaseAltFillColorDefaultBrush" : "LayerOnMicaBaseAltFillColorSecondaryBrush"];
+        Kind == GroupKind.Identity ? "ElevateRaisedBrush" : "ElevateSurfaceBrush"];
 
     public void CopyFrom(PanelGroup other)
     {
