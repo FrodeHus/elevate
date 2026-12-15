@@ -172,10 +172,15 @@ public sealed partial class AppModel
     public void PanelClosed()
     {
         PanelIsOpen = false;
-        _showingSettings = false;
-        _accountPage = null;
-        _accountPageReturnsToCaller = false;
-        _reviewingSharedApp = false;
+        // Account setup hands off to the sign-in picker or browser, which hides the flyout: it comes back on that page.
+        if (AddAccountDraft is null && RegistrationDraft is null)
+        {
+            _showingSettings = false;
+            _accountPage = null;
+            _accountPageReturnsToCaller = false;
+            _reviewingSharedApp = false;
+        }
+
         Touch();
     }
 

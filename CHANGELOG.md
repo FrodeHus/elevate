@@ -31,6 +31,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - macOS, Windows: **Save as profile…** in select mode opens a page in the panel instead of a
   window. Back or Cancel returns to the list or review page with every role still checked; a
   refused name keeps the page and what you entered.
+- macOS, Windows: **Add account…** and an account's **Change app registration…** (or **Upgrade to
+  Entra app registration…**) open as pages in Settings → Accounts in the panel instead of their
+  own windows. The Microsoft sign-in still opens outside the panel; what you typed is kept while it
+  does, and the panel comes back on the same page with how the sign-in ended. A sign-in is never
+  retried on its own, and the page cannot be left while one is in progress. Opened from the
+  sidebar or the welcome screen, Cancel returns there; from Settings → Accounts, to the list.
 - macOS, Windows: **Manage profiles…** and a profile's **Edit…** open the profile library and
   editor as pages in the panel instead of the Profiles window. The library lists your profiles
   and the organization's with a search and **New profile**; a profile opens its editor, and

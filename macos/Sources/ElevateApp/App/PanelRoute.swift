@@ -3,8 +3,6 @@ import ElevateCore
 
 enum PanelRoute: Codable, Hashable {
     case activate([RoleKey])
-    case changeRegistration(String)  // identity id
-    case addAccount
     case runProfile(UUID)
 }
 

@@ -245,6 +245,10 @@ public sealed partial class AppModel
             {
                 ReviewingSharedApp = false;
             }
+            else if (AddAccountDraft is not null && SettingsSection == SettingsSection.Accounts)
+            {
+                AddAccountBack();
+            }
             else if (AccountPage is not null)
             {
                 CloseAccountPage();

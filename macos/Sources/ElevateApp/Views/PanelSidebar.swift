@@ -25,10 +25,7 @@ struct PanelSidebar: View {
             Divider()
             // Omitted when policy permits no route at all; Settings stays reachable regardless.
             if model.emptyPanel != .unavailable {
-                SidebarRowButton(accessibilityLabel: "Add account", action: {
-                    openWindow(value: PanelRoute.addAccount)
-                    NSApp.activate(ignoringOtherApps: true)
-                }) {
+                SidebarRowButton(accessibilityLabel: "Add account", action: { model.openAddAccount() }) {
                     Image(systemName: "plus").frame(width: 14)
                     Text("Add account…").lineLimit(1)
                 }

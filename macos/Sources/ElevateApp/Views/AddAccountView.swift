@@ -1,44 +1,32 @@
 import SwiftUI
 import ElevateCore
 
-/// Signs a new account in. Leads with the registration configured in Settings; the permitted
-/// alternatives sit behind "Other sign-in options" as further pages of the same window. Which
-/// pages exist and where the dialog opens is `AddAccountRoutes`, read live from the model.
+/// Signs a new account in, as Settings → Accounts → Add account in the panel. Leads with the
+/// registration configured in Settings; the permitted alternatives sit behind "Other sign-in
+/// options" as further pages. Which pages exist and where it opens is `AddAccountRoutes`, read
+/// live from the model. What is typed is the model's `addAccountDraft`, so it survives the panel
+/// closing while the browser or broker has focus. The sign-in itself stays outside the panel.
 struct AddAccountView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-
-    /// The page shown, or nil for wherever the routes open.
-    @State private var screen: AddAccountScreen?
-    // Kept apart so an id typed for one kind of registration never reaches the other.
-    @State private var customClientId = ""
-    @State private var pinnedClientId = ""
-    @State private var showSetup = false
-    @State private var error: String?
-    /// The method whose sign-in an administrator has yet to approve: shown apart from other failures.
-    @State private var consentNeeded: SignInMethod?
-    @State private var working = false
     @FocusState private var focus: AddAccountScreen?
 
-    init() {}
-
-    /// Opens on `screen`. Used by previews and the offscreen visual-check test, since `@State`
-    /// cannot otherwise be set from outside.
-    init(screen: AddAccountScreen) { _screen = State(initialValue: screen) }
-
-    /// Opens on the default page showing consent is needed for `method`; for the guide pictures.
-    init(consentNeeded method: SignInMethod) {
-        _screen = State(initialValue: .defaultSignIn)
-        _consentNeeded = State(initialValue: method)
+    private var draft: AddAccountDraft { model.addAccountDraft ?? AddAccountDraft() }
+    private func update(_ change: (inout AddAccountDraft) -> Void) {
+        guard var d = model.addAccountDraft else { return }
+        change(&d)
+        model.addAccountDraft = d
+    }
+    private func field(_ path: WritableKeyPath<AddAccountDraft, String>) -> Binding<String> {
+        Binding(get: { draft[keyPath: path] }, set: { value in update { $0[keyPath: path] = value } })
     }
 
-    /// Opens on the "Custom Elevate registration" page; kept for the visual-check harness.
-    init(startWithDifferentRegistration: Bool) {
-        _screen = State(initialValue: startWithDifferentRegistration ? .pinned : nil)
-    }
-
+    private var working: Bool { draft.working }
+    private var error: String? { draft.error }
+    private var consentNeeded: SignInMethod? { draft.consentNeeded }
+    private var customClientId: String { draft.customClientId }
+    private var pinnedClientId: String { draft.pinnedClientId }
     private var routes: AddAccountRoutes { model.addAccountRoutes }
-    private var current: AddAccountScreen { screen ?? routes.initial() }
+    private var current: AddAccountScreen { draft.screen ?? routes.initial() }
 
     /// The method the current page signs in with, or nil on a page that only navigates.
     private var method: SignInMethod? {
@@ -68,31 +56,19 @@ struct AddAccountView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                .padding(24)
+                .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             Divider()
-            footer.padding(.horizontal, 24).padding(.vertical, 12)
+            footer.padding(.horizontal, 12).padding(.vertical, 8)
         }
-        // One footprint for every page, so the window does not resize between steps.
-        .frame(width: 460, height: 540)
-        .navigationTitle("Add account")
-        .onAppear {
-            customClientId = model.rememberedCustomClientId
-            pinnedClientId = model.rememberedPinnedClientId
-            focus = current
-        }
+        .onAppear { focus = current }
     }
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 28, height: 28)
-                    .accessibilityHidden(true)
-                Text("Elevate").font(.title2.weight(.semibold))
-            }
             VStack(alignment: .leading, spacing: 4) {
-                Text(current.title).font(.title.weight(.bold)).accessibilityAddTraits(.isHeader)
+                Text(current.title).font(.title2.weight(.bold)).accessibilityAddTraits(.isHeader)
                 if !current.subtitle.isEmpty {
                     Text(current.subtitle).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
@@ -232,13 +208,13 @@ struct AddAccountView: View {
     }
 
     @ViewBuilder private var pinnedPage: some View {
-        clientIdField($pinnedClientId, screen: .pinned)
+        clientIdField(field(\.pinnedClientId), screen: .pinned)
         Label(model.matchesSettingsClientId(pinnedClientId)
               ? "Matches the registration in Settings; this account keeps this ID even if Settings changes."
               : "This account keeps its own client ID even if the default changes.",
               systemImage: "info.circle")
             .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        DisclosureGroup("View setup requirements", isExpanded: $showSetup) {
+        DisclosureGroup("View setup requirements", isExpanded: Binding(get: { draft.showSetup }, set: { v in update { $0.showSetup = v } })) {
             Text(model.ownAppViaLoopback
                  ? "Needs the same setup as the Elevate app: http://localhost under Mobile and desktop applications on this unsigned build, the Graph PIM scopes, and admin consent."
                  : "Needs the same setup as the Elevate app: redirect \(AppSettings.redirectUri) under Mobile and desktop applications, the Graph PIM scopes, and admin consent.")
@@ -250,8 +226,8 @@ struct AddAccountView: View {
     }
 
     @ViewBuilder private var customPage: some View {
-        clientIdField($customClientId, screen: .custom)
-        DisclosureGroup("View setup requirements", isExpanded: $showSetup) {
+        clientIdField(field(\.customClientId), screen: .custom)
+        DisclosureGroup("View setup requirements", isExpanded: Binding(get: { draft.showSetup }, set: { v in update { $0.showSetup = v } })) {
             Text("The registration needs http://localhost as a redirect URI under the Mobile and desktop applications platform (no secret is used; the \"Allow public client flows\" toggle is not required). Elevate reads the granted scopes after sign-in: if RoleAssignmentSchedule.ReadWrite.Directory is missing, the account is marked as supporting Azure resource roles only; those need only ARM user_impersonation.")
                 .font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true).padding(.top, 4)
@@ -290,10 +266,7 @@ struct AddAccountView: View {
             Label("No Elevate app registration is configured. Set a client ID in Settings to sign in with it.",
                   systemImage: "info.circle")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            Button("Open Settings") {
-                model.openSettings(.registration)
-                dismiss()
-            }
+            Button("Open Settings") { model.openSettings(.registration) }
         }
     }
 
@@ -323,22 +296,22 @@ struct AddAccountView: View {
     private var footer: some View {
         HStack {
             if let back = routes.back(from: current) {
-                Button("Back") { go(back, restoring: current) }.disabled(working)
+                Button("Back") { go(back, restoring: current) }.controlSize(.large).disabled(working)
             }
             if working { ProgressView().controlSize(.small).accessibilityLabel("Signing in") }
             Spacer()
             if current == .blocked {
-                Button("Close") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Close") { model.closeAddAccount() }.controlSize(.large)
             } else {
-                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).disabled(working)
+                Button("Cancel") { model.closeAddAccount() }.controlSize(.large).disabled(working)
             }
             if current == .sharedApp {
                 Button(SharedAppConsent.confirmLabel) { applySharedApp() }
-                    .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
+                    .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent).controlSize(.large)
             }
             if current != .defaultSignIn, method != nil {
                 Button("Sign in") { submit() }
-                    .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
+                    .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent).controlSize(.large)
                     .disabled(!canSubmit)
             }
         }
@@ -346,10 +319,12 @@ struct AddAccountView: View {
 
     /// Moves to `next`; drafts stay as typed. Going back puts focus on the row that was left.
     private func go(_ next: AddAccountScreen, restoring previous: AddAccountScreen? = nil) {
-        error = nil
-        consentNeeded = nil
-        showSetup = false
-        screen = next
+        update {
+            $0.error = nil
+            $0.consentNeeded = nil
+            $0.showSetup = false
+            $0.screen = next
+        }
         focus = previous ?? next
     }
 
@@ -360,28 +335,15 @@ struct AddAccountView: View {
             try model.applyClientId(AppSettings.sharedClientId)
             go(.defaultSignIn)
         } catch {
-            self.error = (error as? PIMError)?.userMessage ?? error.localizedDescription
+            let message = (error as? PIMError)?.userMessage ?? error.localizedDescription
+            update { $0.error = message }
         }
     }
 
     private func submit() {
         // One sign-in at a time: a repeated Return while the browser is open does nothing.
         guard canSubmit, let chosen = method else { return }
-        working = true
-        Task {
-            defer { working = false }
-            error = nil
-            consentNeeded = nil
-            let previousNotice = model.notice
-            // The model rechecks policy and availability itself and never substitutes a method.
-            if await model.addAccount(method: chosen) {
-                dismiss()
-            } else {
-                // Consent is told apart from other failures: a sign-in nobody approved is not "no roles".
-                if model.notice == PIMError.consentRequired.userMessage { consentNeeded = chosen } else { error = model.notice }
-                model.notice = previousNotice
-            }
-        }
+        Task { await model.submitAddAccount(chosen) }
     }
 }
 

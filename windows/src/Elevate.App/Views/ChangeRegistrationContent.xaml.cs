@@ -1,5 +1,4 @@
 using Elevate.App.Services;
-using Elevate.App.Shell;
 using Elevate.App.ViewModels;
 using Elevate.Core.Models;
 using Microsoft.UI.Xaml;
@@ -14,17 +13,21 @@ namespace Elevate.App.Views;
 /// Entra roles and PIM for Groups for it. The switch is saved only after the same account signs in
 /// with the new registration. Port of the macOS <c>ChangeRegistrationView</c>.
 /// </summary>
-public sealed partial class ChangeRegistrationWindow : Window
+public sealed partial class ChangeRegistrationContent : UserControl
 {
     private readonly AppModel _model;
+    private readonly RegistrationDraft _draft;
     private readonly string _identityId;
-    private bool _working;
+    private bool _filling;
 
-    public ChangeRegistrationWindow(AppModel model, string identityId)
+    public ChangeRegistrationContent(AppModel model, RegistrationDraft draft)
     {
         InitializeComponent();
         ArgumentNullException.ThrowIfNull(model);
+        ArgumentNullException.ThrowIfNull(draft);
         _model = model;
+        _draft = draft;
+        var identityId = draft.IdentityId;
         _identityId = identityId;
         var identity = model.Identity(identityId);
         var isUpgrade = identity is not null && !identity.SignInMethod.IsOwnApp;
@@ -33,8 +36,6 @@ public sealed partial class ChangeRegistrationWindow : Window
             : isUpgrade
                 ? $"Upgrade {identity.Upn} to an Entra app registration"
                 : $"App registration for {identity.Upn}";
-        DialogWindows.Configure(this, "App registration", 480, 520, Root, autoHeight: true);
-        DialogWindows.DefaultButton(Root, ApplyButton);
         Heading.Text = title;
         Account.Text = identity?.Upn ?? identityId;
         CurrentMethod.Text = identity?.SignInMethod.DetailedName ?? string.Empty;
@@ -47,20 +48,19 @@ public sealed partial class ChangeRegistrationWindow : Window
         SettingsRegistration.Content = $"Follow the registration in Settings ({model.SettingsRegistrationLabel})";
         SettingsRegistration.IsEnabled = model.IsAvailable(SignInMethod.OwnApp);
         PinnedRegistration.Visibility = model.CanPin ? Visibility.Visible : Visibility.Collapsed;
-        PinnedClientId.Text = identity?.SignInMethod.PinnedClientId ?? model.RememberedPinnedClientId;
-        // An account already on a registration of its own opens on that one; otherwise Settings,
-        // unless it is the unreachable choice.
-        if (model.CanPin && (identity?.SignInMethod.IsPinned == true || !SettingsRegistration.IsEnabled))
-        {
-            PinnedRegistration.IsChecked = true;
-        }
-        else
-        {
-            SettingsRegistration.IsChecked = true;
-        }
-
+        _filling = true;
+        PinnedClientId.Text = draft.ClientId;
+        PinnedRegistration.IsChecked = draft.UsePinned;
+        SettingsRegistration.IsChecked = !draft.UsePinned;
+        _filling = false;
         Update();
+        Loaded += (_, _) => _model.Changed += OnModelChanged;
+        Unloaded += (_, _) => _model.Changed -= OnModelChanged;
     }
+
+    public RegistrationDraft Draft => _draft;
+
+    private void OnModelChanged(object? sender, EventArgs e) => Update();
 
     private SignInMethod Target
     {
@@ -89,59 +89,55 @@ public sealed partial class ChangeRegistrationWindow : Window
 
         var identity = _model.Identity(_identityId);
         var busy = _model.IsAccountBusy(_identityId);
-        ApplyButton.IsEnabled = !_working && identity is not null && Target != identity.SignInMethod
+        var working = _draft.Working;
+        ApplyButton.IsEnabled = !working && identity is not null && Target != identity.SignInMethod
             && _model.IsAvailable(Target) && !busy;
-        CancelButton.IsEnabled = !_working;
-        Working.IsActive = _working;
-        Working.Visibility = _working ? Visibility.Visible : Visibility.Collapsed;
-        if (busy && !_working)
+        CancelButton.IsEnabled = !working;
+        Working.IsActive = working;
+        Working.Visibility = working ? Visibility.Visible : Visibility.Collapsed;
+        if (_draft.Error is { } error)
+        {
+            Error.Severity = InfoBarSeverity.Error;
+            Error.Message = error;
+            Error.IsOpen = true;
+        }
+        else if (busy && !working)
         {
             Error.Severity = InfoBarSeverity.Warning;
             Error.Message = "Wait for this account's requests to finish.";
             Error.IsOpen = true;
         }
+        else
+        {
+            Error.IsOpen = false;
+        }
     }
 
-    private void OnChoiceChanged(object sender, RoutedEventArgs e) => Update();
-
-    private void OnClientIdChanged(object sender, TextChangedEventArgs e) => Update();
-
-    private void OnCancel(object sender, RoutedEventArgs e) => Close();
-
-    private async void OnApply(object sender, RoutedEventArgs e)
+    private void OnChoiceChanged(object sender, RoutedEventArgs e)
     {
-        if (_working || _model.Identity(_identityId) is not { } identity)
+        if (!_filling)
         {
-            return;
+            _draft.UsePinned = PinnedRegistration.IsChecked == true;
+            Update();
         }
+    }
 
-        _working = true;
-        Error.IsOpen = false;
-        Update();
-        var previousNotice = _model.Notice;
-        bool changed;
-        try
+    private void OnClientIdChanged(object sender, TextChangedEventArgs e)
+    {
+        if (!_filling)
         {
-            changed = await _model.ChangeSignInRegistrationAsync(identity, Target);
+            _draft.ClientId = PinnedClientId.Text;
+            Update();
         }
-        catch (Exception ex)
-        {
-            changed = false;
-            _model.Notice = ex.Message;
-        }
+    }
 
-        _working = false;
-        if (changed)
-        {
-            Close();
-            return;
-        }
+    private void OnCancel(object sender, RoutedEventArgs e) => _model.CloseAccountPage();
 
-        // The failure belongs to this window, not to the flyout's notice bar.
-        Error.Severity = InfoBarSeverity.Error;
-        Error.Message = _model.Notice ?? "Sign-in did not complete";
-        Error.IsOpen = true;
-        _model.Notice = previousNotice;
-        Update();
+    private void OnApply(object sender, RoutedEventArgs e)
+    {
+        if (!_draft.Working)
+        {
+            _ = _model.SubmitRegistrationChangeAsync(Target);
+        }
     }
 }

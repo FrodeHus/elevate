@@ -59,8 +59,7 @@ struct WelcomeView: View {
         switch state {
         case .welcome:
             Button {
-                openWindow(value: PanelRoute.addAccount)
-                NSApp.activate(ignoringOtherApps: true)
+                model.openAddAccount()
             } label: { Text("Add account…").frame(maxWidth: .infinity) }
                 .buttonStyle(.borderedProminent).controlSize(.large)
         case .needsSettings:

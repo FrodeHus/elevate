@@ -113,6 +113,7 @@ public sealed partial class SettingsView : UserControl
     private void Sync()
     {
         var section = _model.SettingsSection;
+        SyncSetup(section);
         var discover = section == SettingsSection.Accounts ? _model.SettingsDiscover : null;
         var addTenant = section == SettingsSection.Accounts && _model.AccountPage is AccountPage.AddTenant a ? a.IdentityId : null;
         var sharedApp = section == SettingsSection.Registration && _model.ReviewingSharedApp;
@@ -167,6 +168,32 @@ public sealed partial class SettingsView : UserControl
                 UpdateRegistration();
                 break;
         }
+    }
+
+    /// <summary>Add account or an account's App registration, each over Settings → Accounts.</summary>
+    private void SyncSetup(SettingsSection section)
+    {
+        var accounts = section == SettingsSection.Accounts;
+        if (accounts && _model.AddAccountDraft is { } add)
+        {
+            if ((SetupHost.Content as AddAccountContent)?.Draft != add)
+            {
+                SetupHost.Content = new AddAccountContent(_model, add);
+            }
+        }
+        else if (accounts && _model.AccountPage is AccountPage.Registration && _model.RegistrationDraft is { } registration)
+        {
+            if ((SetupHost.Content as ChangeRegistrationContent)?.Draft != registration)
+            {
+                SetupHost.Content = new ChangeRegistrationContent(_model, registration);
+            }
+        }
+        else
+        {
+            SetupHost.Content = null;
+        }
+
+        SetupHost.Visibility = Vis(SetupHost.Content is not null);
     }
 
     // MARK: General

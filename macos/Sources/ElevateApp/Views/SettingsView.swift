@@ -54,10 +54,12 @@ struct SettingsView: View {
         Group {
             switch model.shownSettingsSection {
             case .general: GeneralSettings()
+            case .accounts where model.addAccountDraft != nil: AddAccountView()
             case .accounts:
                 switch model.shownAccountPage {
                 case .discover(let id): DiscoverTenantsView(identityId: id) { model.closeAccountPage() }.id(id)
                 case .addTenant(let id): AddTenantView(identityId: id) { model.closeAccountPage() }.id(id)
+                case .registration(let id): ChangeRegistrationView(identityId: id).id(id)
                 case nil: AccountSettings(query: $accountQuery)
                 }
             case .registration: RegistrationSettings()
@@ -233,10 +235,7 @@ private struct AccountSettings: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 8) {
                     SettingsSearchField(prompt: "Search accounts or tenants", text: $query)
-                    Button("Add account…") {
-                        openWindow(value: PanelRoute.addAccount)
-                        NSApp.activate(ignoringOtherApps: true)
-                    }
+                    Button("Add account…") { model.openAddAccount() }
                     .buttonStyle(.borderedProminent)
                 }
                 if !model.isOnline {
@@ -290,7 +289,7 @@ private struct AccountCard: View {
                 }
                 Menu("Manage") {
                     Button(identity.signInMethod.isOwnApp ? "Change app registration…" : "Upgrade to Entra app registration…") {
-                        open(.changeRegistration(identity.id))
+                        model.openRegistrationChange(identity.id)
                     }
                     .disabled(!model.canChangeRegistration(for: identity) || model.isAccountBusy(identity.id))
                     Divider()
@@ -333,10 +332,6 @@ private struct AccountCard: View {
         .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(PanelTheme.divider))
     }
 
-    private func open(_ route: PanelRoute) {
-        openWindow(value: route)
-        NSApp.activate(ignoringOtherApps: true)
-    }
 
     private func signIn() {
         guard !signingIn else { return }

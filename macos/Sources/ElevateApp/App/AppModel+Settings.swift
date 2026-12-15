@@ -5,13 +5,14 @@ import ElevateCore
 enum AccountPage: Hashable {
     case discover(String)   // identity id
     case addTenant(String)  // identity id
+    case registration(String)  // identity id
 
     var identityId: String {
-        switch self { case .discover(let id), .addTenant(let id): id }
+        switch self { case .discover(let id), .addTenant(let id), .registration(let id): id }
     }
 
     var title: String {
-        switch self { case .discover: "Discover tenants"; case .addTenant: "Add tenant" }
+        switch self { case .discover: "Discover tenants"; case .addTenant: "Add tenant"; case .registration: "App registration" }
     }
 }
 
@@ -50,6 +51,7 @@ extension AppModel {
         accountPage = nil
         accountPageReturnsToCaller = false
         reviewingSharedApp = false
+        if addAccountDraft?.working != true { addAccountDraft = nil }
         showingSettings = true
     }
 
@@ -58,10 +60,13 @@ extension AppModel {
         accountPage = nil
         accountPageReturnsToCaller = false
         reviewingSharedApp = false
+        // A sign-in in flight keeps its draft, so its outcome has somewhere to land.
+        if addAccountDraft?.working != true { addAccountDraft = nil }
+        if registrationDraft?.working != true { registrationDraft = nil }
     }
 
     var settingsTitle: String {
-        shownAccountPage?.title ?? (reviewingSharedApp ? SharedAppConsent.title : settingsSection.rawValue)
+        (addAccountDraft != nil && shownSettingsSection == .accounts ? "Add account" : nil) ?? shownAccountPage?.title ?? (reviewingSharedApp ? SharedAppConsent.title : settingsSection.rawValue)
     }
 
     /// The account page to draw; none once its account is gone.
@@ -80,6 +85,8 @@ extension AppModel {
 
     /// One Back step out of an account page.
     func closeAccountPage() {
+        if registrationDraft?.working == true { return }   // never while the account is signing in
+        registrationDraft = nil
         if accountPageReturnsToCaller { closeSettings() } else { accountPage = nil }
     }
 

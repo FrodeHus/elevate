@@ -191,6 +191,10 @@ final class AppModel {
     var accountPage: AccountPage?
     /// The account page was opened from outside Settings, so Back leaves Settings too.
     var accountPageReturnsToCaller = false
+    /// Settings → Accounts → Add account, with what is typed there.
+    var addAccountDraft: AddAccountDraft?
+    /// An account's App registration page, with what is chosen there.
+    var registrationDraft: RegistrationDraft?
     /// Settings → App registration shows the shared app's disclosure in place of its form.
     var reviewingSharedApp = false
     var startupError: String?

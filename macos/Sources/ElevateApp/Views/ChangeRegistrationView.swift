@@ -5,18 +5,19 @@ import ElevateCore
 /// account already on an Entra app registration this switches it between the two; for an Azure
 /// CLI / Azure PowerShell / other-app account it upgrades it, so Elevate can also read and
 /// activate Entra roles and PIM for Groups for it. The switch is saved only after the same
-/// account signs in with the new registration.
+/// account signs in with the new registration. A page of Settings → Accounts; what is chosen is
+/// the model's `registrationDraft`, so it survives the panel closing during the sign-in.
 struct ChangeRegistrationView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     let identityId: String
 
-    private enum Registration: Hashable { case settings, different }
+    private typealias Registration = RegistrationDraft.Choice
 
-    @State private var registration: Registration?
-    @State private var clientId = ""
-    @State private var error: String?
-    @State private var working = false
+    private var draft: RegistrationDraft { model.registrationDraft ?? RegistrationDraft(identityId: identityId) }
+    private var registration: Registration? { draft.choice }
+    private var clientId: String { draft.clientId }
+    private var error: String? { draft.error }
+    private var working: Bool { draft.working }
 
     private var identity: Identity? { model.identity(identityId) }
     private var isUpgrade: Bool { identity?.signInMethod.isOwnApp == false }
@@ -45,14 +46,34 @@ struct ChangeRegistrationView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) { form }
+                    .padding(16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Divider()
+            HStack {
+                if working { ProgressView().controlSize(.small).accessibilityLabel("Signing in") }
+                Spacer()
+                Button("Cancel") { model.closeAccountPage() }.controlSize(.large).disabled(working)
+                Button("Sign in and switch") { Task { await model.submitRegistrationChange(to: target) } }
+                    .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent).controlSize(.large)
+                    .disabled(!canContinue)
+            }
+            .padding(.horizontal, 12).padding(.vertical, 8)
+        }
+    }
+
+    @ViewBuilder private var form: some View {
+            Text(displayedTitle).font(.title3.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
             if let identity {
                 LabeledContent("Account") { Text(identity.upn).textSelection(.enabled) }
                 LabeledContent("Signs in with") { Text(identity.signInMethod.detailedName) }
             }
             Text(introText)
                 .font(.callout).fixedSize(horizontal: false, vertical: true)
-            Picker("", selection: Binding(get: { chosen }, set: { registration = $0 })) {
+            Picker("", selection: Binding(get: { chosen }, set: { model.registrationDraft?.choice = $0 })) {
                 Text("Follow the registration in Settings (\(model.settingsRegistrationLabel))")
                     .tag(Registration.settings)
                     .disabled(!model.isAvailable(.ownApp))
@@ -63,7 +84,7 @@ struct ChangeRegistrationView: View {
             .pickerStyle(.radioGroup)
             .labelsHidden()
             if chosen == .different {
-                TextField("Application (client) ID", text: $clientId)
+                TextField("Application (client) ID", text: Binding(get: { clientId }, set: { model.registrationDraft?.clientId = $0 }))
                     .textFieldStyle(.roundedBorder)
                     .font(.body.monospaced())
                     .padding(.leading, 20)
@@ -75,34 +96,5 @@ struct ChangeRegistrationView: View {
                 Text("Wait for this account's requests to finish.").font(.caption).foregroundStyle(.orange)
             }
             if let error { Text(error).font(.caption).foregroundStyle(.red).textSelection(.enabled) }
-            HStack {
-                if working { ProgressView().controlSize(.small) }
-                Spacer()
-                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).disabled(working)
-                Button("Sign in and switch") { Task { await apply() } }
-                    .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
-                    .disabled(!canContinue)
-            }
-        }
-        .padding(16).frame(width: 440)
-        .navigationTitle(displayedTitle)
-        .onAppear {
-            if case .pinnedApp(let id) = identity?.signInMethod { clientId = id }
-            else { clientId = model.rememberedPinnedClientId }
-        }
-    }
-
-    private func apply() async {
-        guard let identity else { return }
-        working = true
-        defer { working = false }
-        error = nil
-        let previousNotice = model.notice
-        if await model.changeSignInRegistration(identity, to: target) {
-            dismiss()
-        } else {
-            error = model.notice
-            model.notice = previousNotice
-        }
     }
 }

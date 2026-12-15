@@ -361,5 +361,8 @@
                 <Button x:Name="TrackButton" Content="Track tenants" Style="{StaticResource AccentButtonStyle}" Click="OnTrack" MinWidth="120" />
             </StackPanel>
         </Border>
+        <!-- Add account and an account's App registration: whole pages with their own footers, over the rest. -->
+        <ContentControl Grid.RowSpan="2" x:Name="SetupHost" Visibility="Collapsed" Background="{ThemeResource ElevateSurfaceBrush}"
+                        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
     </Grid>
 </UserControl>

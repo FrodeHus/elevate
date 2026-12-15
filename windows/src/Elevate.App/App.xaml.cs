@@ -366,7 +366,15 @@ public partial class App : Application
         }
     }
 
-    public void OpenAddAccount(SignInMethod? preselected = null) => Open("add-account", () => new AddAccountWindow(Model!, preselected));
+    /// <summary>The flyout at Settings → Accounts → Add account.</summary>
+    public void OpenAddAccount(SignInMethod? preselected = null)
+    {
+        Model!.OpenAddAccount(preselected);
+        if (_flyout is { IsOpen: false })
+        {
+            _flyout.Show(_tray?.IconRect);
+        }
+    }
 
     public void OpenActivation(IReadOnlyList<RoleKey> keys)
     {
@@ -410,8 +418,15 @@ public partial class App : Application
     }
 
     /// <summary>Moves one account between the Settings registration and one of its own.</summary>
-    public void OpenChangeRegistration(string identityId) =>
-        Open("registration:" + identityId, () => new ChangeRegistrationWindow(Model!, identityId));
+    /// <summary>The flyout at Settings → Accounts → the account's App registration.</summary>
+    public void OpenChangeRegistration(string identityId)
+    {
+        Model!.OpenRegistrationChange(identityId);
+        if (_flyout is { IsOpen: false })
+        {
+            _flyout.Show(_tray?.IconRect);
+        }
+    }
 
     /// <summary>Add tenant and discovery are pages of Settings' Accounts, scoped to the one account.</summary>
     public void OpenAddTenant(string identityId) => OpenAccountPage(new AccountPage.AddTenant(identityId));

@@ -140,6 +140,7 @@ extension AppModel {
         if content == .settings {
             // Only account pages and the shared-app page are transient here; the views underneath keep their state.
             if reviewingSharedApp { reviewingSharedApp = false }
+            else if addAccountDraft != nil, shownSettingsSection == .accounts { addAccountBack() }
             else if accountPage != nil { closeAccountPage() }
             else { return false }
         } else if case .requestPackage = content {

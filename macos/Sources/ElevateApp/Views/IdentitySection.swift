@@ -123,10 +123,6 @@ struct IdentityHeader: View {
         .modifier(SoleTenantRemoval(tenant: soleTenant, isPresented: $confirmRemoveTenant))
     }
 
-    private func open(_ route: PanelRoute) {
-        openWindow(value: route)
-        NSApp.activate(ignoringOtherApps: true)
-    }
 
     private func retry() {
         guard !signingIn else { return }
@@ -163,7 +159,7 @@ struct IdentityMenuItems<Extra: View>: View {
         Button("Discover tenants…") { model.openAccountPage(.discover(identity.id)) }
         Button("Add tenant…") { model.openAccountPage(.addTenant(identity.id)) }
         Button(identity.signInMethod.isOwnApp ? "Change app registration…" : "Upgrade to Entra app registration…") {
-            open(.changeRegistration(identity.id))
+            model.openRegistrationChange(identity.id)
         }
         .disabled(!model.canChangeRegistration(for: identity) || model.isAccountBusy(identity.id))
         beforeSignOut()
@@ -171,10 +167,6 @@ struct IdentityMenuItems<Extra: View>: View {
         Button("Sign out…", role: .destructive) { model.signOutRequest = identity.id }
     }
 
-    private func open(_ route: PanelRoute) {
-        openWindow(value: route)
-        NSApp.activate(ignoringOtherApps: true)
-    }
 }
 
 extension IdentityMenuItems where Extra == EmptyView {

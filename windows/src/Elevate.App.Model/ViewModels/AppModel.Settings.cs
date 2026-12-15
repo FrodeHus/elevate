@@ -22,7 +22,15 @@ public abstract record AccountPage(string IdentityId)
 
     public sealed record AddTenant(string IdentityId) : AccountPage(IdentityId);
 
-    public string Title => this is Discover ? "Discover tenants" : "Add tenant";
+    /// <summary>Which app registration the account signs in with.</summary>
+    public sealed record Registration(string IdentityId) : AccountPage(IdentityId);
+
+    public string Title => this switch
+    {
+        Discover => "Discover tenants",
+        Registration => "App registration",
+        _ => "Add tenant",
+    };
 }
 
 /// <summary>Settings: its pages, the accounts list, the reviewed default-registration change and scoped tenant tracking. Port of <c>AppModel+Settings.swift</c>.</summary>
@@ -76,7 +84,7 @@ public sealed partial class AppModel
 
     /// <summary>The heading over Settings: its page, or the subpage on top of it.</summary>
     public string SettingsTitle =>
-        AccountPage?.Title ?? (_reviewingSharedApp ? SharedAppTitle : Title(SettingsSection));
+        (AddAccountDraft is not null && SettingsSection == SettingsSection.Accounts ? "Add account" : null) ?? AccountPage?.Title ?? (_reviewingSharedApp ? SharedAppTitle : Title(SettingsSection));
 
     public const string SharedAppTitle = "Use the shared Elevate app?";
 
@@ -86,6 +94,7 @@ public sealed partial class AppModel
         _accountPage = null;
         _accountPageReturnsToCaller = false;
         _reviewingSharedApp = false;
+        ClearAccountDrafts();
         _showingSettings = true;
         Touch();
     }
@@ -101,7 +110,22 @@ public sealed partial class AppModel
         _accountPage = null;
         _accountPageReturnsToCaller = false;
         _reviewingSharedApp = false;
+        ClearAccountDrafts();
         Touch();
+    }
+
+    /// <summary>A sign-in in flight keeps its draft, so its outcome has somewhere to land.</summary>
+    private void ClearAccountDrafts()
+    {
+        if (AddAccountDraft is not { Working: true })
+        {
+            AddAccountDraft = null;
+        }
+
+        if (RegistrationDraft is not { Working: true })
+        {
+            RegistrationDraft = null;
+        }
     }
 
     /// <summary>
@@ -119,6 +143,12 @@ public sealed partial class AppModel
     /// <summary>One Back step out of an account page.</summary>
     public void CloseAccountPage()
     {
+        if (RegistrationDraft is { Working: true })
+        {
+            return;   // never while the account is signing in
+        }
+
+        RegistrationDraft = null;
         if (_accountPageReturnsToCaller)
         {
             CloseSettings();
