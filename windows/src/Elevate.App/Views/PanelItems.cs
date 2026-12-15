@@ -1442,7 +1442,15 @@ public static class PanelListBuilder
         };
     }
 
-    private static string EmptyText(AppModel model, TenantContext tenant) => (model.PanelTab, tenant.DiscoveryMode) switch
+    private static string EmptyText(AppModel model, TenantContext tenant) => model.RolesState(tenant.Key).Body switch
+    {
+        // Never "no roles" for a tenant that has not been read yet.
+        TenantRolesBody.Checking => "Checking your roles…",
+        TenantRolesBody.NotChecked or TenantRolesBody.NotCheckedOffline => "Roles not checked yet.",
+        _ => ReadEmptyText(model, tenant),
+    };
+
+    private static string ReadEmptyText(AppModel model, TenantContext tenant) => (model.PanelTab, tenant.DiscoveryMode) switch
     {
         (PanelTab.All, DiscoveryMode.ManualRoles) => "No roles configured.",
         (PanelTab.All, _) => "No eligible roles.",

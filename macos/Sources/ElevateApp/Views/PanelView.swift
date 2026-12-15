@@ -256,31 +256,16 @@ struct PanelView: View {
 
     /// Everything but Settings: the role views, or what stands in for them before there are any.
     @ViewBuilder private var rolesColumn: some View {
-        if !model.isConfigured && model.identities.isEmpty {
-            ScrollView { SetupView() }
-        } else if let fatal = model.startupError {
-            ContentUnavailableView("Elevate cannot start", systemImage: "exclamationmark.triangle", description: Text(fatal))
-                .frame(maxHeight: .infinity)
-        } else if model.identities.isEmpty {
-            ContentUnavailableView {
-                Label("No accounts", systemImage: "person.crop.circle.badge.plus")
-            } description: {
-                Text(model.usesSharedApp
-                     ? "Configured with the shared Elevate app. Ask an administrator to grant consent once per tenant, then add an account."
-                     : "Add an account to see your PIM roles.")
-            } actions: {
-                if model.usesSharedApp {
-                    Button {
-                        openWindow(value: PanelRoute.addAccount)
-                        NSApp.activate(ignoringOtherApps: true)
-                    } label: { Text("Add account…") }
-                        .buttonStyle(.borderedProminent)
-                    if let consent = model.sharedAppAdminConsentURL() {
-                        Button("Grant admin consent…") { NSWorkspace.shared.open(consent) }
-                    }
-                }
+        if let empty = model.emptyPanel {
+            switch empty {
+            case .loading:
+                Color.clear
+            case .startupError(let fatal):
+                ContentUnavailableView("Elevate cannot start", systemImage: "exclamationmark.triangle", description: Text(fatal))
+                    .frame(maxHeight: .infinity)
+            case .welcome, .needsSettings, .unavailable:
+                ScrollView { WelcomeView(state: empty) }
             }
-            .frame(maxHeight: .infinity)
         } else if let key = packagesTenant {
             packages(key)
         } else {

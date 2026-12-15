@@ -77,7 +77,12 @@ struct RoleListView: View {
         TenantReviewSummary(tenant: key)
         if let context = model.tenant(key) {
             let others = model.otherTenantMatchCount
-            if model.isNarrowing && model.listTenants.isEmpty {
+            let status = model.rolesState(for: key)
+            TenantRolesBanner(tenant: key)
+            // A manual-roles tenant keeps its own "No roles configured." and its Configure button.
+            if let body = status.body, !(body == .noRoles && context.discoveryMode == .manualRoles) {
+                TenantRolesBody(tenant: context, state: body)
+            } else if model.isNarrowing && model.listTenants.isEmpty {
                 noMatches
             } else {
                 TenantRoles(tenant: context, pinsScopes: true)

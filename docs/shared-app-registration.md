@@ -129,11 +129,11 @@ roles can grant it outright. Until it is granted, an account in that tenant sign
 
 Elevate offers the shared app and its consent link in four places:
 
-- The **setup panel** on first launch: **Quick start with the shared Elevate app…** configures
-  the shared app as the sign-in method. (The other buttons are **Open Settings** for your own or
-  your company's registration, and **Continue with the Azure CLI app**.)
-- The **No accounts** state that follows, once the shared app is configured: **Grant admin
-  consent…**.
+- **Add account…** on first launch, before any registration is set: **Use the shared Elevate
+  app** shows its terms, and **Use shared app** configures it as the sign-in method. Cancelling
+  changes nothing.
+- The **Welcome to Elevate** panel, once the shared app is configured and before an account is
+  added: **Grant admin consent…**.
 - **Settings › App registration**, which shows **Shared Elevate app — no SLA** and a
   **Grant admin consent…** button while the shared id is in effect.
 - The **tenant menu**, for any account signed in with the Entra app registration method:

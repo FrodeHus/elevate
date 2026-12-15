@@ -243,6 +243,12 @@ struct TenantRoles: View {
 
     private var emptyText: String {
         if model.isNarrowing { return "No matches." }
+        // Never "no roles" for a tenant that has not been read yet.
+        switch model.rolesState(for: tenant.id).body {
+        case .checking: return "Checking your roles…"
+        case .notChecked: return "Roles not checked yet."
+        default: break
+        }
         return switch (model.panelTab, tenant.discoveryMode) {
         case (.all, _): "No roles or groups."
         case (.groups, _): "No groups."

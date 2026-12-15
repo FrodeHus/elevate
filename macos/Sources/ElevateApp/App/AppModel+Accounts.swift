@@ -42,7 +42,28 @@ extension AppModel {
         AddAccountRoutes(defaultUsable: isAvailable(.ownApp), canPin: canPin,
                          azureCLI: isAvailable(.azureCLI), azurePowerShell: isAvailable(.azurePowerShell),
                          custom: isCustomMethodAllowed,
-                         settingsCanHelp: isMethodAllowed(.ownApp) && !settings.isClientIdManaged)
+                         settingsCanHelp: isMethodAllowed(.ownApp) && !settings.isClientIdManaged,
+                         // `canPin` is the same test: the registration may change and this build has a transport for it.
+                         sharedApp: canPin)
+    }
+
+    /// How far a tenant's roles can be trusted: before its first read, after an empty one, in part, offline.
+    func rolesState(for key: TenantKey) -> TenantRolesState {
+        TenantRolesState(everRead: roles[key] != nil, reading: busy.contains(key), online: isOnline,
+                         roleCount: roles(for: key).count, failed: Array((readFailures[key] ?? [:]).keys),
+                         narrowing: isNarrowing || panelTab != .all, lastRead: rolesReadAt[key])
+    }
+
+    /// The consent page for `method`'s registration in an unknown tenant, for a sign-in an
+    /// administrator has not approved yet. First-party apps have none: they are Microsoft's.
+    func signInConsentURL(for method: SignInMethod) -> URL? {
+        guard method.isOwnApp, let clientId = effectiveClientId(for: method) else { return nil }
+        return adminConsentURL(tenantSegment: "organizations", clientId: clientId)
+    }
+
+    /// What the panel shows instead of roles, or nil when it shows them.
+    var emptyPanel: EmptyPanel? {
+        EmptyPanel.make(loaded: stateLoaded, startupError: startupError, hasAccounts: !identities.isEmpty, routes: addAccountRoutes)
     }
 
     /// How Add account and the Change app registration sheet name the Settings registration.
@@ -143,6 +164,9 @@ extension AppModel {
         }
         if case .custom(let id) = method { settings.customClientId = id }
         if case .pinnedApp(let id) = method { settings.pinnedClientId = id }
+        // The first account lands on its home tenant, unless the user moved elsewhere meanwhile.
+        let firstAccount = state.identities.isEmpty
+        let selectionBefore = panelSelection
         do {
             let identity = try await tokens.signIn(method: method)
             // The same account under a different method would fight over the same rows and tenants.
@@ -177,6 +201,7 @@ extension AppModel {
                 state.upsertTenant(TenantContext(identityId: identity.id, tenantId: identity.homeTenantId, displayName: name, source: .home))
             }
             persist()
+            if firstAccount, panelSelection == selectionBefore, tenant(homeKey) != nil { select(.tenant(homeKey)) }
             await refresh(homeKey)
             await trackPinnedTenants(identityId: identity.id)
             return true
@@ -338,7 +363,7 @@ extension AppModel {
     /// Reads every tenant of an account again, clearing their errors first.
     func refreshTenants(of identityId: String) async {
         let keys = tenants(for: identityId).map(\.id)
-        for key in keys { tenantErrors[key] = nil }
+        for key in keys { tenantErrors[key] = nil; readFailures[key] = nil }
         let generation = configGeneration
         await withTaskGroup(of: Void.self) { group in
             for key in keys {

@@ -15,6 +15,8 @@ struct AddAccountView: View {
     @State private var pinnedClientId = ""
     @State private var showSetup = false
     @State private var error: String?
+    /// The method whose sign-in an administrator has yet to approve: shown apart from other failures.
+    @State private var consentNeeded: SignInMethod?
     @State private var working = false
     @FocusState private var focus: AddAccountScreen?
 
@@ -23,6 +25,12 @@ struct AddAccountView: View {
     /// Opens on `screen`. Used by previews and the offscreen visual-check test, since `@State`
     /// cannot otherwise be set from outside.
     init(screen: AddAccountScreen) { _screen = State(initialValue: screen) }
+
+    /// Opens on the default page showing consent is needed for `method`; for the guide pictures.
+    init(consentNeeded method: SignInMethod) {
+        _screen = State(initialValue: .defaultSignIn)
+        _consentNeeded = State(initialValue: method)
+    }
 
     /// Opens on the "Custom Elevate registration" page; kept for the visual-check harness.
     init(startWithDifferentRegistration: Bool) {
@@ -40,7 +48,7 @@ struct AddAccountView: View {
         case .azurePowerShell: .azurePowerShell
         case .pinned: .pinned(pinnedClientId)
         case .custom: .custom(clientId: customClientId.trimmingCharacters(in: .whitespacesAndNewlines))
-        case .options, .blocked: nil
+        case .options, .sharedApp, .blocked: nil
         }
     }
     private var canSubmit: Bool { !working && (method.map(model.isAvailable) ?? false) }
@@ -51,8 +59,10 @@ struct AddAccountView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     header
+                    // Above the page, where it cannot be missed: the sign-in did not fail, it waits on someone.
+                    if let consentNeeded { consentNote(consentNeeded) }
                     page
-                    if let error {
+                    if consentNeeded == nil, let error {
                         Label(error, systemImage: "exclamationmark.triangle")
                             .font(.callout).foregroundStyle(PanelTheme.danger).textSelection(.enabled)
                             .fixedSize(horizontal: false, vertical: true)
@@ -94,6 +104,7 @@ struct AddAccountView: View {
         switch current {
         case .defaultSignIn: defaultPage
         case .options: optionsPage
+        case .sharedApp: sharedAppPage
         case .azureCLI, .azurePowerShell: toolPage
         case .pinned: pinnedPage
         case .custom: customPage
@@ -197,6 +208,7 @@ struct AddAccountView: View {
         case .azureCLI: "terminal"
         case .azurePowerShell: "greaterthan.square"
         case .pinned: "key"
+        case .sharedApp: "person.2"
         default: "macwindow"
         }
     }
@@ -211,6 +223,24 @@ struct AddAccountView: View {
                 .background(PanelTheme.raised, in: RoundedRectangle(cornerRadius: 8))
                 .overlay(RoundedRectangle(cornerRadius: 8).stroke(PanelTheme.border))
         }
+    }
+
+    /// The shared app's full disclosure; accepting it is the only thing that changes the registration.
+    @ViewBuilder private var sharedAppPage: some View {
+        Label {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("No service guarantee").font(.headline)
+                Text(SharedAppConsent.message).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        } icon: {
+            Image(systemName: "exclamationmark.triangle").foregroundStyle(PanelTheme.attention)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(PanelTheme.raised, in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(PanelTheme.border))
+        Link("App registration guide", destination: DocsLinks.appRegistration).font(.callout)
+        if routes.settingsCanHelp { settingsHint }
     }
 
     @ViewBuilder private var pinnedPage: some View {
@@ -279,6 +309,27 @@ struct AddAccountView: View {
         }
     }
 
+    /// An administrator must approve the registration first. Opening the page does not prove it was
+    /// approved, so the user signs in again once they hear back.
+    private func consentNote(_ method: SignInMethod) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label("Admin consent needed", systemImage: "shield").font(.headline)
+            Text("An administrator in your organization must approve this app (\(method == .ownApp ? registrationName : method.detailedName)) before you can sign in. After they confirm, try again.")
+                .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            HStack {
+                if let url = model.signInConsentURL(for: method) {
+                    Link("Admin consent page", destination: url)
+                }
+                Spacer()
+                Button("Try again") { submit() }.disabled(!canSubmit)
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(PanelTheme.raised, in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(PanelTheme.border))
+    }
+
     // MARK: Footer
 
     private var footer: some View {
@@ -293,6 +344,10 @@ struct AddAccountView: View {
             } else {
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).disabled(working)
             }
+            if current == .sharedApp {
+                Button(SharedAppConsent.confirmLabel) { applySharedApp() }
+                    .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
+            }
             if current != .defaultSignIn, method != nil {
                 Button("Sign in") { submit() }
                     .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
@@ -304,9 +359,21 @@ struct AddAccountView: View {
     /// Moves to `next`; drafts stay as typed. Going back puts focus on the row that was left.
     private func go(_ next: AddAccountScreen, restoring previous: AddAccountScreen? = nil) {
         error = nil
+        consentNeeded = nil
         showSetup = false
         screen = next
         focus = previous ?? next
+    }
+
+    /// Through the ordinary client-id change, then on to its sign-in page; no browser opens yet.
+    /// Cancelling the sign-in afterwards keeps the registration that was explicitly chosen.
+    private func applySharedApp() {
+        do {
+            try model.applyClientId(AppSettings.sharedClientId)
+            go(.defaultSignIn)
+        } catch {
+            self.error = (error as? PIMError)?.userMessage ?? error.localizedDescription
+        }
     }
 
     private func submit() {
@@ -316,12 +383,14 @@ struct AddAccountView: View {
         Task {
             defer { working = false }
             error = nil
+            consentNeeded = nil
             let previousNotice = model.notice
             // The model rechecks policy and availability itself and never substitutes a method.
             if await model.addAccount(method: chosen) {
                 dismiss()
             } else {
-                error = model.notice
+                // Consent is told apart from other failures: a sign-in nobody approved is not "no roles".
+                if model.notice == PIMError.consentRequired.userMessage { consentNeeded = chosen } else { error = model.notice }
                 model.notice = previousNotice
             }
         }

@@ -66,7 +66,32 @@ public sealed partial class AppModel
         azureCli: IsAvailable(SignInMethod.AzureCLI),
         azurePowerShell: IsAvailable(SignInMethod.AzurePowerShell),
         custom: IsCustomMethodAllowed,
-        settingsCanHelp: IsMethodAllowed(SignInMethod.OwnApp) && !Settings.IsClientIdManaged);
+        settingsCanHelp: IsMethodAllowed(SignInMethod.OwnApp) && !Settings.IsClientIdManaged,
+        // CanPin is the same test: the registration may change and this build can sign in with one.
+        sharedApp: CanPin);
+
+    /// <summary>How far a tenant's roles can be trusted: before its first read, after an empty one, in part, offline.</summary>
+    public TenantRolesState RolesState(TenantKey key) => new(
+        everRead: Roles.ContainsKey(key),
+        reading: Busy.Contains(key),
+        online: IsOnline,
+        roleCount: RolesFor(key).Count,
+        failed: ReadFailures.TryGetValue(key, out var failed) ? failed.Keys : [],
+        narrowing: IsNarrowing || PanelTab != PanelTab.All,
+        lastRead: RolesReadAt.TryGetValue(key, out var at) ? at : null);
+
+    /// <summary>
+    /// The consent page for <paramref name="method"/>'s registration in an unknown tenant, for a
+    /// sign-in an administrator has not approved yet. First-party apps have none: they are Microsoft's.
+    /// </summary>
+    public Uri? SignInConsentUrl(SignInMethod method) =>
+        !method.IsOwnApp ? null
+        : method.PinnedClientId is { } pinned ? SharedApp.AdminConsentUri(pinned, "organizations")
+        : IsConfigured ? SharedApp.AdminConsentUri(Settings.ClientId, "organizations") : null;
+
+    /// <summary>What the panel shows instead of roles, or null when it shows them.</summary>
+    public EmptyPanelKind? EmptyPanel =>
+        Elevate.Core.Models.EmptyPanel.Make(IsStateLoaded, StartupError, Identities.Count > 0, AddAccountRoutes);
 
     /// <summary>How Add account and the Change app registration dialog name the Settings registration.</summary>
     public string SettingsRegistrationLabel
@@ -184,6 +209,9 @@ public sealed partial class AppModel
             Settings.PinnedClientId = rememberedPin;
         }
 
+        // The first account lands on its home tenant, unless the user moved elsewhere meanwhile.
+        var firstAccount = State.Identities.Count == 0;
+        var selectionBefore = PanelSelection;
         try
         {
             var identity = await Tokens.SignInAsync(method, ct);
@@ -227,6 +255,11 @@ public sealed partial class AppModel
             }
 
             Persist();
+            if (firstAccount && PanelSelection == selectionBefore && Tenant(homeKey) is not null)
+            {
+                Select(new PanelSelection.Tenant(homeKey));
+            }
+
             await RefreshAsync(homeKey);
             await TrackPinnedTenantsAsync(identity.Id, ct);
             return true;
@@ -494,6 +527,7 @@ public sealed partial class AppModel
         foreach (var key in keys)
         {
             TenantErrors.Remove(key);
+            ReadFailures.Remove(key);
         }
 
         var generation = ConfigGeneration;

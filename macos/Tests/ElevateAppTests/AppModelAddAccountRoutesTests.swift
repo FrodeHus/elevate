@@ -22,6 +22,43 @@ struct AppModelAddAccountRoutesTests {
         defer { cleanup(model) }
         #expect(model.addAccountRoutes.initial() == .options)
         #expect(model.addAccountRoutes.settingsCanHelp)
+        // First run: the shared app is the first setup choice, and the panel welcomes rather than blocks.
+        #expect(model.addAccountRoutes.alternatives.first == .sharedApp)
+        #expect(model.emptyPanel == .welcome)
+    }
+
+    @Test func choosingTheSharedAppMakesItTheDefaultWithoutSigningIn() async throws {
+        let model = await makeModel(ownAppViaLoopback: true)
+        defer { cleanup(model) }
+        try model.applyClientId(AppSettings.sharedClientId)
+        #expect(model.usesSharedApp)
+        #expect(model.addAccountRoutes.initial() == .defaultSignIn)
+        #expect(!model.addAccountRoutes.alternatives.contains(.sharedApp))
+        #expect(model.identities.isEmpty)
+    }
+
+    @Test func ownAppOnlyAndUnconfiguredOffersSetupChoices() async {
+        let managed = ManagedConfiguration.load(from: DictionaryManagedSource(["AllowedSignInMethods": ["ownApp"]]))
+        let model = await makeModel(managed: managed, ownAppViaLoopback: true)
+        defer { cleanup(model) }
+        // Only Entra app registrations: the shared app and a pinned one; Settings stays the other way out.
+        #expect(model.addAccountRoutes.alternatives == [.sharedApp, .pinned])
+        #expect(model.addAccountRoutes.settingsCanHelp)
+        #expect(model.emptyPanel == .welcome)
+    }
+
+    @Test func firstAccountLandsOnItsHomeTenantAndLaterOnesKeepTheSelection() async {
+        let model = await makeModel(ownAppViaLoopback: true)
+        defer { cleanup(model) }
+        #expect(await model.addAccount(method: .azureCLI))
+        let home = model.tenants(for: "new").first { $0.source == .home }
+        #expect(home != nil)
+        #expect(model.panelSelection == .tenant(home!.id))
+        #expect(model.emptyPanel == nil)
+        model.select(.allTenants)
+        // A second sign-in (the same fake account, so refused) never moves the selection.
+        _ = await model.addAccount(method: .azurePowerShell)
+        #expect(model.panelSelection == .allTenants)
     }
 
     @Test func managedRegistrationCannotBeOverridden() async {
@@ -44,5 +81,27 @@ struct AppModelAddAccountRoutesTests {
         // A method withheld while its page was open is refused, not swapped for another client.
         #expect(await model.addAccount(method: .azureCLI) == false)
         #expect(model.identities.isEmpty)
+    }
+
+    @Test func aFailedSourceIsNamedRetriedAloneAndNeverReadAsNoRoles() async {
+        let http = StubHTTPClient()
+        let empty = Data(#"{"value":[]}"#.utf8)
+        await http.on("GET", "graph.microsoft.com", body: empty)
+        await http.on("GET", "management.azure.com", status: 500, body: Data("{}".utf8))
+        let model = await makeModel(http: http, online: true, ownAppViaLoopback: true)
+        defer { cleanup(model) }
+        #expect(await model.addAccount(method: .azureCLI))
+        guard let key = model.tenants(for: "new").first(where: { $0.source == .home })?.id else {
+            Issue.record("no home tenant"); return
+        }
+        let partial = model.rolesState(for: key)
+        #expect(partial.banner == .partial([.azureResource]))
+        // A failed source never reads as "no roles".
+        #expect(partial.body == nil)
+
+        await http.on("GET", "management.azure.com", body: empty)
+        await model.refresh(key, kinds: [.azureResource])
+        #expect(model.readFailures[key] == nil)
+        #expect(model.rolesState(for: key).body == .noRoles)
     }
 }

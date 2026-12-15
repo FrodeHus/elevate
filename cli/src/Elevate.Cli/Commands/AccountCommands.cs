@@ -34,9 +34,7 @@ public static class AccountCommands
             var chosen = ParseMethod(parse.GetValue(method) ?? ElevateSession.DefaultMethodName(session.Settings.Managed), parse.GetValue(clientId), session.Settings);
             if (chosen == SignInMethod.OwnApp && !session.Settings.IsConfigured)
             {
-                throw new CliException(
-                    "No client ID is configured for the own-app method. Run 'elevate config set client-id <application id>' first, "
-                    + "or sign in with '--method cli' for Azure resource roles only.", ExitCodes.Usage);
+                throw new CliException(FirstRunHint(session), ExitCodes.Usage);
             }
 
             if (chosen.LimitationSummary is { } limitation)
@@ -44,7 +42,17 @@ public static class AccountCommands
                 context.Output.Warn(Markup.Escape(limitation));
             }
 
-            var identity = await session.AddAccountAsync(chosen, ct).ConfigureAwait(false);
+            Identity identity;
+            try
+            {
+                identity = await session.AddAccountAsync(chosen, ct).ConfigureAwait(false);
+            }
+            catch (PimException e) when (e.Kind == PimErrorKind.ConsentRequired)
+            {
+                // Told apart from other failures: a sign-in nobody approved is not "no roles".
+                throw new CliException(ConsentHint(chosen, session.Settings), ExitCodes.SignInRequired);
+            }
+
             var homeKey = new TenantKey(identity.Id, identity.HomeTenantId);
             await context.Output.StatusAsync($"Reading roles in {session.TenantName(homeKey)}…", () => session.RefreshTenantAsync(homeKey, ct)).ConfigureAwait(false);
             if (context.Output.Json)
@@ -54,11 +62,16 @@ public static class AccountCommands
             }
 
             var roles = session.Roles.GetValueOrDefault(homeKey)?.Count ?? 0;
-            context.Output.WriteLine($"Signed in as [bold]{Markup.Escape(identity.Upn)}[/] ({Markup.Escape(chosen.DetailedName)}); "
-                + $"{roles} eligible role{(roles == 1 ? "" : "s")} in {Markup.Escape(session.TenantName(homeKey))}.");
-            if (session.TenantErrors.TryGetValue(homeKey, out var error))
+            var failed = session.TenantErrors.TryGetValue(homeKey, out var error);
+            var tenantName = Markup.Escape(session.TenantName(homeKey));
+            // Zero is said only when every source answered; a failed one leaves the count open.
+            var found = failed && roles == 0 ? $"roles in {tenantName} could not all be checked"
+                : roles == 0 ? $"no roles found in {tenantName}"
+                : $"{roles} eligible role{(roles == 1 ? "" : "s")} in {tenantName}{(failed ? " so far" : "")}";
+            context.Output.WriteLine($"Signed in as [bold]{Markup.Escape(identity.Upn)}[/] ({Markup.Escape(chosen.DetailedName)}); {found}.");
+            if (failed)
             {
-                context.Output.Warn(Markup.Escape(error));
+                context.Output.Warn(Markup.Escape(error!) + " Run 'elevate roles' to try again.");
             }
 
             context.Output.Note("Other tenants: 'elevate tenants discover --add' or 'elevate tenants add <domain>'.");
@@ -199,6 +212,40 @@ public static class AccountCommands
             return ExitCodes.Ok;
         });
         return command;
+    }
+
+    /// <summary>
+    /// What to do when the own-app method has no client ID: the same setup choices the apps offer,
+    /// and only those the organization permits. Never a way around its policy.
+    /// </summary>
+    /// <summary>
+    /// An administrator has not approved the registration. Opening the consent page does not prove
+    /// it was approved, so the user signs in again once they hear back.
+    /// </summary>
+    internal static string ConsentHint(SignInMethod method, CliSettings settings)
+    {
+        var clientId = method.PinnedClientId ?? (method == SignInMethod.OwnApp && settings.IsConfigured ? settings.ClientId : null);
+        var page = clientId is null ? string.Empty : $" Consent page: {Elevate.Core.Auth.SharedApp.AdminConsentUri(clientId, "organizations")}.";
+        return $"Admin consent needed: an administrator in your organization must approve {method.DetailedName} before you can sign in.{page} After they confirm, run 'elevate login' again.";
+    }
+
+    internal static string FirstRunHint(ElevateSession session)
+    {
+        var steps = new List<string>();
+        if (!session.Settings.IsClientIdManaged)
+        {
+            steps.Add("set your organization's app with 'elevate config set client-id <application id>'");
+            steps.Add("use the shared Elevate app with 'elevate config set client-id shared' (no service guarantee; an administrator consents once per tenant)");
+        }
+
+        if (session.IsMethodAllowed(SignInMethod.AzureCLI))
+        {
+            steps.Add("sign in with '--method cli' for Azure resource roles only");
+        }
+
+        return steps.Count == 0
+            ? "No client ID is configured and your organization permits no other sign-in method. Contact your IT team."
+            : "No client ID is configured for the own-app method. Either " + string.Join(", or ", steps) + ".";
     }
 
     internal static SignInMethod ParseMethod(string method, string? clientId, CliSettings settings)

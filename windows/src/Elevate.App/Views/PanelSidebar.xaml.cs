@@ -59,7 +59,7 @@ public sealed partial class PanelSidebar : UserControl
             return;
         }
 
-        var showAccounts = model.IsConfigured && model.Identities.Count > 0;
+        var showAccounts = model.EmptyPanel is null;
         var offset = TenantsScroll.VerticalOffset;
         OverviewPanel.Children.Clear();
         FavoritesPanel.Children.Clear();
@@ -80,10 +80,15 @@ public sealed partial class PanelSidebar : UserControl
 
         FooterPanel.Children.Clear();
         FooterPanel.Children.Add(new Border { Height = 1, Margin = new Thickness(2, 0, 2, 0), Background = Res("ElevateDividerBrush") });
-        var add = Row(selected: false, height: 28, "Add account", () => App.Current.OpenAddAccount());
-        add.Margin = new Thickness(0, 6, 0, 6);
-        add.Content = Line(Icon("", 11, "TextFillColorSecondaryBrush"), Label("Add account…", "TextFillColorSecondaryBrush", semibold: false), null);
-        FooterPanel.Children.Add(add);
+        // Omitted when policy permits no route at all; Settings stays reachable regardless.
+        if (model.EmptyPanel != EmptyPanelKind.Unavailable)
+        {
+            var add = Row(selected: false, height: 28, "Add account", () => App.Current.OpenAddAccount());
+            add.Margin = new Thickness(0, 6, 0, 6);
+            add.Content = Line(Icon("", 11, "TextFillColorSecondaryBrush"), Label("Add account…", "TextFillColorSecondaryBrush", semibold: false), null);
+            FooterPanel.Children.Add(add);
+        }
+
         var settings = Row(selected: false, 30, "Settings", () => App.Current.OpenSettings());
         settings.Content = Line(Icon("\uE713", 12, "TextFillColorSecondaryBrush"), Label("Settings", "TextFillColorSecondaryBrush", false), null);
         ToolTipService.SetToolTip(settings, "Settings (Ctrl+,)");
@@ -138,7 +143,7 @@ public sealed partial class PanelSidebar : UserControl
     private static string Signature(AppModel model)
     {
         var sb = new StringBuilder();
-        sb.Append(model.SettingsSection).Append(model.SettingsSections.Count).Append(model.IsConfigured).Append('#').Append(model.PanelSelection).Append(model.PanelContent.GetType().Name).Append('#').Append(model.TotalActiveCount).Append('#').Append(model.AccessView).Append(model.PendingApprovalCount)
+        sb.Append(model.SettingsSection).Append(model.SettingsSections.Count).Append(model.IsConfigured).Append(model.EmptyPanel).Append('#').Append(model.PanelSelection).Append(model.PanelContent.GetType().Name).Append('#').Append(model.TotalActiveCount).Append('#').Append(model.AccessView).Append(model.PendingApprovalCount)
             .Append('#').Append(model.ProfilesCollapsed).Append(model.TenantsCollapsed).Append(model.TenantsNeedAttention);
         var hotKey = model.Settings.HotKeyProfileId is { } hk && model.Settings.HotKey is { } binding ? $"{hk}:{binding.Display}" : string.Empty;
         sb.Append("#hk:").Append(hotKey).Append("#profiles:").Append(model.Profiles.Count);

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The one place the shared-app confirmation text lives, so the setup panel and Settings offer
+/// The one place the shared-app confirmation text lives, so Add account and Settings offer
 /// the project-provided registration on identical terms.
 enum SharedAppConsent {
     static let title = "Use the shared Elevate app?"

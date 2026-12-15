@@ -9,6 +9,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- macOS, Windows: the first-run panel is now **Welcome to Elevate** with one button, **Add
+  account…**, the same dialog the sidebar opens. Without a registration, Add account lists the
+  setup choices your organization permits, led by **Use the shared Elevate app**: its full terms,
+  then **Use shared app** sets it and shows the sign-in page without opening the browser; Cancel
+  changes nothing. **Open Settings** is offered when only a registration would help, and when no
+  sign-in method is permitted the panel says **Sign-in is unavailable**, hides Add account and
+  offers only your organization's help desk. A returning user no longer sees the welcome while
+  saved accounts load, and a startup error comes before any prompt to sign in. The first account
+  you add opens on its home tenant, unless you moved elsewhere while signing in.
+- CLI: `elevate login` without a client ID lists the setup choices your organization permits,
+  including `elevate config set client-id shared`.
+- macOS, Windows: a tenant read for the first time says **Checking your roles**, and **No roles
+  found in** the tenant, naming the account, only after every source answered, with **Discover
+  tenants…** and **Check again**. A source that fails (Azure, Entra, Groups or App roles) is named
+  above the roles that did load, with a **Retry** for that source alone. Offline, a tenant shows its
+  saved roles with when they were last read; without saved roles it says they have not been checked
+  yet instead of showing none. All tenants says the same for a tenant not read yet, never "No roles".
+- macOS, Windows: a sign-in an administrator has not approved shows **Admin consent needed** at the
+  top of Add account, with the registration's consent page and **Try again**, apart from other
+  sign-in errors.
+- CLI: `elevate login` says when an administrator must consent, with the consent page, and no
+  longer reports "0 eligible roles" when a source could not be read.
 - macOS, Windows: **Active access** has three lists, **Active**, **My requests** and **To
   review**, each with its own count for the chosen account and tenant, and a menu to narrow them to
   one with **Show all tenants** to go back. **To review** is also in the sidebar while requests

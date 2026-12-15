@@ -19,6 +19,11 @@ final class AppModel {
     var active = ActiveStore()
     var busy: Set<TenantKey> = []
     var tenantErrors: [TenantKey: String] = [:]
+    /// Sources whose last read failed, per tenant, with the reason; retried one at a time from the
+    /// tenant's view. Not the sources an account may not read at all: those are not failures.
+    var readFailures: [TenantKey: [RoleScopeKind: String]] = [:]
+    /// When each tenant's roles were last read this session, for "Last updated" while offline.
+    var rolesReadAt: [TenantKey: Date] = [:]
     /// Tenants whose last app role eligibility read Graph refused; the Apps tab says so.
     var appRolesRefused: Set<TenantKey> = []
     var progress: [RoleKey: ActivationOutcome.Result] = [:] { didSet { mirrorProgressIntoRunSessions() } }
@@ -206,6 +211,8 @@ final class AppModel {
     /// signs it in, or a later silent refresh succeeds on its own. Session only.
     var tenantsAwaitingSignIn: Set<TenantKey> = []   // internal for AppModel+Refresh
     var bootstrapped = false                          // internal for AppModel+Refresh
+    /// The saved accounts have been read, so an empty list means there are none.
+    var stateLoaded = false
     /// How long one tenant's refresh may go without reading anything before it is given up on and
     /// reported. Generous: an interactive refresh can include a sign-in in the browser. var for tests.
     var refreshDeadline: Duration = .seconds(300)
@@ -446,7 +453,7 @@ final class AppModel {
     }
 
     /// Production wiring. The client id lives in `AppSettings`; when it is missing or unusable,
-    /// the panel shows `SetupView` instead of a startup error.
+    /// the panel shows `WelcomeView` instead of a startup error.
     static func live() -> AppModel {
         let settings = AppSettings()
         let anchor = AuthAnchorWindow()
@@ -573,6 +580,8 @@ final class AppModel {
             profileDeactivationProgress[runId] = kept.isEmpty ? nil : kept
         }
         tenantErrors = tenantErrors.filter { $0.key.identityId != identityId }
+        readFailures = readFailures.filter { $0.key.identityId != identityId }
+        rolesReadAt = rolesReadAt.filter { $0.key.identityId != identityId }
         tenantsAwaitingSignIn = tenantsAwaitingSignIn.filter { $0.identityId != identityId }
         declinedTenants = declinedTenants.filter { $0.identityId != identityId }
         dropApprovals { $0.identityId == identityId }
@@ -621,7 +630,7 @@ final class AppModel {
         return adminConsentURL(tenantSegment: "organizations", clientId: AppSettings.sharedClientId)
     }
 
-    private func adminConsentURL(tenantSegment: String, clientId: String) -> URL? {
+    func adminConsentURL(tenantSegment: String, clientId: String) -> URL? {
         var components = URLComponents()
         components.scheme = "https"
         components.host = "login.microsoftonline.com"
@@ -654,6 +663,7 @@ final class AppModel {
             notice = "Saved state could not be read; it was moved to state.json.bak"
             logError("Saved state could not be read: \((error as? PIMError)?.userMessage ?? error.localizedDescription)")
         }
+        stateLoaded = true
         // Reconcile with MSAL's cache: an own-app identity MSAL no longer knows must sign in again.
         // The account, its tenants and its configured roles stay; a lost token may be transient
         // (a cleared cache, a revoked session) and is not the user asking to remove the account.

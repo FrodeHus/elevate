@@ -39,7 +39,6 @@ public sealed partial class PanelView : UserControl
         InitializeComponent();
         GroupedSource.Source = _groups;
         ReviewSource.Source = _reviewGroups;
-        QuickStartShared.Content = SharedAppConsent.QuickStartLabel;
         Accelerate(SearchBox, Windows.System.VirtualKey.F, Windows.System.VirtualKeyModifiers.Control, "Filter roles and groups (Ctrl+F)", FocusSearch);
         Accelerate(RefreshButton, Windows.System.VirtualKey.F5, Windows.System.VirtualKeyModifiers.None, "Refresh (F5)", () => OnRefresh(RefreshButton, new RoutedEventArgs()));
         // The comma has no VirtualKey member, and a KeyboardAccelerator refuses a raw key code (the
@@ -373,14 +372,13 @@ public sealed partial class PanelView : UserControl
             TokenHintBar.IsOpen = false;
         }
 
-        // Same precedence as the macOS panel: first run wins, then a startup failure stands in for the
-        // body (the error bar above is what the user sees), then the empty state, then the list.
-        // Settings is reachable in every one of those states, so it stands in for all of them.
+        // Same precedence as the macOS panel (EmptyPanel): nothing until the saved accounts are
+        // read, then a startup failure (the error bar above is what the user sees), then the
+        // welcome, then the list. Settings is reachable in every one of those states.
         var inSettings = model.PanelContent is PanelContent.Settings;
-        var setup = !inSettings && !model.IsConfigured && model.Identities.Count == 0;
-        var failed = !setup && model.StartupError is not null;
-        var noAccounts = !inSettings && !setup && !failed && model.Identities.Count == 0;
-        var bodyHidden = setup || failed || noAccounts || inSettings;
+        var empty = inSettings ? null : model.EmptyPanel;
+        var welcome = empty is EmptyPanelKind.Welcome or EmptyPanelKind.NeedsSettings or EmptyPanelKind.Unavailable;
+        var bodyHidden = empty is not null || inSettings;
         SettingsHost.Visibility = inSettings ? Visibility.Visible : Visibility.Collapsed;
         if (!inSettings)
         {
@@ -391,21 +389,23 @@ public sealed partial class PanelView : UserControl
             SettingsHost.Content = new SettingsView(model);
         }
 
-        SetupView.Visibility = setup ? Visibility.Visible : Visibility.Collapsed;
-        SetupOrganizationLine.Text = model.FirstRunLine ?? string.Empty;
-        SetupOrganizationLine.Visibility = model.HasFirstRunLine ? Visibility.Visible : Visibility.Collapsed;
-        SetupSupportLink.Content = model.SupportLinkLabel ?? string.Empty;
-        SetupSupportLink.NavigateUri = model.SupportDestination;
-        SetupSupportLink.Visibility = model.HasSupportLink ? Visibility.Visible : Visibility.Collapsed;
-        NoAccountsView.Visibility = noAccounts ? Visibility.Visible : Visibility.Collapsed;
-        // The quick-start route is offered only where the id can actually be changed.
-        QuickStartShared.Visibility = model.Settings.IsClientIdManaged ? Visibility.Collapsed : Visibility.Visible;
-        NoAccountsActions.Visibility = noAccounts && model.SharedAppAdminConsentUrl() is not null ? Visibility.Visible : Visibility.Collapsed;
+        WelcomeView.Visibility = welcome ? Visibility.Visible : Visibility.Collapsed;
+        if (welcome)
+        {
+            DrawWelcome(model, empty!.Value);
+        }
+
         var content = model.PanelContent;
         var profileId = !bodyHidden && content is PanelContent.Profile p ? p.Id : (Guid?)null;
         var inPackages = !bodyHidden && content is PanelContent.AccessPackages or PanelContent.RequestPackage;
         var review = !bodyHidden && content is PanelContent.ReviewSelection;
-        List.Visibility = bodyHidden || profileId is not null || inPackages || review ? Visibility.Collapsed : Visibility.Visible;
+        var tenantKey = !bodyHidden && content is PanelContent.Tenant shown ? shown.Key : (TenantKey?)null;
+        var rolesState = tenantKey is { } stateKey ? model.RolesState(stateKey) : null;
+        // A manual-roles tenant keeps its own "No roles configured." and its Configure link.
+        var tenantBody = rolesState?.Body is { } b
+            && !(b == TenantRolesBody.NoRoles && model.Tenant(tenantKey!.Value)?.DiscoveryMode == DiscoveryMode.ManualRoles) ? b : (TenantRolesBody?)null;
+        DrawTenantStatus(model, tenantKey, rolesState, tenantBody);
+        List.Visibility = bodyHidden || profileId is not null || inPackages || review || tenantBody is not null ? Visibility.Collapsed : Visibility.Visible;
         List.IsItemClickEnabled = model.SelectMode;
         ReviewList.Visibility = review ? Visibility.Visible : Visibility.Collapsed;
         if (review)
@@ -1341,34 +1341,143 @@ public sealed partial class PanelView : UserControl
         }
     }
 
-    // MARK: Footer
-
-    private void OnAddAccount(object sender, RoutedEventArgs e) => App.Current.OpenAddAccount();
-
-    private void OnContinueWithCli(object sender, RoutedEventArgs e) => App.Current.OpenAddAccount(SignInMethod.AzureCLI);
-
     /// <summary>
-    /// The shared-app quick start: the no-SLA caveat first, then the shared id through the normal
-    /// client-id change path. The setup panel only shows with no accounts, so nothing is signed out.
+    /// A tenant's status: a banner above its roles when offline or when some sources failed, and in
+    /// place of them before the first read or when every source answered with none. "No roles" is
+    /// never said from a read that did not finish or a source that failed.
     /// </summary>
-    private async void OnQuickStartShared(object sender, RoutedEventArgs e)
+    private void DrawTenantStatus(AppModel model, TenantKey? key, TenantRolesState? state, TenantRolesBody? body)
     {
-        if (_model is null || !await SharedAppConsent.ConfirmAsync(XamlRoot))
+        TenantStatusBar.Children.Clear();
+        TenantStatusContent.Children.Clear();
+        TenantStatusView.Visibility = body is null ? Visibility.Collapsed : Visibility.Visible;
+        if (key is not { } k || state is null || model.Tenant(k) is not { } tenant)
+        {
+            TenantStatusBar.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var reading = model.Busy.Contains(k);
+        if (state.Offline)
+        {
+            var last = state.LastRead is { } at ? $"Last updated {at.ToLocalTime():t}. " : string.Empty;
+            TenantStatusBar.Children.Add(StatusInfo("Offline · Showing saved roles", last + "Reconnect before requesting access.", InfoBarSeverity.Informational, null));
+        }
+
+        foreach (var kind in state.Failed)
+        {
+            var retry = new Button { Content = $"Retry {AppModel.Label(kind)}", IsEnabled = !reading };
+            retry.Click += async (_, _) => await model.RefreshAsync(k, new HashSet<RoleScopeKind> { kind });
+            var reason = model.ReadFailures.TryGetValue(k, out var failures) && failures.TryGetValue(kind, out var r) ? r : string.Empty;
+            TenantStatusBar.Children.Add(StatusInfo($"{AppModel.Label(kind)} roles couldn't load", reason, InfoBarSeverity.Warning, retry));
+        }
+
+        TenantStatusBar.Visibility = TenantStatusBar.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (body is not { } shownBody)
         {
             return;
         }
 
-        SetupError.Visibility = Visibility.Collapsed;
-        try
+        var upn = model.Identity(tenant.IdentityId)?.Upn ?? tenant.IdentityId;
+        // The tenant ID stands in when its name could not be read.
+        var name = string.IsNullOrEmpty(tenant.DisplayName) ? tenant.TenantId : tenant.DisplayName;
+        var checkAgain = new Button { Content = "Check again", IsEnabled = !reading && model.IsOnline };
+        checkAgain.Click += async (_, _) => await model.RefreshAsync(k);
+        switch (shownBody)
         {
-            _model.ApplyClientId(AppSettings.SharedClientId);
-        }
-        catch (Exception ex) when (ex is PimException or InvalidOperationException)
-        {
-            SetupError.Text = ex is PimException pim ? pim.UserMessage : ex.Message;
-            SetupError.Visibility = Visibility.Visible;
+            case TenantRolesBody.Checking:
+                TenantStatusContent.Children.Add(StatusHeading("Checking your roles"));
+                TenantStatusContent.Children.Add(StatusStep("Account connected", upn));
+                TenantStatusContent.Children.Add(StatusStep("Tenant found", name));
+                var loading = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+                loading.Children.Add(new ProgressRing { IsActive = true, Width = 16, Height = 16 });
+                loading.Children.Add(new TextBlock { Text = "Loading assignments…" });
+                TenantStatusContent.Children.Add(loading);
+                break;
+            case TenantRolesBody.NotChecked or TenantRolesBody.NotCheckedOffline:
+                var offline = shownBody == TenantRolesBody.NotCheckedOffline;
+                TenantStatusContent.Children.Add(StatusHeading(offline ? "Roles not checked yet" : "Roles couldn't be checked"));
+                TenantStatusContent.Children.Add(StatusText(offline
+                    ? $"Elevate is offline and has no saved roles for {name}. Your roles will load when the connection is back."
+                    : model.TenantErrors.GetValueOrDefault(k) ?? $"Elevate could not read {name} for {upn}."));
+                TenantStatusContent.Children.Add(checkAgain);
+                break;
+            default:
+                TenantStatusContent.Children.Add(StatusHeading($"No roles found in {name}"));
+                TenantStatusContent.Children.Add(StatusText($"{upn} has no eligible or active roles here. Check another tenant or ask your administrator about eligible assignments for this account."));
+                var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+                var discover = new Button { Content = "Discover tenants…" };
+                discover.Click += (_, _) => App.Current.OpenDiscoverTenants(tenant.IdentityId);
+                actions.Children.Add(discover);
+                actions.Children.Add(checkAgain);
+                TenantStatusContent.Children.Add(actions);
+                break;
         }
     }
+
+    private static InfoBar StatusInfo(string title, string message, InfoBarSeverity severity, Button? action) => new()
+    {
+        Title = title,
+        Message = message,
+        Severity = severity,
+        IsOpen = true,
+        IsClosable = false,
+        ActionButton = action,
+    };
+
+    private static TextBlock StatusHeading(string text)
+    {
+        var heading = new TextBlock { Text = text, FontSize = 16, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
+        AutomationProperties.SetHeadingLevel(heading, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
+        return heading;
+    }
+
+    private static TextBlock StatusText(string text) => new()
+    {
+        Text = text,
+        TextWrapping = TextWrapping.Wrap,
+        IsTextSelectionEnabled = true,
+        Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+    };
+
+    private static StackPanel StatusStep(string title, string detail)
+    {
+        var step = new StackPanel { Spacing = 1 };
+        step.Children.Add(new TextBlock { Text = "✓ " + title });
+        step.Children.Add(new TextBlock { Text = detail, FontSize = 12, Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"] });
+        return step;
+    }
+
+    private void DrawWelcome(AppModel model, EmptyPanelKind state)
+    {
+        var unavailable = state == EmptyPanelKind.Unavailable;
+        WelcomeTitle.Text = unavailable ? "Sign-in is unavailable" : "Welcome to Elevate";
+        WelcomeOrganizationLine.Text = model.FirstRunLine ?? string.Empty;
+        WelcomeOrganizationLine.Visibility = model.HasFirstRunLine ? Visibility.Visible : Visibility.Collapsed;
+        WelcomeMessage.Text = state switch
+        {
+            EmptyPanelKind.NeedsSettings => "Set the application (client) ID your IT team supplied in Settings to sign in.",
+            EmptyPanelKind.Unavailable => "Your organization hasn't enabled a sign-in method for this device.",
+            _ => "See your eligible roles across tenants and request access when you need it.",
+        };
+        var tagged = state == EmptyPanelKind.Welcome && model.AddAccountRoutes.DefaultUsable;
+        WelcomeTag.Visibility = tagged ? Visibility.Visible : Visibility.Collapsed;
+        WelcomeTagText.Text = model.Settings.IsClientIdManaged ? "Managed by your organization"
+            : model.UsesSharedApp ? "Shared Elevate app" : "Elevate app registration";
+        WelcomeAddAccount.Visibility = state == EmptyPanelKind.Welcome ? Visibility.Visible : Visibility.Collapsed;
+        WelcomeOpenSettings.Visibility = state == EmptyPanelKind.NeedsSettings ? Visibility.Visible : Visibility.Collapsed;
+        WelcomeConsent.Visibility = state == EmptyPanelKind.Welcome && model.SharedAppAdminConsentUrl() is not null
+            ? Visibility.Visible : Visibility.Collapsed;
+        // Only the organization's own help; never a way around its policy.
+        WelcomeSupportLink.Content = model.SupportLinkLabel ?? string.Empty;
+        WelcomeSupportLink.NavigateUri = model.SupportDestination;
+        WelcomeSupportLink.Visibility = model.HasSupportLink ? Visibility.Visible : Visibility.Collapsed;
+        WelcomeDocs.Visibility = model.HasFirstRunLine ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    // MARK: Footer
+
+    private void OnAddAccount(object sender, RoutedEventArgs e) => App.Current.OpenAddAccount();
 
     private void OnGrantSharedConsent(object sender, RoutedEventArgs e)
     {

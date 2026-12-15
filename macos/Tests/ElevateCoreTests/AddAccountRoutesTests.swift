@@ -3,9 +3,9 @@ import Testing
 
 @Suite struct AddAccountRoutesTests {
     private func routes(defaultUsable: Bool = false, canPin: Bool = false, cli: Bool = false, powerShell: Bool = false,
-                        custom: Bool = false, settingsCanHelp: Bool = false) -> AddAccountRoutes {
+                        custom: Bool = false, settingsCanHelp: Bool = false, shared: Bool = false) -> AddAccountRoutes {
         AddAccountRoutes(defaultUsable: defaultUsable, canPin: canPin, azureCLI: cli, azurePowerShell: powerShell,
-                         custom: custom, settingsCanHelp: settingsCanHelp)
+                         custom: custom, settingsCanHelp: settingsCanHelp, sharedApp: shared)
     }
     private let pin = SignInMethod.pinned("11111111-2222-3333-4444-555555555555")
 
@@ -80,5 +80,34 @@ import Testing
             #expect(m.limitationSummary == "With this sign-in method, Elevate currently supports Azure resource roles only. Entra roles and PIM for Groups are unavailable.")
         }
         #expect(AddAccountScreen.azureCLI.title == "Azure CLI" && AddAccountScreen.azurePowerShell.title == "Azure PowerShell")
+    }
+
+    @Test func sharedAppIsASetupChoiceOnlyWhileNoDefaultIsUsable() {
+        // First run: the shared app leads the chooser, ahead of the sign-in routes.
+        let firstRun = routes(canPin: true, cli: true, settingsCanHelp: true, shared: true)
+        #expect(firstRun.alternatives == [.sharedApp, .azureCLI, .pinned])
+        #expect(firstRun.initial() == .options)
+        #expect(firstRun.back(from: .sharedApp) == .options)
+        // The only route: its page opens directly, without a Back.
+        let only = routes(settingsCanHelp: true, shared: true)
+        #expect(only.initial() == .sharedApp)
+        #expect(only.back(from: .sharedApp) == nil)
+        // Once a default is usable, or when the registration is managed, it is not offered.
+        #expect(!routes(defaultUsable: true, settingsCanHelp: true, shared: true).alternatives.contains(.sharedApp))
+        #expect(routes(settingsCanHelp: false, shared: true).alternatives.isEmpty)
+    }
+
+    @Test func emptyPanelPrecedence() {
+        let open = routes(settingsCanHelp: true, shared: true)
+        // Never a welcome before the saved accounts are read.
+        #expect(EmptyPanel.make(loaded: false, startupError: nil, hasAccounts: false, routes: open) == .loading)
+        // A startup failure comes before any prompt to sign in, accounts or not.
+        #expect(EmptyPanel.make(loaded: true, startupError: "x", hasAccounts: false, routes: open) == .startupError("x"))
+        #expect(EmptyPanel.make(loaded: true, startupError: "x", hasAccounts: true, routes: open) == .startupError("x"))
+        #expect(EmptyPanel.make(loaded: true, startupError: nil, hasAccounts: true, routes: open) == nil)
+        #expect(EmptyPanel.make(loaded: true, startupError: nil, hasAccounts: false, routes: open) == .welcome)
+        #expect(EmptyPanel.make(loaded: true, startupError: nil, hasAccounts: false, routes: routes(defaultUsable: true)) == .welcome)
+        #expect(EmptyPanel.make(loaded: true, startupError: nil, hasAccounts: false, routes: routes(settingsCanHelp: true)) == .needsSettings)
+        #expect(EmptyPanel.make(loaded: true, startupError: nil, hasAccounts: false, routes: routes()) == .unavailable)
     }
 }

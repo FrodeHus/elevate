@@ -9,8 +9,8 @@ public class AddAccountRoutesTests
     private static readonly SignInMethod Pin = SignInMethod.PinnedApp("11111111-2222-3333-4444-555555555555");
 
     private static AddAccountRoutes Routes(bool defaultUsable = false, bool canPin = false, bool cli = false,
-        bool powerShell = false, bool custom = false, bool settingsCanHelp = false) =>
-        new(defaultUsable, canPin, cli, powerShell, custom, settingsCanHelp);
+        bool powerShell = false, bool custom = false, bool settingsCanHelp = false, bool shared = false) =>
+        new(defaultUsable, canPin, cli, powerShell, custom, settingsCanHelp, shared);
 
     [Fact]
     public void UsableDefaultLeadsAndListsOnlyPermittedAlternatives()
@@ -90,5 +90,33 @@ public class AddAccountRoutesTests
         SignInMethod.AzurePowerShell.LimitationSummary.Should().Be(limit);
         AddAccountRoutes.Title(AddAccountScreen.AzureCLI).Should().Be("Azure CLI");
         AddAccountRoutes.Title(AddAccountScreen.AzurePowerShell).Should().Be("Azure PowerShell");
+    }
+
+    [Fact]
+    public void SharedAppIsASetupChoiceOnlyWhileNoDefaultIsUsable()
+    {
+        var firstRun = Routes(canPin: true, cli: true, settingsCanHelp: true, shared: true);
+        firstRun.Alternatives.Should().Equal(AddAccountScreen.SharedApp, AddAccountScreen.AzureCLI, AddAccountScreen.Pinned);
+        firstRun.Initial().Should().Be(AddAccountScreen.Options);
+        firstRun.Back(AddAccountScreen.SharedApp).Should().Be(AddAccountScreen.Options);
+        var only = Routes(settingsCanHelp: true, shared: true);
+        only.Initial().Should().Be(AddAccountScreen.SharedApp);
+        only.Back(AddAccountScreen.SharedApp).Should().BeNull();
+        Routes(defaultUsable: true, settingsCanHelp: true, shared: true).Alternatives.Should().NotContain(AddAccountScreen.SharedApp);
+        Routes(shared: true).Alternatives.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void EmptyPanelPrecedence()
+    {
+        var open = Routes(settingsCanHelp: true, shared: true);
+        EmptyPanel.Make(false, null, false, open).Should().Be(EmptyPanelKind.Loading);
+        EmptyPanel.Make(true, "x", false, open).Should().Be(EmptyPanelKind.StartupError);
+        EmptyPanel.Make(true, "x", true, open).Should().Be(EmptyPanelKind.StartupError);
+        EmptyPanel.Make(true, null, true, open).Should().BeNull();
+        EmptyPanel.Make(true, null, false, open).Should().Be(EmptyPanelKind.Welcome);
+        EmptyPanel.Make(true, null, false, Routes(defaultUsable: true)).Should().Be(EmptyPanelKind.Welcome);
+        EmptyPanel.Make(true, null, false, Routes(settingsCanHelp: true)).Should().Be(EmptyPanelKind.NeedsSettings);
+        EmptyPanel.Make(true, null, false, Routes()).Should().Be(EmptyPanelKind.Unavailable);
     }
 }

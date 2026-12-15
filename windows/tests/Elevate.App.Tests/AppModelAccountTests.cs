@@ -250,6 +250,51 @@ public class AppModelAccountTests
     }
 
     [Fact]
+    public async Task FirstAccountLandsOnItsHomeTenantAndLaterOnesKeepTheSelection()
+    {
+        using var test = await TestModel.BootstrappedAsync();
+        var model = test.Model;
+        model.EmptyPanel.Should().NotBe(EmptyPanelKind.Loading);
+
+        (await model.AddAccountAsync(SignInMethod.AzureCLI)).Should().BeTrue();
+
+        var home = model.State.Tenants.Single(t => t.IdentityId == "new" && t.Source == TenantSource.Home);
+        model.PanelSelection.Should().Be(new PanelSelection.Tenant(home.Key));
+        model.EmptyPanel.Should().BeNull();
+        model.Select(new PanelSelection.AllTenants());
+        // A second sign-in (the same fake account, so refused) never moves the selection.
+        await model.AddAccountAsync(SignInMethod.AzurePowerShell);
+        model.PanelSelection.Should().Be(new PanelSelection.AllTenants());
+    }
+
+    [Fact]
+    public async Task AFailedSourceIsNamedRetriedAloneAndNeverReadAsNoRoles()
+    {
+        var http = new StubHttpClient();
+        http.On("GET", "/organization", """{"value":[{"id":"home","displayName":"Home Org"}]}""");
+        http.On("GET", "roleEligibilitySchedules/filterByCurrentUser", """{"value":[]}""");
+        http.On("GET", "roleAssignmentScheduleInstances", """{"value":[]}""");
+        http.On("GET", "roleAssignmentScheduleRequests", """{"value":[]}""");
+        http.On("GET", "management.azure.com", "{}", 500);
+        http.On("GET", "privilegedAccess/group", """{"value":[]}""");
+        http.On("GET", "privilegedAccess/appRole", """{"value":[]}""");
+        using var test = await TestModel.BootstrappedAsync(http: http, online: true);
+        var model = test.Model;
+        (await model.AddAccountAsync(SignInMethod.AzureCLI)).Should().BeTrue();
+        var key = new TenantKey("new", "home");
+
+        var partial = model.RolesState(key);
+        partial.Failed.Should().Equal(RoleScopeKind.AzureResource);
+        partial.Body.Should().BeNull("a failed source must not read as no roles");
+
+        http.On("GET", "management.azure.com", """{"value":[]}""");
+        await model.RefreshAsync(key, new HashSet<RoleScopeKind> { RoleScopeKind.AzureResource });
+
+        model.ReadFailures.Should().NotContainKey(key);
+        model.RolesState(key).Body.Should().Be(TenantRolesBody.NoRoles);
+    }
+
+    [Fact]
     public async Task ApplyClientIdKeepsTheAccountsThatFollowItAndAsksThemToSignInAgain()
     {
         var previous = new FakeOwnAppProvider();

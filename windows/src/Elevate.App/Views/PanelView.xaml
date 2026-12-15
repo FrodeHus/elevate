@@ -518,6 +518,8 @@
                     <HyperlinkButton x:Name="AllTenantsButton" Content="Show all tenants" FontSize="12" Padding="4,3" Click="OnAllTenants" Visibility="Collapsed" />
                 </StackPanel>
             </StackPanel>
+            <!-- Above a tenant's roles: offline with saved rows, or the sources that failed, each with its own retry. -->
+            <StackPanel x:Name="TenantStatusBar" Visibility="Collapsed" Padding="12,6,10,6" Spacing="6" />
             <!-- The filter bar, fixed outside the virtualized list: kind, then the line count with Status and (on Azure) Subscription. -->
             <StackPanel x:Name="EligibleBar" Visibility="Collapsed" Padding="12,6,10,6" Spacing="6"
                         Background="{ThemeResource ElevateRaisedBrush}"
@@ -540,45 +542,40 @@
 
         <!-- Body -->
         <Grid Grid.Row="5">
-            <!-- First run: no client id and no account yet -->
-            <ScrollViewer x:Name="SetupView" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
-                <StackPanel Padding="22,18,22,24" Spacing="10" HorizontalAlignment="Stretch">
-                    <views:ChevronGlyph Width="40" Height="40" HorizontalAlignment="Center" />
-                    <TextBlock Text="Complete initial setup" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" />
+            <!-- No account yet: one action, Add account, into the same window the sidebar opens. -->
+            <ScrollViewer x:Name="WelcomeView" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                <StackPanel Padding="22,24,22,24" Spacing="10" HorizontalAlignment="Stretch">
+                    <views:ChevronGlyph Width="48" Height="48" HorizontalAlignment="Center" />
+                    <TextBlock x:Name="WelcomeTitle" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center"
+                               AutomationProperties.HeadingLevel="Level1" />
                     <!-- First run is where a user forms their idea of whose software this is, so the
-                         organization's attribution and help desk sit directly under the title. -->
-                    <TextBlock x:Name="SetupOrganizationLine" Visibility="Collapsed" FontSize="13"
+                         organization's attribution sits directly under the title. -->
+                    <TextBlock x:Name="WelcomeOrganizationLine" Visibility="Collapsed" FontSize="13"
                                TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                    <HyperlinkButton x:Name="SetupSupportLink" Visibility="Collapsed" HorizontalAlignment="Center" Padding="0" />
-                    <TextBlock Text="Elevate can sign in with your own Entra app registration, which covers every role type and stays under your control. The Elevate project also offers a shared multi-tenant app for quick starts, with no SLA and an administrator consent step. Microsoft's Azure CLI app needs no registration but covers Azure resource roles only (no Entra roles or groups)."
-                               FontSize="13" TextWrapping="Wrap" TextAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                    <!-- Point first-time users at the guides on GitHub before they pick a route. -->
-                    <views:DocsLinksRow HorizontalAlignment="Center" />
-                    <!-- One width for the stacked buttons; the accent on the primary path only. -->
+                    <TextBlock x:Name="WelcomeMessage" FontSize="13" TextWrapping="Wrap" TextAlignment="Center"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <Border x:Name="WelcomeTag" Background="{ThemeResource ElevateSelectedBrush}" CornerRadius="6" Padding="8,2"
+                            HorizontalAlignment="Center" Visibility="Collapsed">
+                        <TextBlock x:Name="WelcomeTagText" FontSize="12" Foreground="{ThemeResource ElevateOnSelectedBrush}" />
+                    </Border>
                     <StackPanel Spacing="8" HorizontalAlignment="Center" Width="264" Margin="0,4,0,0">
-                        <Button Content="Open Settings" Style="{StaticResource AccentButtonStyle}" Click="OnSettings" HorizontalAlignment="Stretch" />
-                        <Button x:Name="QuickStartShared" Click="OnQuickStartShared" HorizontalAlignment="Stretch" />
-                        <Button Content="Continue with the Azure CLI app" Click="OnContinueWithCli" HorizontalAlignment="Stretch" />
+                        <Button x:Name="WelcomeAddAccount" Content="Add account…" Style="{StaticResource AccentButtonStyle}"
+                                Click="OnAddAccount" HorizontalAlignment="Stretch" MinHeight="36" />
+                        <Button x:Name="WelcomeOpenSettings" Content="Open Settings" Style="{StaticResource AccentButtonStyle}"
+                                Click="OnSettings" HorizontalAlignment="Stretch" MinHeight="36" />
+                        <!-- Opening the consent page proves nothing, so it never stands in for Add account. -->
+                        <HyperlinkButton x:Name="WelcomeConsent" Content="Grant admin consent…" Click="OnGrantSharedConsent"
+                                         HorizontalAlignment="Center" />
                     </StackPanel>
-                    <TextBlock x:Name="SetupError" FontSize="12" TextWrapping="Wrap" TextAlignment="Center" Visibility="Collapsed"
-                               Foreground="{ThemeResource ElevateDangerBrush}" />
+                    <HyperlinkButton x:Name="WelcomeSupportLink" Visibility="Collapsed" HorizontalAlignment="Center" Padding="0" />
+                    <views:DocsLinksRow x:Name="WelcomeDocs" HorizontalAlignment="Center" />
                 </StackPanel>
             </ScrollViewer>
 
-            <!-- Configured, but nothing added yet -->
-            <ScrollViewer x:Name="NoAccountsView" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
-                <StackPanel Padding="22,18,22,24" Spacing="8">
-                    <FontIcon Glyph="&#xE8FA;" FontSize="28" HorizontalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                    <TextBlock Text="No accounts" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" />
-                    <TextBlock Text="Add an account to see your PIM roles." FontSize="13" TextAlignment="Center"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                    <!-- With the shared app in effect, an administrator has to consent once per tenant first. -->
-                    <StackPanel x:Name="NoAccountsActions" Spacing="8" HorizontalAlignment="Center" Width="264" Margin="0,4,0,0" Visibility="Collapsed">
-                        <Button Content="Add account…" Style="{StaticResource AccentButtonStyle}" Click="OnAddAccount" HorizontalAlignment="Stretch" />
-                        <Button Content="Grant admin consent…" Click="OnGrantSharedConsent" HorizontalAlignment="Stretch" />
-                    </StackPanel>
-                </StackPanel>
+            <!-- In place of a tenant's roles before its first read, or when every source answered with none. -->
+            <ScrollViewer x:Name="TenantStatusView" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="TenantStatusContent" Padding="14,12,14,12" Spacing="10" />
             </ScrollViewer>
 
             <!-- Settings in the main view; the form is created when it is selected and let go when it is left. -->
