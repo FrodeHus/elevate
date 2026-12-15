@@ -620,7 +620,7 @@ public sealed partial class SettingsView : UserControl
         IReadOnlyDictionary<string, string> failures;
         try
         {
-            failures = await _model.TrackDiscoveredAsync(id, [.. _chosen]);
+            failures = await _model.TrackDiscoveredAsync(id, _chosen.ToArray());
         }
         catch (Exception ex)
         {
@@ -689,7 +689,7 @@ public sealed partial class SettingsView : UserControl
         }
 
         var affected = _model.DefaultRegistrationAccounts;
-        _reviewed = [.. affected.Select(i => i.Id)];
+        _reviewed = affected.Select(i => i.Id).ToArray();
         ReviewTitle.Text = affected.Count == 0
             ? "No account needs to sign in again"
             : $"{affected.Count} account{(affected.Count == 1 ? "" : "s")} will need to sign in again";
