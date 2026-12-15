@@ -20,6 +20,16 @@
                     <TextBlock x:Name="ScreenSubtitle" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
                 </StackPanel>
 
+                <!-- Consent is told apart from other failures: a sign-in nobody approved is not "no roles". -->
+                <InfoBar x:Name="ConsentNeeded" IsOpen="False" IsClosable="False" Severity="Warning" Title="Admin consent needed">
+                    <InfoBar.ActionButton>
+                        <Button Content="Try again" Click="OnSignIn" />
+                    </InfoBar.ActionButton>
+                    <InfoBar.Content>
+                        <HyperlinkButton x:Name="ConsentLink" Content="Admin consent page" Padding="0" Margin="0,0,0,12" />
+                    </InfoBar.Content>
+                </InfoBar>
+
                 <!-- Default: the registration configured in Settings. -->
                 <StackPanel x:Name="DefaultPage" Spacing="12" Visibility="Collapsed">
                     <Border Background="{ThemeResource ElevateRaisedBrush}" BorderBrush="{ThemeResource ElevateBorderBrush}"
@@ -119,15 +129,6 @@
                     <Button Content="Open Settings" Click="OnOpenSettings" />
                 </StackPanel>
 
-                <!-- Consent is told apart from other failures: a sign-in nobody approved is not "no roles". -->
-                <InfoBar x:Name="ConsentNeeded" IsOpen="False" IsClosable="False" Severity="Warning" Title="Admin consent needed">
-                    <InfoBar.ActionButton>
-                        <Button Content="Try again" Click="OnSignIn" />
-                    </InfoBar.ActionButton>
-                    <InfoBar.Content>
-                        <HyperlinkButton x:Name="ConsentLink" Content="Admin consent page" Padding="0" Margin="0,0,0,12" />
-                    </InfoBar.Content>
-                </InfoBar>
                 <InfoBar x:Name="Error" IsOpen="False" IsClosable="False" Severity="Error" />
             </StackPanel>
         </ScrollViewer>

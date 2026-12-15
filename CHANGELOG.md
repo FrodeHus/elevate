@@ -25,9 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   tenants…** and **Check again**. A source that fails (Azure, Entra, Groups or App roles) is named
   above the roles that did load, with a **Retry** for that source alone. Offline, a tenant shows its
   saved roles with when they were last read; without saved roles it says they have not been checked
-  yet instead of showing none.
-- macOS, Windows: a sign-in an administrator has not approved shows **Admin consent needed** in Add
-  account, with the registration's consent page and **Try again**, apart from other sign-in errors.
+  yet instead of showing none. All tenants says the same for a tenant not read yet, never "No roles".
+- macOS, Windows: a sign-in an administrator has not approved shows **Admin consent needed** at the
+  top of Add account, with the registration's consent page and **Try again**, apart from other
+  sign-in errors.
 - CLI: `elevate login` says when an administrator must consent, with the consent page, and no
   longer reports "0 eligible roles" when a source could not be read.
 - macOS, Windows: **Active access** has three lists, **Active**, **My requests** and **To

@@ -312,7 +312,7 @@ public sealed partial class AddAccountWindow : Window
         if (_model.Notice == new PimException(PimErrorKind.ConsentRequired).UserMessage)
         {
             // Opening the page does not prove consent; the user signs in again once they hear back.
-            ConsentNeeded.Message = $"An administrator in your organization must approve {chosen.DetailedName} before you can sign in. After they confirm, try again.";
+            ConsentNeeded.Message = $"An administrator in your organization must approve this app ({chosen.DetailedName}) before you can sign in. After they confirm, try again.";
             ConsentLink.NavigateUri = _model.SignInConsentUrl(chosen);
             ConsentLink.Visibility = ConsentLink.NavigateUri is null ? Visibility.Collapsed : Visibility.Visible;
             ConsentNeeded.IsOpen = true;

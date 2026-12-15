@@ -26,6 +26,12 @@ struct AddAccountView: View {
     /// cannot otherwise be set from outside.
     init(screen: AddAccountScreen) { _screen = State(initialValue: screen) }
 
+    /// Opens on the default page showing consent is needed for `method`; for the guide pictures.
+    init(consentNeeded method: SignInMethod) {
+        _screen = State(initialValue: .defaultSignIn)
+        _consentNeeded = State(initialValue: method)
+    }
+
     /// Opens on the "Custom Elevate registration" page; kept for the visual-check harness.
     init(startWithDifferentRegistration: Bool) {
         _screen = State(initialValue: startWithDifferentRegistration ? .pinned : nil)
@@ -53,10 +59,10 @@ struct AddAccountView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     header
+                    // Above the page, where it cannot be missed: the sign-in did not fail, it waits on someone.
+                    if let consentNeeded { consentNote(consentNeeded) }
                     page
-                    if let consentNeeded {
-                        consentNote(consentNeeded)
-                    } else if let error {
+                    if consentNeeded == nil, let error {
                         Label(error, systemImage: "exclamationmark.triangle")
                             .font(.callout).foregroundStyle(PanelTheme.danger).textSelection(.enabled)
                             .fixedSize(horizontal: false, vertical: true)
@@ -308,7 +314,7 @@ struct AddAccountView: View {
     private func consentNote(_ method: SignInMethod) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Label("Admin consent needed", systemImage: "shield").font(.headline)
-            Text("An administrator in your organization must approve \(method == .ownApp ? registrationName : method.detailedName) before you can sign in. After they confirm, try again.")
+            Text("An administrator in your organization must approve this app (\(method == .ownApp ? registrationName : method.detailedName)) before you can sign in. After they confirm, try again.")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             HStack {
                 if let url = model.signInConsentURL(for: method) {
