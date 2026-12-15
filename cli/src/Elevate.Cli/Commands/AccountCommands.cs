@@ -42,7 +42,17 @@ public static class AccountCommands
                 context.Output.Warn(Markup.Escape(limitation));
             }
 
-            var identity = await session.AddAccountAsync(chosen, ct).ConfigureAwait(false);
+            Identity identity;
+            try
+            {
+                identity = await session.AddAccountAsync(chosen, ct).ConfigureAwait(false);
+            }
+            catch (PimException e) when (e.Kind == PimErrorKind.ConsentRequired)
+            {
+                // Told apart from other failures: a sign-in nobody approved is not "no roles".
+                throw new CliException(ConsentHint(chosen, session.Settings), ExitCodes.SignInRequired);
+            }
+
             var homeKey = new TenantKey(identity.Id, identity.HomeTenantId);
             await context.Output.StatusAsync($"Reading roles in {session.TenantName(homeKey)}…", () => session.RefreshTenantAsync(homeKey, ct)).ConfigureAwait(false);
             if (context.Output.Json)
@@ -52,11 +62,16 @@ public static class AccountCommands
             }
 
             var roles = session.Roles.GetValueOrDefault(homeKey)?.Count ?? 0;
-            context.Output.WriteLine($"Signed in as [bold]{Markup.Escape(identity.Upn)}[/] ({Markup.Escape(chosen.DetailedName)}); "
-                + $"{roles} eligible role{(roles == 1 ? "" : "s")} in {Markup.Escape(session.TenantName(homeKey))}.");
-            if (session.TenantErrors.TryGetValue(homeKey, out var error))
+            var failed = session.TenantErrors.TryGetValue(homeKey, out var error);
+            var tenantName = Markup.Escape(session.TenantName(homeKey));
+            // Zero is said only when every source answered; a failed one leaves the count open.
+            var found = failed && roles == 0 ? $"roles in {tenantName} could not all be checked"
+                : roles == 0 ? $"no roles found in {tenantName}"
+                : $"{roles} eligible role{(roles == 1 ? "" : "s")} in {tenantName}{(failed ? " so far" : "")}";
+            context.Output.WriteLine($"Signed in as [bold]{Markup.Escape(identity.Upn)}[/] ({Markup.Escape(chosen.DetailedName)}); {found}.");
+            if (failed)
             {
-                context.Output.Warn(Markup.Escape(error));
+                context.Output.Warn(Markup.Escape(error!) + " Run 'elevate roles' to try again.");
             }
 
             context.Output.Note("Other tenants: 'elevate tenants discover --add' or 'elevate tenants add <domain>'.");
@@ -203,6 +218,17 @@ public static class AccountCommands
     /// What to do when the own-app method has no client ID: the same setup choices the apps offer,
     /// and only those the organization permits. Never a way around its policy.
     /// </summary>
+    /// <summary>
+    /// An administrator has not approved the registration. Opening the consent page does not prove
+    /// it was approved, so the user signs in again once they hear back.
+    /// </summary>
+    internal static string ConsentHint(SignInMethod method, CliSettings settings)
+    {
+        var clientId = method.PinnedClientId ?? (method == SignInMethod.OwnApp && settings.IsConfigured ? settings.ClientId : null);
+        var page = clientId is null ? string.Empty : $" Consent page: {Elevate.Core.Auth.SharedApp.AdminConsentUri(clientId, "organizations")}.";
+        return $"Admin consent needed: an administrator in your organization must approve {method.DetailedName} before you can sign in.{page} After they confirm, run 'elevate login' again.";
+    }
+
     internal static string FirstRunHint(ElevateSession session)
     {
         var steps = new List<string>();

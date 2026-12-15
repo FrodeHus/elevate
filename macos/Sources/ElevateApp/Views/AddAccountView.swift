@@ -15,6 +15,8 @@ struct AddAccountView: View {
     @State private var pinnedClientId = ""
     @State private var showSetup = false
     @State private var error: String?
+    /// The method whose sign-in an administrator has yet to approve: shown apart from other failures.
+    @State private var consentNeeded: SignInMethod?
     @State private var working = false
     @FocusState private var focus: AddAccountScreen?
 
@@ -52,7 +54,9 @@ struct AddAccountView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     header
                     page
-                    if let error {
+                    if let consentNeeded {
+                        consentNote(consentNeeded)
+                    } else if let error {
                         Label(error, systemImage: "exclamationmark.triangle")
                             .font(.callout).foregroundStyle(PanelTheme.danger).textSelection(.enabled)
                             .fixedSize(horizontal: false, vertical: true)
@@ -299,6 +303,27 @@ struct AddAccountView: View {
         }
     }
 
+    /// An administrator must approve the registration first. Opening the page does not prove it was
+    /// approved, so the user signs in again once they hear back.
+    private func consentNote(_ method: SignInMethod) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label("Admin consent needed", systemImage: "shield").font(.headline)
+            Text("An administrator in your organization must approve \(method == .ownApp ? registrationName : method.detailedName) before you can sign in. After they confirm, try again.")
+                .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            HStack {
+                if let url = model.signInConsentURL(for: method) {
+                    Link("Admin consent page", destination: url)
+                }
+                Spacer()
+                Button("Try again") { submit() }.disabled(!canSubmit)
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(PanelTheme.raised, in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(PanelTheme.border))
+    }
+
     // MARK: Footer
 
     private var footer: some View {
@@ -328,6 +353,7 @@ struct AddAccountView: View {
     /// Moves to `next`; drafts stay as typed. Going back puts focus on the row that was left.
     private func go(_ next: AddAccountScreen, restoring previous: AddAccountScreen? = nil) {
         error = nil
+        consentNeeded = nil
         showSetup = false
         screen = next
         focus = previous ?? next
@@ -351,12 +377,14 @@ struct AddAccountView: View {
         Task {
             defer { working = false }
             error = nil
+            consentNeeded = nil
             let previousNotice = model.notice
             // The model rechecks policy and availability itself and never substitutes a method.
             if await model.addAccount(method: chosen) {
                 dismiss()
             } else {
-                error = model.notice
+                // Consent is told apart from other failures: a sign-in nobody approved is not "no roles".
+                if model.notice == PIMError.consentRequired.userMessage { consentNeeded = chosen } else { error = model.notice }
                 model.notice = previousNotice
             }
         }

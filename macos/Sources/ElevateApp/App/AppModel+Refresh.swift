@@ -175,6 +175,8 @@ extension AppModel {
         // cannot read at all (a first-party account's Entra rows, a consent-refused tenant's groups) still drop.
         var discoveredByKind: [RoleScopeKind: [EligibleRole]] = Dictionary(grouping: roles(for: key).filter { $0.source == .discovered && eligibleKinds.contains($0.key.scope.kind) }) { $0.key.scope.kind }
         var errors: [String] = []
+        // The same failures by source, so the view can name them and retry one.
+        var failedKinds: [RoleScopeKind: String] = [:]
         var consentBlocked = tenant.discoveryMode != .automatic
         var kindsWithActive: Set<RoleScopeKind> = []
         var current: [ActiveAssignment] = []
@@ -246,7 +248,9 @@ extension AppModel {
                     state.upsertTenant(tenant)
                     persist()
                 } catch {
-                    errors.append("\(Self.label(kind)): \((error as? PIMError)?.userMessage ?? error.localizedDescription)")
+                    let reason = (error as? PIMError)?.userMessage ?? error.localizedDescription
+                    failedKinds[kind] = reason
+                    errors.append("\(Self.label(kind)): \(reason)")
                 }
             }
             // Active assignments. Whatever Azure rows we already know stay as they are.
@@ -288,7 +292,9 @@ extension AppModel {
                 persist()
             } catch {
                 failedAssignments[kind] = error
-                errors.append("\(Self.label(kind)): \((error as? PIMError)?.userMessage ?? error.localizedDescription)")
+                let reason = (error as? PIMError)?.userMessage ?? error.localizedDescription
+                failedKinds[kind] = failedKinds[kind] ?? reason
+                errors.append("\(Self.label(kind)): \(reason)")
             }
         }
 
@@ -371,6 +377,13 @@ extension AppModel {
             let message = errors.joined(separator: " · ")
             tenantErrors[key] = message
             logError("\(tenant.displayName): \(message)")
+        }
+        if self.tenant(key) != nil {
+            // A restricted refresh answers only for the sources it read.
+            var failures = requestedKinds == nil ? [:] : (readFailures[key] ?? [:]).filter { !kinds.contains($0.key) }
+            failures.merge(failedKinds) { $1 }
+            readFailures[key] = failures.isEmpty ? nil : failures
+            rolesReadAt[key] = .now
         }
         if awaitingSignIn { tenantsAwaitingSignIn.insert(key) } else { tenantsAwaitingSignIn.remove(key) }
         await rescheduleNotifications()

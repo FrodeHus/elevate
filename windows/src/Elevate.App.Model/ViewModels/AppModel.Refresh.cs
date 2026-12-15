@@ -254,6 +254,8 @@ public sealed partial class AppModel
             .GroupBy(r => r.Key.Scope.Kind)
             .ToDictionary(g => g.Key, g => g.ToList());
         var errors = new List<string>();
+        // The same failures by source, so the view can name them and retry one.
+        var failedKinds = new Dictionary<RoleScopeKind, string>();
         var consentBlocked = tenant.DiscoveryMode != DiscoveryMode.Automatic;
         var kindsWithActive = new HashSet<RoleScopeKind>();
         var current = new List<ActiveAssignment>();
@@ -380,6 +382,7 @@ public sealed partial class AppModel
                 }
                 catch (Exception e)
                 {
+                    failedKinds[kind] = Describe(e);
                     errors.Add($"{Label(kind)}: {Describe(e)}");
                 }
             }
@@ -448,6 +451,7 @@ public sealed partial class AppModel
             catch (Exception e)
             {
                 failedAssignments[kind] = e;
+                failedKinds.TryAdd(kind, Describe(e));
                 errors.Add($"{Label(kind)}: {Describe(e)}");
             }
         }
@@ -616,6 +620,29 @@ public sealed partial class AppModel
             LatchScopeDefaults(key);
         }
 
+        if (Tenant(key) is not null)
+        {
+            // A restricted refresh answers only for the sources it read.
+            var failures = requestedKinds is null || !ReadFailures.TryGetValue(key, out var previous)
+                ? new Dictionary<RoleScopeKind, string>()
+                : previous.Where(f => !kinds.Contains(f.Key)).ToDictionary(f => f.Key, f => f.Value);
+            foreach (var (kind, reason) in failedKinds)
+            {
+                failures[kind] = reason;
+            }
+
+            if (failures.Count == 0)
+            {
+                ReadFailures.Remove(key);
+            }
+            else
+            {
+                ReadFailures[key] = failures;
+            }
+
+            RolesReadAt[key] = DateTimeOffset.Now;
+        }
+
         // A user refresh that signed in, or a silent one that succeeded on its own, lifts the flag.
         if (awaitingSignIn)
         {
@@ -749,7 +776,7 @@ public sealed partial class AppModel
         _ => null,
     };
 
-    private static string Label(RoleScopeKind kind) => kind switch
+    public static string Label(RoleScopeKind kind) => kind switch
     {
         RoleScopeKind.EntraDirectory => "Entra",
         RoleScopeKind.AzureResource => "Azure",

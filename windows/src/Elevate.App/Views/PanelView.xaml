@@ -518,6 +518,8 @@
                     <HyperlinkButton x:Name="AllTenantsButton" Content="Show all tenants" FontSize="12" Padding="4,3" Click="OnAllTenants" Visibility="Collapsed" />
                 </StackPanel>
             </StackPanel>
+            <!-- Above a tenant's roles: offline with saved rows, or the sources that failed, each with its own retry. -->
+            <StackPanel x:Name="TenantStatusBar" Visibility="Collapsed" Padding="12,6,10,6" Spacing="6" />
             <!-- The filter bar, fixed outside the virtualized list: kind, then the line count with Status and (on Azure) Subscription. -->
             <StackPanel x:Name="EligibleBar" Visibility="Collapsed" Padding="12,6,10,6" Spacing="6"
                         Background="{ThemeResource ElevateRaisedBrush}"
@@ -569,6 +571,11 @@
                     <HyperlinkButton x:Name="WelcomeSupportLink" Visibility="Collapsed" HorizontalAlignment="Center" Padding="0" />
                     <views:DocsLinksRow x:Name="WelcomeDocs" HorizontalAlignment="Center" />
                 </StackPanel>
+            </ScrollViewer>
+
+            <!-- In place of a tenant's roles before its first read, or when every source answered with none. -->
+            <ScrollViewer x:Name="TenantStatusView" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="TenantStatusContent" Padding="14,12,14,12" Spacing="10" />
             </ScrollViewer>
 
             <!-- Settings in the main view; the form is created when it is selected and let go when it is left. -->

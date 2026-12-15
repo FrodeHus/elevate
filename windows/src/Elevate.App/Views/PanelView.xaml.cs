@@ -399,7 +399,13 @@ public sealed partial class PanelView : UserControl
         var profileId = !bodyHidden && content is PanelContent.Profile p ? p.Id : (Guid?)null;
         var inPackages = !bodyHidden && content is PanelContent.AccessPackages or PanelContent.RequestPackage;
         var review = !bodyHidden && content is PanelContent.ReviewSelection;
-        List.Visibility = bodyHidden || profileId is not null || inPackages || review ? Visibility.Collapsed : Visibility.Visible;
+        var tenantKey = !bodyHidden && content is PanelContent.Tenant shown ? shown.Key : (TenantKey?)null;
+        var rolesState = tenantKey is { } stateKey ? model.RolesState(stateKey) : null;
+        // A manual-roles tenant keeps its own "No roles configured." and its Configure link.
+        var tenantBody = rolesState?.Body is { } b
+            && !(b == TenantRolesBody.NoRoles && model.Tenant(tenantKey!.Value)?.DiscoveryMode == DiscoveryMode.ManualRoles) ? b : (TenantRolesBody?)null;
+        DrawTenantStatus(model, tenantKey, rolesState, tenantBody);
+        List.Visibility = bodyHidden || profileId is not null || inPackages || review || tenantBody is not null ? Visibility.Collapsed : Visibility.Visible;
         List.IsItemClickEnabled = model.SelectMode;
         ReviewList.Visibility = review ? Visibility.Visible : Visibility.Collapsed;
         if (review)
@@ -1333,6 +1339,113 @@ public sealed partial class PanelView : UserControl
         {
             PanelMenus.RetrySignIn(_model, identityId);
         }
+    }
+
+    /// <summary>
+    /// A tenant's status: a banner above its roles when offline or when some sources failed, and in
+    /// place of them before the first read or when every source answered with none. "No roles" is
+    /// never said from a read that did not finish or a source that failed.
+    /// </summary>
+    private void DrawTenantStatus(AppModel model, TenantKey? key, TenantRolesState? state, TenantRolesBody? body)
+    {
+        TenantStatusBar.Children.Clear();
+        TenantStatusContent.Children.Clear();
+        TenantStatusView.Visibility = body is null ? Visibility.Collapsed : Visibility.Visible;
+        if (key is not { } k || state is null || model.Tenant(k) is not { } tenant)
+        {
+            TenantStatusBar.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var reading = model.Busy.Contains(k);
+        if (state.Offline)
+        {
+            var last = state.LastRead is { } at ? $"Last updated {at.ToLocalTime():t}. " : string.Empty;
+            TenantStatusBar.Children.Add(StatusInfo("Offline · Showing saved roles", last + "Reconnect before requesting access.", InfoBarSeverity.Informational, null));
+        }
+
+        foreach (var kind in state.Failed)
+        {
+            var retry = new Button { Content = $"Retry {AppModel.Label(kind)}", IsEnabled = !reading };
+            retry.Click += async (_, _) => await model.RefreshAsync(k, new HashSet<RoleScopeKind> { kind });
+            var reason = model.ReadFailures.TryGetValue(k, out var failures) && failures.TryGetValue(kind, out var r) ? r : string.Empty;
+            TenantStatusBar.Children.Add(StatusInfo($"{AppModel.Label(kind)} roles couldn't load", reason, InfoBarSeverity.Warning, retry));
+        }
+
+        TenantStatusBar.Visibility = TenantStatusBar.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (body is not { } shownBody)
+        {
+            return;
+        }
+
+        var upn = model.Identity(tenant.IdentityId)?.Upn ?? tenant.IdentityId;
+        // The tenant ID stands in when its name could not be read.
+        var name = string.IsNullOrEmpty(tenant.DisplayName) ? tenant.TenantId : tenant.DisplayName;
+        var checkAgain = new Button { Content = "Check again", IsEnabled = !reading && model.IsOnline };
+        checkAgain.Click += async (_, _) => await model.RefreshAsync(k);
+        switch (shownBody)
+        {
+            case TenantRolesBody.Checking:
+                TenantStatusContent.Children.Add(StatusHeading("Checking your roles"));
+                TenantStatusContent.Children.Add(StatusStep("Account connected", upn));
+                TenantStatusContent.Children.Add(StatusStep("Tenant found", name));
+                var loading = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+                loading.Children.Add(new ProgressRing { IsActive = true, Width = 16, Height = 16 });
+                loading.Children.Add(new TextBlock { Text = "Loading assignments…" });
+                TenantStatusContent.Children.Add(loading);
+                break;
+            case TenantRolesBody.NotChecked or TenantRolesBody.NotCheckedOffline:
+                var offline = shownBody == TenantRolesBody.NotCheckedOffline;
+                TenantStatusContent.Children.Add(StatusHeading(offline ? "Roles not checked yet" : "Roles couldn't be checked"));
+                TenantStatusContent.Children.Add(StatusText(offline
+                    ? $"Elevate is offline and has no saved roles for {name}. Your roles will load when the connection is back."
+                    : model.TenantErrors.GetValueOrDefault(k) ?? $"Elevate could not read {name} for {upn}."));
+                TenantStatusContent.Children.Add(checkAgain);
+                break;
+            default:
+                TenantStatusContent.Children.Add(StatusHeading($"No roles found in {name}"));
+                TenantStatusContent.Children.Add(StatusText($"{upn} has no eligible or active roles here. Check another tenant or ask your administrator about eligible assignments for this account."));
+                var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+                var discover = new Button { Content = "Discover tenants…" };
+                discover.Click += (_, _) => App.Current.OpenDiscoverTenants(tenant.IdentityId);
+                actions.Children.Add(discover);
+                actions.Children.Add(checkAgain);
+                TenantStatusContent.Children.Add(actions);
+                break;
+        }
+    }
+
+    private static InfoBar StatusInfo(string title, string message, InfoBarSeverity severity, Button? action) => new()
+    {
+        Title = title,
+        Message = message,
+        Severity = severity,
+        IsOpen = true,
+        IsClosable = false,
+        ActionButton = action,
+    };
+
+    private static TextBlock StatusHeading(string text)
+    {
+        var heading = new TextBlock { Text = text, FontSize = 16, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
+        AutomationProperties.SetHeadingLevel(heading, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
+        return heading;
+    }
+
+    private static TextBlock StatusText(string text) => new()
+    {
+        Text = text,
+        TextWrapping = TextWrapping.Wrap,
+        IsTextSelectionEnabled = true,
+        Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+    };
+
+    private static StackPanel StatusStep(string title, string detail)
+    {
+        var step = new StackPanel { Spacing = 1 };
+        step.Children.Add(new TextBlock { Text = "✓ " + title });
+        step.Children.Add(new TextBlock { Text = detail, FontSize = 12, Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"] });
+        return step;
     }
 
     private void DrawWelcome(AppModel model, EmptyPanelKind state)

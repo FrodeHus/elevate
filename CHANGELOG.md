@@ -20,6 +20,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   you add opens on its home tenant, unless you moved elsewhere while signing in.
 - CLI: `elevate login` without a client ID lists the setup choices your organization permits,
   including `elevate config set client-id shared`.
+- macOS, Windows: a tenant read for the first time says **Checking your roles**, and **No roles
+  found in** the tenant, naming the account, only after every source answered, with **Discover
+  tenants…** and **Check again**. A source that fails (Azure, Entra, Groups or App roles) is named
+  above the roles that did load, with a **Retry** for that source alone. Offline, a tenant shows its
+  saved roles with when they were last read; without saved roles it says they have not been checked
+  yet instead of showing none.
+- macOS, Windows: a sign-in an administrator has not approved shows **Admin consent needed** in Add
+  account, with the registration's consent page and **Try again**, apart from other sign-in errors.
+- CLI: `elevate login` says when an administrator must consent, with the consent page, and no
+  longer reports "0 eligible roles" when a source could not be read.
 - macOS, Windows: **Active access** has three lists, **Active**, **My requests** and **To
   review**, each with its own count for the chosen account and tenant, and a menu to narrow them to
   one with **Show all tenants** to go back. **To review** is also in the sidebar while requests

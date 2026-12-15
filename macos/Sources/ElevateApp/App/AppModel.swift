@@ -19,6 +19,11 @@ final class AppModel {
     var active = ActiveStore()
     var busy: Set<TenantKey> = []
     var tenantErrors: [TenantKey: String] = [:]
+    /// Sources whose last read failed, per tenant, with the reason; retried one at a time from the
+    /// tenant's view. Not the sources an account may not read at all: those are not failures.
+    var readFailures: [TenantKey: [RoleScopeKind: String]] = [:]
+    /// When each tenant's roles were last read this session, for "Last updated" while offline.
+    var rolesReadAt: [TenantKey: Date] = [:]
     /// Tenants whose last app role eligibility read Graph refused; the Apps tab says so.
     var appRolesRefused: Set<TenantKey> = []
     var progress: [RoleKey: ActivationOutcome.Result] = [:] { didSet { mirrorProgressIntoRunSessions() } }
@@ -575,6 +580,8 @@ final class AppModel {
             profileDeactivationProgress[runId] = kept.isEmpty ? nil : kept
         }
         tenantErrors = tenantErrors.filter { $0.key.identityId != identityId }
+        readFailures = readFailures.filter { $0.key.identityId != identityId }
+        rolesReadAt = rolesReadAt.filter { $0.key.identityId != identityId }
         tenantsAwaitingSignIn = tenantsAwaitingSignIn.filter { $0.identityId != identityId }
         declinedTenants = declinedTenants.filter { $0.identityId != identityId }
         dropApprovals { $0.identityId == identityId }
@@ -623,7 +630,7 @@ final class AppModel {
         return adminConsentURL(tenantSegment: "organizations", clientId: AppSettings.sharedClientId)
     }
 
-    private func adminConsentURL(tenantSegment: String, clientId: String) -> URL? {
+    func adminConsentURL(tenantSegment: String, clientId: String) -> URL? {
         var components = URLComponents()
         components.scheme = "https"
         components.host = "login.microsoftonline.com"

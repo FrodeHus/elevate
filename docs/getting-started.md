@@ -67,6 +67,16 @@ says **Sign-in is unavailable** and offers only its help desk, when one is confi
 reachable from the sidebar in every case. Once your first account is in, the panel opens on its
 home tenant.
 
+While that tenant is read for the first time the panel says **Checking your roles**. It says
+**No roles found** only when every source answered and none has a role for your account, with
+**Discover tenants…** and **Check again**. When one source fails (Azure, say), the roles that did
+load stay usable and a note names the failed source with its own **Retry**. Offline, the panel
+shows the roles it saved last time with when they were read, and changes wait for the connection;
+with nothing saved it says the roles have not been checked yet rather than that there are none. If
+an administrator has not approved the registration yet, Add account says **Admin consent needed**
+with a link to the consent page and **Try again**; opening the page does not grant consent by
+itself.
+
 ![Welcome panel with the Add account button](images/tutorials/panel-setup.png)
 
 You have three routes:

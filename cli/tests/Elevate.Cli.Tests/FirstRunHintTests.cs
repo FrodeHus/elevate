@@ -29,3 +29,18 @@ public class FirstRunHintTests
         hint.Should().Contain("Contact your IT team").And.NotContain("client-id").And.NotContain("--method cli");
     }
 }
+
+/// <summary>A sign-in an administrator has not approved: its own message, with the registration's consent page.</summary>
+public class ConsentHintTests
+{
+    [Fact]
+    public void NamesTheRegistrationAndItsConsentPage()
+    {
+        using var test = new TestSession();
+        var pinned = Elevate.Core.Models.SignInMethod.PinnedApp("11111111-2222-3333-4444-555555555555");
+        var hint = AccountCommands.ConsentHint(pinned, test.Settings);
+        hint.Should().StartWith("Admin consent needed").And.Contain("11111111-2222-3333-4444-555555555555").And.Contain("elevate login");
+        // A first-party app has no consent page of ours.
+        AccountCommands.ConsentHint(Elevate.Core.Models.SignInMethod.AzureCLI, test.Settings).Should().NotContain("Consent page");
+    }
+}

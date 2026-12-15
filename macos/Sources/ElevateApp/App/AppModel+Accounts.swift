@@ -47,6 +47,20 @@ extension AppModel {
                          sharedApp: canPin)
     }
 
+    /// How far a tenant's roles can be trusted: before its first read, after an empty one, in part, offline.
+    func rolesState(for key: TenantKey) -> TenantRolesState {
+        TenantRolesState(everRead: roles[key] != nil, reading: busy.contains(key), online: isOnline,
+                         roleCount: roles(for: key).count, failed: Array((readFailures[key] ?? [:]).keys),
+                         narrowing: isNarrowing || panelTab != .all, lastRead: rolesReadAt[key])
+    }
+
+    /// The consent page for `method`'s registration in an unknown tenant, for a sign-in an
+    /// administrator has not approved yet. First-party apps have none: they are Microsoft's.
+    func signInConsentURL(for method: SignInMethod) -> URL? {
+        guard method.isOwnApp, let clientId = effectiveClientId(for: method) else { return nil }
+        return adminConsentURL(tenantSegment: "organizations", clientId: clientId)
+    }
+
     /// What the panel shows instead of roles, or nil when it shows them.
     var emptyPanel: EmptyPanel? {
         EmptyPanel.make(loaded: stateLoaded, startupError: startupError, hasAccounts: !identities.isEmpty, routes: addAccountRoutes)
@@ -349,7 +363,7 @@ extension AppModel {
     /// Reads every tenant of an account again, clearing their errors first.
     func refreshTenants(of identityId: String) async {
         let keys = tenants(for: identityId).map(\.id)
-        for key in keys { tenantErrors[key] = nil }
+        for key in keys { tenantErrors[key] = nil; readFailures[key] = nil }
         let generation = configGeneration
         await withTaskGroup(of: Void.self) { group in
             for key in keys {

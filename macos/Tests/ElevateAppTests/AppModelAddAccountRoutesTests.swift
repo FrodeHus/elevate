@@ -82,4 +82,26 @@ struct AppModelAddAccountRoutesTests {
         #expect(await model.addAccount(method: .azureCLI) == false)
         #expect(model.identities.isEmpty)
     }
+
+    @Test func aFailedSourceIsNamedRetriedAloneAndNeverReadAsNoRoles() async {
+        let http = StubHTTPClient()
+        let empty = Data(#"{"value":[]}"#.utf8)
+        await http.on("GET", "graph.microsoft.com", body: empty)
+        await http.on("GET", "management.azure.com", status: 500, body: Data("{}".utf8))
+        let model = await makeModel(http: http, online: true, ownAppViaLoopback: true)
+        defer { cleanup(model) }
+        #expect(await model.addAccount(method: .azureCLI))
+        guard let key = model.tenants(for: "new").first(where: { $0.source == .home })?.id else {
+            Issue.record("no home tenant"); return
+        }
+        let partial = model.rolesState(for: key)
+        #expect(partial.banner == .partial([.azureResource]))
+        // A failed source never reads as "no roles".
+        #expect(partial.body == nil)
+
+        await http.on("GET", "management.azure.com", body: empty)
+        await model.refresh(key, kinds: [.azureResource])
+        #expect(model.readFailures[key] == nil)
+        #expect(model.rolesState(for: key).body == .noRoles)
+    }
 }

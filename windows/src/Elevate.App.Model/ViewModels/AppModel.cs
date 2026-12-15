@@ -39,6 +39,15 @@ public sealed partial class AppModel : ObservableObject, IDisposable
 
     public Dictionary<TenantKey, string> TenantErrors { get; } = [];
 
+    /// <summary>
+    /// Sources whose last read failed, per tenant, with the reason; retried one at a time from the
+    /// tenant's view. Not the sources an account may not read at all: those are not failures.
+    /// </summary>
+    public Dictionary<TenantKey, Dictionary<RoleScopeKind, string>> ReadFailures { get; } = [];
+
+    /// <summary>When each tenant's roles were last read this session, for "Last updated" while offline.</summary>
+    public Dictionary<TenantKey, DateTimeOffset> RolesReadAt { get; } = [];
+
     /// <summary>Tenants whose last app role eligibility read Graph refused; the Apps pivot says so.</summary>
     public HashSet<TenantKey> AppRolesRefused { get; } = [];
 
@@ -465,6 +474,8 @@ public sealed partial class AppModel : ObservableObject, IDisposable
         Active.RemoveAll(a => a.RoleKey.IdentityId == identityId);
         RemoveWhere(Progress, k => k.IdentityId == identityId);
         RemoveWhere(TenantErrors, k => k.IdentityId == identityId);
+        RemoveWhere(ReadFailures, k => k.IdentityId == identityId);
+        RemoveWhere(RolesReadAt, k => k.IdentityId == identityId);
         RemoveWhere(AccessPackageErrors, k => k.IdentityId == identityId);
         RemoveWhere(DeactivationErrors, k => k.IdentityId == identityId);
         RemoveWhere(DeactivationPhases, k => k.IdentityId == identityId);

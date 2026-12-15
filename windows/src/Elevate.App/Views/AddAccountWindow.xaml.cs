@@ -213,6 +213,7 @@ public sealed partial class AddAccountWindow : Window
     private void Go(AddAccountScreen next, AddAccountScreen? cameFrom)
     {
         Error.IsOpen = false;
+        ConsentNeeded.IsOpen = false;
         Setup.IsExpanded = false;
         _screen = next;
         Update();
@@ -285,6 +286,7 @@ public sealed partial class AddAccountWindow : Window
 
         _working = true;
         Error.IsOpen = false;
+        ConsentNeeded.IsOpen = false;
         Update();
         var previousNotice = _model.Notice;
         bool added;
@@ -307,8 +309,20 @@ public sealed partial class AddAccountWindow : Window
         }
 
         // The failure belongs to this window, not to the flyout's notice bar.
-        Error.Message = _model.Notice ?? "Sign-in did not complete";
-        Error.IsOpen = true;
+        if (_model.Notice == new PimException(PimErrorKind.ConsentRequired).UserMessage)
+        {
+            // Opening the page does not prove consent; the user signs in again once they hear back.
+            ConsentNeeded.Message = $"An administrator in your organization must approve {chosen.DetailedName} before you can sign in. After they confirm, try again.";
+            ConsentLink.NavigateUri = _model.SignInConsentUrl(chosen);
+            ConsentLink.Visibility = ConsentLink.NavigateUri is null ? Visibility.Collapsed : Visibility.Visible;
+            ConsentNeeded.IsOpen = true;
+        }
+        else
+        {
+            Error.Message = _model.Notice ?? "Sign-in did not complete";
+            Error.IsOpen = true;
+        }
+
         _model.Notice = previousNotice;
         Update();
     }
