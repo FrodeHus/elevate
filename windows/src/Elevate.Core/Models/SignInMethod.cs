@@ -129,14 +129,13 @@ public readonly record struct SignInMethod
     /// <summary>One-line statement of what the method can do, for the add-account dialog and headers.</summary>
     public string? LimitationSummary => IsPreauthorisedForEntraActivation
         ? null
-        : "Supports Azure resource roles only. Entra roles are neither read nor activated.";
+        : "With this sign-in method, Elevate currently supports Azure resource roles only. Entra roles and PIM for Groups are unavailable.";
 
     /// <summary>Longer explanation shown on the Entra rows and headers of an account using this method.</summary>
     public string? EntraViewOnlyReason => IsPreauthorisedForEntraActivation
         ? null
-        : $"This account was added with the {DisplayName}, which supports Azure resource roles only: "
-          + "Microsoft grants it no Graph PIM permissions, so Elevate does not read or activate Entra "
-          + "roles for it. Add the account with an Entra app registration or another app registration for Entra roles.";
+        : $"This account was added with the {DisplayName}, with which Elevate currently supports Azure resource "
+          + "roles only, so it does not read or activate Entra roles for it. Add the account with an Entra app registration or another app registration for Entra roles.";
 
     /// <summary>The single string this method is persisted as.</summary>
     public string StorageKey => Kind switch

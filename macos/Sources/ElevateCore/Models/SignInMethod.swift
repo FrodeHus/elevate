@@ -103,13 +103,13 @@ public enum SignInMethod: Hashable, Sendable {
     /// One-line statement of what the method can do, for the add-account dialog and headers.
     public var limitationSummary: String? {
         isPreauthorisedForEntraActivation ? nil
-            : "Supports Azure resource roles only. Entra roles are neither read nor activated."
+            : "With this sign-in method, Elevate currently supports Azure resource roles only. Entra roles and PIM for Groups are unavailable."
     }
 
     /// Longer explanation shown on the Entra rows and headers of an account using this method.
     public var entraViewOnlyReason: String? {
         isPreauthorisedForEntraActivation ? nil
-            : "This account was added with the \(displayName), which supports Azure resource roles only: Microsoft grants it no Graph PIM permissions, so Elevate does not read or activate Entra roles for it. Add the account with an Entra app registration or another app registration for Entra roles."
+            : "This account was added with the \(displayName), with which Elevate currently supports Azure resource roles only, so it does not read or activate Entra roles for it. Add the account with an Entra app registration or another app registration for Entra roles."
     }
 }
 

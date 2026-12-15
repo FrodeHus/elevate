@@ -112,6 +112,35 @@ public class AppModelAccountTests
     }
 
     [Fact]
+    public async Task AddAccountRoutesFollowConfigurationAndPolicy()
+    {
+        using var configured = await TestModel.BootstrappedAsync(ownApp: new FakeOwnAppProvider(), clientId: ClientId, pinning: true);
+        configured.Model.AddAccountRoutes.Initial().Should().Be(AddAccountScreen.DefaultSignIn);
+        configured.Model.AddAccountRoutes.Alternatives.Should().Equal(
+            AddAccountScreen.AzureCLI, AddAccountScreen.AzurePowerShell, AddAccountScreen.Pinned, AddAccountScreen.Custom);
+
+        // No Settings registration: the list opens, and Settings is where to fix that.
+        using var unconfigured = await TestModel.BootstrappedAsync(pinning: true);
+        unconfigured.Model.AddAccountRoutes.Initial().Should().Be(AddAccountScreen.Options);
+        unconfigured.Model.AddAccountRoutes.SettingsCanHelp.Should().BeTrue();
+
+        // A managed client id cannot be overridden by a registration of the account's own.
+        var managed = ManagedConfiguration.Load(new DictionaryManagedSource(
+            new Dictionary<string, object?>
+            {
+                [ManagedKey.ClientId.Name()] = ClientId,
+                [ManagedKey.AllowedSignInMethods.Name()] = new[] { "ownApp" },
+            }, "test policy"));
+        using var pinnedDown = await TestModel.BootstrappedAsync(ownApp: new FakeOwnAppProvider(), managed: managed, pinning: true);
+        var routes = pinnedDown.Model.AddAccountRoutes;
+        routes.Initial().Should().Be(AddAccountScreen.DefaultSignIn);
+        routes.ShowsOptionsLink.Should().BeFalse();
+        routes.SettingsCanHelp.Should().BeFalse();
+        routes.Initial(SignInMethod.AzureCLI).Should().Be(AddAccountScreen.DefaultSignIn);
+        routes.ScreenFor(SignInMethod.PinnedApp(OtherClientId)).Should().BeNull();
+    }
+
+    [Fact]
     public void TheFirstPartyRegistryNeverServesEntraAppRegistrationForms()
     {
         var registry = new FirstPartyProviderRegistry(

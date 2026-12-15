@@ -82,9 +82,9 @@ Sign in from the flyout's **Add account…** with one of:
   in again.
 - **Other app (browser sign-in)**: any public-client registration, through the system browser on `http://localhost`.
 - **The Azure CLI app** or **the Azure PowerShell app**: no registration or consent needed, but
-  Azure resource roles only — Entra directory roles and PIM for Groups are neither read nor
-  activated, because Microsoft grants those apps no Graph PIM permissions. Use your own or
-  another app registration for those.
+  Elevate currently supports Azure resource roles only with them — Entra directory roles and
+  PIM for Groups are neither read nor activated. Use your own or another app registration for
+  those.
 
 Choose **Active access** for approvals and current assignments, **All tenants** to browse every
 account, or a tenant under **Accounts** to narrow the list. The sidebar keeps **Add account…**

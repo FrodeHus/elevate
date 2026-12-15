@@ -15,11 +15,10 @@ Groups:
 | **The [shared Elevate app](shared-app-registration.md)** | The same | Nothing to create, but admin consent per tenant — and it is optional, has no SLA, and may change or be withdrawn |
 | **Microsoft's Azure CLI or Azure PowerShell app** | **Azure resource roles only** | Nothing — no registration and no consent |
 
-Microsoft grants the Azure CLI and Azure PowerShell apps no Graph PIM permissions, so an account
-added that way never reads or activates Entra roles or group memberships, and sees Azure resource
-approvals only. There is no way around that from the client side; the permissions Entra PIM and
-PIM for Groups need are admin-consent only and are granted to a registration like this one, not
-to Microsoft's.
+With the Azure CLI and Azure PowerShell apps Elevate currently supports Azure resource roles
+only: an account added that way does not read or activate Entra roles or group memberships, and
+sees Azure resource approvals only. The permissions Elevate uses for Entra PIM and PIM for Groups
+are admin-consent only and are granted to a registration like this one.
 
 Take the shared app if you just want to try Elevate. Follow this guide instead when you want
 control over the registration's scopes, redirect URIs and lifetime, when you target applications
@@ -226,9 +225,8 @@ same Microsoft Graph PIM scopes from
 the [permission table](#4-permission-table), and admin consent in each tenant that account uses.
 Admin consent links for such an account use its own client ID, not the one in Settings.
 
-**Where to choose it:** Add account → Entra app registration offers "Use the registration in
-Settings (\<label\>)" and "Use a different registration", with a field for the Application
-(client) ID. If the ID you type matches the one in Settings, Elevate says so and still keeps that
+**Where to choose it:** Add account → **Other sign-in options** → **Custom Elevate
+registration**, with a field for the Application (client) ID. If the ID you type matches the one in Settings, Elevate says so and still keeps that
 account pinned to it, so a later change to Settings does not affect it.
 
 **Changing it later:** open the account's menu and choose **Change app registration…**. The sheet

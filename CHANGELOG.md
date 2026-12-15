@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- macOS, Windows: **Add account** is a sign-in flow instead of nested radio buttons. It opens on
+  the registration configured in Settings, named for what it is, with one **Sign in with
+  Microsoft** button; **Other sign-in options** lists only the methods your organization permits
+  — Azure CLI, Azure PowerShell, a custom Elevate registration, another application — each on its
+  own page of the same window, with **Back**. With no client ID in Settings the list opens first,
+  a single permitted method opens directly, and when nothing is permitted the dialog says so.
+  The Azure CLI and Azure PowerShell pages state before sign-in that Elevate currently supports
+  Azure resource roles only with them.
+- macOS, Windows, CLI: the Azure CLI and Azure PowerShell limitation now reads "With this sign-in
+  method, Elevate currently supports Azure resource roles only. Entra roles and PIM for Groups
+  are unavailable."
 - macOS, Windows: the panel takes its colours from the Elevate design system, the same on both
   platforms and in light and dark: the sidebar, list and heading surfaces, the selected row, and
   the colours for active, pending or expiring, failed, favorite and profile. On Windows the panel
