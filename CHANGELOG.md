@@ -36,6 +36,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   way stays in view as skipped, with its reason. Results stay until you press **Done**, and only
   confirmed failures can be retried. A notification's or shortcut's single-role form still opens
   in a window of its own.
+  The page is laid out as a profile run: the same rows with the duration beside the name, a
+  checkbox to leave a role out of this run, the same **Start at**, justification and ticket
+  fields, and "N roles selected" in the footer.
 
 - macOS, Windows: an "expires in 5 minutes" alert opened after that activation ended says the
   alert is out of date instead of opening a form, and one for a role not loaded yet says so instead

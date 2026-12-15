@@ -121,9 +121,6 @@ public sealed partial class RunProfileContent : UserControl
     private const double DurationColumn = 130;
     private const double StatusColumn = 160;
 
-    // A WinUI CheckBox with no content and zero padding is its 20 px glyph box.
-    private const double CheckBoxGlyphWidth = 20;
-
     private void Refresh()
     {
         if (_model is null || _syncing)
@@ -215,7 +212,7 @@ public sealed partial class RunProfileContent : UserControl
                 {
                     Key = key,
                     Duration = activate ? new DurationPicker { Maximum = item.Role?.Policy.MaximumDuration ?? RolePolicy.ManualDefault.MaximumDuration, Duration = item.Duration } : null,
-                    Include = activate ? new CheckBox { IsChecked = !session.Excluded.Contains(key), MinWidth = 0, Padding = new Thickness(0), Margin = new Thickness(0, 0, -4, 0), VerticalAlignment = VerticalAlignment.Center } : null,
+                    Include = activate ? RunFormRows.Include(!session.Excluded.Contains(key)) : null,
                     Status = new TextBlock { FontSize = 12, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis },
                     Ring = activate ? new ActivationStatusIcon() : null,
                 };
@@ -254,20 +251,7 @@ public sealed partial class RunProfileContent : UserControl
         }
     }
 
-    /// <summary>Checkbox at the leading edge, the name trimming inside the remaining width. Skipped rows have nothing to choose; a placeholder the width of the glyph keeps the names lined up.</summary>
-    private static Grid Lead(Row row)
-    {
-        var lead = new Grid { ColumnSpacing = 8 };
-        if (row.Include?.Visibility == Visibility.Collapsed) lead.ColumnSpacing = 0;
-        lead.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        lead.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        lead.Children.Add(row.Include is { } include
-            ? include
-            : (UIElement)new Border { Width = CheckBoxGlyphWidth, Margin = new Thickness(0, 0, -4, 0) });
-        Grid.SetColumn(row.Name!, 1);
-        lead.Children.Add(row.Name!);
-        return lead;
-    }
+    private static Grid Lead(Row row) => RunFormRows.Lead(row.Include, row.Name!);
 
     private static Grid FullRow(Row row)
     {
@@ -287,36 +271,7 @@ public sealed partial class RunProfileContent : UserControl
         return grid;
     }
 
-    /// <summary>
-    /// The 380-wide layout: the duration is a small borderless drop-down (<c>5 h ⌄</c>) at the trailing
-    /// edge of the name's line; the status sits on the detail line beneath the name.
-    /// </summary>
-    private static Grid CompactRow(Row row)
-    {
-        var grid = new Grid { Padding = new Thickness(10, 6, 10, 6), MinHeight = 40, ColumnSpacing = 4 };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var stack = new StackPanel { Spacing = 0 };
-        stack.Children.Add(Lead(row));
-        var status = TenantGroupBox.StatusCell(row.Ring, row.Status, HorizontalAlignment.Left);
-        status.Margin = new Thickness(row.Include?.Visibility == Visibility.Collapsed ? 0 : CheckBoxGlyphWidth + 4, 1, 0, 0);
-        stack.Children.Add(status);
-        grid.Children.Add(stack);
-        if (row.Duration is { } picker)
-        {
-            picker.MinWidth = 0;
-            picker.MinHeight = 28;
-            picker.FontSize = 12;
-            picker.Padding = new Thickness(8, 0, 0, 0);
-            picker.BorderThickness = new Thickness(0);
-            picker.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-            picker.VerticalAlignment = VerticalAlignment.Top;
-            Grid.SetColumn(picker, 1);
-            grid.Children.Add(picker);
-        }
-
-        return grid;
-    }
+    private static Grid CompactRow(Row row) => RunFormRows.Compact(row.Include, row.Name!, row.Duration, row.Ring, row.Status);
 
     private void UpdateStatus(Row row, ProfileRunSession session)
     {
@@ -522,5 +477,71 @@ public sealed partial class RunProfileContent : UserControl
         {
             await model.SubmitRunAsync(_profileId);
         }
+    }
+}
+
+/// <summary>
+/// The rows of the flyout's run form, shared by a profile run and the selection's Activate step so
+/// the two read the same. Port of the macOS <c>RunRow</c>.
+/// </summary>
+internal static class RunFormRows
+{
+    /// <summary>The note under a run form's inputs.</summary>
+    public const string SkipNote = "Entries already active or unchecked are skipped. Approval-required entries are requested and shown as pending.";
+
+    // A WinUI CheckBox with no content and zero padding is its 20 px glyph box.
+    private const double CheckBoxGlyphWidth = 20;
+
+    /// <summary>A new include checkbox, sized as the rows expect it.</summary>
+    public static CheckBox Include(bool isChecked) =>
+        new() { IsChecked = isChecked, MinWidth = 0, Padding = new Thickness(0), Margin = new Thickness(0, 0, -4, 0), VerticalAlignment = VerticalAlignment.Center };
+
+    /// <summary>"Already active" → "already active · skipped", as a profile's rows say it.</summary>
+    public static string Skipped(string reason) => $"{char.ToLowerInvariant(reason[0])}{reason[1..]} · skipped";
+
+    /// <summary>Checkbox at the leading edge, the name trimming inside the remaining width. Skipped rows have nothing to choose; a placeholder the width of the glyph keeps the names lined up.</summary>
+    public static Grid Lead(CheckBox? include, FrameworkElement name)
+    {
+        var lead = new Grid { ColumnSpacing = 8 };
+        if (include?.Visibility == Visibility.Collapsed) lead.ColumnSpacing = 0;
+        lead.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        lead.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        lead.Children.Add(include is not null
+            ? include
+            : (UIElement)new Border { Width = CheckBoxGlyphWidth, Margin = new Thickness(0, 0, -4, 0) });
+        Grid.SetColumn(name, 1);
+        lead.Children.Add(name);
+        return lead;
+    }
+
+    /// <summary>
+    /// The 380-wide layout: the duration is a small borderless drop-down (<c>5 h ⌄</c>) at the trailing
+    /// edge of the name's line; the status sits on the detail line beneath the name.
+    /// </summary>
+    public static Grid Compact(CheckBox? include, FrameworkElement name, DurationPicker? picker, ActivationStatusIcon? ring, TextBlock status)
+    {
+        var grid = new Grid { Padding = new Thickness(10, 6, 10, 6), MinHeight = 40, ColumnSpacing = 4 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var stack = new StackPanel { Spacing = 0 };
+        stack.Children.Add(Lead(include, name));
+        var cell = TenantGroupBox.StatusCell(ring, status, HorizontalAlignment.Left);
+        cell.Margin = new Thickness(include?.Visibility == Visibility.Collapsed ? 0 : CheckBoxGlyphWidth + 4, 1, 0, 0);
+        stack.Children.Add(cell);
+        grid.Children.Add(stack);
+        if (picker is not null)
+        {
+            picker.MinWidth = 0;
+            picker.MinHeight = 28;
+            picker.FontSize = 12;
+            picker.Padding = new Thickness(8, 0, 0, 0);
+            picker.BorderThickness = new Thickness(0);
+            picker.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+            picker.VerticalAlignment = VerticalAlignment.Top;
+            Grid.SetColumn(picker, 1);
+            grid.Children.Add(picker);
+        }
+
+        return grid;
     }
 }

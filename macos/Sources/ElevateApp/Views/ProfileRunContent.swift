@@ -35,15 +35,9 @@ struct ProfileRunContent: View {
                 }
             }
             if !session.finished {
-                startAtRow(session)
-                if compact { Text("Justification").font(.headline) }
-                TextField("Reason", text: $session.justification, axis: .vertical).lineLimit(2...4)
-                    .focused($reasonFocused)
-                    .onSubmit { Task { await model.submitRun(profileId) } }
-                JustificationCounter(text: session.justification)
-                if session.needsTicket {
-                    HStack { TextField("Ticket number", text: $session.ticketNumber); TextField("Ticket system", text: $session.ticketSystem) }
-                }
+                RunInputs(scheduleStart: $session.scheduleStart, startAt: $session.startAt, justification: $session.justification,
+                          needsTicket: session.needsTicket, ticketNumber: $session.ticketNumber, ticketSystem: $session.ticketSystem,
+                          reasonFocused: $reasonFocused) { Task { await model.submitRun(profileId) } }
             }
             // With one or two roles the rows already are the progress.
             if (session.running || session.finished) && session.attempted >= 3 {
@@ -67,7 +61,7 @@ struct ProfileRunContent: View {
     }
 
     @ViewBuilder private func buttons(_ session: ProfileRunSession) -> some View {
-        let caption = Text("Entries already active or unchecked are skipped. Approval-required entries are requested and shown as pending.")
+        let caption = Text(RunFormText.skipNote)
             .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         let activate = Button(isFavorite ? "Activate" : "Activate \(session.toActivate.count)") { Task { await model.submitRun(profileId) } }
             .buttonStyle(.borderedProminent).disabled(!session.canSubmit)
@@ -105,24 +99,31 @@ struct ProfileRunContent: View {
         }
     }
 
-    /// The picker's lower bound is "now", so it is recomputed on every render rather than captured once.
-    @ViewBuilder private func startAtRow(_ session: ProfileRunSession) -> some View {
-        @Bindable var session = session
-        let notBefore = Date.now
-        HStack(spacing: 8) {
-            Toggle("Start at", isOn: $session.scheduleStart)
-            if session.scheduleStart {
-                DatePicker("", selection: $session.startAt, in: notBefore..., displayedComponents: [.date, .hourAndMinute])
-                    .labelsHidden()
-            }
-        }
-    }
-
     @ViewBuilder private func row(_ item: Binding<ProfilePlanItem>, session: ProfileRunSession) -> some View {
         let it = item.wrappedValue
         let included = !session.excluded.contains(it.roleKey)
         let dimmed = !(it.disposition == .activate && included)
-        HStack(alignment: compact ? .top : .center, spacing: 8) {
+        if compact {
+            // The panel's row, shared with the selection's Activate step.
+            RunRow(name: it.role?.displayName ?? model.summaryName(for: it.roleKey), isPrivileged: model.isPrivileged(it.roleKey),
+                   caption: caption(it), tooltip: scopeTooltip(it.roleKey), dimmed: dimmed,
+                   included: it.disposition == .activate ? Binding(
+                       get: { included },
+                       set: { on in if on { session.excluded.remove(it.roleKey) } else { session.excluded.insert(it.roleKey) } }) : nil,
+                   checkboxDisabled: session.running || session.finished,
+                   showsCheckbox: !isFavorite || !included) {
+                if it.disposition == .activate && included { durationControl(item, session: session) }
+            } trailing: {
+                trailing(item, session: session, included: included)
+            }
+        } else {
+            windowRow(item, session: session, included: included, dimmed: dimmed)
+        }
+    }
+
+    @ViewBuilder private func windowRow(_ item: Binding<ProfilePlanItem>, session: ProfileRunSession, included: Bool, dimmed: Bool) -> some View {
+        let it = item.wrappedValue
+        HStack(alignment: .center, spacing: 8) {
             if !isFavorite || !included {
                 if it.disposition == .activate {
                     Toggle("Include \(it.role?.displayName ?? model.summaryName(for: it.roleKey))", isOn: Binding(
@@ -134,29 +135,9 @@ struct ProfileRunContent: View {
                     Toggle("", isOn: .constant(false)).toggleStyle(.checkbox).labelsHidden().hidden()
                 }
             }
-            if compact {
-                // The duration sits at the end of the name's line; the detail and any status share the line
-                // below, the status at its trailing edge so it lines up whether or not a row has a detail.
-                VStack(alignment: .leading, spacing: 1) {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        RoleNameLabel(it.role?.displayName ?? model.summaryName(for: it.roleKey), isPrivileged: model.isPrivileged(it.roleKey)).opacity(dimmed ? 0.6 : 1)
-                        Spacer(minLength: 0)
-                        if it.disposition == .activate && included { durationControl(item, session: session) }
-                    }
-                    HStack(spacing: 8) {
-                        if let detail = caption(it) {
-                            Text(detail).font(.caption2).foregroundStyle(.secondary).lineLimit(1).help(scopeTooltip(it.roleKey) ?? detail)
-                                .opacity(dimmed ? 0.6 : 1)
-                        }
-                        Spacer(minLength: 0)
-                        trailing(item, session: session, included: included)
-                    }
-                }
-            } else {
-                nameBlock(it, dimmed: dimmed)
-                Spacer()
-                trailing(item, session: session, included: included)
-            }
+            nameBlock(it, dimmed: dimmed)
+            Spacer()
+            trailing(item, session: session, included: included)
         }
     }
 
@@ -243,14 +224,11 @@ struct ProfileRunFooter: View {
         if let session = model.runSessions[profileId], !session.finished {
             let n = session.toActivate.count
             let noun = "role\(n == 1 ? "" : "s")"
-            HStack {
-                Text("\(n) \(noun) selected").font(.callout).foregroundStyle(.secondary)
-                Spacer()
+            RunFooterBar(text: "\(n) \(noun) selected") {
                 Button("Activate \(n) \(noun)") { Task { await model.submitRun(profileId) } }
                     .buttonStyle(.borderedProminent).controlSize(.large)
                     .disabled(!session.canSubmit).keyboardShortcut(.defaultAction)
             }
-            .padding(.horizontal, 12).padding(.vertical, 8)
         }
     }
 }

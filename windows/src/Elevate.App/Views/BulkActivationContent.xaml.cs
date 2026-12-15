@@ -24,9 +24,13 @@ public sealed partial class BulkActivationContent : UserControl
 
         public required DurationPicker Duration { get; init; }
 
-        public TextBlock? Status { get; init; }
+        public CheckBox? Include { get; set; }
 
-        public ActivationStatusIcon? Ring { get; init; }
+        public StackPanel? Name { get; set; }
+
+        public required TextBlock Status { get; init; }
+
+        public required ActivationStatusIcon Ring { get; init; }
 
         public ActivationResult? Result { get; set; }
     }
@@ -34,6 +38,9 @@ public sealed partial class BulkActivationContent : UserControl
     private readonly AppModel _model;
     private readonly IReadOnlyList<RoleKey> _keys;
     private readonly List<Item> _items = [];
+
+    /// <summary>Roles unchecked for this run only; the selection itself is left as it is.</summary>
+    private readonly HashSet<RoleKey> _excluded = [];
     private bool _running;
 
     /// <summary>True while the dialog is holding for the first propagation probe.</summary>
@@ -65,7 +72,7 @@ public sealed partial class BulkActivationContent : UserControl
     /// </summary>
     private List<Item> Sendable => _items
         .Where(i => _model.ActivationSkipReason(i.Role.Key) is null
-            && (_submitted.Count == 0 || (_submitted.Contains(i.Role.Key) && i.Result is ActivationResult.Failed)))
+            && (_submitted.Count == 0 ? !_excluded.Contains(i.Role.Key) : _submitted.Contains(i.Role.Key) && i.Result is ActivationResult.Failed))
         .ToList();
 
     private int SkippedCount => _items.Count(i => SkipReason(i.Role.Key) is not null);
@@ -80,7 +87,7 @@ public sealed partial class BulkActivationContent : UserControl
 
     private bool JustificationRequired => Sendable.Any(i => i.Role.Policy.RequiresJustification);
 
-    private bool IsScheduling => StartMode.SelectedIndex == 1;
+    private bool IsScheduling => ScheduleToggle.IsOn;
 
     private DateTime LocalStart
     {
@@ -158,55 +165,50 @@ public sealed partial class BulkActivationContent : UserControl
         ChangedSinceReview ? "The roles that can be activated changed since you last reviewed them. Check the rows, then confirm."
         : Unknown.Count > 0 ? $"{Unknown.Count} outcome{(Unknown.Count == 1 ? " is" : "s are")} unknown. Refresh before trying again."
         : _submitted.Count > 0 ? string.Join(" · ", new[] { $"{_submitted.Count} submitted", SkippedCount > 0 ? $"{SkippedCount} skipped" : null }.Where(x => x is not null))
-        : PolicyNotes.SubmitSummary(Sendable.Select(i => i.Role.Policy).ToList(), SkippedCount);
+        : $"{Sendable.Count} role{(Sendable.Count == 1 ? "" : "s")} selected";
 
     private void BuildBulkRows(IReadOnlyList<TenantKey> tenantKeys)
     {
         BulkRows.Children.Clear();
+        var divider = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["DividerStrokeColorDefaultBrush"];
         foreach (var tenantKey in tenantKeys)
         {
             var box = TenantGroupBox.Create(_model, tenantKey, out var boxRows);
             var first = true;
             foreach (var item in _items.Where(i => i.Role.Key.TenantKey == tenantKey))
             {
-                boxRows.Children.Add(Row(item, first));
+                var key = item.Role.Key;
+                // Only a row this run could send has something to choose; the rest keep the glyph's width.
+                if (_model.ActivationSkipReason(key) is null)
+                {
+                    item.Include = RunFormRows.Include(true);
+                    Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(item.Include, $"Include {item.Role.DisplayName}");
+                    item.Include.Checked += (_, _) => OnIncludeChanged(key, true);
+                    item.Include.Unchecked += (_, _) => OnIncludeChanged(key, false);
+                }
+
+                item.Name = TenantGroupBox.NameCell(item.Role.DisplayName, RoleCaption.Text(item.Role), key, _model.IsPrivileged(key));
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(item.Duration, $"Duration for {item.Role.DisplayName}");
+                var line = RunFormRows.Compact(item.Include, item.Name, item.Duration, item.Ring, item.Status);
+                if (!first)
+                {
+                    line.BorderBrush = divider;
+                    line.BorderThickness = new Thickness(0, 1, 0, 0);
+                }
+
                 first = false;
+                boxRows.Children.Add(line);
+                UpdateStatus(item);
             }
 
             BulkRows.Children.Add(box);
         }
     }
 
-    /// <summary>The name and scope over the duration and outcome, so a long role name keeps the panel's width to itself.</summary>
-    private Grid Row(Item item, bool first)
+    private void OnIncludeChanged(RoleKey key, bool included)
     {
-        var grid = new Grid { Padding = new Thickness(10, 6, 10, 6), RowSpacing = 4, ColumnSpacing = 10 };
-        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(130) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        if (!first)
-        {
-            grid.BorderBrush = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["DividerStrokeColorDefaultBrush"];
-            grid.BorderThickness = new Thickness(0, 1, 0, 0);
-        }
-
-        // Where the role applies, as the list says it. The policy's demands live in the status.
-        var caption = $"{RoleCaption.Text(item.Role, null, _model.SubscriptionName(item.Role.Key))} · max {DurationPicker.Label(item.Role.Policy.MaximumDuration)}";
-        var name = TenantGroupBox.NameCell(item.Role.DisplayName, caption, item.Role.Key, _model.IsPrivileged(item.Role.Key));
-        Grid.SetColumnSpan(name, 2);
-        grid.Children.Add(name);
-        Grid.SetRow(item.Duration, 1);
-        item.Duration.VerticalAlignment = VerticalAlignment.Center;
-        item.Duration.HorizontalAlignment = HorizontalAlignment.Stretch;
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(item.Duration, $"Duration for {item.Role.DisplayName}");
-        grid.Children.Add(item.Duration);
-        var status = TenantGroupBox.StatusCell(item.Ring, item.Status!, HorizontalAlignment.Left);
-        Grid.SetRow(status, 1);
-        Grid.SetColumn(status, 1);
-        grid.Children.Add(status);
-        UpdateStatus(item);
-        return grid;
+        if (included) _excluded.Remove(key); else _excluded.Add(key);
+        OnModelChanged(this, EventArgs.Empty);
     }
 
     private static string Kind(RoleKey key) => key.Scope.Kind switch
@@ -219,14 +221,39 @@ public sealed partial class BulkActivationContent : UserControl
 
     private void UpdateStatus(Item item)
     {
-        if (item.Status is null || item.Ring is null)
+        var included = !_excluded.Contains(item.Role.Key);
+        item.Duration.IsEnabled = _submitted.Count == 0 && !_running && included;
+        if (item.Include is { } include)
         {
+            include.IsChecked = included;
+            include.IsEnabled = _submitted.Count == 0 && !_running;
+        }
+
+        if (item.Name is { } name)
+        {
+            name.Opacity = included && SkipReason(item.Role.Key) is null ? 1 : 0.6;
+        }
+
+        UpdateStatusText(item, included);
+        // Compact rows put the status on its own line: with nothing to say, the line goes.
+        if (item.Status.Parent is FrameworkElement cell)
+        {
+            cell.Visibility = item.Status.Text.Length == 0 && item.Ring.Visibility != Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+        }
+    }
+
+    private void UpdateStatusText(Item item, bool included)
+    {
+        var resources = Application.Current.Resources;
+        if (!included && !_submitted.Contains(item.Role.Key))
+        {
+            item.Ring.SetPhase(ActivationIconPhase.Hidden);
+            item.Status.Text = _submitted.Count == 0 ? "unchecked" : "unchecked · skipped";
+            item.Status.Foreground = (Microsoft.UI.Xaml.Media.Brush)resources["TextFillColorSecondaryBrush"];
             return;
         }
 
-        var resources = Application.Current.Resources;
-        item.Duration.IsEnabled = _submitted.Count == 0 && !_running;
-        if ((SkipReason(item.Role.Key) is { } skipped ? $"Skipped · {skipped}" : Unknown.Contains(item) ? "Unknown" : null) is { } label)
+        if ((SkipReason(item.Role.Key) is { } skipped ? RunFormRows.Skipped(skipped) : Unknown.Contains(item) ? "Unknown" : null) is { } label)
         {
             // Stays in view with its reason; it is not part of this run.
             item.Duration.IsEnabled = false;
@@ -289,7 +316,7 @@ public sealed partial class BulkActivationContent : UserControl
                 {
                     // Before anything runs, the column says what the policy will ask for: "approval · MFA · Conditional Access".
                     var notes = PolicyNotes.Caption(item.Role.Policy);
-                    item.Status.Text = notes ?? "Ready";
+                    item.Status.Text = notes ?? string.Empty;
                     item.Status.TextTrimming = TextTrimming.CharacterEllipsis;
                     item.Status.Foreground = (Microsoft.UI.Xaml.Media.Brush)resources[item.Role.Policy.RequiresApproval ? "SystemFillColorCautionBrush" : "TextFillColorSecondaryBrush"];
                     ToolTipService.SetToolTip(item.Status, PolicyNotes.Explanation(item.Role.Policy));
@@ -307,7 +334,7 @@ public sealed partial class BulkActivationContent : UserControl
         }
 
         // With one or two roles the rows already are the progress.
-        var showProgress = _items.Count >= 3 && (_running || _items.Any(i => i.Result is not null));
+        var showProgress = _submitted.Count >= 3 && (_running || _items.Any(i => i.Result is not null));
         ProgressRow.Visibility = showProgress ? Visibility.Visible : Visibility.Collapsed;
         if (showProgress)
         {
@@ -321,9 +348,9 @@ public sealed partial class BulkActivationContent : UserControl
     {
         var results = _submitted.Count > 0;
         // The inputs belong to the review; a retry sends what was reviewed.
-        ScheduleRow.Visibility = ReasonRow.Visibility = results ? Visibility.Collapsed : Visibility.Visible;
-        TicketRow.Visibility = !results && NeedsTicket ? Visibility.Visible : Visibility.Collapsed;
-        ReasonLabel.Text = JustificationRequired || _model.Managed.MinimumJustificationLength > 0 ? "Justification" : "Justification (optional)";
+        Inputs.Visibility = results ? Visibility.Collapsed : Visibility.Visible;
+        TicketRow.Visibility = NeedsTicket ? Visibility.Visible : Visibility.Collapsed;
+        BatchHint.Text = RunFormRows.SkipNote;
         SubmitButton.Content = SubmitTitle;
         SubmitButton.IsEnabled = ChangedSinceReview || CanSubmit;
         SubmitButton.Visibility = !results || Sendable.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -345,7 +372,7 @@ public sealed partial class BulkActivationContent : UserControl
 
     private void OnStartTimeChanged(object? sender, TimePickerValueChangedEventArgs e) => UpdateSubmit();
 
-    private void OnScheduleToggled(object sender, SelectionChangedEventArgs e)
+    private void OnScheduleToggled(object sender, RoutedEventArgs e)
     {
         if (StartDate is null)
         {

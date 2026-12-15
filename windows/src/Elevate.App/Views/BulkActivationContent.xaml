@@ -3,79 +3,81 @@
     x:Class="Elevate.App.Views.BulkActivationContent"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <!-- A step on the review page: one scrolling body, what the button will send pinned under it. -->
-    <Grid>
+    <!-- Laid out as a profile run in the flyout (RunProfileContent, compact): the same rows, inputs and footer. -->
+    <Grid x:Name="Root" RowSpacing="8" Padding="12,12,12,8">
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <ScrollViewer VerticalScrollBarVisibility="Auto">
-            <StackPanel Padding="14,12,14,12" Spacing="14">
-                <!-- One boxed group per tenant. -->
-                <StackPanel x:Name="BulkRows" Spacing="8" />
+        <Grid RowSpacing="14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
 
-                <!-- One segment per requested role, beside the count: colour alone must not carry the result. -->
-                <Grid x:Name="ProgressRow" Visibility="Collapsed" ColumnSpacing="8">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" MinWidth="60" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <Grid x:Name="Segments" ColumnSpacing="2" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="1" x:Name="ProgressText" FontSize="12" TextTrimming="CharacterEllipsis"
-                               AutomationProperties.LiveSetting="Polite" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                </Grid>
+        <!-- One boxed group per tenant, each headed by the tenant name with the account as caption. -->
+        <StackPanel Grid.Row="0" x:Name="BulkRows" Spacing="8" />
 
-                <!-- Start: now, or a requested later time -->
-                <StackPanel x:Name="ScheduleRow" Spacing="6">
-                    <StackPanel Orientation="Horizontal" Spacing="12">
-                        <TextBlock x:Name="StartLabel" Text="Start" VerticalAlignment="Center" FontSize="13" />
-                        <ComboBox x:Name="StartMode" SelectedIndex="0" SelectionChanged="OnScheduleToggled" AutomationProperties.LabeledBy="{x:Bind StartLabel}">
-                            <ComboBoxItem Content="Now" />
-                            <ComboBoxItem Content="Later" />
-                        </ComboBox>
-                    </StackPanel>
-                    <DatePicker x:Name="StartDate" Visibility="Collapsed" DateChanged="OnStartDateChanged" AutomationProperties.Name="Requested start date" />
-                    <TimePicker x:Name="StartTime" Visibility="Collapsed" MinuteIncrement="5" TimeChanged="OnStartTimeChanged" AutomationProperties.Name="Requested start time" />
-                </StackPanel>
-
-                <!-- Justification; Enter adds a line, only the button sends -->
-                <StackPanel x:Name="ReasonRow" Spacing="6">
-                    <TextBlock x:Name="ReasonLabel" Text="Justification" FontSize="13" />
-                    <TextBox x:Name="Reason" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" MaxHeight="120" TextChanged="OnInputChanged"
-                             PlaceholderText="Why you need this access" AutomationProperties.LabeledBy="{x:Bind ReasonLabel}" />
-                    <TextBlock x:Name="ReasonCounter" Visibility="Collapsed" FontSize="12" TextWrapping="Wrap"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.LiveSetting="Polite" />
-                </StackPanel>
-
-                <!-- Ticket, when a policy demands it -->
-                <StackPanel x:Name="TicketRow" Visibility="Collapsed" Spacing="10">
-                    <StackPanel Spacing="6">
-                        <TextBlock Text="Ticket number" FontSize="13" />
-                        <TextBox x:Name="TicketNumber" TextChanged="OnInputChanged" PlaceholderText="Required by policy" />
-                    </StackPanel>
-                    <StackPanel Spacing="6">
-                        <TextBlock Text="Ticket system (optional)" FontSize="13" />
-                        <TextBox x:Name="TicketSystem" PlaceholderText="e.g. ServiceNow" />
-                    </StackPanel>
-                </StackPanel>
-
-                <InfoBar x:Name="Failure" IsOpen="False" IsClosable="False" Severity="Error" />
+        <StackPanel Grid.Row="1" x:Name="Inputs" Spacing="12">
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <ToggleSwitch x:Name="ScheduleToggle" Header="" OnContent="Start later" OffContent="Start later" Toggled="OnScheduleToggled" MinWidth="0" />
+                <DatePicker x:Name="StartDate" Visibility="Collapsed" DateChanged="OnStartDateChanged" AutomationProperties.Name="Requested start date" />
+                <TimePicker x:Name="StartTime" Visibility="Collapsed" MinuteIncrement="5" TimeChanged="OnStartTimeChanged" AutomationProperties.Name="Requested start time" />
             </StackPanel>
+            <StackPanel Spacing="6">
+                <TextBlock x:Name="ReasonLabel" Text="Reason" FontSize="13" />
+                <TextBox x:Name="Reason" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" MaxHeight="120" TextChanged="OnInputChanged"
+                         PlaceholderText="Why you need this access" AutomationProperties.LabeledBy="{x:Bind ReasonLabel}" />
+                <TextBlock x:Name="ReasonCounter" Visibility="Collapsed" FontSize="12" TextWrapping="Wrap"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
+            <Grid x:Name="TicketRow" Visibility="Collapsed" ColumnSpacing="14">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" Spacing="6">
+                    <TextBlock Text="Ticket number" FontSize="13" />
+                    <TextBox x:Name="TicketNumber" TextChanged="OnInputChanged" PlaceholderText="Required by policy" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="6">
+                    <TextBlock Text="Ticket system" FontSize="13" />
+                    <TextBox x:Name="TicketSystem" PlaceholderText="e.g. ServiceNow" />
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+
+        <!-- One segment per requested role, the count below: colour alone must not carry the result. -->
+        <StackPanel Grid.Row="2" x:Name="ProgressRow" Visibility="Collapsed" Spacing="4">
+            <Grid x:Name="Segments" ColumnSpacing="2" VerticalAlignment="Center" />
+            <TextBlock x:Name="ProgressText" FontSize="12" TextTrimming="CharacterEllipsis"
+                       AutomationProperties.LiveSetting="Polite" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+        </StackPanel>
+
+        <TextBlock Grid.Row="3" x:Name="BatchHint" FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+
+        <InfoBar Grid.Row="4" x:Name="Failure" IsOpen="False" IsClosable="False" Severity="Error" />
+        </Grid>
         </ScrollViewer>
 
-        <!-- Pinned under the rows: what the button will send, or why it cannot. -->
-        <Border Grid.Row="1" Padding="12,8" BorderThickness="0,1,0,0" BorderBrush="{ThemeResource ElevateDividerBrush}">
-            <StackPanel Spacing="8">
-                <TextBlock x:Name="Summary" FontSize="12" TextWrapping="Wrap"
-                           AutomationProperties.LiveSetting="Polite" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" TabFocusNavigation="Local">
-                    <!-- Tab reaches the default button first, although Cancel is drawn first. -->
-                    <ProgressRing x:Name="Running" Width="20" Height="20" IsActive="False" Visibility="Collapsed" VerticalAlignment="Center" />
-                    <Button x:Name="RefreshButton" TabIndex="2" Content="Refresh" Click="OnRefresh" Visibility="Collapsed" />
-                    <Button x:Name="CancelButton" TabIndex="1" Content="Cancel" Click="OnCancel" MinWidth="80" />
-                    <Button x:Name="SubmitButton" TabIndex="0" Content="Activate" Style="{StaticResource AccentButtonStyle}" Click="OnSubmit" MinWidth="120" />
-                </StackPanel>
+        <Grid Grid.Row="1" x:Name="Footer" ColumnSpacing="8" Padding="0,8,0,0" BorderThickness="0,1,0,0" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="Summary" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap" MaxLines="2"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.LiveSetting="Polite" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" TabFocusNavigation="Local">
+                <!-- Tab reaches the default button first, although Cancel is drawn first. -->
+                <ProgressRing x:Name="Running" Width="20" Height="20" IsActive="False" Visibility="Collapsed" VerticalAlignment="Center" />
+                <Button x:Name="RefreshButton" TabIndex="2" Content="Refresh" Click="OnRefresh" Visibility="Collapsed" />
+                <Button x:Name="CancelButton" TabIndex="1" Content="Cancel" Click="OnCancel" MinWidth="80" />
+                <Button x:Name="SubmitButton" TabIndex="0" Content="Activate" Style="{StaticResource AccentButtonStyle}" Click="OnSubmit" MinWidth="120" />
             </StackPanel>
-        </Border>
+        </Grid>
     </Grid>
 </UserControl>

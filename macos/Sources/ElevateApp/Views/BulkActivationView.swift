@@ -33,6 +33,8 @@ struct BulkActivationView: View {
     @State private var submitted: Set<RoleKey> = []
     /// The set the user last saw on the button. A set that moved since is confirmed before it is sent.
     @State private var reviewed: Set<RoleKey> = []
+    /// Roles unchecked for this run only; the selection itself is left as it is.
+    @State private var excluded: Set<RoleKey> = []
 
     /// Why a row is left out of this run; nil for a row this sheet sent, which shows its outcome.
     private func skipReason(_ key: RoleKey) -> String? {
@@ -44,7 +46,7 @@ struct BulkActivationView: View {
     private var sendable: [Item] {
         items.filter { item in
             guard model.activationSkipReason(item.id) == nil else { return false }
-            if submitted.isEmpty { return true }
+            if submitted.isEmpty { return !excluded.contains(item.id) }
             if case .failed = result(for: item.id), submitted.contains(item.id) { return true }
             return false
         }
@@ -71,15 +73,30 @@ struct BulkActivationView: View {
     }
     private var canSubmit: Bool { !running && !sendable.isEmpty && problem == nil }
 
+    // Laid out as a profile run in the panel (`ProfilePanelView`): the same rows, inputs and footer.
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    bulkTable
-                    if (running || !rowResults.isEmpty) && items.count >= 3 {
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(groupedTenantKeys, id: \.self) { tk in
+                            TenantGroup(tenantKey: tk) {
+                                ForEach($items) { $item in
+                                    if item.role.key.tenantKey == tk { row($item) }
+                                }
+                            }
+                        }
+                    }
+                    if submitted.isEmpty {
+                        RunInputs(scheduleStart: $scheduleStart, startAt: $startAt, justification: $justification,
+                                  needsTicket: needsTicket, ticketNumber: $ticketNumber, ticketSystem: $ticketSystem,
+                                  reasonFocused: $reasonFocused) { Task { await submit() } }
+                    }
+                    // With one or two roles the rows already are the progress.
+                    if (running || !rowResults.isEmpty) && submitted.count >= 3 {
                         ActivationProgressBar(results: items.filter { submitted.contains($0.id) }.map { result(for: $0.id) }, running: running)
                     }
-                    if submitted.isEmpty { inputs }
+                    Text(RunFormText.skipNote).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     if changedSinceReview {
                         Label("The roles that can be activated changed since you last reviewed them. Check the rows, then confirm.", systemImage: "exclamationmark.triangle")
                             .font(.caption).foregroundStyle(PanelTheme.attention).fixedSize(horizontal: false, vertical: true)
@@ -96,22 +113,18 @@ struct BulkActivationView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             Divider()
-            VStack(alignment: .leading, spacing: 8) {
-                Text(problem ?? summary).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                HStack {
-                    Spacer()
-                    // Closing never withdraws what the service already accepted. Escape already backs
-                    // out of this page in the panel; a second handler would fight it.
-                    Button(submitted.isEmpty ? "Cancel" : "Done") { close() }.disabled(running)
-                    if changedSinceReview {
-                        Button("Confirm changes") { reviewed = Set(sendable.map(\.id)) }.buttonStyle(.borderedProminent)
-                    } else if submitted.isEmpty || !sendable.isEmpty {
-                        Button(submitTitle) { Task { await submit() } }
-                            .buttonStyle(.borderedProminent).disabled(!canSubmit)
-                    }
+            RunFooterBar(text: problem ?? summary) {
+                // Closing never withdraws what the service already accepted. Escape already backs
+                // out of this page in the panel; a second handler would fight it.
+                Button(submitted.isEmpty ? "Cancel" : "Done") { close() }.controlSize(.large).disabled(running)
+                if changedSinceReview {
+                    Button("Confirm changes") { reviewed = Set(sendable.map(\.id)) }
+                        .buttonStyle(.borderedProminent).controlSize(.large)
+                } else if submitted.isEmpty || !sendable.isEmpty {
+                    Button(submitTitle) { Task { await submit() } }
+                        .buttonStyle(.borderedProminent).controlSize(.large).disabled(!canSubmit)
                 }
             }
-            .padding(12)
         }
         .onAppear(perform: load)
         .onChange(of: model.progress) { _, progress in
@@ -119,38 +132,34 @@ struct BulkActivationView: View {
         }
     }
 
-    @ViewBuilder private var inputs: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Picker("Start", selection: $scheduleStart) {
-                Text("Now").tag(false)
-                Text("Later").tag(true)
-            }
-            .pickerStyle(.segmented).fixedSize()
-            if scheduleStart {
-                HStack(spacing: 8) {
-                    // The lower bound is "now", so it is recomputed on every render rather than captured once.
-                    DatePicker("Requested start", selection: $startAt, in: Date.now..., displayedComponents: [.date, .hourAndMinute]).fixedSize()
-                    Text(startAt.formatted(.dateTime.timeZone())).font(.caption).foregroundStyle(.secondary)
+    private func row(_ item: Binding<Item>) -> some View {
+        let it = item.wrappedValue
+        let key = it.id
+        let skip = skipReason(key)
+        let included = !excluded.contains(key)
+        return RunRow(name: it.role.displayName, isPrivileged: model.isPrivileged(key),
+                      caption: RoleCaption.text(role: it.role, parent: model.subscriptionName(for: key)),
+                      tooltip: scopeTooltip(key), dimmed: skip != nil || !included,
+                      included: skip == nil ? Binding(get: { included }, set: { on in
+                          if on { excluded.remove(key) } else { excluded.insert(key) } }) : nil,
+                      checkboxDisabled: running || !submitted.isEmpty) {
+            if skip == nil && included {
+                if submitted.isEmpty {
+                    DurationPicker(duration: item.duration, maximum: it.role.policy.maximumDuration, compact: true).labelsHidden()
+                        .accessibilityLabel("Duration for \(it.role.displayName)")
+                } else {
+                    Text(Countdown.label(it.duration)).font(.caption).foregroundStyle(.secondary)
                 }
             }
-        }
-        VStack(alignment: .leading, spacing: 4) {
-            Text(justificationRequired || model.managed.minimumJustificationLength > 0 ? "Justification" : "Justification (optional)")
-                .font(.caption).foregroundStyle(.secondary)
-            // A text editor, so Return adds a line; only the button sends.
-            TextEditor(text: $justification)
-                .font(.body).frame(height: 44).scrollContentBackground(.hidden).padding(4)
-                .background(PanelTheme.surface, in: RoundedRectangle(cornerRadius: 6))
-                .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(PanelTheme.border))
-                .focused($reasonFocused).accessibilityLabel("Justification")
-            JustificationCounter(text: justification)
-        }
-        if needsTicket {
-            VStack(alignment: .leading, spacing: 6) {
-                LabeledContent("Ticket number") { TextField("", text: $ticketNumber) }
-                LabeledContent("Ticket system (optional)") { TextField("", text: $ticketSystem) }
+        } trailing: {
+            if let skip {
+                // Stays in view with its reason; it is not part of this run.
+                Text(RunFormText.skipped(skip)).font(.caption).foregroundStyle(.secondary)
+            } else if !included {
+                Text(submitted.isEmpty ? "unchecked" : "unchecked · skipped").font(.caption).foregroundStyle(.secondary)
+            } else {
+                progressLabel(for: it.role)
             }
-            .font(.caption)
         }
     }
 
@@ -161,44 +170,8 @@ struct BulkActivationView: View {
     }
 
     private var summary: String {
-        if submitted.isEmpty { return PolicyNotes.submitSummary(for: sendable.map(\.role.policy), skipped: skippedCount) }
+        if submitted.isEmpty { return "\(sendable.count) role\(sendable.count == 1 ? "" : "s") selected" }
         return ["\(submitted.count) submitted", skippedCount > 0 ? "\(skippedCount) skipped" : nil].compactMap { $0 }.joined(separator: " · ")
-    }
-
-    /// A group per tenant; each row stacks its name and scope over its duration, policy and
-    /// outcome, so a long role name keeps the panel's width to itself.
-    private var bulkTable: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ForEach(groupedTenantKeys, id: \.self) { tk in
-                TenantGroup(tenantKey: tk) {
-                    ForEach($items) { $item in
-                        if item.role.key.tenantKey == tk {
-                            VStack(alignment: .leading, spacing: 4) {
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(item.role.displayName).lineLimit(2)
-                                    let caption = RoleCaption.text(role: item.role, parent: model.subscriptionName(for: item.role.key))
-                                    Text(caption).font(.caption2).foregroundStyle(.secondary).lineLimit(2).help(scopeTooltip(item.role.key) ?? caption)
-                                }
-                                if let reason = skipReason(item.id) {
-                                    // Stays in view with its reason; it is not part of this run.
-                                    Text("Skipped · \(reason)").font(.caption).foregroundStyle(.secondary)
-                                } else {
-                                    HStack(spacing: 8) {
-                                        DurationPicker(duration: $item.duration, maximum: item.role.policy.maximumDuration)
-                                            .labelsHidden().fixedSize().disabled(!submitted.isEmpty)
-                                            .accessibilityLabel("Duration for \(item.role.displayName)")
-                                        approvalLabel(for: item.role)
-                                        Spacer(minLength: 4)
-                                        progressLabel(for: item.role.key)
-                                    }
-                                }
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                    }
-                }
-            }
-        }
     }
 
     /// Azure captions are the scope's display name; the full ARM path is one hover away.
@@ -213,21 +186,18 @@ struct BulkActivationView: View {
         return seen
     }
 
-    @ViewBuilder private func approvalLabel(for role: EligibleRole) -> some View {
-        if let caption = PolicyNotes.caption(for: role.policy) {
-            Label(caption, systemImage: role.policy.requiresApproval ? "person.badge.clock" : "lock.shield")
-                .font(.caption).lineLimit(1).fixedSize().help(PolicyNotes.explanation(for: role.policy) ?? "")
-        } else {
-            emptyCell
-        }
-    }
-
-    @ViewBuilder private func progressLabel(for key: RoleKey) -> some View {
+    @ViewBuilder private func progressLabel(for role: EligibleRole) -> some View {
+        let key = role.key
         if unknown.contains(where: { $0.id == key }) {
             Text("Unknown").font(.caption).foregroundStyle(PanelTheme.attention)
         } else {
-            ActivationProgressLabel(result: result(for: key), running: running && model.inFlight.contains(key),
+            let result = result(for: key)
+            ActivationProgressLabel(result: result, running: running && model.inFlight.contains(key),
                                     propagation: model.propagation[key], checking: checking)
+            if result == nil && !running, let caption = PolicyNotes.caption(for: role.policy) {
+                Label(caption, systemImage: role.policy.requiresApproval ? "person.badge.clock" : "lock.shield")
+                    .font(.caption).lineLimit(1).help(PolicyNotes.explanation(for: role.policy) ?? "")
+            }
         }
     }
 
@@ -235,9 +205,6 @@ struct BulkActivationView: View {
     private func result(for key: RoleKey) -> ActivationOutcome.Result? {
         model.progress[key] ?? rowResults[key]
     }
-
-    /// Keeps a grid cell occupied without taking space, so later cells stay in their columns.
-    private var emptyCell: some View { Color.clear.frame(width: 0, height: 0) }
 
     private func load() {
         rowResults.removeAll()
@@ -252,6 +219,7 @@ struct BulkActivationView: View {
         // The sheet is reused: a stale toggle or a start time from the last run must not carry over.
         scheduleStart = false
         startAt = Date.now.addingTimeInterval(3600)
+        excluded.removeAll()
         model.clearProgress(sendable.map(\.id))
         reviewed = Set(sendable.map(\.id))
         reasonFocused = true
