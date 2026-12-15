@@ -14,7 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a **Status** (All, Eligible, Active) and, on Azure, a subscription. Subscriptions are headings
   with their own counts, rows read "scope · type · source", the sidebar has one **Quick access**
   section for starred roles and pinned profiles, tenants carry a two-letter mark, and the footer
-  says when the roles were last read. A profile's **Activate** button stays in view with the
+  says when the roles were last read. The role list no longer repeats the **Nothing active**
+  card. A profile's **Activate** button stays in view with the
   number of roles selected.
 - macOS, Windows: a role held through more than one assignment (directly and through a group,
   say) is one row per assignment, each with its own time left and its own **Deactivate**. Where

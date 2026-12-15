@@ -216,7 +216,7 @@ if (story) {
     const text = {
       typed,
       title: b === 1 || b === 2 ? "All tenants" : "Active access",
-      eligible: `Eligible · ${findRows.filter((row) => !row.hidden).length}`,
+      eligible: `${findRows.filter((row) => !row.hidden).length} roles`,
       active,
       contoso: b === 5 ? 5 : active,
       fabrikam: b === 5 ? 2 : "",

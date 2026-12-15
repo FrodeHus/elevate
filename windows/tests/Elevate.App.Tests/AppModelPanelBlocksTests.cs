@@ -95,15 +95,15 @@ public class AppModelPanelBlocksTests
     }
 
     [Fact]
-    public async Task NothingActiveShowsTheCardThenTheListThenTheSelectRolesHint()
+    public async Task NothingActiveShowsTheListThenTheSelectRolesHintAndNoCard()
     {
         using var test = await TwoTenantsAsync();
 
-        Kinds(test).Should().Equal(PanelBlockKind.EmptyCard, PanelBlockKind.Eligible, PanelBlockKind.SelectRoles);
-        test.Model.PanelBlocks(Now)[1].Count.Should().Be(2);
+        Kinds(test).Should().Equal(PanelBlockKind.Eligible, PanelBlockKind.SelectRoles);
+        test.Model.PanelBlocks(Now)[0].Count.Should().Be(2);
 
         test.Model.SaveProfile("Ops", [KeyOf(test, One)]);
-        Kinds(test).Should().Equal(PanelBlockKind.EmptyCard, PanelBlockKind.Eligible);
+        Kinds(test).Should().Equal(PanelBlockKind.Eligible);
     }
 
     [Fact]

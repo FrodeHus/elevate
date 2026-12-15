@@ -33,11 +33,7 @@ public sealed partial class AppModel
             case PanelContent.RoleList:
             {
                 var idle = HomeIsEmpty && !IsFiltering;
-                if (idle)
-                {
-                    blocks.Add(new PanelBlock(PanelBlockKind.EmptyCard));
-                }
-
+                // No "Nothing active" card here: Active access is its own place in the sidebar.
                 var count = BrowseRowCount;
                 blocks.Add(new PanelBlock(PanelBlockKind.Eligible, count, NoMatches: IsNarrowing && count == 0));
                 if (idle && Profiles.Count == 0 && !SelectMode)
