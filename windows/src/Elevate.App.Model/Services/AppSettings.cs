@@ -476,7 +476,7 @@ public sealed class AppSettings : ObservableObject
     public static bool IsValidClientId(string? value)
     {
         var trimmed = (value ?? string.Empty).Trim();
-        return Guid.TryParse(trimmed, out var guid) && guid != Guid.Empty;
+        return Guid.TryParseExact(trimmed, "D", out var guid) && guid != Guid.Empty;
     }
 
     private void Load()

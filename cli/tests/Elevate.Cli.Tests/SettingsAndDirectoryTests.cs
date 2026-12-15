@@ -44,6 +44,8 @@ public class SettingsAndDirectoryTests
     [InlineData("")]
     [InlineData("00000000-0000-0000-0000-000000000000")]
     [InlineData("abc")]
+    [InlineData("{11111111-2222-3333-4444-555555555555}")]
+    [InlineData("11111111222233334444555555555555")]
     public void InvalidClientIds(string value) => CliSettings.IsValidClientId(value).Should().BeFalse();
 
     [Fact]
