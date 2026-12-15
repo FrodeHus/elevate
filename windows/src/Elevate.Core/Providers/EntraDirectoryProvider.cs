@@ -105,29 +105,35 @@ public sealed class EntraDirectoryProvider : IPimProvider
 
         var activated = instances.Where(s => s.AssignmentType == "Activated");
 
-        var result = new Dictionary<RoleKey, ActiveAssignment>();
+        // Every activated instance is kept: two of one entitlement (direct and through a group) are two rows.
+        var result = new List<ActiveAssignment>();
         foreach (var s in activated)
         {
             var key = new RoleKey(identity.Id, tenant.TenantId, new EntraDirectoryScope(s.RoleDefinitionId, s.DirectoryScopeId ?? "/"));
             var originatingRequest = all.FirstOrDefault(r =>
                 s.RoleAssignmentScheduleId is not null && r.TargetScheduleId == s.RoleAssignmentScheduleId
                     && r.Action == "selfActivate");
-            result[key] = new ActiveAssignment(
-                key, s.Id, s.StartDateTime ?? DateTimeOffset.UtcNow, s.EndDateTime, AssignmentStatus.Active, s.RoleAssignmentScheduleId, originatingRequest?.Id);
+            result.Add(new ActiveAssignment(
+                key, s.Id, s.StartDateTime ?? DateTimeOffset.UtcNow, s.EndDateTime, AssignmentStatus.Active, s.RoleAssignmentScheduleId, originatingRequest?.Id)
+            {
+                Source = AssignmentSource.FromMemberType(s.MemberType),
+                RoleName = s.RoleDefinition?.DisplayName,
+                ScopeCaption = null,
+            });
         }
 
         foreach (var p in all.Where(r => r.Status == "PendingApproval"))
         {
             var key = new RoleKey(identity.Id, tenant.TenantId, new EntraDirectoryScope(p.RoleDefinitionId, p.DirectoryScopeId ?? "/"));
-            if (result.ContainsKey(key))
+            if (result.Exists(a => a.RoleKey == key))
             {
                 continue;
             }
 
-            result[key] = new ActiveAssignment(
+            result.Add(new ActiveAssignment(
                 key, p.Id,
                 p.ScheduleInfo?.StartDateTime ?? p.CreatedDateTime ?? DateTimeOffset.UtcNow,
-                null, AssignmentStatus.PendingApproval, p.TargetScheduleId, p.Id);
+                null, AssignmentStatus.PendingApproval, p.TargetScheduleId, p.Id));
         }
 
         foreach (var u in all.Where(r => !ScheduleRules.IsSettledOrPending(r.Status)))
@@ -138,16 +144,16 @@ public sealed class EntraDirectoryProvider : IPimProvider
             }
 
             var key = new RoleKey(identity.Id, tenant.TenantId, new EntraDirectoryScope(u.RoleDefinitionId, u.DirectoryScopeId ?? "/"));
-            if (result.ContainsKey(key))
+            if (result.Exists(a => a.RoleKey == key))
             {
                 continue;
             }
 
             var end = ScheduleRules.End(u.ScheduleInfo?.Expiration?.EndDateTime, u.ScheduleInfo?.Expiration?.Duration, start);
-            result[key] = new ActiveAssignment(key, u.Id, start, end, AssignmentStatus.Scheduled, u.TargetScheduleId, u.Id);
+            result.Add(new ActiveAssignment(key, u.Id, start, end, AssignmentStatus.Scheduled, u.TargetScheduleId, u.Id));
         }
 
-        return [.. result.Values];
+        return result;
     }
 
     // MARK: Policy

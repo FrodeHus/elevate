@@ -33,7 +33,7 @@ public sealed partial class AppModel : ObservableObject, IDisposable
 
     public Dictionary<TenantKey, List<EligibleRole>> Roles { get; } = [];
 
-    public Dictionary<RoleKey, ActiveAssignment> Active { get; } = [];
+    public ActiveStore Active { get; } = new();
 
     public HashSet<TenantKey> Busy { get; } = [];
 
@@ -416,7 +416,7 @@ public sealed partial class AppModel : ObservableObject, IDisposable
 
         SaveRolesCache();
 
-        RemoveWhere(Active, k => k.IdentityId == identityId);
+        Active.RemoveAll(a => a.RoleKey.IdentityId == identityId);
         RemoveWhere(Progress, k => k.IdentityId == identityId);
         RemoveWhere(TenantErrors, k => k.IdentityId == identityId);
         RemoveWhere(AccessPackageErrors, k => k.IdentityId == identityId);
@@ -667,16 +667,20 @@ public sealed partial class AppModel : ObservableObject, IDisposable
     internal async Task DropLapsedAssignmentsAsync(DateTimeOffset now)
     {
         var cutoff = now - LapseGrace;
-        var lapsed = Active.Values.Where(a => a.HasLapsed(cutoff)).Select(a => a.RoleKey).ToList();
+        var lapsed = Active.All.Where(a => a.HasLapsed(cutoff)).ToList();
         if (lapsed.Count == 0)
         {
             return;
         }
 
-        foreach (var key in lapsed)
+        foreach (var a in lapsed)
         {
-            Active.Remove(key);
-            StopWatchingPropagation(key);
+            Active.Remove(a.Id);
+            // A sibling instance still stands: the entitlement is still in effect.
+            if (!Active.ContainsKey(a.RoleKey))
+            {
+                StopWatchingPropagation(a.RoleKey);
+            }
         }
 
         Touch();

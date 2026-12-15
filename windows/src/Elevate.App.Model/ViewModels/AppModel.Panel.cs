@@ -279,7 +279,7 @@ public sealed partial class AppModel
     public int ActiveCount(PanelTab tab)
     {
         var kinds = Kinds(tab);
-        return Active.Values.Count(a => a.Status.Kind == AssignmentStatusKind.Active && kinds.Contains(a.RoleKey.Scope.Kind));
+        return Active.All.Count(a => a.Status.Kind == AssignmentStatusKind.Active && kinds.Contains(a.RoleKey.Scope.Kind));
     }
 
     /// <summary>Active roles of one tenant in the current pivot, for the header's "N active".</summary>

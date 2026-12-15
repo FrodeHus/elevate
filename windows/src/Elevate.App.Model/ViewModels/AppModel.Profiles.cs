@@ -400,7 +400,7 @@ public sealed partial class AppModel
         foreach (var item in items.Where(i => i.Disposition == ProfilePlanDisposition.Activate
             && Active.TryGetValue(i.RoleKey, out var known) && known.HasLapsed(DateTimeOffset.Now)))
         {
-            Active.Remove(item.RoleKey);
+            Active.RemoveAll(a => a.RoleKey == item.RoleKey && a.HasLapsed(DateTimeOffset.Now));
             StopWatchingPropagation(item.RoleKey);
         }
 

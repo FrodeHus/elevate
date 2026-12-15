@@ -30,7 +30,7 @@ public sealed partial class AppModel
         var items = ActiveAssignments(tenant);
         var extending = _activationSessions.Values
             .Where(s => s.Running && s.Extending is { } a && InActiveList(a, tenant)
-                && items.All(i => i.RoleKey != a.RoleKey))
+                && items.All(i => i.Id != a.Id))
             .Select(s => s.Extending!)
             .ToList();
         return extending.Count == 0 ? items : [.. items, .. extending];
@@ -42,7 +42,7 @@ public sealed partial class AppModel
 
     public IReadOnlyList<ActiveAssignment> ActiveAssignments(TenantKey? tenant)
     {
-        var ordered = ActiveSummary.Order(Active.Values.Where(a => InActiveList(a, tenant)));
+        var ordered = ActiveSummary.Order(Active.All.Where(a => InActiveList(a, tenant)));
         if (!IsFiltering)
         {
             return ordered;
@@ -76,7 +76,7 @@ public sealed partial class AppModel
     public bool HomeIsEmpty => ApprovalsIn(null).Count == 0 && ActiveAssignments(null).Count == 0;
 
     /// <summary>Every entry Active now can show, whatever the filter, so it matches the per-tenant marks.</summary>
-    public int TotalActiveCount => ActiveSummary.Order(Active.Values).Count;
+    public int TotalActiveCount => ActiveSummary.Order(Active.All).Count;
 
     public bool ProfilesCollapsed => Settings.CollapsedProfiles;
 
@@ -100,7 +100,7 @@ public sealed partial class AppModel
 
     public TenantMark SidebarMark(TenantKey key)
     {
-        var n = ActiveSummary.Order(Active.Values.Where(a => a.RoleKey.TenantKey == key)).Count;
+        var n = ActiveSummary.Order(Active.All.Where(a => a.RoleKey.TenantKey == key)).Count;
         return n > 0 ? new TenantMark(TenantMarkKind.Active, n)
             : (TenantErrors.GetValueOrDefault(key) ?? Tenant(key)?.LastDiscoveryError) is not null ? new TenantMark(TenantMarkKind.Error, 0)
             : new TenantMark(TenantMarkKind.None, 0);

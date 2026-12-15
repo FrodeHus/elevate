@@ -22,7 +22,10 @@ public sealed partial class AppModel
     internal static bool IsStaleRead(ActiveAssignment a, (ActiveAssignment Assignment, DateTimeOffset At)? deactivated, DateTimeOffset? now = null) =>
         deactivated is { } d
         && (now ?? DateTimeOffset.UtcNow) - d.At < TimeSpan.FromMinutes(5)
-        && ((!string.IsNullOrEmpty(a.ScheduleId) && a.ScheduleId == d.Assignment.ScheduleId) || a.StartDateTime <= d.At);
+        // A different schedule is a sibling instance, not the one that was ended.
+        && (!string.IsNullOrEmpty(a.ScheduleId) && !string.IsNullOrEmpty(d.Assignment.ScheduleId)
+            ? a.ScheduleId == d.Assignment.ScheduleId
+            : a.StartDateTime <= d.At);
 
     public IReadOnlyList<ProfileRun> ProfileRuns(Guid profileId) =>
         State.ProfileRuns.Where(r => r.ProfileId == profileId && r.Entries.Any(e => !e.Completed))
@@ -138,9 +141,10 @@ public sealed partial class AppModel
             var fresh = (await provider.ActiveAssignmentsAsync(identity, tenant, ct))
                 .Where(a => !IsStaleRead(a, Deactivated.TryGetValue(a.RoleKey, out var d) ? d : null)).ToList();
             if (generation != ConfigGeneration) return "Account configuration changed";
-            var visible = fresh.FirstOrDefault(a => a.RoleKey == key);
-            if (visible is not null) Active[key] = visible;
-            else if (Active.TryGetValue(key, out var cached) && ProfileRun.Matches(expected, cached)) Active.Remove(key);
+            // The provider's truth for this entitlement, siblings included; the write below names one instance.
+            var visible = fresh.Where(a => a.RoleKey == key).ToList();
+            if (visible.Count > 0) Active.Replace(key, visible);
+            else Active.RemoveAll(cached => cached.RoleKey == key && ProfileRun.Matches(expected, cached));
             Touch();
             var now = DateTimeOffset.UtcNow;
             if (expected.EndDateTime <= now)
@@ -179,7 +183,7 @@ public sealed partial class AppModel
             Touch();
             // Keep the active summary row mounted while the confirmed result morphs in place.
             await Task.Delay(TimeSpan.FromSeconds(ActivationIconPlayback.MorphDuration + .15));
-            if (generation == ConfigGeneration && Active.TryGetValue(key, out var current) && ProfileRun.Matches(assignment, current)) Active.Remove(key);
+            if (generation == ConfigGeneration) Active.RemoveAll(current => current.RoleKey == key && ProfileRun.Matches(assignment, current));
             try { await RescheduleNotificationsAsync(); }
             catch (Exception ex) { LogError($"Notifications: {Describe(ex)}"); }
             return null;
