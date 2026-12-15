@@ -40,7 +40,7 @@ struct AddAccountView: View {
         case .azurePowerShell: .azurePowerShell
         case .pinned: .pinned(pinnedClientId)
         case .custom: .custom(clientId: customClientId.trimmingCharacters(in: .whitespacesAndNewlines))
-        case .options, .blocked: nil
+        case .options, .sharedApp, .blocked: nil
         }
     }
     private var canSubmit: Bool { !working && (method.map(model.isAvailable) ?? false) }
@@ -94,6 +94,7 @@ struct AddAccountView: View {
         switch current {
         case .defaultSignIn: defaultPage
         case .options: optionsPage
+        case .sharedApp: sharedAppPage
         case .azureCLI, .azurePowerShell: toolPage
         case .pinned: pinnedPage
         case .custom: customPage
@@ -197,6 +198,7 @@ struct AddAccountView: View {
         case .azureCLI: "terminal"
         case .azurePowerShell: "greaterthan.square"
         case .pinned: "key"
+        case .sharedApp: "person.2"
         default: "macwindow"
         }
     }
@@ -211,6 +213,24 @@ struct AddAccountView: View {
                 .background(PanelTheme.raised, in: RoundedRectangle(cornerRadius: 8))
                 .overlay(RoundedRectangle(cornerRadius: 8).stroke(PanelTheme.border))
         }
+    }
+
+    /// The shared app's full disclosure; accepting it is the only thing that changes the registration.
+    @ViewBuilder private var sharedAppPage: some View {
+        Label {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("No service guarantee").font(.headline)
+                Text(SharedAppConsent.message).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        } icon: {
+            Image(systemName: "exclamationmark.triangle").foregroundStyle(PanelTheme.attention)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(PanelTheme.raised, in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(PanelTheme.border))
+        Link("App registration guide", destination: DocsLinks.appRegistration).font(.callout)
+        if routes.settingsCanHelp { settingsHint }
     }
 
     @ViewBuilder private var pinnedPage: some View {
@@ -293,6 +313,10 @@ struct AddAccountView: View {
             } else {
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).disabled(working)
             }
+            if current == .sharedApp {
+                Button(SharedAppConsent.confirmLabel) { applySharedApp() }
+                    .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
+            }
             if current != .defaultSignIn, method != nil {
                 Button("Sign in") { submit() }
                     .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
@@ -307,6 +331,17 @@ struct AddAccountView: View {
         showSetup = false
         screen = next
         focus = previous ?? next
+    }
+
+    /// Through the ordinary client-id change, then on to its sign-in page; no browser opens yet.
+    /// Cancelling the sign-in afterwards keeps the registration that was explicitly chosen.
+    private func applySharedApp() {
+        do {
+            try model.applyClientId(AppSettings.sharedClientId)
+            go(.defaultSignIn)
+        } catch {
+            self.error = (error as? PIMError)?.userMessage ?? error.localizedDescription
+        }
     }
 
     private func submit() {

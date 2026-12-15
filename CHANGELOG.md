@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- macOS, Windows: the first-run panel is now **Welcome to Elevate** with one button, **Add
+  account…**, the same dialog the sidebar opens. Without a registration, Add account lists the
+  setup choices your organization permits, led by **Use the shared Elevate app**: its full terms,
+  then **Use shared app** sets it and shows the sign-in page without opening the browser; Cancel
+  changes nothing. **Open Settings** is offered when only a registration would help, and when no
+  sign-in method is permitted the panel says **Sign-in is unavailable**, hides Add account and
+  offers only your organization's help desk. A returning user no longer sees the welcome while
+  saved accounts load, and a startup error comes before any prompt to sign in. The first account
+  you add opens on its home tenant, unless you moved elsewhere while signing in.
+- CLI: `elevate login` without a client ID lists the setup choices your organization permits,
+  including `elevate config set client-id shared`.
 - macOS, Windows: **Active access** has three lists, **Active**, **My requests** and **To
   review**, each with its own count for the chosen account and tenant, and a menu to narrow them to
   one with **Show all tenants** to go back. **To review** is also in the sidebar while requests

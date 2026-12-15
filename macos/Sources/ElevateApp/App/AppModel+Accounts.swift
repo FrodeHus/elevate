@@ -42,7 +42,14 @@ extension AppModel {
         AddAccountRoutes(defaultUsable: isAvailable(.ownApp), canPin: canPin,
                          azureCLI: isAvailable(.azureCLI), azurePowerShell: isAvailable(.azurePowerShell),
                          custom: isCustomMethodAllowed,
-                         settingsCanHelp: isMethodAllowed(.ownApp) && !settings.isClientIdManaged)
+                         settingsCanHelp: isMethodAllowed(.ownApp) && !settings.isClientIdManaged,
+                         // `canPin` is the same test: the registration may change and this build has a transport for it.
+                         sharedApp: canPin)
+    }
+
+    /// What the panel shows instead of roles, or nil when it shows them.
+    var emptyPanel: EmptyPanel? {
+        EmptyPanel.make(loaded: stateLoaded, startupError: startupError, hasAccounts: !identities.isEmpty, routes: addAccountRoutes)
     }
 
     /// How Add account and the Change app registration sheet name the Settings registration.
@@ -143,6 +150,9 @@ extension AppModel {
         }
         if case .custom(let id) = method { settings.customClientId = id }
         if case .pinnedApp(let id) = method { settings.pinnedClientId = id }
+        // The first account lands on its home tenant, unless the user moved elsewhere meanwhile.
+        let firstAccount = state.identities.isEmpty
+        let selectionBefore = panelSelection
         do {
             let identity = try await tokens.signIn(method: method)
             // The same account under a different method would fight over the same rows and tenants.
@@ -177,6 +187,7 @@ extension AppModel {
                 state.upsertTenant(TenantContext(identityId: identity.id, tenantId: identity.homeTenantId, displayName: name, source: .home))
             }
             persist()
+            if firstAccount, panelSelection == selectionBefore, tenant(homeKey) != nil { select(.tenant(homeKey)) }
             await refresh(homeKey)
             await trackPinnedTenants(identityId: identity.id)
             return true

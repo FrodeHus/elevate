@@ -57,13 +57,17 @@ unchanged.
 
 ## 2. Choose how to sign in
 
-Elevate signs in with an Entra app registration. On first launch the panel asks you to complete
-setup, and links to this guide and to the app registration guide on GitHub. On macOS the setup
-panel offers three buttons: **Open Settings**, **Quick start with the shared Elevate app…** and
-**Continue with the Azure CLI app**. On Windows it offers **Open Settings** and **Continue with
-the Azure CLI app**; the shared app is used there by pasting its ID into Settings.
+Elevate signs in with an Entra app registration. On first launch the panel says **Welcome to
+Elevate** and offers one button, **Add account…**, with links to this guide and to the app
+registration guide on GitHub. Add account opens straight on sign-in when a registration is
+already set (by you or your organization); otherwise it lists the setup choices your organization
+permits: **Use the shared Elevate app**, Azure CLI, Azure PowerShell and the others, with **Open
+Settings** for your own registration. If your organization permits no sign-in method, the panel
+says **Sign-in is unavailable** and offers only its help desk, when one is configured. Settings is
+reachable from the sidebar in every case. Once your first account is in, the panel opens on its
+home tenant.
 
-![Setup panel offering Open Settings, Quick start with the shared Elevate app and Continue with the Azure CLI app](images/tutorials/panel-setup.png)
+![Welcome panel with the Add account button](images/tutorials/panel-setup.png)
 
 You have three routes:
 
@@ -73,20 +77,21 @@ You have three routes:
   (client) ID. The guide covers both the portal and the Azure CLI route, with a
   [script](entra-app/create-app-registration.sh) and a
   [permissions manifest](entra-app/required-resource-access.json) for `az ad app create`.
-  Click **Open Settings**, paste the ID into **Application (client) ID** and click **Change
+  Click **Add account…**, then **Open Settings**, paste the ID into **Application (client) ID** and click **Change
   registration**. This
   route supports everything: Entra roles, Azure roles, groups and access packages. If your organization rolls Elevate out with Intune, Jamf or Group Policy, the ID may
   already be filled in and marked "Managed by your organization"; skip to step 3.
 - **The shared Elevate app (quickest).** The Elevate project publishes a multi-tenant
-  registration you can use without creating one. On macOS click **Quick start with the shared
-  Elevate app…** and confirm; on Windows paste `c9011cc5-7422-4630-a432-73ff4df5834e` into
-  Settings. Then have an administrator use **Grant admin consent…** (or the consent link in
+  registration you can use without creating one. Click **Add account…**, choose **Use the shared
+  Elevate app**, read its terms and click **Use shared app**; Elevate then shows the sign-in page
+  without opening the browser yet. (Or paste `c9011cc5-7422-4630-a432-73ff4df5834e` into
+  Settings.) Then have an administrator use **Grant admin consent…** (or the consent link in
   [shared-app-registration.md](shared-app-registration.md)) once per tenant. It covers
   everything, but it is **optional and has no SLA**: it may change or be withdrawn, and anyone who
   needs control over the registration should register their own. Read
   [shared-app-registration.md](shared-app-registration.md) before you consent.
 - **The Azure CLI app.** Needs no registration and no consent, but covers Azure resource roles
-  only. Click **Continue with the Azure CLI app** if that is all you need, or if you cannot get a
+  only. Click **Add account…** and choose **Azure CLI** if that is all you need, or if you cannot get a
   registration yet. You can always add a registration later.
 
 Whichever registration you use, an administrator grants its delegated permissions once per

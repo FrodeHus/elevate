@@ -6,6 +6,12 @@ public enum AddAccountScreen
     /// <summary>The registration configured in Settings, one click from sign-in.</summary>
     DefaultSignIn,
 
+    /// <summary>
+    /// Makes the shared Elevate app the Settings registration, after its full disclosure. Offered
+    /// only while no default is usable and the user may change the registration.
+    /// </summary>
+    SharedApp,
+
     /// <summary>The list of permitted alternatives.</summary>
     Options,
     AzureCLI,
@@ -28,11 +34,18 @@ public enum AddAccountScreen
 /// </summary>
 public sealed record AddAccountRoutes
 {
-    public AddAccountRoutes(bool defaultUsable, bool canPin, bool azureCli, bool azurePowerShell, bool custom, bool settingsCanHelp)
+    public AddAccountRoutes(bool defaultUsable, bool canPin, bool azureCli, bool azurePowerShell, bool custom, bool settingsCanHelp, bool sharedApp = false)
     {
         DefaultUsable = defaultUsable;
         SettingsCanHelp = settingsCanHelp && !defaultUsable;
         var routes = new List<AddAccountScreen>();
+
+        // A setup choice, not a sign-in: it only exists until a default registration is usable.
+        if (sharedApp && SettingsCanHelp)
+        {
+            routes.Add(AddAccountScreen.SharedApp);
+        }
+
         if (azureCli)
         {
             routes.Add(AddAccountScreen.AzureCLI);
@@ -71,6 +84,7 @@ public sealed record AddAccountRoutes
     public static string Title(AddAccountScreen screen) => screen switch
     {
         AddAccountScreen.DefaultSignIn => "Sign in to Elevate",
+        AddAccountScreen.SharedApp => "Use the shared Elevate app",
         AddAccountScreen.Options => "Other sign-in options",
         AddAccountScreen.AzureCLI => "Azure CLI",
         AddAccountScreen.AzurePowerShell => "Azure PowerShell",
@@ -83,6 +97,7 @@ public sealed record AddAccountRoutes
     public static string Subtitle(AddAccountScreen screen) => screen switch
     {
         AddAccountScreen.DefaultSignIn => "Use your Microsoft work or school account.",
+        AddAccountScreen.SharedApp => "Requires tenant admin consent. No service guarantee.",
         AddAccountScreen.Options => "Choose how Elevate connects to your account.",
         AddAccountScreen.AzureCLI => "Uses Microsoft's preauthorized CLI permissions.",
         AddAccountScreen.AzurePowerShell => "Uses the Azure PowerShell app's permissions.",

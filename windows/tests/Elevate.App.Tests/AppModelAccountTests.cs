@@ -250,6 +250,24 @@ public class AppModelAccountTests
     }
 
     [Fact]
+    public async Task FirstAccountLandsOnItsHomeTenantAndLaterOnesKeepTheSelection()
+    {
+        using var test = await TestModel.BootstrappedAsync();
+        var model = test.Model;
+        model.EmptyPanel.Should().NotBe(EmptyPanelKind.Loading);
+
+        (await model.AddAccountAsync(SignInMethod.AzureCLI)).Should().BeTrue();
+
+        var home = model.State.Tenants.Single(t => t.IdentityId == "new" && t.Source == TenantSource.Home);
+        model.PanelSelection.Should().Be(new PanelSelection.Tenant(home.Key));
+        model.EmptyPanel.Should().BeNull();
+        model.Select(new PanelSelection.AllTenants());
+        // A second sign-in (the same fake account, so refused) never moves the selection.
+        await model.AddAccountAsync(SignInMethod.AzurePowerShell);
+        model.PanelSelection.Should().Be(new PanelSelection.AllTenants());
+    }
+
+    [Fact]
     public async Task ApplyClientIdKeepsTheAccountsThatFollowItAndAsksThemToSignInAgain()
     {
         var previous = new FakeOwnAppProvider();

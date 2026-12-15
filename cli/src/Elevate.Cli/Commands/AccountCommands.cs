@@ -34,9 +34,7 @@ public static class AccountCommands
             var chosen = ParseMethod(parse.GetValue(method) ?? ElevateSession.DefaultMethodName(session.Settings.Managed), parse.GetValue(clientId), session.Settings);
             if (chosen == SignInMethod.OwnApp && !session.Settings.IsConfigured)
             {
-                throw new CliException(
-                    "No client ID is configured for the own-app method. Run 'elevate config set client-id <application id>' first, "
-                    + "or sign in with '--method cli' for Azure resource roles only.", ExitCodes.Usage);
+                throw new CliException(FirstRunHint(session), ExitCodes.Usage);
             }
 
             if (chosen.LimitationSummary is { } limitation)
@@ -199,6 +197,29 @@ public static class AccountCommands
             return ExitCodes.Ok;
         });
         return command;
+    }
+
+    /// <summary>
+    /// What to do when the own-app method has no client ID: the same setup choices the apps offer,
+    /// and only those the organization permits. Never a way around its policy.
+    /// </summary>
+    internal static string FirstRunHint(ElevateSession session)
+    {
+        var steps = new List<string>();
+        if (!session.Settings.IsClientIdManaged)
+        {
+            steps.Add("set your organization's app with 'elevate config set client-id <application id>'");
+            steps.Add("use the shared Elevate app with 'elevate config set client-id shared' (no service guarantee; an administrator consents once per tenant)");
+        }
+
+        if (session.IsMethodAllowed(SignInMethod.AzureCLI))
+        {
+            steps.Add("sign in with '--method cli' for Azure resource roles only");
+        }
+
+        return steps.Count == 0
+            ? "No client ID is configured and your organization permits no other sign-in method. Contact your IT team."
+            : "No client ID is configured for the own-app method. Either " + string.Join(", or ", steps) + ".";
     }
 
     internal static SignInMethod ParseMethod(string method, string? clientId, CliSettings settings)

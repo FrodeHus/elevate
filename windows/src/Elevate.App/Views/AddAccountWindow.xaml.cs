@@ -54,6 +54,9 @@ public sealed partial class AddAccountWindow : Window
                 Submit();
             }
         };
+        SharedAppMessage.Text = SharedAppConsent.Message;
+        SharedAppGuide.NavigateUri = DocsLinks.AppRegistration;
+        UseSharedButton.Content = SharedAppConsent.ConfirmLabel;
         Update();
         Root.Loaded += (_, _) => FocusPage(null);
     }
@@ -102,6 +105,10 @@ public sealed partial class AddAccountWindow : Window
             BuildRows(routes);
         }
 
+        var shared = _screen == AddAccountScreen.SharedApp;
+        SharedAppPage.Visibility = Shown(shared);
+        UseSharedButton.Visibility = Shown(shared);
+
         var tool = _screen is AddAccountScreen.AzureCLI or AddAccountScreen.AzurePowerShell;
         ToolPage.Visibility = Shown(tool);
         ToolLimit.Text = method?.LimitationSummary ?? string.Empty;
@@ -126,7 +133,7 @@ public sealed partial class AddAccountWindow : Window
 
         var blocked = _screen == AddAccountScreen.Blocked;
         // Settings is offered only when changing it can help; otherwise the organization's notice.
-        SettingsHint.Visibility = Shown(routes.SettingsCanHelp && (blocked || _screen == AddAccountScreen.Options));
+        SettingsHint.Visibility = Shown(routes.SettingsCanHelp && (blocked || shared || _screen == AddAccountScreen.Options));
         BlockedNotice.Visibility = Shown(blocked && !routes.SettingsCanHelp);
         BlockedNotice.Text = AppModel.DisallowedMethodNotice;
 
@@ -198,6 +205,7 @@ public sealed partial class AddAccountWindow : Window
         AddAccountScreen.AzureCLI => "",
         AddAccountScreen.AzurePowerShell => "",
         AddAccountScreen.Pinned => "",
+        AddAccountScreen.SharedApp => "\uE716",
         _ => "",
     };
 
@@ -221,6 +229,7 @@ public sealed partial class AddAccountWindow : Window
             AddAccountScreen.Pinned => PinnedClientId,
             AddAccountScreen.Custom => CustomClientId,
             AddAccountScreen.Blocked => CancelButton,
+            AddAccountScreen.SharedApp => UseSharedButton,
             _ => SignInButton,
         };
         DispatcherQueue.TryEnqueue(() => target?.Focus(FocusState.Programmatic));
@@ -247,6 +256,24 @@ public sealed partial class AddAccountWindow : Window
     }
 
     private void OnSignIn(object sender, RoutedEventArgs e) => Submit();
+
+    /// <summary>
+    /// Through the ordinary client-id change, then on to its sign-in page; nothing opens a browser
+    /// yet. Cancelling the sign-in afterwards keeps the registration that was explicitly chosen.
+    /// </summary>
+    private void OnUseShared(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            _model.ApplyClientId(AppSettings.SharedClientId);
+            Go(AddAccountScreen.DefaultSignIn, null);
+        }
+        catch (Exception ex) when (ex is PimException or InvalidOperationException)
+        {
+            Error.Message = ex is PimException pim ? pim.UserMessage : ex.Message;
+            Error.IsOpen = true;
+        }
+    }
 
     private async void Submit()
     {

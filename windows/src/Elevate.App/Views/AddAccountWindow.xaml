@@ -82,6 +82,16 @@
                     <StackPanel x:Name="OptionRows" />
                 </Border>
 
+                <!-- Shared Elevate app: its full disclosure; accepting it is the only thing that changes the registration. -->
+                <StackPanel x:Name="SharedAppPage" Spacing="12" Visibility="Collapsed">
+                    <InfoBar IsOpen="True" IsClosable="False" Severity="Warning" Title="No service guarantee">
+                        <InfoBar.Content>
+                            <TextBlock x:Name="SharedAppMessage" TextWrapping="Wrap" Margin="0,0,0,12" />
+                        </InfoBar.Content>
+                    </InfoBar>
+                    <HyperlinkButton x:Name="SharedAppGuide" Content="App registration guide" Padding="0" />
+                </StackPanel>
+
                 <!-- Azure CLI / Azure PowerShell: what Elevate supports with the tool's client, before sign-in. -->
                 <Border x:Name="ToolPage" Background="{ThemeResource ElevateRaisedBrush}" BorderBrush="{ThemeResource ElevateBorderBrush}"
                         BorderThickness="1" CornerRadius="8" Padding="12" Visibility="Collapsed">
@@ -119,6 +129,7 @@
                 <ProgressRing x:Name="Working" Width="20" Height="20" IsActive="False" Visibility="Collapsed" VerticalAlignment="Center"
                               AutomationProperties.Name="Signing in" />
                 <Button x:Name="CancelButton" Content="Cancel" Click="OnCancel" MinWidth="90" />
+                <Button x:Name="UseSharedButton" Style="{StaticResource AccentButtonStyle}" Click="OnUseShared" MinWidth="110" />
                 <Button x:Name="SignInButton" Content="Sign in" Style="{StaticResource AccentButtonStyle}" Click="OnSignIn" MinWidth="110" />
             </StackPanel>
         </Grid>

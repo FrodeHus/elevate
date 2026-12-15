@@ -10,7 +10,7 @@ struct PanelSidebar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             SidebarBrand()
-            if model.isConfigured && !model.identities.isEmpty {
+            if model.emptyPanel == nil {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 21) {
                         overview
@@ -23,14 +23,17 @@ struct PanelSidebar: View {
                 Spacer(minLength: 0)
             }
             Divider()
-            SidebarRowButton(accessibilityLabel: "Add account", action: {
-                openWindow(value: PanelRoute.addAccount)
-                NSApp.activate(ignoringOtherApps: true)
-            }) {
-                Image(systemName: "plus").frame(width: 14)
-                Text("Add account…").lineLimit(1)
+            // Omitted when policy permits no route at all; Settings stays reachable regardless.
+            if model.emptyPanel != .unavailable {
+                SidebarRowButton(accessibilityLabel: "Add account", action: {
+                    openWindow(value: PanelRoute.addAccount)
+                    NSApp.activate(ignoringOtherApps: true)
+                }) {
+                    Image(systemName: "plus").frame(width: 14)
+                    Text("Add account…").lineLimit(1)
+                }
+                .padding(.top, 4)
             }
-            .padding(.top, 4)
             SidebarRowButton(selected: model.panelSelection == .settings, accessibilityLabel: "Settings", action: {
                 model.select(.settings)
             }) {

@@ -219,6 +219,9 @@ public sealed partial class AppModel : ObservableObject, IDisposable
 
     internal bool Bootstrapped { get; private set; }
 
+    /// <summary>The saved accounts have been read, so an empty list means there are none.</summary>
+    public bool IsStateLoaded { get; private set; }
+
     /// <summary>
     /// How long one tenant's refresh may go without reading anything before it is given up on and
     /// reported. Generous: an interactive refresh can include a sign-in in the browser. Settable for tests.
@@ -589,6 +592,9 @@ public sealed partial class AppModel : ObservableObject, IDisposable
             Notice = "Saved state could not be read; it was moved to state.json.bak";
             LogError($"Saved state could not be read: {e.Message}");
         }
+
+        IsStateLoaded = true;
+        Touch();
 
         // Reconcile with the token caches: an identity, own-app or first-party, whose provider no
         // longer knows the account must sign in again. The account, its tenants and its configured

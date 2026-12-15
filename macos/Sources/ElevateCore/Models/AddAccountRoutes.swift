@@ -4,6 +4,9 @@ import Foundation
 public enum AddAccountScreen: Hashable, Sendable {
     /// The registration configured in Settings, one click from sign-in.
     case defaultSignIn
+    /// Makes the shared Elevate app the Settings registration, after its full disclosure.
+    /// Offered only while no default is usable and the user may change the registration.
+    case sharedApp
     /// The list of permitted alternatives.
     case options
     case azureCLI, azurePowerShell
@@ -17,6 +20,7 @@ public enum AddAccountScreen: Hashable, Sendable {
     public var title: String {
         switch self {
         case .defaultSignIn: "Sign in to Elevate"
+        case .sharedApp: "Use the shared Elevate app"
         case .options: "Other sign-in options"
         case .azureCLI: "Azure CLI"
         case .azurePowerShell: "Azure PowerShell"
@@ -30,6 +34,7 @@ public enum AddAccountScreen: Hashable, Sendable {
     public var subtitle: String {
         switch self {
         case .defaultSignIn: "Use your Microsoft work or school account."
+        case .sharedApp: "Requires tenant admin consent. No service guarantee."
         case .options: "Choose how Elevate connects to your account."
         case .azureCLI: "Uses Microsoft's preauthorized CLI permissions."
         case .azurePowerShell: "Uses the Azure PowerShell app's permissions."
@@ -52,10 +57,12 @@ public struct AddAccountRoutes: Equatable, Sendable {
     public let settingsCanHelp: Bool
 
     public init(defaultUsable: Bool, canPin: Bool, azureCLI: Bool, azurePowerShell: Bool, custom: Bool,
-                settingsCanHelp: Bool) {
+                settingsCanHelp: Bool, sharedApp: Bool = false) {
         self.defaultUsable = defaultUsable
         self.settingsCanHelp = settingsCanHelp && !defaultUsable
         var routes: [AddAccountScreen] = []
+        // A setup choice, not a sign-in: it only exists until a default registration is usable.
+        if sharedApp && self.settingsCanHelp { routes.append(.sharedApp) }
         if azureCLI { routes.append(.azureCLI) }
         if azurePowerShell { routes.append(.azurePowerShell) }
         if canPin { routes.append(.pinned) }

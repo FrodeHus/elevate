@@ -206,6 +206,8 @@ final class AppModel {
     /// signs it in, or a later silent refresh succeeds on its own. Session only.
     var tenantsAwaitingSignIn: Set<TenantKey> = []   // internal for AppModel+Refresh
     var bootstrapped = false                          // internal for AppModel+Refresh
+    /// The saved accounts have been read, so an empty list means there are none.
+    var stateLoaded = false
     /// How long one tenant's refresh may go without reading anything before it is given up on and
     /// reported. Generous: an interactive refresh can include a sign-in in the browser. var for tests.
     var refreshDeadline: Duration = .seconds(300)
@@ -446,7 +448,7 @@ final class AppModel {
     }
 
     /// Production wiring. The client id lives in `AppSettings`; when it is missing or unusable,
-    /// the panel shows `SetupView` instead of a startup error.
+    /// the panel shows `WelcomeView` instead of a startup error.
     static func live() -> AppModel {
         let settings = AppSettings()
         let anchor = AuthAnchorWindow()
@@ -654,6 +656,7 @@ final class AppModel {
             notice = "Saved state could not be read; it was moved to state.json.bak"
             logError("Saved state could not be read: \((error as? PIMError)?.userMessage ?? error.localizedDescription)")
         }
+        stateLoaded = true
         // Reconcile with MSAL's cache: an own-app identity MSAL no longer knows must sign in again.
         // The account, its tenants and its configured roles stay; a lost token may be transient
         // (a cleared cache, a revoked session) and is not the user asking to remove the account.
