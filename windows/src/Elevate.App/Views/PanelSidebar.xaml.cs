@@ -70,7 +70,7 @@ public sealed partial class PanelSidebar : UserControl
         }
 
         FooterPanel.Children.Clear();
-        FooterPanel.Children.Add(new Border { Height = 1, Margin = new Thickness(2, 0, 2, 0), Background = Res("DividerStrokeColorDefaultBrush") });
+        FooterPanel.Children.Add(new Border { Height = 1, Margin = new Thickness(2, 0, 2, 0), Background = Res("ElevateDividerBrush") });
         var add = Row(selected: false, height: 28, "Add account", () => App.Current.OpenAddAccount());
         add.Margin = new Thickness(0, 6, 0, 6);
         add.Content = Line(Icon("", 11, "TextFillColorSecondaryBrush"), Label("Add account…", "TextFillColorSecondaryBrush", semibold: false), null);
@@ -157,7 +157,7 @@ public sealed partial class PanelSidebar : UserControl
             var detail = Label(tenant, selected ? OnAccent : "TextFillColorSecondaryBrush", false);
             detail.FontSize = 12;
             text.Children.Add(detail);
-            button.Content = Line(Icon("\uE735", 12, selected ? OnAccent : "SystemFillColorCautionBrush"), text, null);
+            button.Content = Line(Icon("\uE735", 12, selected ? OnAccent : "ElevateFavoriteBrush"), text, null);
             ToolTipService.SetToolTip(button, $"{profile.Name}\n{tenant} · {account}");
             button.ContextRequested += (sender, args) =>
             {
@@ -195,7 +195,7 @@ public sealed partial class PanelSidebar : UserControl
         var detail = Label(caption, "TextFillColorSecondaryBrush", false);
         detail.FontSize = 12;
         text.Children.Add(detail);
-        button.Content = Line(Icon("\uE734", 12, "SystemFillColorCautionBrush"), text, null);
+        button.Content = Line(Icon("\uE734", 12, "ElevateFavoriteBrush"), text, null);
         ToolTipService.SetToolTip(button, $"{name}\n{caption}");
 
         void Add() => model.SetFavorite(key, name, true);
@@ -288,7 +288,7 @@ public sealed partial class PanelSidebar : UserControl
             };
             if (allSelected)
             {
-                Fill(all, SelectionTint(), Res(OnAccent));
+                Fill(all, Res("ElevateSelectedBrush"), Res(OnAccent));
             }
             else
             {
@@ -355,7 +355,7 @@ public sealed partial class PanelSidebar : UserControl
 
             if (model.TenantsNeedAttention)
             {
-                marks.Children.Add(Icon("\uE7BA", 12, "SystemFillColorCriticalBrush"));
+                marks.Children.Add(Icon("\uE7BA", 12, "ElevateDangerBrush"));
             }
 
             summary = marks;
@@ -467,7 +467,7 @@ public sealed partial class PanelSidebar : UserControl
         Fill(button, Res("SystemFillColorCautionBackgroundBrush"), Res("TextFillColorPrimaryBrush"));
         FrameworkElement icon = signingIn
             ? new ProgressRing { Width = 12, Height = 12, IsActive = true }
-            : Icon("", 12, "ElevateWarningBrush");
+            : Icon("", 12, "ElevateAttentionBrush");
         button.Content = Line(icon, Label("Sign in", "TextFillColorPrimaryBrush", semibold: true), null);
         button.IsEnabled = allowed && !signingIn;
         ToolTipService.SetToolTip(button, allowed ? $"Sign in again as {identity.Upn}" : AppModel.DisallowedMethodCaption);
@@ -519,7 +519,7 @@ public sealed partial class PanelSidebar : UserControl
         FrameworkElement? trailing = mark.Kind switch
         {
             TenantMarkKind.Active => Count(mark.Count, selected),
-            TenantMarkKind.Error => Icon("\uE7BA", 12, selected ? OnAccent : "SystemFillColorCriticalBrush"),
+            TenantMarkKind.Error => Icon("\uE7BA", 12, selected ? OnAccent : "ElevateDangerBrush"),
             _ => null,
         };
         button.Content = Line(TenantMonogram.Create(tenant.DisplayName, tenant.TenantId, 16), Label(tenant.DisplayName, selected ? OnAccent : "TextFillColorPrimaryBrush", semibold: false), trailing);
@@ -595,20 +595,14 @@ public sealed partial class PanelSidebar : UserControl
         VerticalAlignment = VerticalAlignment.Center,
     };
 
-    // Selection is a tint of the accent, not a solid fill: the text keeps its own colour.
-    private const string OnAccent = "TextFillColorPrimaryBrush";
-
-    private static SolidColorBrush SelectionTint()
-    {
-        var accent = (Windows.UI.Color)Application.Current.Resources["SystemAccentColor"];
-        return new SolidColorBrush(Windows.UI.Color.FromArgb(0x40, accent.R, accent.G, accent.B));
-    }
+    // Text on the selected row: the token text colour, the highlight text in high contrast.
+    private const string OnAccent = "ElevateOnSelectedBrush";
 
     private static TextBlock Count(int n, bool onAccent) => new()
     {
         Text = n.ToString(System.Globalization.CultureInfo.InvariantCulture),
         FontSize = 12,
-        Foreground = Res("SystemFillColorSuccessBrush"),
+        Foreground = Res("ElevateActiveBrush"),
         VerticalAlignment = VerticalAlignment.Center,
     };
 
@@ -651,7 +645,7 @@ public sealed partial class PanelSidebar : UserControl
         };
         if (selected)
         {
-            Fill(button, SelectionTint(), Res(OnAccent));
+            Fill(button, Res("ElevateSelectedBrush"), Res(OnAccent));
         }
 
         AutomationProperties.SetName(button, selected ? automationName + ", selected" : automationName);

@@ -25,7 +25,7 @@ struct ApprovalsHeader: View {
     let count: Int
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
-        PinnedSectionHeader(title: "Approvals", accessibilityName: "approvals", count: count, tint: .orange,
+        PinnedSectionHeader(title: "Approvals", accessibilityName: "approvals", count: count, tint: PanelTheme.attention,
                             expanded: !model.collapsedApprovals, onToggle: { withAnimation(reduceMotion ? nil : .snappy) { model.toggleApprovals() } })
     }
 }
@@ -45,7 +45,7 @@ struct ApprovalRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 8) {
-                Image(systemName: "person.badge.clock").foregroundStyle(.orange)
+                Image(systemName: "person.badge.clock").foregroundStyle(PanelTheme.attention)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(request.requesterName).font(.body.weight(.semibold)).lineLimit(1)
                     Text(target).font(.body).lineLimit(1).truncationMode(.middle)
@@ -55,7 +55,7 @@ struct ApprovalRow: View {
                 controls
             }
             if let error = model.approvalErrors[request.id] {
-                Text(error).font(.caption2).foregroundStyle(.red).textSelection(.enabled)
+                Text(error).font(.caption2).foregroundStyle(PanelTheme.danger).textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

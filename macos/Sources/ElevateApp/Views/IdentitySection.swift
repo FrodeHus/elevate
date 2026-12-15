@@ -69,7 +69,7 @@ struct IdentityHeader: View {
                     // A glyph, not a pill: the Sign in button beside it already says what to do, and
                     // a pill here squeezed the name out of the row.
                     Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.caption).foregroundStyle(.red)
+                        .font(.caption).foregroundStyle(PanelTheme.danger)
                         .help(Self.signInNeededHelp)
                         .accessibilityLabel("Sign-in needed: \(Self.signInNeededHelp)")
                 } else if let t = soleTenant {
@@ -222,7 +222,7 @@ private struct SoleTenantRemoval: ViewModifier {
 /// text is the tooltip. Used for "Azure roles only" and for a failed discovery.
 struct StatusPill: View {
     let text: String
-    var tint: Color = .orange
+    var tint: Color = PanelTheme.attention
     let help: String
     var body: some View {
         Text(text).font(.caption2.weight(.medium))

@@ -21,9 +21,6 @@ public sealed partial class StatusDot : ContentControl
     public static readonly DependencyProperty StatusProperty = DependencyProperty.Register(
         nameof(Status), typeof(RowStatus), typeof(StatusDot), new PropertyMetadata(RowStatus.None, (d, _) => ((StatusDot)d).Apply()));
 
-    /// <summary>Orange for the pending states: the system caution yellow is close to invisible on the light theme.</summary>
-    private static readonly SolidColorBrush Pending = new(Windows.UI.Color.FromArgb(0xFF, 0xF7, 0x63, 0x0C));
-
     private readonly Ellipse _dot = new() { Width = 8, Height = 8, StrokeThickness = 1.5 };
 
     public StatusDot()
@@ -57,13 +54,13 @@ public sealed partial class StatusDot : ContentControl
         var resources = Application.Current.Resources;
         var (fill, stroke) = Status switch
         {
-            RowStatus.Active => ((Brush)resources["SystemFillColorSuccessBrush"], (Brush)resources["SystemFillColorSuccessBrush"]),
+            RowStatus.Active => ((Brush)resources["ElevateActiveBrush"], (Brush)resources["ElevateActiveBrush"]),
             // Hollow: the same green as active, because it is active, but open because the access
             // behind it is not there yet. Filling it would be the lie this whole feature removes.
-            RowStatus.Propagating => (null, (Brush)resources["SystemFillColorSuccessBrush"]),
+            RowStatus.Propagating => (null, (Brush)resources["ElevateActiveBrush"]),
             RowStatus.Scheduled => ((Brush)resources["AccentFillColorDefaultBrush"], (Brush)resources["AccentFillColorDefaultBrush"]),
-            RowStatus.Pending or RowStatus.Provisioning => (Pending, Pending),
-            RowStatus.Failed => ((Brush)resources["SystemFillColorCriticalBrush"], (Brush)resources["SystemFillColorCriticalBrush"]),
+            RowStatus.Pending or RowStatus.Provisioning => ((Brush)resources["ElevateAttentionBrush"], (Brush)resources["ElevateAttentionBrush"]),
+            RowStatus.Failed => ((Brush)resources["ElevateDangerBrush"], (Brush)resources["ElevateDangerBrush"]),
             _ => (null, (Brush)resources["TextFillColorTertiaryBrush"]),
         };
         _dot.Fill = fill;
@@ -125,18 +122,18 @@ public sealed partial class Pill : ContentControl
         switch (Tint)
         {
             case "Caution":
-                _border.Background = new SolidColorBrush(WithAlpha((Windows.UI.Color)resources["SystemFillColorCaution"], 0x24));
-                _label.Foreground = (Brush)resources["SystemFillColorCautionBrush"];
+                _border.Background = new SolidColorBrush(WithAlpha(((SolidColorBrush)resources["ElevateAttentionBrush"]).Color, 0x24));
+                _label.Foreground = (Brush)resources["ElevateAttentionBrush"];
                 _border.BorderThickness = new Thickness(0);
                 break;
             case "Critical":
-                _border.Background = new SolidColorBrush(WithAlpha((Windows.UI.Color)resources["SystemFillColorCritical"], 0x1F));
-                _label.Foreground = (Brush)resources["SystemFillColorCriticalBrush"];
+                _border.Background = new SolidColorBrush(WithAlpha(((SolidColorBrush)resources["ElevateDangerBrush"]).Color, 0x1F));
+                _label.Foreground = (Brush)resources["ElevateDangerBrush"];
                 _border.BorderThickness = new Thickness(0);
                 break;
             case "Success":
-                _border.Background = new SolidColorBrush(WithAlpha((Windows.UI.Color)resources["SystemFillColorSuccess"], 0x1F));
-                _label.Foreground = (Brush)resources["SystemFillColorSuccessBrush"];
+                _border.Background = new SolidColorBrush(WithAlpha(((SolidColorBrush)resources["ElevateActiveBrush"]).Color, 0x1F));
+                _label.Foreground = (Brush)resources["ElevateActiveBrush"];
                 _border.BorderThickness = new Thickness(0);
                 break;
             case "Accent":
@@ -296,7 +293,7 @@ public sealed partial class PrivilegedShield : ContentControl
         {
             Glyph = "\uEA18",
             FontSize = 13,
-            Foreground = (Brush)Application.Current.Resources["ElevateWarningBrush"],
+            Foreground = (Brush)Application.Current.Resources["ElevateAttentionBrush"],
         };
         Padding = new Thickness(0);
         IsTabStop = false;

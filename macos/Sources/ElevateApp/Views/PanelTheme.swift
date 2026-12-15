@@ -2,32 +2,47 @@ import SwiftUI
 import AppKit
 import ElevateCore
 
-/// The panel's surfaces. Every colour follows light and dark mode; text stays on the system's own
-/// label colours, so increased contrast and the accent colour keep working.
+/// The panel's colours: Elevate UI Design System v1.0, by its names (`DesignTokens.ColorRole`). Each
+/// follows light and dark mode. Text stays on the system's own label colours and controls on the
+/// system accent, so increased contrast and the user's accent colour keep working.
 enum PanelTheme {
-    private static func dynamic(light: NSColor, dark: NSColor) -> Color {
-        Color(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light })
+    private static func color(_ role: DesignTokens.ColorRole) -> Color {
+        func ns(_ rgb: UInt32) -> NSColor {
+            NSColor(srgbRed: CGFloat(rgb >> 16 & 0xFF) / 255, green: CGFloat(rgb >> 8 & 0xFF) / 255, blue: CGFloat(rgb & 0xFF) / 255, alpha: 1)
+        }
+        let light = ns(role.rgb.light), dark = ns(role.rgb.dark)
+        return Color(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light })
     }
 
-    /// Cool slate behind the navigation.
-    static let sidebar = dynamic(light: NSColor(srgbRed: 0.91, green: 0.93, blue: 0.96, alpha: 1),
-                                 dark: NSColor(srgbRed: 0.10, green: 0.13, blue: 0.19, alpha: 1))
-    /// Opaque graphite behind the lists: nothing shows through a pinned header.
-    static let content = dynamic(light: NSColor(srgbRed: 0.98, green: 0.98, blue: 0.99, alpha: 1),
-                                 dark: NSColor(srgbRed: 0.08, green: 0.09, blue: 0.11, alpha: 1))
-    /// A heading band over the content: category and subscription rows.
-    static let band = dynamic(light: NSColor(srgbRed: 0.93, green: 0.94, blue: 0.96, alpha: 1),
-                              dark: NSColor(srgbRed: 0.13, green: 0.15, blue: 0.19, alpha: 1))
-    /// The selected sidebar row: the accent, tinted rather than solid.
-    static let selection = Color.accentColor.opacity(0.28)
-    static let separator = Color.primary.opacity(0.10)
-    static let field = Color.primary.opacity(0.05)
-    static let fieldBorder = Color.primary.opacity(0.22)
+    static let canvas = color(.canvas)
+    /// Opaque behind the lists: nothing shows through a pinned header.
+    static let surface = color(.surface)
+    /// Behind the navigation only.
+    static let sidebar = color(.sidebar)
+    /// A heading band, a field, an editor: one step above the surface.
+    static let raised = color(.raised)
+    static let hover = color(.hover)
+    static let selected = color(.selected)
+    /// Decorative lines; `border` is the one that marks a control's edge.
+    static let divider = color(.divider)
+    static let border = color(.border)
+    static let text = color(.text)
+    static let muted = color(.muted)
+    static let accent = color(.accent)
+    static let primary = color(.primary)
+    static let primaryHover = color(.primaryHover)
+    static let onPrimary = color(.onPrimary)
     /// Access in effect, and the same green for its counts.
-    static let active = dynamic(light: NSColor(srgbRed: 0.05, green: 0.55, blue: 0.36, alpha: 1),
-                                dark: NSColor(srgbRed: 0.24, green: 0.86, blue: 0.62, alpha: 1))
+    static let active = color(.active)
+    /// Pending, expiring, privileged, needs sign-in.
+    static let attention = color(.attention)
+    static let danger = color(.danger)
+    static let profile = color(.profile)
+    static let favorite = color(.favorite)
+    /// The fill of a confirmed destructive action, nothing else.
+    static let critical = color(.critical)
+
     /// Ten minutes or less: the existing expiry threshold.
-    static let expiring = Color.orange
     static let urgentSeconds: TimeInterval = 600
 }
 
@@ -82,7 +97,7 @@ struct RemainingTime: View {
                         ZStack {
                             Circle().stroke(Color.primary.opacity(0.14), lineWidth: 2)
                             Circle().trim(from: 0, to: min(1, seconds / total))
-                                .stroke(urgent ? PanelTheme.expiring : PanelTheme.active, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                                .stroke(urgent ? PanelTheme.attention : PanelTheme.active, style: StrokeStyle(lineWidth: 2, lineCap: .round))
                                 .rotationEffect(.degrees(-90))
                         }
                         .frame(width: 13, height: 13)
@@ -91,7 +106,7 @@ struct RemainingTime: View {
                     Text(Countdown.remaining(until: end, now: context.date).map(Countdown.label) ?? "ended")
                         .font(.callout.monospacedDigit())
                         // Colour is paired with the words: the urgent state also reads "left".
-                        .foregroundStyle(urgent ? AnyShapeStyle(PanelTheme.expiring) : AnyShapeStyle(.primary))
+                        .foregroundStyle(urgent ? AnyShapeStyle(PanelTheme.attention) : AnyShapeStyle(.primary))
                         .fixedSize()
                 }
                 .accessibilityElement(children: .combine)
@@ -120,7 +135,7 @@ struct PrivilegeMark: View {
     let isPrivileged: Bool
     var body: some View {
         Image(systemName: "shield.lefthalf.filled")
-            .font(.callout).foregroundStyle(.orange)
+            .font(.callout).foregroundStyle(PanelTheme.attention)
             .opacity(isPrivileged ? 1 : 0)
             .frame(width: 18)
             .help(isPrivileged ? "Privileged role" : "")
@@ -145,7 +160,7 @@ struct FavoriteStar: View {
             model.setFavorite(role.key, name: name, !favorite)
         } label: {
             Image(systemName: favorite ? "star.fill" : "star")
-                .foregroundStyle(favorite ? Color.orange : Color.secondary)
+                .foregroundStyle(favorite ? PanelTheme.favorite : Color.secondary)
                 .frame(width: 20, height: 22).contentShape(Rectangle())
         }
         .buttonStyle(.plain)

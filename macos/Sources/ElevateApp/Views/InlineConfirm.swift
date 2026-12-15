@@ -70,7 +70,7 @@ private struct InlineConfirmCard: View {
                 // every `confirmationDialog` in the app already gives it.
                 Button(confirmTitle, role: .destructive, action: confirm)
                     .buttonStyle(.bordered)
-                    .tint(.red)
+                    .tint(PanelTheme.critical)
             }
         }
         .padding(10)

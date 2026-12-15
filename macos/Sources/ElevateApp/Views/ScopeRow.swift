@@ -71,8 +71,8 @@ struct ScopeRow: View {
         .padding(.trailing, PanelMetrics.trailingInset)
         .frame(maxWidth: .infinity, alignment: .leading)
         // Opaque: as a pinned heading, rows scroll underneath it.
-        .background(PanelTheme.content)
-        .overlay(alignment: .bottom) { Rectangle().fill(PanelTheme.separator).frame(height: 1).padding(.leading, 12 + PanelIndent.for(depth)) }
+        .background(PanelTheme.surface)
+        .overlay(alignment: .bottom) { Rectangle().fill(PanelTheme.divider).frame(height: 1).padding(.leading, 12 + PanelIndent.for(depth)) }
     }
 
     /// Three states, as on Windows: everything under the node chosen, some of it, or none. Disabled
