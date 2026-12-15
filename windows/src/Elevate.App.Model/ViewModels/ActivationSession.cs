@@ -37,6 +37,8 @@ public sealed class ActivationSession : ObservableObject
     private bool _checking;
     private ActivationResult? _result;
     private string? _failure;
+    private AssignmentId? _acknowledged;
+    private string? _startProblem;
 
     public ActivationSession(EligibleRole role, TimeSpan duration, string justification)
     {
@@ -68,7 +70,24 @@ public sealed class ActivationSession : ObservableObject
     /// </summary>
     public ActiveAssignment? Extending { get; internal set; }
 
-    public TimeSpan Duration { get => _duration; set => SetProperty(ref _duration, value); }
+    /// <summary>Changing the terms withdraws the extension acknowledgement.</summary>
+    public TimeSpan Duration
+    {
+        get => _duration;
+        set
+        {
+            if (SetProperty(ref _duration, value))
+            {
+                Acknowledged = null;
+            }
+        }
+    }
+
+    /// <summary>
+    /// The exact assignment the user agreed to end for an extension; null until they tick the box.
+    /// Compared with the live one, so a target that changed is unacknowledged again.
+    /// </summary>
+    public AssignmentId? Acknowledged { get => _acknowledged; set => SetProperty(ref _acknowledged, value); }
 
     public string Justification { get => _justification; set => SetProperty(ref _justification, value ?? string.Empty); }
 
@@ -122,13 +141,60 @@ public sealed class ActivationSession : ObservableObject
     /// <summary>The organization's floor for the reason's length; 0 when not managed.</summary>
     public int MinimumJustification { get; internal set; }
 
-    /// <summary>An Extend deactivates first, so a scheduled start would revoke access now: scheduling is ignored there.</summary>
-    public bool CanSubmit(bool isExtend, DateTimeOffset now) =>
-        !Running
-        && ManagedPolicy.JustificationAccepted(Justification, JustificationRequired, MinimumJustification)
-        && (!NeedsTicket || !string.IsNullOrWhiteSpace(TicketNumber))
+    /// <summary>
+    /// Why the form cannot be sent, said beside its button; null when it can. <paramref name="extending"/>
+    /// is the live assignment an Extend would end: it has no scheduling (a later start would revoke access now).
+    /// </summary>
+    public string? Problem(AssignmentId? extending, DateTimeOffset now)
+    {
+        if (!ManagedPolicy.JustificationAccepted(Justification, JustificationRequired, MinimumJustification))
+        {
+            return MinimumJustification > 0 ? $"Enter a justification of at least {MinimumJustification} characters." : "Enter a justification.";
+        }
+
+        if (NeedsTicket && string.IsNullOrWhiteSpace(TicketNumber)) return "Enter a ticket number.";
+        if (extending is { } target) return Acknowledged == target ? null : "Confirm that access may be interrupted.";
         // A start that has slipped into the past while the flyout sat hidden is not submittable.
-        && !(ScheduleStart && !isExtend && StartAt <= now);
+        if (!ScheduleStart) return null;
+        return StartProblem ?? (StartAt <= now ? "Choose a future start." : null);
+    }
+
+    public bool CanSubmit(AssignmentId? extending, DateTimeOffset now) => !Running && Problem(extending, now) is null;
+
+    /// <summary>Why the chosen local start cannot be used; null when it names one instant.</summary>
+    public string? StartProblem { get => _startProblem; private set => SetProperty(ref _startProblem, value); }
+
+    /// <summary>
+    /// Takes the pickers' wall-clock start. A time the clock change skips, or one it repeats, is
+    /// refused until another is chosen: the form must not guess which instant was meant.
+    /// </summary>
+    public void SetLocalStart(DateTime local, TimeZoneInfo? zone = null)
+    {
+        zone ??= TimeZoneInfo.Local;
+        local = DateTime.SpecifyKind(local, DateTimeKind.Unspecified);
+        StartProblem = LocalStartProblem(local, zone);
+        if (StartProblem is null)
+        {
+            StartAt = new DateTimeOffset(local, zone.GetUtcOffset(local));
+        }
+    }
+
+    /// <summary>Why a wall-clock time names no single instant in <paramref name="zone"/>; null when it does.</summary>
+    public static string? LocalStartProblem(DateTime local, TimeZoneInfo zone)
+    {
+        ArgumentNullException.ThrowIfNull(zone);
+        local = DateTime.SpecifyKind(local, DateTimeKind.Unspecified);
+        return zone.IsInvalidTime(local) ? "That local time is skipped when the clocks change. Choose another start."
+            : zone.IsAmbiguousTime(local) ? "That local time occurs twice when the clocks change. Choose another start."
+            : null;
+    }
+
+    /// <summary>Local date, time and offset; the date is always there, so an end past midnight reads as tomorrow.</summary>
+    public static string Timing(DateTimeOffset when)
+    {
+        var local = when.ToLocalTime();
+        return $"{local:ddd d MMM yyyy, HH:mm} (UTC{local:zzz})";
+    }
 }
 
 /// <summary>The line under a reason field while the organization's minimum length is not met.</summary>

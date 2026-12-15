@@ -153,7 +153,7 @@ public class SessionTests
         var outcomes = await t.Session.ActivateAsync([new ActivationRequest(TestSession.EntraKey("r1"), TimeSpan.FromHours(1), "again")], deactivateFirst: true);
 
         outcomes.Single().Result.Should().BeOfType<ActivationResult.Failed>()
-            .Which.Error.UserMessage.Should().Contain("deactivate");
+            .Which.Error.UserMessage.Should().Contain("Could not end access");
     }
 
     [Fact]

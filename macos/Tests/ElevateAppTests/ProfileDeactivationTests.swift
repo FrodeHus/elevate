@@ -123,6 +123,7 @@ struct ProfileDeactivationTests {
         await model.refresh(Sample.tenantKey, interactive: false)
         #expect(model.active[Sample.entraKey] != nil)
         // Activating from here forgets the deactivation at once.
+        model.active[Sample.entraKey] = nil
         model.deactivated[Sample.entraKey] = (assignment, .now)
         _ = await model.activate([ActivationRequest(roleKey: Sample.entraKey, duration: .seconds(3600), justification: "test")])
         #expect(model.deactivated[Sample.entraKey] == nil)

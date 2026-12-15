@@ -51,6 +51,8 @@ public class AppModelUsageTests
     {
         for (var i = 0; i < times; i++)
         {
+            // Each is an activation of its own: one that is still active would be left alone.
+            model.Active.Remove(key);
             await model.ActivateAsync([new ActivationRequest(key, TimeSpan.FromHours(1), "j")]);
         }
     }

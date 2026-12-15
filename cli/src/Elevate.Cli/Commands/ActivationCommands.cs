@@ -98,9 +98,10 @@ public static class ActivationCommands
         var duration = new Option<string?>("--duration", "-d") { Description = "How long from now, e.g. 2h. Default: the last duration used, else the policy default." };
         var reason = new Option<string?>("--reason", "-r") { Description = "Justification. Default: the remembered reason." };
         var wait = new Option<bool>("--wait") { Description = "Wait until the role is active again and the access is really in effect." };
-        var command = new Command("extend", "Deactivate and re-activate an active role, so the clock starts over.")
+        var yes = CommonOptions.Yes();
+        var command = new Command("extend", "End an active role's current access and request it again, so the clock starts over. Asks first.")
         {
-            roles, account, tenant, kind, scope, under, duration, reason, wait,
+            roles, account, tenant, kind, scope, under, duration, reason, wait, yes,
         };
         command.SetAction(async (parse, ct) =>
         {
@@ -125,6 +126,14 @@ public static class ActivationCommands
                 }
 
                 requests.Add(BuildRequest(context, role, wanted, parse.GetValue(reason), null, null));
+            }
+
+            // The current access ends before the new request is made: said, and agreed to, first.
+            var names = string.Join(", ", chosen.Select(r => $"{r.DisplayName} in {session.TenantName(r.Key.TenantKey)}"));
+            if (!parse.GetValue(yes) && context.Output.CanPrompt
+                && !context.Output.Stderr.Confirm($"The current access to [bold]{Markup.Escape(names)}[/] ends first, then it is requested again. You lose access if the new request fails. Continue?", defaultValue: false))
+            {
+                return ExitCodes.Ok;
             }
 
             return await RunAsync(context, requests, deactivateFirst: true, parse.GetValue(wait), ct).ConfigureAwait(false);

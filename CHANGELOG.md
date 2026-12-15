@@ -9,6 +9,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- macOS, Windows: activating never ends access. A role that is already active, awaiting
+  approval, being provisioned or scheduled is left out of every activation, from a row, Option-
+  or Ctrl-click, the search field, a notification, a selection or a profile. Previously,
+  activating an active role outside a profile ended it first.
+- macOS, Windows: **Extend** always opens a review, including from the expiry notification's
+  button; one-click Extend and the **Change…** button are gone. The review names the tenant,
+  account, scope and time left, explains that the current access ends first and that the new
+  duration starts at the replacement, and keeps **End and request again** disabled until **I
+  understand access may be interrupted** is ticked. The tick is for one exact assignment and
+  one duration, and Cancel has the focus. If the assignment changed, expired or cannot be told
+  apart, nothing is ended. If ending it fails, no replacement is requested; if the replacement
+  fails the form says "Access ended · Replacement failed", and a replacement that waits for
+  approval is reported as access ended with approval outstanding.
+- macOS, Windows: the activation form reads Duration, then Start (**Now** / **Later**), a
+  **Requested end** preview with local date, time and time zone, and a labelled
+  **Justification** (marked optional when it is). Return adds a line in the justification;
+  only the button sends. The button says what it does (**Activate**, **Schedule activation**,
+  **Request approval**) and the line beside it says what is missing while it is disabled. The
+  form under a row repeats the tenant and account. Windows refuses a start time that the clock
+  change skips or repeats.
+- macOS, Windows: activating several roles opens **Review activation**. Skipped roles stay
+  listed with the reason and no longer count towards the ticket or justification rules; the
+  button counts what will be sent ("Activate 2 roles", "Submit 2 requests") beside a summary
+  ("1 activation · 1 approval request · 1 skipped"); a role that changes state under the review
+  has to be confirmed before sending. The window only closes by itself when every role was
+  granted. Otherwise it stays as **Activation results**, where **Retry N failed** sends only
+  the failures, **Done** withdraws nothing, and an outcome the service never reported reads
+  **Unknown** with **Refresh**.
+- macOS, Windows: **Deactivate** asks first, on the assignment's own row, with Cancel focused.
+  The cancel buttons are now **Cancel request** and **Cancel scheduled**, and withdrawing a
+  request targets exactly the request on that row, never an active assignment of the same role.
+- CLI: `elevate extend` asks before it ends the current access when run in a terminal; `--yes`
+  skips the question and scripts are unaffected. Its failures now read "Could not end access:
+  … No replacement was requested." and "Access ended · Replacement failed: …".
+
 - macOS, Windows: select mode shows what each action will touch. The header shows the number of
   ticked roles with **Clear** and **Done** in place of the tenant's actions; **Done** and Escape
   ask before discarding a selection. Rows drop their buttons and stars while selecting and are

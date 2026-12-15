@@ -180,8 +180,8 @@ you looked at:
 - **Approvals** appears only when someone is waiting for your decision. See
   [Approving requests](approvals.md).
 - Active roles come next, grouped by tenant and account, each with its time left and
-  **Deactivate**. A role in its last fifteen minutes also offers **Extend**: one click re-uses
-  the last duration and reason. A role you hold through more than one assignment has a row for
+  **Deactivate**. A role in its last fifteen minutes also offers **Extend**, which opens a review
+  before the current access is ended and requested again. A role you hold through more than one assignment has a row for
   each.
 - **Requests** lists what is awaiting approval or scheduled to start, apart from what is active
   and not counted with it.

@@ -62,7 +62,7 @@ public class ProfileDeactivationTests
         model.Active.Instances(a.RoleKey).Should().HaveCount(2);
 
         model.CanExtendNow(a.RoleKey, DateTimeOffset.UtcNow).Should().BeFalse(because: "Extend cannot say which assignment it means");
-        await model.ActivateAsync([new ActivationRequest(a.RoleKey, TimeSpan.FromHours(1), "again")]);
+        await model.ExtendAsync(new ActivationRequest(a.RoleKey, TimeSpan.FromHours(1), "again"), a.Id);
 
         test.Http.Requests.Where(r => r.Method == "POST").Should().BeEmpty();
         model.Active.Instances(a.RoleKey).Should().HaveCount(2);

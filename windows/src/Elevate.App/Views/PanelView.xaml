@@ -100,22 +100,17 @@
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
                     <Button Content="Extend" Style="{StaticResource SmallButtonStyle}" Visibility="{x:Bind ExtendVisibility, Mode=OneWay}"
                             IsEnabled="{x:Bind ExtendEnabled, Mode=OneWay}" Click="OnExtendClick"
-                            ToolTipService.ToolTip="{x:Bind ExtendTooltip, Mode=OneWay}" />
-                    <!-- A row has no room for a third word; the card spells it out. -->
-                    <Button Style="{StaticResource SmallButtonStyle}" Visibility="{x:Bind ChangeVisibility, Mode=OneWay}"
-                            IsEnabled="{x:Bind ExtendEnabled, Mode=OneWay}" Click="OnChangeExtendClick"
-                            AutomationProperties.Name="Change duration or reason" ToolTipService.ToolTip="Extend with a different duration or reason">
-                        <FontIcon Glyph="&#xE713;" FontSize="12" />
-                    </Button>
+                            ToolTipService.ToolTip="Review ending this access and requesting it again" />
                     <Button Content="Deactivate" Style="{StaticResource SmallButtonStyle}" Visibility="{x:Bind DeactivateVisibility, Mode=OneWay}"
                             IsEnabled="{x:Bind DeactivateEnabled, Mode=OneWay}" Click="OnDeactivateClick"
                             ToolTipService.ToolTip="{x:Bind DeactivateTooltip, Mode=OneWay}" />
-                    <Button Content="Cancel" Style="{StaticResource SmallButtonStyle}" Visibility="{x:Bind CancelVisibility, Mode=OneWay}"
-                            IsEnabled="{x:Bind CancelEnabled, Mode=OneWay}" Click="OnDeactivateClick"
-                            ToolTipService.ToolTip="Cancel this scheduled activation" />
-                    <Button Content="Cancel" Style="{StaticResource SmallButtonStyle}" Visibility="{x:Bind CancelPendingVisibility, Mode=OneWay}"
+                    <Button Content="Cancel scheduled" Style="{StaticResource SmallButtonStyle}" Visibility="{x:Bind CancelVisibility, Mode=OneWay}"
+                            IsEnabled="{x:Bind CancelEnabled, Mode=OneWay}" Click="OnCancelScheduledClick"
+                            AutomationProperties.Name="Cancel scheduled activation"
+                            ToolTipService.ToolTip="Cancel this scheduled activation. Nothing that is active is affected" />
+                    <Button Content="Cancel request" Style="{StaticResource SmallButtonStyle}" Visibility="{x:Bind CancelPendingVisibility, Mode=OneWay}"
                             IsEnabled="{x:Bind CancelEnabled, Mode=OneWay}" Click="OnCancelPendingClick"
-                            ToolTipService.ToolTip="Withdraw this request" />
+                            ToolTipService.ToolTip="Withdraw this request. Nothing that is active is affected" />
                     <views:ActivationButton Content="{x:Bind ActivateText, Mode=OneWay}" Style="{StaticResource SmallButtonStyle}" Visibility="{x:Bind ActivateVisibility, Mode=OneWay}"
                             IsEnabled="{x:Bind ActivateEnabled, Mode=OneWay}" Click="OnActivateClick"
                             ToolTipService.ToolTip="{x:Bind ActivateTooltip, Mode=OneWay}" />

@@ -44,7 +44,7 @@ public sealed partial class ActivationWindow : Window
         _model = model;
         _keys = keys;
         var isBulk = keys.Count > 1;
-        DialogWindows.Configure(this, isBulk ? $"Activate {keys.Count} roles" : "Activate role", isBulk ? 600 : 420, isBulk ? 520 : 440, Root, autoHeight: true);
+        DialogWindows.Configure(this, isBulk ? "Review activation" : "Activate role", isBulk ? 600 : 420, isBulk ? 520 : 440, Root, autoHeight: true);
         if (!isBulk)
         {
             LoadSingle(keys[0]);
@@ -52,7 +52,7 @@ public sealed partial class ActivationWindow : Window
         }
 
         DialogWindows.DefaultButton(Root, SubmitButton);
-        DialogWindows.ReasonFirst(Reason, SubmitButton);
+        DialogWindows.ReasonFirst(Reason, SubmitButton, enterSubmits: false);
         Load();
         _model.Changed += OnModelChanged;
         Closed += (_, _) => _model.Changed -= OnModelChanged;
@@ -88,35 +88,70 @@ public sealed partial class ActivationWindow : Window
 
     private bool IsBulk => _keys.Count > 1;
 
+    /// <summary>Every role this window has sent. Their rows show an outcome; only a failed one can be sent again.</summary>
+    private readonly HashSet<RoleKey> _submitted = [];
+
+    /// <summary>The set the user last saw on the button. A set that moved since is confirmed before it is sent.</summary>
+    private HashSet<RoleKey> _reviewed = [];
+
+    /// <summary>Why a row is left out of this run; null for a row this window sent, which shows its outcome.</summary>
+    private string? SkipReason(RoleKey key) => _submitted.Contains(key) ? null : _model.ActivationSkipReason(key);
+
     /// <summary>
-    /// Extend re-activates by deactivating first, so a scheduled start would revoke access now and
-    /// hand it back later. The row is hidden, and scheduling forced off, whenever anything in the
-    /// window is already active.
+    /// What the button would send: before a run every row that can be asked for, afterwards only
+    /// confirmed failures. A sibling that succeeded, waits or is unknown is never sent again.
     /// </summary>
-    private bool HasActiveItem => _items.Any(i => _model.Assignment(i.Role.Key)?.Status.Kind == AssignmentStatusKind.Active);
+    private List<Item> Sendable => _items
+        .Where(i => _model.ActivationSkipReason(i.Role.Key) is null
+            && (_submitted.Count == 0 || (_submitted.Contains(i.Role.Key) && i.Result is ActivationResult.Failed)))
+        .ToList();
 
-    private bool NeedsTicket => _items.Any(i => i.Role.Policy.RequiresTicket);
+    private int SkippedCount => _items.Count(i => SkipReason(i.Role.Key) is not null);
 
-    private bool JustificationRequired => _items.Any(i => i.Role.Policy.RequiresJustification);
+    /// <summary>Sent, finished, and the service never answered: neither a success nor a failure to retry.</summary>
+    private List<Item> Unknown => _running ? [] : _items.Where(i => _submitted.Contains(i.Role.Key) && i.Result is null).ToList();
 
-    private bool IsScheduling => ScheduleToggle.IsOn && !HasActiveItem;
+    private bool ChangedSinceReview => _submitted.Count == 0 && !_running && !_reviewed.SetEquals(Sendable.Select(i => i.Role.Key));
 
-    private DateTimeOffset StartAt
+    // Policy is aggregated over what will be sent: a skipped role's ticket rule asks nothing of this run.
+    private bool NeedsTicket => Sendable.Any(i => i.Role.Policy.RequiresTicket);
+
+    private bool JustificationRequired => Sendable.Any(i => i.Role.Policy.RequiresJustification);
+
+    private bool IsScheduling => StartMode.SelectedIndex == 1;
+
+    private DateTime LocalStart
     {
         get
         {
             var date = StartDate.Date;
-            return new DateTimeOffset(date.Year, date.Month, date.Day, StartTime.Time.Hours, StartTime.Time.Minutes, 0, DateTimeOffset.Now.Offset);
+            return new DateTime(date.Year, date.Month, date.Day, StartTime.Time.Hours, StartTime.Time.Minutes, 0, DateTimeKind.Unspecified);
         }
     }
 
-    private bool CanSubmit =>
-        !_running && _items.Count > 0
-        && ManagedPolicy.JustificationAccepted(Reason.Text, JustificationRequired, _model.Managed.MinimumJustificationLength)
-        && (!NeedsTicket || !string.IsNullOrWhiteSpace(TicketNumber.Text))
-        // A start that has slipped into the past while the window sat open is not submittable.
-        && !(IsScheduling && StartAt <= DateTimeOffset.Now)
-        && _model.IsOnline;
+    private DateTimeOffset StartAt => new(LocalStart, TimeZoneInfo.Local.GetUtcOffset(LocalStart));
+
+    /// <summary>Why the button is disabled, said beside it; null when it can be pressed.</summary>
+    private string? Problem
+    {
+        get
+        {
+            if (!_model.IsOnline) return "Offline. Reconnect to submit.";
+            if (Sendable.Count == 0) return _submitted.Count == 0 ? "Nothing to activate: every selected role is skipped." : null;
+            var minimum = _model.Managed.MinimumJustificationLength;
+            if (!ManagedPolicy.JustificationAccepted(Reason.Text, JustificationRequired, minimum))
+            {
+                return minimum > 0 ? $"Enter a justification of at least {minimum} characters." : "Enter a justification.";
+            }
+
+            if (NeedsTicket && string.IsNullOrWhiteSpace(TicketNumber.Text)) return "Enter a ticket number.";
+            if (!IsScheduling) return null;
+            // A start that has slipped into the past while the window sat open is not submittable.
+            return ActivationSession.LocalStartProblem(LocalStart, TimeZoneInfo.Local) ?? (StartAt <= DateTimeOffset.Now ? "Choose a future start." : null);
+        }
+    }
+
+    private bool CanSubmit => !_running && Sendable.Count > 0 && Problem is null;
 
     private void Load()
     {
@@ -139,39 +174,34 @@ public sealed partial class ActivationWindow : Window
             _items.Add(new Item { Role = role, Duration = picker, Status = new TextBlock { FontSize = 12, VerticalAlignment = VerticalAlignment.Center }, Ring = new ActivationStatusIcon() });
         }
 
-        Heading.Text = IsBulk ? $"Activate {_keys.Count} roles" : _items.FirstOrDefault()?.Role.DisplayName ?? "Activate role";
-        var scope = IsBulk ? null : _items.FirstOrDefault()?.Role;
-        Scope.Text = scope?.Detail ?? string.Empty;
-        Scope.Visibility = scope?.Detail is null ? Visibility.Collapsed : Visibility.Visible;
-        ToolTipService.SetToolTip(Scope, scope?.Key.Scope is AzureResourceScope azure ? azure.Scope : scope?.Detail);
+        Heading.Text = "Review activation";
+        Scope.Visibility = Visibility.Collapsed;
         var tenantKeys = _items.Select(i => i.Role.Key.TenantKey).Distinct().ToList();
-        Subtitle.Text = tenantKeys.Count == 1
-            ? $"{_model.Tenant(tenantKeys[0])?.DisplayName ?? tenantKeys[0].TenantId} · {_model.Identity(tenantKeys[0].IdentityId)?.Upn ?? tenantKeys[0].IdentityId}"
-            : $"{tenantKeys.Count} tenants";
+        var accounts = tenantKeys.Select(t => t.IdentityId).Distinct().Count();
+        Subtitle.Text = $"{_items.Count} selected · {accounts} account{(accounts == 1 ? "" : "s")} · {tenantKeys.Count} tenant{(tenantKeys.Count == 1 ? "" : "s")}";
         Reason.Text = _keys.Select(k => _model.Remembered(k)?.Justification).FirstOrDefault(j => !string.IsNullOrEmpty(j)) ?? string.Empty;
-        TicketRow.Visibility = NeedsTicket ? Visibility.Visible : Visibility.Collapsed;
-        ScheduleRow.Visibility = HasActiveItem ? Visibility.Collapsed : Visibility.Visible;
         var start = DateTimeOffset.Now.AddHours(1);
         StartDate.Date = start;
         StartTime.Time = new TimeSpan(start.Hour, start.Minute - start.Minute % 5, 0);
-        SubmitButton.Content = SubmitTitle;
-        _model.ClearProgress(_keys);
+        _model.ClearProgress(Sendable.Select(i => i.Role.Key).ToList());
+        _reviewed = [.. Sendable.Select(i => i.Role.Key)];
 
         BulkPane.Visibility = Visibility.Visible;
         BuildBulkRows(tenantKeys);
         UpdateSubmit();
     }
 
-    /// <summary>"Request" when every role in the window waits for an approver; otherwise the plain verb.</summary>
-    private string SubmitTitle
-    {
-        get
-        {
-            var allApproval = _items.Count > 0 && _items.All(i => i.Role.Policy.RequiresApproval);
-            var verb = allApproval ? "Request" : "Activate";
-            return IsBulk ? $"{verb} all" : verb;
-        }
-    }
+    /// <summary>A counted verb for what the button will actually send.</summary>
+    private string SubmitTitle =>
+        ChangedSinceReview ? "Confirm changes"
+        : _submitted.Count > 0 ? $"Retry {Sendable.Count} failed"
+        : PolicyNotes.SubmitTitle(Sendable.Select(i => i.Role.Policy).ToList(), IsScheduling);
+
+    private string SummaryText =>
+        ChangedSinceReview ? "The roles that can be activated changed since you last reviewed them. Check the rows, then confirm."
+        : Unknown.Count > 0 ? $"{Unknown.Count} outcome{(Unknown.Count == 1 ? " is" : "s are")} unknown. Refresh before trying again."
+        : _submitted.Count > 0 ? string.Join(" · ", new[] { $"{_submitted.Count} submitted", SkippedCount > 0 ? $"{SkippedCount} skipped" : null }.Where(x => x is not null))
+        : PolicyNotes.SubmitSummary(Sendable.Select(i => i.Role.Policy).ToList(), SkippedCount);
 
     // Fixed columns: the picker and the status keep their width even when a row has nothing to
     // report, so the rows line up; "7 h 30 min" fits the picker without truncation.
@@ -257,13 +287,25 @@ public sealed partial class ActivationWindow : Window
         }
 
         var resources = Application.Current.Resources;
+        item.Duration.IsEnabled = _submitted.Count == 0 && !_running;
+        if ((SkipReason(item.Role.Key) is { } skipped ? $"Skipped · {skipped}" : Unknown.Contains(item) ? "Unknown" : null) is { } label)
+        {
+            // Stays in view with its reason; it is not part of this run.
+            item.Duration.IsEnabled = false;
+            item.Ring.SetPhase(ActivationIconPhase.Hidden);
+            item.Status.Text = label;
+            item.Status.Foreground = (Microsoft.UI.Xaml.Media.Brush)resources["TextFillColorSecondaryBrush"];
+            ToolTipService.SetToolTip(item.Status, null);
+            return;
+        }
+
         // A manual Azure role can be rekeyed while this dialog still holds the original key.
         var progress = _model.Progress.GetValueOrDefault(item.Role.Key) ?? item.Result;
         item.Result = progress;
         item.Ring.SetPhase(progress switch
         {
             ActivationResult.Activated => ActivationIconPhase.Success,
-            null when _running || _model.InFlight.Contains(item.Role.Key) => ActivationIconPhase.Working,
+            null when _model.InFlight.Contains(item.Role.Key) => ActivationIconPhase.Working,
             _ => ActivationIconPhase.Hidden,
         });
         ToolTipService.SetToolTip(item.Status, null);
@@ -300,7 +342,7 @@ public sealed partial class ActivationWindow : Window
                 ToolTipService.SetToolTip(item.Status, failed.Error.UserMessage);
                 break;
             default:
-                if (_running || _model.InFlight.Contains(item.Role.Key))
+                if (_model.InFlight.Contains(item.Role.Key))
                 {
                     item.Status.Text = "Activating…";
                     item.Status.Foreground = (Microsoft.UI.Xaml.Media.Brush)resources["TextFillColorSecondaryBrush"];
@@ -331,7 +373,7 @@ public sealed partial class ActivationWindow : Window
         ProgressRow.Visibility = showProgress ? Visibility.Visible : Visibility.Collapsed;
         if (showProgress)
         {
-            ActivationProgressBar.Update(Segments, ProgressText, _items.Select(i => i.Result).ToList(), _running);
+            ActivationProgressBar.Update(Segments, ProgressText, _items.Where(i => _submitted.Contains(i.Role.Key)).Select(i => i.Result).ToList(), _running);
         }
 
         UpdateSubmit();
@@ -339,10 +381,22 @@ public sealed partial class ActivationWindow : Window
 
     private void UpdateSubmit()
     {
-        SubmitButton.IsEnabled = CanSubmit;
+        var results = _submitted.Count > 0;
+        Heading.Text = results ? "Activation results" : "Review activation";
+        // The inputs belong to the review; a retry sends what was reviewed.
+        ScheduleRow.Visibility = ReasonRow.Visibility = results ? Visibility.Collapsed : Visibility.Visible;
+        TicketRow.Visibility = !results && NeedsTicket ? Visibility.Visible : Visibility.Collapsed;
+        ReasonLabel.Text = JustificationRequired || _model.Managed.MinimumJustificationLength > 0 ? "Justification" : "Justification (optional)";
+        SubmitButton.Content = SubmitTitle;
+        SubmitButton.IsEnabled = ChangedSinceReview || CanSubmit;
+        SubmitButton.Visibility = !results || Sendable.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        Summary.Text = Problem ?? SummaryText;
+        RefreshButton.Visibility = Unknown.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         var counter = JustificationCounter.Text(Reason.Text, _model.Managed.MinimumJustificationLength);
         ReasonCounter.Text = counter ?? string.Empty;
         ReasonCounter.Visibility = counter is null ? Visibility.Collapsed : Visibility.Visible;
+        // Closing never withdraws what the service already accepted.
+        CancelButton.Content = results ? "Done" : "Cancel";
         CancelButton.IsEnabled = !_running;
         Running.IsActive = _running;
         Running.Visibility = _running ? Visibility.Visible : Visibility.Collapsed;
@@ -350,36 +404,65 @@ public sealed partial class ActivationWindow : Window
 
     private void OnInputChanged(object sender, TextChangedEventArgs e) => UpdateSubmit();
 
-    private void OnScheduleToggled(object sender, RoutedEventArgs e)
+    private void OnStartDateChanged(object? sender, DatePickerValueChangedEventArgs e) => UpdateSubmit();
+
+    private void OnStartTimeChanged(object? sender, TimePickerValueChangedEventArgs e) => UpdateSubmit();
+
+    private void OnScheduleToggled(object sender, SelectionChangedEventArgs e)
     {
-        var on = ScheduleToggle.IsOn;
-        StartDate.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
-        StartTime.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        if (StartDate is null)
+        {
+            // Raised while the XAML is still loading.
+            return;
+        }
+
+        StartDate.Visibility = StartTime.Visibility = IsScheduling ? Visibility.Visible : Visibility.Collapsed;
         UpdateSubmit();
     }
 
     private void OnCancel(object sender, RoutedEventArgs e) => Close();
 
+    private void OnRefresh(object sender, RoutedEventArgs e)
+    {
+        foreach (var tenantKey in Unknown.Select(i => i.Role.Key.TenantKey).Distinct())
+        {
+            _ = _model.RefreshAsync(tenantKey, interactive: false);
+        }
+    }
+
     private async void OnSubmit(object sender, RoutedEventArgs e)
     {
+        if (ChangedSinceReview)
+        {
+            _reviewed = [.. Sendable.Select(i => i.Role.Key)];
+            OnModelChanged(this, EventArgs.Empty);
+            return;
+        }
+
         if (!CanSubmit)
         {
             return;
         }
 
-        foreach (var item in _items) item.Result = null;
-        _model.ClearProgress(_keys);
-        _running = true;
-        Failure.IsOpen = false;
-        UpdateSubmit();
-        OnModelChanged(this, EventArgs.Empty);
+        // Frozen here: what the button showed is what is asked for, and nothing joins it later.
+        var sending = Sendable;
         var ticket = NeedsTicket && !string.IsNullOrWhiteSpace(TicketNumber.Text)
             ? new TicketInfo(TicketNumber.Text.Trim(), TicketSystem.Text.Trim())
             : null;
         // Two minutes of headroom: a start the service sees as "now" would activate immediately.
         DateTimeOffset? start = IsScheduling ? Max(StartAt, DateTimeOffset.Now.AddMinutes(2)) : null;
-        var requests = _items.Select(i => new ActivationRequest(
+        var requests = sending.Select(i => new ActivationRequest(
             i.Role.Key, i.Duration.Duration, Reason.Text.Trim(), ticket, i.Role.Policy.AuthenticationContext, start)).ToList();
+        foreach (var item in sending)
+        {
+            item.Result = null;
+            _submitted.Add(item.Role.Key);
+        }
+
+        _model.ClearProgress(requests.Select(r => r.RoleKey).ToList());
+        _running = true;
+        Failure.IsOpen = false;
+        OnModelChanged(this, EventArgs.Empty);
         try
         {
             var outcomes = await _model.ActivateAsync(requests);
@@ -394,16 +477,21 @@ public sealed partial class ActivationWindow : Window
             Failure.IsOpen = true;
         }
 
+        // Left out at dispatch (it gained access or a request meanwhile): back to a skipped row with its reason.
+        foreach (var item in sending.Where(i => i.Result is null && !_model.Progress.ContainsKey(i.Role.Key) && _model.ActivationSkipReason(i.Role.Key) is not null))
+        {
+            _submitted.Remove(item.Role.Key);
+        }
+
         OnModelChanged(this, EventArgs.Empty);
-        var allOk = _items.All(i => i.Result is ActivationResult.Activated or ActivationResult.Scheduled or ActivationResult.PendingApproval);
-        var activated = _items.Where(i => i.Result is ActivationResult.Activated).Select(i => i.Role.Key).ToList();
-        if (allOk && activated.Count > 0)
+        var activated = sending.Where(i => i.Result is ActivationResult.Activated).Select(i => i.Role.Key).ToList();
+        if (activated.Count > 0)
         {
             var dwell = new Windows.UI.ViewManagement.UISettings().AnimationsEnabled ? ActivationIconPlayback.MorphDuration + .15 : .4;
             await Task.Delay(TimeSpan.FromSeconds(dwell));
 
-            // Hold for the first probe rather than closing on the service's word. Whatever it says
-            // the dialog closes: a role still propagating after this is the panel row's business.
+            // Hold for the first probe rather than ending on the service's word. A role still
+            // propagating after this is the panel row's business.
             _checking = true;
             OnModelChanged(this, EventArgs.Empty);
             var inEffect = await _model.SettledInEffectAsync(activated, _model.ActivationInEffectHold);
@@ -417,7 +505,9 @@ public sealed partial class ActivationWindow : Window
 
         _running = false;
         OnModelChanged(this, EventArgs.Empty);
-        if (allOk)
+        // Only a run where every role was granted closes by itself: a pending, scheduled, failed
+        // or unknown outcome stays up until the user has seen it.
+        if (activated.Count == sending.Count)
         {
             Close();
         }

@@ -438,8 +438,8 @@ the CLI prompts again, or fails with a usage error when it cannot prompt.
 The minimum applies to every role, including roles whose own policy does not
 ask for a reason. It is a floor on top of each role's policy, never a
 replacement for it. A remembered reason, or a managed profile's `reason`, that
-is shorter than the minimum is not sent as it is: one-click Extend, quick
-activate and quick run open the form instead.
+is shorter than the minimum is not sent as it is: quick activate and quick
+run open the form instead.
 
 A whole number from `1` to `500` (the longest justification PIM accepts);
 anything else is rejected with a warning. It does not apply to approval

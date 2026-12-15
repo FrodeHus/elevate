@@ -140,13 +140,19 @@ internal static class DialogWindows
     /// typing replaces it, and Enter presses <paramref name="submit"/>. Shift+Enter is left to the
     /// box, which adds a line.
     /// </summary>
-    public static void ReasonFirst(Microsoft.UI.Xaml.Controls.TextBox reason, Microsoft.UI.Xaml.Controls.Button submit)
+    public static void ReasonFirst(Microsoft.UI.Xaml.Controls.TextBox reason, Microsoft.UI.Xaml.Controls.Button submit, bool enterSubmits = true)
     {
         reason.Loaded += (_, _) =>
         {
             reason.Focus(FocusState.Programmatic);
             reason.SelectAll();
         };
+        // The activation forms: Enter adds a line, and only the button sends.
+        if (!enterSubmits)
+        {
+            return;
+        }
+
         // Preview: a box that accepts Return handles Enter itself before KeyDown reaches anyone.
         reason.PreviewKeyDown += (_, e) =>
         {

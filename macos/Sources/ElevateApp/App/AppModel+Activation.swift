@@ -59,52 +59,86 @@ extension AppModel {
 
     // MARK: Activation
 
-    /// Activates the requests. Roles that are already active are deactivated first so "Extend" works.
-    /// Returns the coordinator's outcomes so callers can report on them; empty when the run was
-    /// abandoned because the configuration changed under it.
+    /// Why an ordinary activation leaves this role out, or nil when it can be asked for. Access that
+    /// exists, or a request that is still open, is never touched by anything but its own action.
+    func activationSkipReason(_ key: RoleKey) -> String? {
+        if inFlight.contains(key) { return "Request in progress" }
+        if !canActivate(key) { return "View-only" }
+        for a in active.instances(for: key) {
+            switch a.status {
+            case .active: return "Already active"
+            case .pendingApproval: return "Awaiting approval"
+            case .pendingProvisioning: return "Provisioning"
+            case .scheduled: return "Scheduled"
+            case .failed: continue
+            }
+        }
+        return nil
+    }
+
+    /// Activates the requests. Never ends access: a role that is active, waiting, scheduled or in
+    /// flight is left out, whatever the caller reviewed. Returns the outcomes of the requests that
+    /// were sent; empty when the run was abandoned because the configuration changed under it.
     @discardableResult
     func activate(_ requested: [ActivationRequest], profileRunId: UUID? = nil) async -> [ActivationOutcome] {
-        // Check again after profile preflight reads: another run may have finished while they yielded.
+        await dispatch(requested, profileRunId: profileRunId, replacing: nil)
+    }
+
+    /// The one path that ends access: ends exactly `id`, the assignment the user confirmed, then
+    /// asks for the role again. Nothing is ended when `id` is gone, expired, or no longer the only one.
+    @discardableResult
+    func extend(_ request: ActivationRequest, replacing id: AssignmentID) async -> [ActivationOutcome] {
+        guard id.roleKey == request.roleKey else { return [] }
+        return await dispatch([request], profileRunId: nil, replacing: id)
+    }
+
+    static let extensionTargetChanged = "This assignment changed since you reviewed it. Nothing was ended. Refresh and review again."
+
+    private func dispatch(_ requested: [ActivationRequest], profileRunId: UUID?, replacing: AssignmentID?) async -> [ActivationOutcome] {
+        // Read here, after every caller's preflight: another run may have finished while it yielded.
         var seen: Set<RoleKey> = []
         let requests = requested.filter { request in
             guard seen.insert(request.roleKey).inserted, !inFlight.contains(request.roleKey) else { return false }
-            guard profileRunId != nil, let current = active[request.roleKey] else { return true }
-            if case .failed = current.status { return true }
-            return false
+            return replacing != nil || activationSkipReason(request.roleKey) == nil
         }
         let generation = configGeneration
+        // An extension's refusals must outlive this call: the form reads them from `progress`.
+        var refused: PIMError?
         for r in requests {
             progress[r.roleKey] = nil; deactivationProgress[r.roleKey] = nil; recentlyDeactivated[r.roleKey] = nil; deactivated[r.roleKey] = nil
             inFlight.insert(r.roleKey)
         }
         defer { for r in requests { inFlight.remove(r.roleKey) } }
         var extended: [RoleKey: ActiveAssignment] = [:]
-        var skipped: Set<RoleKey> = []
-        for r in requests {
-            guard let existing = active[r.roleKey], existing.status == .active,
-                  let identity = self.identity(r.roleKey.identityId) else { continue }
-            if active.hasSeveralActive(r.roleKey) {
-                // Ending "the" assignment would pick one the user never named.
-                progress[r.roleKey] = .failed(.unexpected(status: 0, body: ActiveStore.extendNeedsOneAssignment))
-                logError("\(summaryName(for: r.roleKey)): \(ActiveStore.extendNeedsOneAssignment)")
-                skipped.insert(r.roleKey)
-                continue
+        if let replacing, let r = requests.first {
+            let key = r.roleKey
+            if let existing = active.instance(replacing), existing.status == .active, !active.hasSeveralActive(key),
+               !active.isAmbiguous(existing), existing.endDateTime.map({ $0 > .now }) ?? true,
+               let identity = self.identity(key.identityId) {
+                do {
+                    try await coordinator.deactivate(existing, identity: identity)
+                    guard generation == configGeneration else { return [] }
+                    active.remove(existing.id)
+                    extended[key] = existing
+                } catch {
+                    guard generation == configGeneration else { return [] }
+                    let message = (error as? PIMError)?.userMessage ?? error.localizedDescription
+                    tenantErrors[key.tenantKey] = message
+                    refused = .unexpected(status: 0, body: "Could not end access: \(message) No replacement was requested. Refresh to verify the original assignment.")
+                    // Whether the old assignment still stands is the service's to say.
+                    Task { await self.refresh(key.tenantKey, interactive: false) }
+                }
+            } else {
+                refused = .unexpected(status: 0, body: active.hasSeveralActive(key) ? ActiveStore.extendNeedsOneAssignment : Self.extensionTargetChanged)
             }
-            do {
-                try await coordinator.deactivate(existing, identity: identity)
-                guard generation == configGeneration else { return [] }
-                active.remove(existing.id)
-                extended[r.roleKey] = existing
-            } catch {
-                guard generation == configGeneration else { return [] }
-                let message = (error as? PIMError)?.userMessage ?? error.localizedDescription
-                tenantErrors[r.roleKey.tenantKey] = message
-                progress[r.roleKey] = .failed(.unexpected(status: 0, body: "Could not deactivate before re-activating: \(message)"))
-                logError("\(summaryName(for: r.roleKey)): could not deactivate before re-activating: \(message)")
-                skipped.insert(r.roleKey)
+            if let refused {
+                progress[key] = .failed(refused)
+                logError("\(summaryName(for: key)): \(refused.userMessage)")
+                return []
             }
         }
-        let attempted = requests.filter { !skipped.contains($0.roleKey) }
+        let attempted = requests
+
         let outcomes = await coordinator.activate(attempted, identities: state.identities) { outcome in
             // This hop can land after the final loop below, which is authoritative; only fill a gap.
             Task { @MainActor in
@@ -130,6 +164,12 @@ extension AppModel {
                 state.remember(roleKey: a.roleKey, justification: request.justification, duration: request.duration)
                 // Activated some other way (quick activate, a profile run, the window): a draft for it is moot.
                 dropActivationSession(request.roleKey)
+                if let old = extended[request.roleKey], a.status != .active {
+                    // The old access is gone whatever a read begun before the removal says, and the
+                    // new one is not here yet: said outright, since the row now only reads "pending".
+                    deactivated[request.roleKey] = (old, .now)
+                    notice = "\(summaryName(for: request.roleKey)): access ended. The new request is \(a.status == .scheduled ? "scheduled" : "awaiting approval")."
+                }
             case .failed(let error):
                 // The failed request's own leftovers go; another instance that is still active stays.
                 active.removeAll { $0.roleKey == request.roleKey && $0.status != .active }
@@ -137,7 +177,7 @@ extension AppModel {
                 if let old = extended[request.roleKey] {
                     // The role is off now, whatever a read begun before the deactivation says.
                     deactivated[request.roleKey] = (old, .now)
-                    progress[request.roleKey] = .failed(.unexpected(status: 0, body: "Deactivated, but re-activation failed: \(error.userMessage)"))
+                    progress[request.roleKey] = .failed(.unexpected(status: 0, body: "Access ended · Replacement failed: \(error.userMessage) Review eligibility before making a new request."))
                 }
                 // Typically a row from the launch cache for a role the user has since lost: say so, and re-read the list.
                 if error == .notEligible {
@@ -219,7 +259,8 @@ extension AppModel {
     /// returning true says the click was handled.
     func quickActivate(_ key: RoleKey) async -> Bool {
         guard isOnline, !inFlight.contains(key) else { return true }
-        guard let role = role(for: key) else { return false }
+        // No shortcut extends: a role with access or an open request goes to its form.
+        guard activationSkipReason(key) == nil, let role = role(for: key) else { return false }
         guard case .ready(let requests) = QuickActivate.decide(role: role, memory: remembered(for: key), minimumJustification: managed.minimumJustificationLength) else { return false }
         let outcomes = await activate(requests)
         await notifyOutcome(title: role.displayName, outcomes: outcomes, attempted: requests.count)
@@ -298,12 +339,14 @@ extension AppModel {
 
     // MARK: Deactivation
 
-    /// Withdraws a request that is still waiting for an approver.
-    func cancelPending(_ key: RoleKey) async {
+    /// Withdraws exactly this request, and only while it still waits for an approver.
+    func cancelPending(_ id: AssignmentID) async {
+        let key = id.roleKey
+        guard !inFlight.contains(key), let a = active.instance(id), a.status == .pendingApproval,
+              let identity = self.identity(key.identityId) else { return }
         let generation = configGeneration
         inFlight.insert(key)
         defer { inFlight.remove(key) }
-        guard let a = active[key], let identity = self.identity(key.identityId) else { return }
         do {
             try await coordinator.cancelPendingRequest(a, identity: identity)
             guard generation == configGeneration else { return }

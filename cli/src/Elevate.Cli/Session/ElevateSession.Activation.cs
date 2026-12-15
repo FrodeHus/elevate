@@ -54,7 +54,7 @@ public sealed partial class ElevateSession
                 var message = Describe(e);
                 LogError($"{RoleName(r.RoleKey)}: could not deactivate before re-activating: {message}");
                 early.Add(new ActivationOutcome(r.RoleKey, new ActivationResult.Failed(
-                    new PimException(PimErrorKind.Unexpected, $"Could not deactivate before re-activating: {message}"))));
+                    new PimException(PimErrorKind.Unexpected, $"Could not end access: {message} No replacement was requested."))));
             }
         }
 
@@ -144,7 +144,7 @@ public sealed partial class ElevateSession
         var reported = outcomes.Select(o =>
             o.Result is ActivationResult.Failed f && deactivated.Contains(o.RoleKey)
                 ? new ActivationOutcome(o.RoleKey, new ActivationResult.Failed(new PimException(
-                    PimErrorKind.Unexpected, $"Deactivated, but re-activation failed: {f.Error.UserMessage}")))
+                    PimErrorKind.Unexpected, $"Access ended · Replacement failed: {f.Error.UserMessage}")))
                 : o);
         return [.. early, .. reported];
     }

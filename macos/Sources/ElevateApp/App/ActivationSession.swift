@@ -20,8 +20,12 @@ struct ActivationCardHost: Hashable {
 final class ActivationSession {
     let roleKey: RoleKey
     var role: EligibleRole
-    var duration: Duration
+    /// Changing the terms withdraws the extension acknowledgement.
+    var duration: Duration { didSet { if duration != oldValue { acknowledged = nil } } }
     var justification: String
+    /// The exact assignment the user agreed to end for an extension; nil until they tick the box.
+    /// Compared with the live one, so a target that changed is unacknowledged again.
+    var acknowledged: AssignmentID?
     var ticketNumber = ""
     var ticketSystem = ""
     var scheduleStart = false
@@ -50,12 +54,20 @@ final class ActivationSession {
     var justificationRequired: Bool { role.policy.requiresJustification }
     var failed: Bool { if case .failed = result { true } else { false } }
 
-    /// An Extend deactivates first, so a scheduled start would revoke access now: scheduling is ignored there.
-    func canSubmit(isExtend: Bool, now: Date = .now) -> Bool {
-        !running
-            && ManagedPolicy.justificationAccepted(justification, required: justificationRequired, minimum: minimumJustification)
-            && (!needsTicket || !ticketNumber.trimmingCharacters(in: .whitespaces).isEmpty)
-            // A start that has slipped into the past while the panel sat closed is not submittable.
-            && !(scheduleStart && !isExtend && startAt <= now)
+    /// Why the form cannot be sent, said beside its button; nil when it can. `extending` is the live
+    /// assignment an Extend would end: it has no scheduling (a later start would revoke access now).
+    func problem(extending: AssignmentID? = nil, now: Date = .now) -> String? {
+        if !ManagedPolicy.justificationAccepted(justification, required: justificationRequired, minimum: minimumJustification) {
+            return minimumJustification > 0 ? "Enter a justification of at least \(minimumJustification) characters." : "Enter a justification."
+        }
+        if needsTicket && ticketNumber.trimmingCharacters(in: .whitespaces).isEmpty { return "Enter a ticket number." }
+        if let extending { return acknowledged == extending ? nil : "Confirm that access may be interrupted." }
+        // A start that has slipped into the past while the panel sat closed is not submittable.
+        if scheduleStart && startAt <= now { return "Choose a future start." }
+        return nil
+    }
+
+    func canSubmit(extending: AssignmentID? = nil, now: Date = .now) -> Bool {
+        !running && problem(extending: extending, now: now) == nil
     }
 }

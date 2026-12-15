@@ -18,6 +18,9 @@ struct AssignmentControls: View {
     var place: ActivationCardPlace = .roleList
 
     @State private var successVisible = true
+    /// Deactivate asks first, in the row. Row-local: a row that scrolls away comes back unasked.
+    @State private var confirmingDeactivate = false
+    @FocusState private var cancelFocused: Bool
 
     var body: some View {
         HStack(spacing: 8) {
@@ -90,18 +93,34 @@ struct AssignmentControls: View {
                         if model.activationSessions[key]?.failed == true {
                             Text("failed").font(.caption).foregroundStyle(PanelTheme.danger)
                         }
-                        if model.canExtendNow(key, now: ctx.date) {
-                            extendButtons(key)
-                        }
-                        if let reason = assignment.flatMap(model.deactivationUnavailableReason) {
-                            // Said on the row, not only on hover: the target cannot be named, so there is no button.
-                            Label("Use the portal", systemImage: "info.circle").font(.caption).foregroundStyle(.secondary)
-                                .help(reason).accessibilityLabel("Deactivate is unavailable. \(reason)")
+                        if confirmingDeactivate, let assignment {
+                            // Asked on the assignment's own row: the role, scope and time left it names are the target.
+                            Text("End this access now?").font(.caption)
+                            Button("Cancel") { confirmingDeactivate = false }
+                                .controlSize(.small).keyboardShortcut(.cancelAction).focused($cancelFocused)
+                                .onAppear { cancelFocused = true; model.confirmationOpened() }
+                                .onDisappear { model.confirmationClosed() }
+                            Button("Deactivate", role: .destructive) {
+                                confirmingDeactivate = false
+                                Task { await model.deactivate(assignment.id) }
+                            }
+                            .controlSize(.small).tint(PanelTheme.critical).disabled(!model.isOnline)
+                            .accessibilityLabel("Deactivate \(model.summaryName(for: key))")
+                            .help("Ends exactly this assignment. Other assignments stay as they are")
                         } else {
-                            Button("Deactivate") { Task { if let assignment { await model.deactivate(assignment.id) } } }
-                                .controlSize(.small)
-                                .disabled(lockedFor > 0 || !model.isOnline)
-                                .help(lockedFor > 0 ? "Can be deactivated in \(Int(lockedFor.rounded(.up))) s (Entra enforces 5 minutes)" : "Deactivate this role now")
+                            if model.canExtendNow(key, now: ctx.date) {
+                                extendButtons(key)
+                            }
+                            if let reason = assignment.flatMap(model.deactivationUnavailableReason) {
+                                // Said on the row, not only on hover: the target cannot be named, so there is no button.
+                                Label("Use the portal", systemImage: "info.circle").font(.caption).foregroundStyle(.secondary)
+                                    .help(reason).accessibilityLabel("Deactivate is unavailable. \(reason)")
+                            } else {
+                                Button("Deactivate") { confirmingDeactivate = true }
+                                    .controlSize(.small)
+                                    .disabled(lockedFor > 0 || !model.isOnline)
+                                    .help(lockedFor > 0 ? "Can be deactivated in \(Int(lockedFor.rounded(.up))) s (Entra enforces 5 minutes)" : "Deactivate this role; you confirm first")
+                            }
                         }
                     }
                 }
@@ -111,14 +130,15 @@ struct AssignmentControls: View {
             TimelineView(.periodic(from: .now, by: 30)) { ctx in
                 HStack(spacing: 8) {
                     Text("starts in \(Countdown.until(start, now: ctx.date))").font(.caption).foregroundStyle(.secondary)
-                    Button("Cancel") { Task { if let assignment { await model.deactivate(assignment.id) } } }.controlSize(.small).disabled(!model.isOnline)
-                        .help("Cancel this scheduled activation")
+                    Button("Cancel scheduled") { Task { if let assignment { await model.deactivate(assignment.id) } } }.controlSize(.small).disabled(!model.isOnline)
+                        .accessibilityLabel("Cancel scheduled activation")
+                        .help("Cancel this scheduled activation. Nothing that is active is affected")
                 }
             }
         case .pendingApproval:
             Text("awaiting approval").font(.caption).foregroundStyle(.secondary)
-            Button("Cancel") { Task { await model.cancelPending(key) } }
-                .controlSize(.small).disabled(!model.isOnline).help("Withdraw this request")
+            Button("Cancel request") { Task { if let assignment { await model.cancelPending(assignment.id) } } }
+                .controlSize(.small).disabled(!model.isOnline).help("Withdraw this request. Nothing that is active is affected")
         case .pendingProvisioning:
             ProgressView().controlSize(.small)
             Text("provisioning").font(.caption).foregroundStyle(.secondary)
@@ -148,25 +168,12 @@ struct AssignmentControls: View {
         }
     }
 
-    /// Extend re-uses the last duration and reason in one click, falling back to the form when
-    /// they cannot be re-used; Change opens the form.
+    /// Extend ends the current access first, so it always opens its review: no one-click path.
     @ViewBuilder private func extendButtons(_ key: RoleKey) -> some View {
-        let summary = model.extendSummary(for: key)
-        let extend = Button("Extend") {
-            Task { if await !model.quickActivate(key) { model.expandActivation(key, in: place) } }
-        }
-        .controlSize(.small).disabled(!model.isOnline)
-        .help(summary.map { "Extend with the last settings: \($0)" } ?? "Extend by activating again")
-        if hero { extend.buttonStyle(.borderedProminent) } else { extend }
-        // The form is the only way when nothing can be re-used: a second button would do the same.
-        if summary != nil {
-            Button { model.expandActivation(key, in: place) } label: {
-                // A row has no room for a third word; the card does.
-                if hero { Text("Change…") } else { Image(systemName: "slider.horizontal.3") }
-            }
+        let extend = Button("Extend") { model.expandActivation(key, in: place) }
             .controlSize(.small).disabled(!model.isOnline)
-            .accessibilityLabel("Change duration or reason").help("Extend with a different duration or reason")
-        }
+            .help("Review ending this access and requesting it again")
+        if hero { extend.buttonStyle(.borderedProminent) } else { extend }
     }
 }
 

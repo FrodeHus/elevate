@@ -36,4 +36,26 @@ public enum PolicyNotes {
     public static func actionTitle(for policy: RolePolicy) -> String {
         policy.requiresApproval ? "Request" : "Activate"
     }
+
+    /// The single form's commit verb: what pressing it will actually do.
+    public static func submitTitle(for policy: RolePolicy, scheduled: Bool, extending: Bool) -> String {
+        extending ? "End and request again" : policy.requiresApproval ? "Request approval" : scheduled ? "Schedule activation" : "Activate"
+    }
+
+    /// The bulk form's counted verb, over the roles that will be sent: plain activations are
+    /// "roles", anything that waits on an approver or a start time is a "request".
+    public static func submitTitle(for policies: [RolePolicy], scheduled: Bool) -> String {
+        let n = policies.count
+        let direct = !scheduled && !policies.contains { $0.requiresApproval }
+        return direct ? "Activate \(n) role\(n == 1 ? "" : "s")" : "Submit \(n) request\(n == 1 ? "" : "s")"
+    }
+
+    /// "1 activation · 1 approval request · 1 skipped", leaving out what there is none of.
+    public static func submitSummary(for policies: [RolePolicy], skipped: Int) -> String {
+        let approvals = policies.count { $0.requiresApproval }
+        let direct = policies.count - approvals
+        return [direct > 0 ? "\(direct) activation\(direct == 1 ? "" : "s")" : nil,
+                approvals > 0 ? "\(approvals) approval request\(approvals == 1 ? "" : "s")" : nil,
+                skipped > 0 ? "\(skipped) skipped" : nil].compactMap { $0 }.joined(separator: " · ")
+    }
 }

@@ -108,7 +108,7 @@ together, save a selection as a **profile** (pinned profiles are buttons in the 
 *All N* lists the rest with search; the Profiles window renames, pins, reorders, edits the roles
 and their durations in place, and deletes; clicking a profile shows it in the flyout with a
 duration for each entry, the remembered reason, ticket and start time, and the run window shows the
-same form for the global shortcut), **Ctrl-click** Activate, Extend or a profile to go straight
+same form for the global shortcut), **Ctrl-click** Activate or a profile to go straight
 through with the last reason and duration when the policy allows it, and a **global shortcut**
 (Settings) that runs one profile the same way. Requests waiting for *your* approval appear in an
 **Approvals** group above the active roles in **Active access** with Approve and Deny; a toast announces each new

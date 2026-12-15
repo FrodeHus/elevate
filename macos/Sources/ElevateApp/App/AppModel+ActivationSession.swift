@@ -35,7 +35,10 @@ extension AppModel {
         if activationSessions[key]?.running != true { activationSessions[key] = nil }
     }
 
-    func isExtend(_ key: RoleKey) -> Bool { assignment(for: key)?.status == .active }
+    /// The live assignment an Extend of this role would end; nil when the role is not active.
+    func extensionTarget(_ key: RoleKey) -> ActiveAssignment? {
+        assignment(for: key).flatMap { $0.status == .active ? $0 : nil }
+    }
 
     // MARK: Window
 
@@ -64,22 +67,27 @@ extension AppModel {
     /// both, with the draft, and never opens a card that was collapsed.
     func submitActivation(_ key: RoleKey, reduceMotion: Bool = false) async {
         // Return in the reason field and the default button can both land here.
-        guard isOnline, let session = activationSessions[key], session.canSubmit(isExtend: isExtend(key)) else { return }
+        // Read once: what is sent is what the form showed when the button was pressed.
+        let extending = extensionTarget(key)
+        guard isOnline, let session = activationSessions[key], session.canSubmit(extending: extending?.id) else { return }
         session.result = nil
-        session.extending = isExtend(key) ? assignment(for: key) : nil
+        session.extending = extending
+        session.acknowledged = nil
         session.running = true
         let ticket = session.needsTicket && !session.ticketNumber.isEmpty
             ? TicketInfo(number: session.ticketNumber, system: session.ticketSystem) : nil
         // Two minutes of headroom: a start the service sees as "now" would activate immediately.
-        let start: Date? = session.scheduleStart && !isExtend(key) ? max(session.startAt, Date.now.addingTimeInterval(120)) : nil
+        let start: Date? = session.scheduleStart && extending == nil ? max(session.startAt, Date.now.addingTimeInterval(120)) : nil
         let request = ActivationRequest(roleKey: key, duration: session.duration, justification: session.justification,
                                         ticket: ticket, authenticationContext: session.role.policy.authenticationContext,
                                         startDateTime: start)
-        let outcomes = await activate([request])
+        let outcomes = if let extending { await extend(request, replacing: extending.id) } else { await activate([request]) }
         // A manual Azure role is rekeyed by its activation; the session stays under the key it was asked for.
         // `progress` first: activate rewrites some failures there (a failed deactivate-before-extend,
         // lost eligibility) that the outcomes do not carry.
         session.result = progress[key] ?? outcomes.first?.result
+            // Left out at dispatch: the role gained access or a request while the form was open.
+            ?? activationSkipReason(key).map { .failed(.unexpected(status: 0, body: "Not sent: \($0.lowercased()). Nothing was changed.")) }
             // Abandoned (the configuration changed under it): say so, not a silent return to idle.
             ?? .failed(.unexpected(status: 0, body: "Not completed. Try again."))
         if case .activated(let assignment) = session.result {
