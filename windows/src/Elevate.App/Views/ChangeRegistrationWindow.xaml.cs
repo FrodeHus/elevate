@@ -36,6 +36,8 @@ public sealed partial class ChangeRegistrationWindow : Window
         DialogWindows.Configure(this, "App registration", 480, 520, Root, autoHeight: true);
         DialogWindows.DefaultButton(Root, ApplyButton);
         Heading.Text = title;
+        Account.Text = identity?.Upn ?? identityId;
+        CurrentMethod.Text = identity?.SignInMethod.DetailedName ?? string.Empty;
         Intro.Text = identity is null
             ? string.Empty
             : isUpgrade

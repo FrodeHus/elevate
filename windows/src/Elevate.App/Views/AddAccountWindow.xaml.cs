@@ -242,7 +242,7 @@ public sealed partial class AddAccountWindow : Window
 
     private void OnOpenSettings(object sender, RoutedEventArgs e)
     {
-        App.Current.OpenSettings();
+        App.Current.OpenSettings(SettingsSection.Registration);
         Close();
     }
 

@@ -38,7 +38,7 @@
 
         <StackPanel Grid.Row="0" Spacing="2">
             <TextBlock x:Name="Heading" FontSize="18" FontWeight="SemiBold" />
-            <TextBlock Text="Discovery is refused in this tenant. Choose the roles you are eligible for; Elevate will try to activate them directly."
+            <TextBlock Text="Roles you believe you are eligible for. They are unverified until Entra confirms them: activation is still validated there."
                        FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
         </StackPanel>
 

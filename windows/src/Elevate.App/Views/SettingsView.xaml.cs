@@ -1,15 +1,24 @@
+using System.Text;
 using Elevate.App.Services;
 using Elevate.App.Shell;
 using Elevate.App.ViewModels;
+using Elevate.Core.Discovery;
 using Elevate.Core.Managed;
 using Elevate.Core.Models;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using Windows.ApplicationModel.DataTransfer;
 
 namespace Elevate.App.Views;
 
-/// <summary>The client id with the redirect URIs the registration needs, run at sign-in, and the version, shown in the flyout's main view. Port of the macOS <c>SettingsView</c>.</summary>
+/// <summary>
+/// Settings in the flyout's main view: one scrolling page per section, picked in the sidebar.
+/// Accounts lists every account with its tenants and hosts tenant discovery; App registration
+/// keeps a draft apart from the saved default and applies it only after review. Port of the macOS
+/// <c>SettingsView</c>.
+/// </summary>
 public sealed partial class SettingsView : UserControl
 {
     private sealed record ProfileOption(Guid? Id, string Name)
@@ -20,49 +29,100 @@ public sealed partial class SettingsView : UserControl
     private readonly AppModel _model;
     private bool _syncingToggle;
     private bool _syncingHotKey;
-    private bool _applyingClientId;
-    private ContentDialog? _confirm;
+    private SettingsSection? _shown;
+    private string? _shownDiscover;
+    private string _accountsSignature = string.Empty;
+
+    // The accounts the review box listed; a change is applied only while they still hold.
+    private IReadOnlyList<string> _reviewed = [];
+
+    // Discover tenants, for one account.
+    private string? _discoverFor;
+    private IReadOnlyList<DiscoveredTenant>? _found;
+    private string? _discoverError;
+    private bool _discovering;
+    private bool _tracking;
+    private string _discoverSignature = string.Empty;
+    private readonly HashSet<string> _chosen = [];
+    private Dictionary<string, string> _failures = [];
 
     public SettingsView(AppModel model)
     {
         InitializeComponent();
         _model = model;
-        ClientId.Text = model.Settings.ClientId;
         LoopbackUri.Text = AppSettings.LoopbackRedirectUri;
         QuickStartShared.Content = SharedAppConsent.QuickStartLabel;
+        VersionName.Text = AboutVersion.Text = $"Elevate {BuildInfo.Version}";
         Version.Text = VersionText();
-        AboutText.Text = $"Elevate {BuildInfo.Version} is made by Frode Hus at Reothor Labs and released under the MIT License.";
         SyncStartup();
         SyncHotKey();
-        UpdateUris();
-        UpdateHint();
-        UpdateSharedApp();
-        UpdateOperations();
+        UpdateDraft();
         ApplyManaged();
+        Sync();
         Loaded += (_, _) =>
         {
             _model.Changed -= OnModelChanged;
             _model.Changed += OnModelChanged;
+            Sync();
         };
-        Unloaded += (_, _) =>
-        {
-            _model.Changed -= OnModelChanged;
-            _confirm?.Hide();
-        };
+        Unloaded += (_, _) => _model.Changed -= OnModelChanged;
     }
+
+    private static Brush Res(string key) => (Brush)Application.Current.Resources[key];
+
+    private static Visibility Vis(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
+
+    private static TextBlock Line(string text, double size = 13, string brush = "ElevateTextBrush", bool semibold = false, bool wrap = false) => new()
+    {
+        Text = text,
+        FontSize = size,
+        Foreground = Res(brush),
+        FontWeight = semibold ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal,
+        TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap,
+        TextTrimming = wrap ? TextTrimming.None : TextTrimming.CharacterEllipsis,
+        VerticalAlignment = VerticalAlignment.Center,
+    };
+
+    private static Border Pill(string text) => new()
+    {
+        CornerRadius = new CornerRadius(4),
+        Padding = new Thickness(6, 1, 6, 1),
+        BorderThickness = new Thickness(1),
+        BorderBrush = Res("ElevateBorderBrush"),
+        VerticalAlignment = VerticalAlignment.Center,
+        Child = Line(text, 11, "ElevateMutedBrush"),
+    };
 
     private static string VersionText()
     {
         var build = BuildInfo.Build.Length > 7 ? BuildInfo.Build[..7] : BuildInfo.Build;
-        return $"Elevate {BuildInfo.Version} ({build}) · {BuildInfo.SigningDescription}";
+        return $"Current version ({build}) · {BuildInfo.SigningDescription}";
     }
 
-    private void OnModelChanged(object? sender, EventArgs e)
+    private void OnModelChanged(object? sender, EventArgs e) => Sync();
+
+    /// <summary>Shows the page the model names and brings what it shows up to date.</summary>
+    private void Sync()
     {
-        // A confirmation raised by the focus loss that hid the flyout must not be waiting when it comes back; hiding it reads as Cancel.
-        if (!_model.PanelIsOpen)
+        var section = _model.SettingsSection;
+        var discover = section == SettingsSection.Accounts ? _model.SettingsDiscover : null;
+        if (section != _shown || discover != _shownDiscover)
         {
-            _confirm?.Hide();
+            _shown = section;
+            _shownDiscover = discover;
+            GeneralPage.Visibility = Vis(section == SettingsSection.General);
+            AccountsPage.Visibility = Vis(section == SettingsSection.Accounts && discover is null);
+            DiscoverPage.Visibility = DiscoverFooter.Visibility = Vis(discover is not null);
+            RegistrationPage.Visibility = Vis(section == SettingsSection.Registration);
+            ShortcutPage.Visibility = Vis(section == SettingsSection.Shortcut);
+            OrganizationPage.Visibility = Vis(section == SettingsSection.Organization);
+            AboutPage.Visibility = Vis(section == SettingsSection.About);
+            Scroll.ChangeView(null, 0, null, disableAnimation: true);
+            _discoverFor = discover;
+            if (discover is not null)
+            {
+                StartDiscover(discover);
+            }
         }
 
         UpdateOperations();
@@ -72,70 +132,84 @@ public sealed partial class SettingsView : UserControl
         {
             SyncHotKey();
         }
+
+        switch (section)
+        {
+            case SettingsSection.General:
+                UpdateGeneral();
+                break;
+            case SettingsSection.Accounts when discover is null:
+                DrawAccounts();
+                break;
+            case SettingsSection.Accounts:
+                DrawDiscover(force: false);
+                break;
+            case SettingsSection.Registration:
+                UpdateRegistration();
+                break;
+        }
     }
 
-    // MARK: Global shortcut
+    // MARK: General
 
-    private void SyncHotKey()
+    /// <summary>"Managed", "Shared Elevate app", "Custom registration" or "Not set".</summary>
+    private string RegistrationName =>
+        _model.Settings.IsClientIdManaged ? "Managed"
+        : _model.UsesSharedApp ? "Shared Elevate app"
+        : _model.Settings.ClientId.Length == 0 ? "Not set" : "Custom registration";
+
+    private void UpdateGeneral()
     {
-        _syncingHotKey = true;
+        var n = _model.Identities.Count;
+        AccountsValue.Text = $"{n} account{(n == 1 ? "" : "s")}";
+        RegistrationValue.Text = RegistrationName;
+        ShortcutValue.Text = _model.Settings.HotKey?.Display ?? "Not set";
+        ManagedNote.Visibility = Vis(!_model.Managed.IsEmpty);
+        CheckUpdates.Visibility = Vis(!_model.Settings.UpdateCheckDisabled);
+        UpdatesManaged.Visibility = Vis(_model.Settings.UpdateCheckDisabled);
+    }
+
+    private void OnOpenAccounts(object sender, RoutedEventArgs e) => _model.OpenSettings(SettingsSection.Accounts);
+
+    private void OnOpenRegistration(object sender, RoutedEventArgs e) => _model.OpenSettings(SettingsSection.Registration);
+
+    private void OnOpenShortcut(object sender, RoutedEventArgs e) => _model.OpenSettings(SettingsSection.Shortcut);
+
+    private void SyncStartup()
+    {
+        _syncingToggle = true;
+        RunAtLogin.IsOn = StartupRegistration.IsEnabled;
+        _syncingToggle = false;
+    }
+
+    private void OnRunAtLoginToggled(object sender, RoutedEventArgs e)
+    {
+        if (_syncingToggle)
+        {
+            return;
+        }
+
+        StartupError.Visibility = Visibility.Collapsed;
         try
         {
-            Recorder.Binding = _model.Settings.HotKey;
-            ClearHotKey.Visibility = _model.Settings.HotKey is null ? Visibility.Collapsed : Visibility.Visible;
-            HotKeyProfile.Items.Clear();
-            HotKeyProfile.Items.Add(new ProfileOption(null, "None"));
-            foreach (var profile in _model.Profiles)
-            {
-                HotKeyProfile.Items.Add(new ProfileOption(profile.Id, profile.Name));
-            }
-
-            var wanted = _model.Settings.HotKeyProfileId;
-            HotKeyProfile.SelectedItem = HotKeyProfile.Items.OfType<ProfileOption>().FirstOrDefault(o => o.Id == wanted) ?? HotKeyProfile.Items[0];
+            StartupRegistration.Set(RunAtLogin.IsOn);
         }
-        finally
+        catch (Exception ex)
         {
-            _syncingHotKey = false;
+            StartupError.Text = ex.Message;
+            StartupError.Visibility = Visibility.Visible;
+            _model.LogError("Start with sign-in: " + ex.Message);
+            // The switch goes back to what is actually registered.
+            SyncStartup();
         }
     }
-
-    private void OnHotKeyChanged(object? sender, EventArgs e)
-    {
-        if (_syncingHotKey)
-        {
-            return;
-        }
-
-        _model.Settings.HotKey = Recorder.Binding;
-        ClearHotKey.Visibility = Recorder.Binding is null ? Visibility.Collapsed : Visibility.Visible;
-        _model.ApplyHotKey();
-    }
-
-    private void OnClearHotKey(object sender, RoutedEventArgs e)
-    {
-        Recorder.Binding = null;
-        OnHotKeyChanged(sender, EventArgs.Empty);
-    }
-
-    private void OnHotKeyProfileChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_syncingHotKey)
-        {
-            return;
-        }
-
-        _model.Settings.HotKeyProfileId = (HotKeyProfile.SelectedItem as ProfileOption)?.Id;
-        _model.ApplyHotKey();
-    }
-
-    // MARK: Updates and diagnostics
 
     private void UpdateOperations()
     {
         HotKeyError.Text = _model.HotKeyError ?? string.Empty;
-        HotKeyError.Visibility = _model.HotKeyError is null ? Visibility.Collapsed : Visibility.Visible;
+        HotKeyError.Visibility = Vis(_model.HotKeyError is not null);
         UpdateMessage.Text = _model.UpdateCheckMessage ?? string.Empty;
-        UpdateMessage.Visibility = _model.UpdateCheckMessage is null ? Visibility.Collapsed : Visibility.Visible;
+        UpdateMessage.Visibility = Vis(_model.UpdateCheckMessage is not null);
         BootstrapError.Message = _model.StartupError ?? string.Empty;
         BootstrapError.IsOpen = _model.StartupError is not null;
     }
@@ -158,43 +232,633 @@ public sealed partial class SettingsView : UserControl
         }
     }
 
+    // MARK: Accounts
+
+    private void OnAccountSearchChanged(object sender, TextChangedEventArgs e) => DrawAccounts();
+
+    private void OnAddAccount(object sender, RoutedEventArgs e) => App.Current.OpenAddAccount();
+
+    private string? TenantError(TenantContext tenant) => _model.TenantErrors.GetValueOrDefault(tenant.Key) ?? tenant.LastDiscoveryError;
+
+    /// <summary>Rebuilds the account cards when anything they show has changed.</summary>
+    private void DrawAccounts()
+    {
+        var accounts = _model.SettingsAccounts(AccountSearch.Text);
+        var sb = new StringBuilder();
+        sb.Append(_model.IsOnline).Append(ActualTheme).Append(_model.Identities.Count);
+        foreach (var (identity, tenants) in accounts)
+        {
+            var id = identity.Id;
+            sb.Append('|').Append(id).Append(identity.Upn).Append(identity.SignInMethod.DetailedName).Append(_model.NeedsSignIn(id))
+                .Append(_model.IsAccountLoading(id)).Append(_model.SignInInFlight.Contains(id)).Append(_model.IsMethodAllowed(identity.SignInMethod))
+                .Append(_model.CanChangeRegistration(identity)).Append(_model.TenantsFor(id).Count);
+            foreach (var tenant in tenants)
+            {
+                sb.Append(';').Append(tenant.TenantId).Append(tenant.DisplayName).Append(tenant.Source).Append(_model.IsPinnedTenant(tenant.Key)).Append(TenantError(tenant));
+            }
+        }
+
+        var signature = sb.ToString();
+        if (signature == _accountsSignature)
+        {
+            return;
+        }
+
+        _accountsSignature = signature;
+        Offline.Visibility = Vis(!_model.IsOnline);
+        AccountList.Children.Clear();
+        if (accounts.Count == 0)
+        {
+            AccountList.Children.Add(Line(
+                _model.Identities.Count == 0 ? "No accounts yet. Add an account to see its tenants and roles." : "No matches. Try another search.",
+                12, "ElevateMutedBrush", wrap: true));
+            return;
+        }
+
+        foreach (var (identity, tenants) in accounts)
+        {
+            AccountList.Children.Add(AccountCard(identity, tenants));
+        }
+    }
+
+    private static string RegistrationCaption(Identity identity) =>
+        identity.SignInMethod.IsOwnApp && !identity.SignInMethod.IsPinned ? "Default registration"
+        : identity.SignInMethod.IsPinned ? "Account-specific registration"
+        : identity.SignInMethod.DisplayName;
+
+    private StackPanel AccountCard(Identity identity, IReadOnlyList<TenantContext> tenants)
+    {
+        var id = identity.Id;
+        var card = new StackPanel { Style = (Style)Resources["Card"] };
+        var header = new Grid { ColumnSpacing = 8 };
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var titles = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
+        var upn = Line(identity.Upn, semibold: true);
+        upn.IsTextSelectionEnabled = true;
+        titles.Children.Add(upn);
+        var n = _model.TenantsFor(id).Count;
+        titles.Children.Add(Line($"{RegistrationCaption(identity)} · {n} tenant{(n == 1 ? "" : "s")}", 12, "ElevateMutedBrush"));
+        header.Children.Add(titles);
+        if (_model.IsAccountLoading(id))
+        {
+            var ring = new ProgressRing { Width = 16, Height = 16, IsActive = true, VerticalAlignment = VerticalAlignment.Center };
+            AutomationProperties.SetName(ring, $"Refreshing {identity.Upn}");
+            Grid.SetColumn(ring, 1);
+            header.Children.Add(ring);
+        }
+
+        // The menu is built when opened: its confirmations need this view's XamlRoot, which exists only once loaded.
+        var manage = new DropDownButton { Content = "Manage", VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(manage, $"Manage {identity.Upn}");
+        manage.Click += (_, _) =>
+        {
+            var menu = new MenuFlyout();
+            if (_model.CanChangeRegistration(identity))
+            {
+                menu.Items.Add(PanelMenus.Item(
+                    identity.SignInMethod.IsOwnApp ? "Change app registration…" : "Upgrade to Entra app registration…",
+                    () => App.Current.OpenChangeRegistration(id)));
+            }
+
+            menu.Items.Add(PanelMenus.Item("Sign out…", () => _ = PanelMenus.ConfirmSignOutAsync(_model, id, XamlRoot)));
+            menu.ShowAt(manage);
+        };
+        Grid.SetColumn(manage, 2);
+        header.Children.Add(manage);
+        card.Children.Add(header);
+
+        var needsSignIn = _model.NeedsSignIn(id);
+        if (needsSignIn)
+        {
+            // The way back in sits with the account it is for.
+            var allowed = _model.IsMethodAllowed(identity.SignInMethod);
+            var warning = new Grid { ColumnSpacing = 8 };
+            warning.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            warning.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            warning.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            warning.Children.Add(new FontIcon { Glyph = "\uE7BA", FontSize = 13, Foreground = Res("ElevateAttentionBrush"), VerticalAlignment = VerticalAlignment.Center });
+            var text = Line(allowed ? "Sign in again to use this account." : AppModel.DisallowedMethodCaption, 12, wrap: true);
+            Grid.SetColumn(text, 1);
+            warning.Children.Add(text);
+            if (allowed)
+            {
+                var signIn = new Button { Content = "Sign in", IsEnabled = !_model.SignInInFlight.Contains(id) };
+                AutomationProperties.SetName(signIn, $"Sign in, {identity.Upn}");
+                signIn.Click += (_, _) => PanelMenus.RetrySignIn(_model, id);
+                Grid.SetColumn(signIn, 2);
+                warning.Children.Add(signIn);
+            }
+
+            card.Children.Add(warning);
+        }
+
+        card.Children.Add(new Border { Height = 1, Background = Res("ElevateDividerBrush") });
+        var names = _model.TenantsFor(id).GroupBy(t => t.DisplayName).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet();
+        foreach (var tenant in tenants)
+        {
+            card.Children.Add(TenantRow(identity, tenant, names.Contains(tenant.DisplayName)));
+        }
+
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        var discover = new Button { Content = "Discover tenants…", IsEnabled = !needsSignIn };
+        discover.Click += (_, _) => _model.SettingsDiscover = id;
+        var add = new Button { Content = "Add tenant…", IsEnabled = !needsSignIn };
+        add.Click += (_, _) => App.Current.OpenAddTenant(id);
+        actions.Children.Add(discover);
+        actions.Children.Add(add);
+        card.Children.Add(actions);
+        return card;
+    }
+
+    private Grid TenantRow(Identity identity, TenantContext tenant, bool duplicateName)
+    {
+        var row = new Grid { ColumnSpacing = 10, MinHeight = 36 };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var mark = TenantMonogram.Create(tenant.DisplayName, tenant.TenantId, 22);
+        mark.VerticalAlignment = TenantError(tenant) is null ? VerticalAlignment.Center : VerticalAlignment.Top;
+        row.Children.Add(mark);
+
+        var body = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
+        var title = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        title.Children.Add(Line(tenant.DisplayName));
+        if (tenant.Source == TenantSource.Home)
+        {
+            title.Children.Add(Pill("Home"));
+        }
+
+        if (_model.IsPinnedTenant(tenant.Key))
+        {
+            title.Children.Add(Pill("Pinned"));
+        }
+
+        body.Children.Add(title);
+        if (duplicateName)
+        {
+            // Two tenants of one account with the same name are told apart by id.
+            var tenantId = Line(tenant.TenantId, 11, "ElevateMutedBrush");
+            tenantId.FontFamily = new FontFamily("Cascadia Mono, Consolas");
+            body.Children.Add(tenantId);
+        }
+
+        if (TenantError(tenant) is { } error)
+        {
+            body.Children.Add(Line($"Could not be read · showing what was last read. {error}", 12, "ElevateAttentionBrush", wrap: true));
+        }
+
+        Grid.SetColumn(body, 1);
+        row.Children.Add(body);
+
+        var more = new Button
+        {
+            Style = (Style)Application.Current.Resources["SubtleButtonStyle"],
+            Content = new FontIcon { Glyph = "\uE712", FontSize = 14 },
+            Padding = new Thickness(8, 6, 8, 6),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        AutomationProperties.SetName(more, $"Actions for {tenant.DisplayName}, {identity.Upn}");
+        more.Click += (_, _) => PanelMenus.TenantMenu(_model, tenant, XamlRoot).ShowAt(more);
+        Grid.SetColumn(more, 2);
+        row.Children.Add(more);
+        return row;
+    }
+
+    // MARK: Discover tenants
+
+    private void StartDiscover(string identityId)
+    {
+        _found = null;
+        _chosen.Clear();
+        _failures = [];
+        DiscoverSearch.Text = string.Empty;
+        DiscoverHeading.Text = $"Tenants for {_model.Identity(identityId)?.Upn ?? identityId}";
+        _ = LoadDiscoverAsync(identityId);
+    }
+
+    private async Task LoadDiscoverAsync(string identityId)
+    {
+        _discovering = true;
+        _discoverError = null;
+        DrawDiscover(force: true);
+        IReadOnlyList<DiscoveredTenant>? found = null;
+        string? error = null;
+        if (!_model.IsOnline)
+        {
+            error = AppModel.OfflineDiscoveryMessage;
+        }
+        else
+        {
+            try
+            {
+                found = await _model.DiscoverTenantsAsync(identityId);
+            }
+            catch (Exception ex)
+            {
+                error = AppModel.Describe(ex);
+            }
+        }
+
+        // The page moved on to another account, or closed, while this was read.
+        if (_discoverFor != identityId)
+        {
+            return;
+        }
+
+        _found = found;
+        _discoverError = error;
+        _discovering = false;
+        DrawDiscover(force: true);
+    }
+
+    private void OnDiscoverRetry(object sender, RoutedEventArgs e)
+    {
+        if (_discoverFor is { } id && !_discovering)
+        {
+            _ = LoadDiscoverAsync(id);
+        }
+    }
+
+    private void OnDiscoverCancel(object sender, RoutedEventArgs e) => _model.SettingsDiscover = null;
+
+    private void OnDiscoverSearchChanged(object sender, TextChangedEventArgs e) => DrawDiscover(force: true);
+
+    /// <summary>Available tenants to tick, then those already tracked; the search narrows both and keeps what is ticked.</summary>
+    private void DrawDiscover(bool force)
+    {
+        if (_discoverFor is not { } id)
+        {
+            return;
+        }
+
+        var tracked = _model.TenantsFor(id).ToDictionary(t => t.TenantId);
+        var signature = string.Join(',', tracked.Keys.Order()) + ActualTheme;
+        if (!force && signature == _discoverSignature)
+        {
+            return;
+        }
+
+        _discoverSignature = signature;
+        _chosen.ExceptWith(tracked.Keys);
+        var found = _found ?? [];
+        var ready = !_discovering && _discoverError is null;
+        DiscoverLoading.Visibility = Vis(_discovering);
+        DiscoverFailed.Visibility = Vis(!_discovering && _discoverError is not null);
+        DiscoverErrorText.Text = _discoverError ?? string.Empty;
+        DiscoverEmpty.Visibility = Vis(ready && found.Count == 0);
+        DiscoverResults.Visibility = Vis(ready && found.Count > 0);
+        DiscoverRows.Children.Clear();
+        if (ready && found.Count > 0)
+        {
+            var q = DiscoverSearch.Text.Trim();
+            bool Has(string? text) => text?.Contains(q, StringComparison.OrdinalIgnoreCase) == true;
+            var matches = found.Where(t => q.Length == 0 || Has(t.DisplayName) || Has(t.TenantId) || Has(t.DefaultDomain)).ToList();
+            var duplicates = found.GroupBy(t => t.DisplayName).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet();
+            string Caption(DiscoveredTenant t) =>
+                t.DefaultDomain is { } domain ? duplicates.Contains(t.DisplayName) ? $"{domain} · {t.TenantId}" : domain : t.TenantId;
+
+            var available = matches.Where(t => !tracked.ContainsKey(t.TenantId)).ToList();
+            DiscoverRows.Children.Add(Line("Available", 12, "ElevateMutedBrush", semibold: true));
+            if (available.Count == 0)
+            {
+                DiscoverRows.Children.Add(Line(
+                    found.All(t => tracked.ContainsKey(t.TenantId)) ? "All of this account's tenants are tracked." : "No matches. Try another search.",
+                    12, "ElevateMutedBrush", wrap: true));
+            }
+
+            foreach (var tenant in available)
+            {
+                DiscoverRows.Children.Add(AvailableRow(tenant, Caption(tenant)));
+            }
+
+            var already = matches.Where(t => tracked.ContainsKey(t.TenantId)).ToList();
+            if (already.Count > 0)
+            {
+                var heading = Line("Already tracked", 12, "ElevateMutedBrush", semibold: true);
+                heading.Margin = new Thickness(0, 8, 0, 0);
+                DiscoverRows.Children.Add(heading);
+                foreach (var tenant in already)
+                {
+                    var context = tracked[tenant.TenantId];
+                    var row = new Grid { ColumnSpacing = 8, MinHeight = 36 };
+                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                    row.Children.Add(Names(tenant.DisplayName, Caption(tenant), failure: null));
+                    var pill = Pill(context.Source == TenantSource.Home ? "Home" : _model.IsPinnedTenant(context.Key) ? "Pinned" : "Tracked");
+                    Grid.SetColumn(pill, 1);
+                    row.Children.Add(pill);
+                    DiscoverRows.Children.Add(row);
+                }
+            }
+        }
+
+        UpdateTrackButton();
+    }
+
+    private static StackPanel Names(string name, string caption, string? failure)
+    {
+        var names = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
+        names.Children.Add(Line(name));
+        names.Children.Add(Line(caption, 12, "ElevateMutedBrush"));
+        if (failure is not null)
+        {
+            names.Children.Add(Line(failure, 12, "ElevateDangerBrush", wrap: true));
+        }
+
+        return names;
+    }
+
+    private CheckBox AvailableRow(DiscoveredTenant tenant, string caption)
+    {
+        // A tenant the organization does not permit says why instead of quietly doing nothing when ticked.
+        var allowed = _model.IsTenantAllowed(tenant.TenantId);
+        var failure = _failures.GetValueOrDefault(tenant.TenantId);
+        var box = new CheckBox
+        {
+            Content = Names(tenant.DisplayName, allowed ? caption : AppModel.DisallowedTenantCaption, failure),
+            IsChecked = _chosen.Contains(tenant.TenantId),
+            IsEnabled = allowed && !_tracking,
+            MinHeight = 36,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+        };
+        AutomationProperties.SetName(box, failure is null ? tenant.DisplayName : $"{tenant.DisplayName}, {failure}");
+        box.Checked += (_, _) =>
+        {
+            _chosen.Add(tenant.TenantId);
+            UpdateTrackButton();
+        };
+        box.Unchecked += (_, _) =>
+        {
+            _chosen.Remove(tenant.TenantId);
+            UpdateTrackButton();
+        };
+        return box;
+    }
+
+    /// <summary>Counts everything ticked, including rows the search hides; after a partial failure it retries only what failed.</summary>
+    private void UpdateTrackButton()
+    {
+        var n = _chosen.Count;
+        var retry = _failures.Count > 0 && _chosen.SetEquals(_failures.Keys);
+        TrackButton.Content = n == 0 ? "Track tenants" : retry ? $"Retry {n} failed" : $"Track {n} tenant{(n == 1 ? "" : "s")}";
+        TrackButton.IsEnabled = n > 0 && !_tracking && !_discovering;
+        Tracking.IsActive = _tracking;
+        Tracking.Visibility = Vis(_tracking);
+    }
+
+    private async void OnTrack(object sender, RoutedEventArgs e)
+    {
+        if (_discoverFor is not { } id || _tracking || _chosen.Count == 0)
+        {
+            return;
+        }
+
+        _tracking = true;
+        DrawDiscover(force: true);
+        IReadOnlyDictionary<string, string> failures;
+        try
+        {
+            failures = await _model.TrackDiscoveredAsync(id, [.. _chosen]);
+        }
+        catch (Exception ex)
+        {
+            failures = _chosen.ToDictionary(t => t, _ => AppModel.Describe(ex));
+        }
+
+        _tracking = false;
+        if (_discoverFor != id)
+        {
+            return;
+        }
+
+        // What failed stays ticked, each with its reason, so the button retries only those.
+        _failures = new Dictionary<string, string>(failures);
+        _chosen.Clear();
+        _chosen.UnionWith(failures.Keys);
+        if (failures.Count == 0)
+        {
+            _model.SettingsDiscover = null;
+            return;
+        }
+
+        DrawDiscover(force: true);
+    }
+
+    // MARK: App registration
+
+    private void UpdateRegistration()
+    {
+        var settings = _model.Settings;
+        var managed = settings.IsClientIdManaged;
+        var shared = _model.UsesSharedApp && settings.ClientId.Length > 0;
+        CurrentName.Text = RegistrationName;
+        CurrentId.Text = settings.ClientId;
+        CurrentId.Visibility = Vis(settings.ClientId.Length > 0);
+        NoSla.Visibility = Vis(shared);
+        GrantConsent.Visibility = Vis(shared && _model.SharedAppAdminConsentUrl() is not null);
+        ClientIdManaged.Visibility = Vis(managed);
+        ManagedExplanation.Text = $"{_model.Branding?.OrganizationName ?? "Your organization"} set this registration. It cannot be changed here, and accounts cannot use a registration of their own.";
+        ChangeCard.Visibility = Vis(!managed);
+    }
+
+    /// <summary>
+    /// The draft against the saved default: a malformed or unchanged id cannot be applied, and a
+    /// usable one shows who has to sign in again before the button does anything.
+    /// </summary>
+    private void UpdateDraft()
+    {
+        var draft = Draft.Text.Trim();
+        var valid = AppSettings.IsValidClientId(draft);
+        var unchanged = valid && SignInMethod.NormalizeClientId(draft) == SignInMethod.NormalizeClientId(_model.Settings.ClientId);
+        DraftHint.Text = unchanged ? "That is already the default registration" : "Enter the application (client) ID as a GUID";
+        DraftHint.Visibility = Vis(draft.Length > 0 && (!valid || unchanged));
+        var usable = valid && !unchanged;
+        ChangeRegistration.IsEnabled = usable;
+        CancelDraft.IsEnabled = draft.Length > 0;
+        ReviewBox.Visibility = Vis(usable);
+        var saved = _model.Settings.ClientId;
+        BrokerUri.Text = AppSettings.BrokerRedirectUri(valid ? draft : AppSettings.IsValidClientId(saved) ? saved : "{client id}");
+        RedirectCaption.Text = SignInMethod.NormalizeClientId(valid ? draft : saved) == SignInMethod.NormalizeClientId(AppSettings.SharedClientId)
+            ? "The shared registration already lists these redirect URIs."
+            : "Register both under the Mobile and desktop applications platform, and add the Graph PIM permissions listed in the app registration guide.";
+        if (!usable)
+        {
+            return;
+        }
+
+        var affected = _model.DefaultRegistrationAccounts;
+        _reviewed = [.. affected.Select(i => i.Id)];
+        ReviewTitle.Text = affected.Count == 0
+            ? "No account needs to sign in again"
+            : $"{affected.Count} account{(affected.Count == 1 ? "" : "s")} will need to sign in again";
+        ReviewAccounts.Children.Clear();
+        foreach (var identity in affected)
+        {
+            ReviewAccounts.Children.Add(Line(identity.Upn, 12));
+        }
+    }
+
+    private void OnDraftChanged(object sender, TextChangedEventArgs e)
+    {
+        SaveError.IsOpen = false;
+        // Clearing the draft after a save raises this too, and must not take the confirmation away.
+        if (Draft.Text.Length > 0)
+        {
+            Saved.Visibility = Visibility.Collapsed;
+        }
+
+        UpdateDraft();
+    }
+
+    private void OnCancelDraft(object sender, RoutedEventArgs e) => Draft.Text = string.Empty;
+
+    /// <summary>The shared registration only fills the draft: it goes through the same review as a typed id.</summary>
+    private async void OnQuickStartShared(object sender, RoutedEventArgs e)
+    {
+        if (await SharedAppConsent.ConfirmAsync(XamlRoot))
+        {
+            Draft.Text = AppSettings.SharedClientId;
+        }
+    }
+
+    private void OnChangeRegistration(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var affected = _reviewed.Count;
+            if (!_model.ChangeDefaultRegistration(Draft.Text, _reviewed))
+            {
+                // The list the user saw no longer holds: show the new one and ask again.
+                UpdateDraft();
+                SaveError.Message = "The accounts this affects changed. Check the list and press Change registration again.";
+                SaveError.IsOpen = true;
+                return;
+            }
+
+            Draft.Text = string.Empty;
+            UpdateRegistration();
+            if (affected > 0)
+            {
+                // The accounts that now need to sign in are on the Accounts page.
+                _model.OpenSettings(SettingsSection.Accounts);
+                return;
+            }
+
+            Saved.Text = _model.Identities.Count == 0 ? "Saved. Add your accounts with Add account." : "Saved.";
+            Saved.Visibility = Visibility.Visible;
+        }
+        catch (Exception ex) when (ex is PimException or InvalidOperationException)
+        {
+            SaveError.Message = AppModel.Describe(ex);
+            SaveError.IsOpen = true;
+        }
+    }
+
+    private void OnGrantSharedConsent(object sender, RoutedEventArgs e)
+    {
+        if (_model.SharedAppAdminConsentUrl() is { } url)
+        {
+            _ = Windows.System.Launcher.LaunchUriAsync(url);
+        }
+    }
+
+    private void OnCopyUris(object sender, RoutedEventArgs e)
+    {
+        var package = new DataPackage();
+        package.SetText(BrokerUri.Text + Environment.NewLine + LoopbackUri.Text);
+        Clipboard.SetContent(package);
+        _ = FlashCopiedAsync(CopyUris, "Copy");
+    }
+
+    private static async Task FlashCopiedAsync(Button button, string label)
+    {
+        button.Content = "Copied";
+        await Task.Delay(2000);
+        button.Content = label;
+    }
+
+    // MARK: Shortcut
+
+    private void SyncHotKey()
+    {
+        _syncingHotKey = true;
+        try
+        {
+            Recorder.Binding = _model.Settings.HotKey;
+            ClearHotKey.Visibility = Vis(_model.Settings.HotKey is not null);
+            HotKeyProfile.Items.Clear();
+            HotKeyProfile.Items.Add(new ProfileOption(null, "None"));
+            foreach (var profile in _model.Profiles)
+            {
+                HotKeyProfile.Items.Add(new ProfileOption(profile.Id, profile.Name));
+            }
+
+            var wanted = _model.Settings.HotKeyProfileId;
+            var match = HotKeyProfile.Items.OfType<ProfileOption>().FirstOrDefault(o => o.Id == wanted);
+            HotKeyProfile.SelectedItem = match ?? HotKeyProfile.Items[0];
+            // The shortcut still names a profile that is gone: say so instead of showing a silent None.
+            HotKeyProfileGone.Visibility = Vis(wanted is not null && match is null);
+        }
+        finally
+        {
+            _syncingHotKey = false;
+        }
+    }
+
+    private void OnHotKeyChanged(object? sender, EventArgs e)
+    {
+        if (_syncingHotKey)
+        {
+            return;
+        }
+
+        _model.Settings.HotKey = Recorder.Binding;
+        ClearHotKey.Visibility = Vis(Recorder.Binding is not null);
+        _model.ApplyHotKey();
+    }
+
+    private void OnClearHotKey(object sender, RoutedEventArgs e)
+    {
+        Recorder.Binding = null;
+        OnHotKeyChanged(sender, EventArgs.Empty);
+    }
+
+    private void OnHotKeyProfileChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_syncingHotKey)
+        {
+            return;
+        }
+
+        _model.Settings.HotKeyProfileId = (HotKeyProfile.SelectedItem as ProfileOption)?.Id;
+        HotKeyProfileGone.Visibility = Visibility.Collapsed;
+        _model.ApplyHotKey();
+    }
+
+    // MARK: About & support
+
     private void OnCopyDiagnostics(object sender, RoutedEventArgs e)
     {
         var package = new DataPackage();
         package.SetText(_model.DiagnosticsText());
         Clipboard.SetContent(package);
-        CopyDiagnostics.Content = "Copied";
-        _ = ResetDiagnosticsLabelAsync();
+        _ = FlashCopiedAsync(CopyDiagnostics, "Copy diagnostics");
     }
 
-    private async Task ResetDiagnosticsLabelAsync()
-    {
-        await Task.Delay(2000);
-        CopyDiagnostics.Content = "Copy diagnostics";
-    }
-
-    // MARK: Managed configuration
+    // MARK: Organization
 
     /// <summary>
-    /// Applies what the organization pushed: the client id is shown but not editable, the update
-    /// button is replaced by a line saying why, and the managed group lists the keys in effect.
+    /// The Organization page: the keys the organization pushed and where they came from.
     /// </summary>
     private void ApplyManaged()
     {
-        var settings = _model.Settings;
-        if (settings.IsClientIdManaged)
+        if (_model.SupportDestination is { } support)
         {
-            ClientId.Text = settings.ClientId;
-            ClientId.IsEnabled = false;
-            ClientIdManaged.Visibility = Visibility.Visible;
-            ApplyHint.Visibility = Visibility.Collapsed;
-            QuickStartShared.Visibility = Visibility.Collapsed;
-        }
-
-        if (settings.UpdateCheckDisabled)
-        {
-            CheckUpdates.Visibility = Visibility.Collapsed;
-            UpdatesManaged.Visibility = Visibility.Visible;
+            SupportLink.Content = _model.SupportLinkLabel;
+            SupportLink.NavigateUri = support;
+            SupportLink.Visibility = Visibility.Visible;
         }
 
         var managed = _model.Managed;
@@ -203,7 +867,6 @@ public sealed partial class SettingsView : UserControl
             return;
         }
 
-        ManagedGroup.Visibility = Visibility.Visible;
         if (managed.ClientId is { } id)
         {
             AddManagedRow("Client ID", id, monospace: true);
@@ -278,7 +941,7 @@ public sealed partial class SettingsView : UserControl
                 Text = warning,
                 FontSize = 12,
                 TextWrapping = TextWrapping.Wrap,
-                Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["SystemFillColorCautionBrush"],
+                Foreground = Res("ElevateAttentionBrush"),
             });
         }
 
@@ -288,7 +951,7 @@ public sealed partial class SettingsView : UserControl
             {
                 Text = $"Source: {origin}",
                 FontSize = 11,
-                Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorTertiaryBrush"],
+                Foreground = Res("ElevateMutedBrush"),
             });
         }
     }
@@ -305,7 +968,7 @@ public sealed partial class SettingsView : UserControl
             FontSize = 12,
             IsTextSelectionEnabled = true,
             TextWrapping = TextWrapping.Wrap,
-            Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+            Foreground = Res("ElevateMutedBrush"),
         };
         if (monospace)
         {
@@ -353,207 +1016,5 @@ public sealed partial class SettingsView : UserControl
             { TotalDays: < 1 } => $"{(int)ago.TotalHours} hour(s) ago",
             _ => $"{(int)ago.TotalDays} day(s) ago",
         };
-    }
-
-    private void SyncStartup()
-    {
-        _syncingToggle = true;
-        RunAtLogin.IsOn = StartupRegistration.IsEnabled;
-        _syncingToggle = false;
-    }
-
-    private void UpdateUris()
-    {
-        var id = ClientId.Text.Trim();
-        BrokerUri.Text = AppSettings.BrokerRedirectUri(AppSettings.IsValidClientId(id) ? id : "{client id}");
-    }
-
-    /// <summary>The field differs from the stored id, or nothing usable is stored yet. Never while it is managed.</summary>
-    private bool IsDirty =>
-        !_model.Settings.IsClientIdManaged
-        && (!string.Equals(ClientId.Text.Trim(), _model.Settings.ClientId, StringComparison.OrdinalIgnoreCase) || !_model.IsConfigured);
-
-    /// <summary>"Press Enter to apply." while the field differs from the stored value.</summary>
-    private void UpdateHint() => ApplyHint.Visibility = IsDirty && ClientId.Text.Trim().Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-
-    /// <summary>
-    /// Names the shared registration and offers its consent link while the shared id is in effect;
-    /// the redirect caption then says the URIs are already registered.
-    /// </summary>
-    private void UpdateSharedApp()
-    {
-        var shared = _model.UsesSharedApp && _model.IsConfigured;
-        SharedAppRow.Visibility = shared ? Visibility.Visible : Visibility.Collapsed;
-        RedirectCaption.Text = shared
-            ? "The shared registration already lists these redirect URIs."
-            : "Register both under the Mobile and desktop applications platform, and add the Graph PIM permissions listed in the app registration guide.";
-    }
-
-    /// <summary>
-    /// Fills the field with the shared registration and applies it through the same path as a typed
-    /// id, so the sign-out confirmation still applies; a no-op when the shared id is already in effect.
-    /// </summary>
-    private async void OnQuickStartShared(object sender, RoutedEventArgs e)
-    {
-        if (_applyingClientId || !await SharedAppConsent.ConfirmAsync(Root.XamlRoot))
-        {
-            return;
-        }
-
-        ClientId.Text = AppSettings.SharedClientId;
-        if (_model.UsesSharedApp && _model.IsConfigured)
-        {
-            return;
-        }
-
-        _applyingClientId = true;
-        try
-        {
-            await ApplyClientIdCoreAsync();
-        }
-        finally
-        {
-            _applyingClientId = false;
-        }
-    }
-
-    private void OnGrantSharedConsent(object sender, RoutedEventArgs e)
-    {
-        if (_model.SharedAppAdminConsentUrl() is { } url)
-        {
-            _ = Windows.System.Launcher.LaunchUriAsync(url);
-        }
-    }
-
-    private void OnClientIdChanged(object sender, TextChangedEventArgs e)
-    {
-        Saved.Visibility = Visibility.Collapsed;
-        SaveError.IsOpen = false;
-        UpdateUris();
-        UpdateHint();
-    }
-
-    private void OnClientIdKeyDown(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
-    {
-        if (e.Key == Windows.System.VirtualKey.Enter)
-        {
-            e.Handled = true;
-            _ = ApplyClientIdAsync();
-        }
-    }
-
-    private void OnClientIdLostFocus(object sender, RoutedEventArgs e) => _ = ApplyClientIdAsync();
-
-    private void OnCopyUris(object sender, RoutedEventArgs e)
-    {
-        var package = new DataPackage();
-        package.SetText(BrokerUri.Text + Environment.NewLine + LoopbackUri.Text);
-        Clipboard.SetContent(package);
-        CopyUris.Content = "Copied";
-        _ = ResetCopyLabelAsync();
-    }
-
-    private async Task ResetCopyLabelAsync()
-    {
-        await Task.Delay(2000);
-        CopyUris.Content = "Copy";
-    }
-
-    private void OnRunAtLoginToggled(object sender, RoutedEventArgs e)
-    {
-        if (_syncingToggle)
-        {
-            return;
-        }
-
-        StartupError.Visibility = Visibility.Collapsed;
-        try
-        {
-            StartupRegistration.Set(RunAtLogin.IsOn);
-        }
-        catch (Exception ex)
-        {
-            StartupError.Text = ex.Message;
-            StartupError.Visibility = Visibility.Visible;
-            _model.LogError("Start with sign-in: " + ex.Message);
-            SyncStartup();
-        }
-    }
-
-    /// <summary>
-    /// Applies the field on commit, like the other settings on this page. An empty field puts the
-    /// stored value back; an invalid one shows the error and keeps the text for correction; a
-    /// change that signs accounts out asks first, and Cancel restores the stored value.
-    /// </summary>
-    private async Task ApplyClientIdAsync()
-    {
-        // The confirmation dialog moves focus, which raises LostFocus again while it is open.
-        if (_applyingClientId || !IsDirty)
-        {
-            return;
-        }
-
-        var trimmed = ClientId.Text.Trim();
-        if (trimmed.Length == 0)
-        {
-            ClientId.Text = _model.Settings.ClientId;
-            return;
-        }
-
-        if (!AppSettings.IsValidClientId(trimmed))
-        {
-            SaveError.Message = "Enter the application (client) ID as a GUID";
-            SaveError.IsOpen = true;
-            return;
-        }
-
-        _applyingClientId = true;
-        try
-        {
-            await ApplyClientIdCoreAsync();
-        }
-        finally
-        {
-            _applyingClientId = false;
-        }
-    }
-
-    private async Task ApplyClientIdCoreAsync()
-    {
-        var count = _model.OwnAppIdentityCount;
-        if (count > 0)
-        {
-            var dialog = new ContentDialog
-            {
-                XamlRoot = Root.XamlRoot,
-                Title = "Change client ID?",
-                Content = $"Saving a different client ID asks {count} account{(count == 1 ? "" : "s")} that follow{(count == 1 ? "s" : "")} it to sign in again; {(count == 1 ? "it keeps its" : "they keep their")} tenants, roles and profiles. Accounts with a registration of their own, and Azure CLI, Azure PowerShell and other-app accounts, are unaffected.",
-                PrimaryButtonText = "Change",
-                CloseButtonText = "Cancel",
-                DefaultButton = ContentDialogButton.Close,
-            };
-            _confirm = dialog;
-            var result = await dialog.ShowAsync();
-            _confirm = null;
-            if (result != ContentDialogResult.Primary)
-            {
-                ClientId.Text = _model.Settings.ClientId;
-                return;
-            }
-        }
-
-        try
-        {
-            _model.ApplyClientId(ClientId.Text);
-            SaveError.IsOpen = false;
-            Saved.Visibility = Visibility.Visible;
-            UpdateHint();
-            UpdateSharedApp();
-        }
-        catch (PimException ex)
-        {
-            SaveError.Message = ex.UserMessage;
-            SaveError.IsOpen = true;
-        }
     }
 }

@@ -92,11 +92,11 @@ defaults read /Library/Managed\ Preferences/$USER/no.reothor.elevate
 
 Then in the app:
 
-- **Settings → Entra app registration**: the field shows your client id, is greyed out, and carries
-  the caption **Managed by your organization**.
+- **Settings → App registration** shows your client id with the caption **Managed by your
+  organization**, and offers no way to change it.
 - With `DisableUpdateCheck` pushed, the update button is replaced by **Updates are managed by your
   organization** and no update banner appears.
-- The bottom of Settings has a **Managed by your organization** section listing the keys in effect,
+- Settings has an **Organization** page, headed **Managed by your organization**, listing the keys in effect,
   the source, and any warnings in orange.
 - **Settings → Copy diagnostics** produces a report with a `Managed configuration:` section naming
   the source and the key names (never the values).

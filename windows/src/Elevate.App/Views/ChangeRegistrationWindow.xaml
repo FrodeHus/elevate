@@ -13,7 +13,23 @@
         </Grid.RowDefinitions>
         <TextBlock Grid.Row="0" x:Name="Heading" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" />
 
-        <TextBlock Grid.Row="1" x:Name="Intro" TextWrapping="Wrap" />
+        <StackPanel Grid.Row="1" Spacing="10">
+            <Grid ColumnSpacing="12" RowSpacing="4">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <TextBlock Text="Account" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <TextBlock Grid.Column="1" x:Name="Account" FontSize="13" TextTrimming="CharacterEllipsis" IsTextSelectionEnabled="True" />
+                <TextBlock Grid.Row="1" Text="Signs in with" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <TextBlock Grid.Row="1" Grid.Column="1" x:Name="CurrentMethod" FontSize="13" TextWrapping="Wrap" />
+            </Grid>
+            <TextBlock x:Name="Intro" TextWrapping="Wrap" />
+        </StackPanel>
 
         <StackPanel Grid.Row="2" Spacing="6">
             <RadioButton x:Name="SettingsRegistration" GroupName="registration" Checked="OnChoiceChanged" />

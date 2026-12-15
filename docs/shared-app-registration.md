@@ -134,7 +134,7 @@ Elevate offers the shared app and its consent link in four places:
   your company's registration, and **Continue with the Azure CLI app**.)
 - The **No accounts** state that follows, once the shared app is configured: **Grant admin
   consent…**.
-- **Settings › Entra app registration**, which shows **Shared Elevate app — no SLA** and a
+- **Settings › App registration**, which shows **Shared Elevate app — no SLA** and a
   **Grant admin consent…** button while the shared id is in effect.
 - The **tenant menu**, for any account signed in with the Entra app registration method:
   **Open admin consent link…**, pre-filled for that tenant. Use it to re-consent after a release

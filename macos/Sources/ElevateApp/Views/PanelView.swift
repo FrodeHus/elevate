@@ -28,7 +28,12 @@ struct PanelView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            PanelSidebar().frame(width: sidebarWidth)
+            // Settings brings its own navigation; the panel's stays underneath, scroll position and all.
+            ZStack {
+                PanelSidebar().behindSettings(model.showingSettings)
+                if model.showingSettings { SettingsSidebar() }
+            }
+            .frame(width: sidebarWidth)
             mainColumn.frame(width: panelWidth - sidebarWidth)
         }
         .frame(width: panelWidth, height: panelHeight)
@@ -233,44 +238,9 @@ struct PanelView: View {
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
-            if model.panelContent == .settings {
-                SettingsView()
-            } else if !model.isConfigured && model.identities.isEmpty {
-                ScrollView { SetupView() }
-            } else if let fatal = model.startupError {
-                ContentUnavailableView("Elevate cannot start", systemImage: "exclamationmark.triangle", description: Text(fatal))
-                    .frame(maxHeight: .infinity)
-            } else if model.identities.isEmpty {
-                ContentUnavailableView {
-                    Label("No accounts", systemImage: "person.crop.circle.badge.plus")
-                } description: {
-                    Text(model.usesSharedApp
-                         ? "Configured with the shared Elevate app. Ask an administrator to grant consent once per tenant, then add an account."
-                         : "Add an account to see your PIM roles.")
-                } actions: {
-                    if model.usesSharedApp {
-                        Button {
-                            openWindow(value: PanelRoute.addAccount)
-                            NSApp.activate(ignoringOtherApps: true)
-                        } label: { Text("Add account…") }
-                            .buttonStyle(.borderedProminent)
-                        if let consent = model.sharedAppAdminConsentURL() {
-                            Button("Grant admin consent…") { NSWorkspace.shared.open(consent) }
-                        }
-                    }
-                }
-                .frame(maxHeight: .infinity)
-            } else if let key = packagesTenant {
-                packages(key)
-            } else {
-                switch model.panelContent {
-                case .tenant(let key): RoleListView(tenant: key)
-                case .home: HomeView()
-                case .profile(let id): ProfilePanelView(profileId: id)
-                case .roleList: RoleListView(tenant: nil)
-                case .reviewSelection: ReviewSelectionView()
-                case .accessPackages, .requestPackage, .settings: EmptyView()   // drawn above
-                }
+            ZStack {
+                VStack(spacing: 0) { rolesColumn }.behindSettings(model.showingSettings)
+                if model.showingSettings { SettingsView() }
             }
             VStack(spacing: 0) {
                 if model.selectMode && (model.panelContent.isRoleView || model.panelContent == .reviewSelection) {
@@ -281,6 +251,47 @@ struct PanelView: View {
                 footer
             }
             .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// Everything but Settings: the role views, or what stands in for them before there are any.
+    @ViewBuilder private var rolesColumn: some View {
+        if !model.isConfigured && model.identities.isEmpty {
+            ScrollView { SetupView() }
+        } else if let fatal = model.startupError {
+            ContentUnavailableView("Elevate cannot start", systemImage: "exclamationmark.triangle", description: Text(fatal))
+                .frame(maxHeight: .infinity)
+        } else if model.identities.isEmpty {
+            ContentUnavailableView {
+                Label("No accounts", systemImage: "person.crop.circle.badge.plus")
+            } description: {
+                Text(model.usesSharedApp
+                     ? "Configured with the shared Elevate app. Ask an administrator to grant consent once per tenant, then add an account."
+                     : "Add an account to see your PIM roles.")
+            } actions: {
+                if model.usesSharedApp {
+                    Button {
+                        openWindow(value: PanelRoute.addAccount)
+                        NSApp.activate(ignoringOtherApps: true)
+                    } label: { Text("Add account…") }
+                        .buttonStyle(.borderedProminent)
+                    if let consent = model.sharedAppAdminConsentURL() {
+                        Button("Grant admin consent…") { NSWorkspace.shared.open(consent) }
+                    }
+                }
+            }
+            .frame(maxHeight: .infinity)
+        } else if let key = packagesTenant {
+            packages(key)
+        } else {
+            switch model.rolesContent {
+            case .tenant(let key): RoleListView(tenant: key)
+            case .home: HomeView()
+            case .profile(let id): ProfilePanelView(profileId: id)
+            case .roleList: RoleListView(tenant: nil)
+            case .reviewSelection: ReviewSelectionView()
+            case .accessPackages, .requestPackage, .settings: EmptyView()   // drawn above
+            }
         }
     }
 
@@ -296,7 +307,7 @@ struct PanelView: View {
     }
 
     private var packagesTenant: TenantKey? {
-        switch model.panelContent {
+        switch model.rolesContent {
         case .accessPackages(let key), .requestPackage(let key, _): key
         default: nil
         }
@@ -382,5 +393,12 @@ private struct PanelWindowReader: NSViewRepresentable {
             // A menu bar app is rarely the active one while its panel is open; AppKit otherwise shows no tooltips.
             window?.allowsToolTipsWhenApplicationIsInactive = true
         }
+    }
+}
+
+private extension View {
+    /// Kept in the hierarchy, out of sight and out of reach, while Settings covers it.
+    func behindSettings(_ covered: Bool) -> some View {
+        opacity(covered ? 0 : 1).disabled(covered).accessibilityHidden(covered)
     }
 }

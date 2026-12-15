@@ -110,11 +110,11 @@ List settings appear as a subkey of the same name holding values named `1`, `2`,
 
 Then in the app:
 
-- **Settings → Entra app registration**: the field shows your client id, is disabled, and carries
-  the caption **Managed by your organization**.
+- **Settings → App registration** shows your client id with the caption **Managed by your
+  organization**, and offers no way to change it.
 - With the update check disabled, the button is replaced by **Updates are managed by your
   organization**.
-- A **Managed by your organization** group at the bottom of Settings lists the keys in effect, the
+- The **Organization** page of Settings lists the keys in effect, the
   source, and any warnings.
 - **Copy diagnostics** produces a report with a `Managed configuration:` section naming the source
   (`Windows policy`) and the key names — never the values.

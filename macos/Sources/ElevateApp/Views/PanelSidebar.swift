@@ -9,14 +9,7 @@ struct PanelSidebar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 7) {
-                // The app's own mark (the menu bar icon's template), not a look-alike symbol.
-                Image("MenuBarIcon").renderingMode(.template).resizable().scaledToFit().frame(width: 18, height: 18)
-                    .foregroundStyle(Color.accentColor)
-                    .accessibilityHidden(true)
-                Text("Elevate").font(.title2.bold())
-            }
-            .padding(.horizontal, 9).frame(height: 52)
+            SidebarBrand()
             if model.isConfigured && !model.identities.isEmpty {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 21) {
@@ -169,9 +162,23 @@ struct PanelSidebar: View {
     }
 }
 
+/// The app's mark and name over a sidebar.
+struct SidebarBrand: View {
+    var body: some View {
+        HStack(spacing: 7) {
+            // The app's own mark (the menu bar icon's template), not a look-alike symbol.
+            Image("MenuBarIcon").renderingMode(.template).resizable().scaledToFit().frame(width: 18, height: 18)
+                .foregroundStyle(Color.accentColor)
+                .accessibilityHidden(true)
+            Text("Elevate").font(.title2.bold())
+        }
+        .padding(.horizontal, 9).frame(height: 52)
+    }
+}
+
 /// A full-width sidebar row: a plain button with a fixed height, an optional selected fill and the
 /// state in its accessibility label.
-private struct SidebarRowButton<Label: View>: View {
+struct SidebarRowButton<Label: View>: View {
     var selected = false
     var height: CGFloat = 28
     /// The row may grow past `height` when its label wraps.

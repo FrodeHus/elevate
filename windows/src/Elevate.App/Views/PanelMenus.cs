@@ -61,7 +61,7 @@ internal static class PanelMenus
         return menu;
     }
 
-    private static void AddTenantItems(MenuFlyout menu, AppModel model, TenantContext tenant, XamlRoot root)
+    internal static void AddTenantItems(MenuFlyout menu, AppModel model, TenantContext tenant, XamlRoot root)
     {
         if (tenant.AccessPackagesAvailable == true)
         {
@@ -112,10 +112,12 @@ internal static class PanelMenus
         }
     }
 
-    // Signing out and removing a tenant run at once and have no undo: each says what is forgotten
-    // and that the assignments themselves are untouched before it goes ahead.
+    // Signing out and removing a tenant run at once and have no undo: each names the account, the
+    // tenant and what Elevate holds for them, and says that active access is not ended.
 
-    private static async Task ConfirmSignOutAsync(AppModel model, string identityId, XamlRoot root)
+    private const string ActiveAccessNote = "This does not end active access: deactivate it under Active access first.";
+
+    internal static async Task ConfirmSignOutAsync(AppModel model, string identityId, XamlRoot root)
     {
         if (model.Identity(identityId) is not { } identity)
         {
@@ -124,10 +126,12 @@ internal static class PanelMenus
 
         var n = model.TenantsFor(identityId).Count;
         var tenants = n == 1 ? "its tenant" : $"its {n} tenants";
-        var ok = await DialogWindows.ConfirmAsync(
+        var local = model.LocalEntries(k => k.IdentityId == identityId) is { } entries ? $", {entries}" : string.Empty;
+        var ok = await ConfirmRemovalAsync(
+            model,
             root,
             $"Sign out {identity.Upn}?",
-            $"Elevate forgets {tenants}, configured roles and profile entries for this account. Active assignments in Entra are not changed. You can add the account again later.",
+            $"Elevate removes this account's saved sign-in and forgets {tenants}{local}. {ActiveAccessNote} You can add the account again later.",
             "Sign out");
         if (ok && model.Identity(identityId) is { } still)
         {
@@ -137,15 +141,42 @@ internal static class PanelMenus
 
     private static async Task ConfirmRemoveTenantAsync(AppModel model, TenantContext tenant, XamlRoot root)
     {
-        var ok = await DialogWindows.ConfirmAsync(
+        var account = model.Identity(tenant.IdentityId)?.Upn ?? tenant.IdentityId;
+        var local = model.LocalEntries(k => k == tenant.Key) is { } entries ? $", with {entries}" : string.Empty;
+        var ok = await ConfirmRemovalAsync(
+            model,
             root,
-            $"Remove {tenant.DisplayName}?",
-            "Its roles, configured PIM roles and profile entries are removed from Elevate. Active assignments in Entra are not changed. You can add the tenant again later.",
+            $"Remove {tenant.DisplayName} from {account}?",
+            $"Elevate forgets this tenant for {account}{local}. {ActiveAccessNote} The account stays signed in, and you can add the tenant again later.",
             "Remove tenant");
         if (ok && model.Tenant(tenant.Key) is not null)
         {
             model.RemoveTenant(tenant.Key);
         }
+    }
+
+    /// <summary>A removal confirmation with a way to Active access; Cancel is the default button.</summary>
+    private static async Task<bool> ConfirmRemovalAsync(AppModel model, XamlRoot root, string title, string message, string action)
+    {
+        var dialog = new ContentDialog
+        {
+            XamlRoot = root,
+            Title = title,
+            PrimaryButtonText = action,
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close,
+        };
+        var link = new HyperlinkButton { Content = "Show active access", Padding = new Thickness(0) };
+        link.Click += (_, _) =>
+        {
+            dialog.Hide();
+            model.OpenActiveOverview();
+        };
+        var content = new StackPanel { Spacing = 8 };
+        content.Children.Add(new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap });
+        content.Children.Add(link);
+        dialog.Content = content;
+        return await dialog.ShowAsync() == ContentDialogResult.Primary;
     }
 
     internal static MenuFlyoutItem Item(string text, Action action)

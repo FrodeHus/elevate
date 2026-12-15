@@ -149,7 +149,7 @@ hint can be hidden per account: close it in the panel, or `elevate config set to
 
 Your organization pushed that setting through Intune, Jamf or Group Policy, so it is locked: the
 field is greyed out, shows the value your administrator chose, and Elevate refuses changes to it.
-The bottom of Settings has a **Managed by your organization** section listing everything that is
+**Settings → Organization** lists everything that is
 managed, and **Copy diagnostics** includes the same key names.
 
 You may see the same thing elsewhere:
@@ -181,7 +181,7 @@ approve Elevate under System Settings → General → Login Items.
 
 ## Reporting a bug
 
-Open **Settings** and click **Copy diagnostics**. The clipboard now holds the app version and
+Open **Settings → About & support** and click **Copy diagnostics**. The clipboard now holds the app version and
 signing state, your accounts and tenants with their modes and limits, profile names, and the last
 errors with timestamps. It never contains tokens, client secrets or role justifications; the
 client id appears only as `Client id: shared Elevate app`, `own registration` or `not set`.

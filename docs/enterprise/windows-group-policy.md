@@ -94,10 +94,10 @@ For a user-configuration GPO, `gpupdate /target:user /force` and `reg query
 
 Elevate reads the policy at its **next launch**: quit the tray app and start it again. Then:
 
-- **Settings → Entra app registration** shows your client id, disabled, captioned **Managed by your
-  organization**.
+- **Settings → App registration** shows your client id with the caption **Managed by your
+  organization**, and offers no way to change it.
 - The update button reads **Updates are managed by your organization** when you disabled the check.
-- The **Managed by your organization** group at the bottom of Settings lists the keys in effect and
+- The **Organization** page of Settings lists the keys in effect and
   any warnings.
 - **Copy diagnostics** includes a `Managed configuration:` section naming the source
   (`Windows policy`) and the key names — never the values.

@@ -4,174 +4,302 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:views="using:Elevate.App.Views">
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-    <Grid x:Name="Root" Padding="14,10,14,14" RowSpacing="12">
+    <UserControl.Resources>
+        <Style x:Key="Card" TargetType="StackPanel">
+            <Setter Property="Padding" Value="14,12" />
+            <Setter Property="Spacing" Value="8" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Background" Value="{ThemeResource ElevateRaisedBrush}" />
+            <Setter Property="BorderBrush" Value="{ThemeResource ElevateBorderBrush}" />
+        </Style>
+        <Style x:Key="Caption" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Foreground" Value="{ThemeResource ElevateMutedBrush}" />
+        </Style>
+        <Style x:Key="Heading" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style x:Key="LinkRow" TargetType="Button" BasedOn="{StaticResource SubtleButtonStyle}">
+            <Setter Property="MinHeight" Value="36" />
+            <Setter Property="Padding" Value="8,0" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        </Style>
+    </UserControl.Resources>
+
+    <!-- One page at a time, each scrolling as a whole; the sidebar picks the page. -->
+    <Grid x:Name="Root">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <!-- App registration -->
-        <StackPanel Grid.Row="1" Spacing="8">
-            <TextBlock Text="ENTRA APP REGISTRATION" FontSize="11" FontWeight="SemiBold" CharacterSpacing="80" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-            <StackPanel Spacing="6">
-                <TextBlock Text="Application (client) ID" FontSize="13" />
-                <!-- Applies on Enter or focus loss like the other settings; no Save button. -->
-                <TextBox x:Name="ClientId" PlaceholderText="00000000-0000-0000-0000-000000000000" FontFamily="Cascadia Mono, Consolas"
-                         TextChanged="OnClientIdChanged" KeyDown="OnClientIdKeyDown" LostFocus="OnClientIdLostFocus" />
-                <TextBlock x:Name="ApplyHint" Text="Press Enter to apply." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Visibility="Collapsed" />
-                <!-- A managed client id is shown, never edited: the box is disabled and says why. -->
-                <StackPanel x:Name="ClientIdManaged" Orientation="Horizontal" Spacing="6" Visibility="Collapsed">
-                    <FontIcon Glyph="&#xE825;" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                    <TextBlock Text="Managed by your organization" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                </StackPanel>
-                <!-- The quick-start route is offered only where the id can actually be changed. -->
-                <Button x:Name="QuickStartShared" Click="OnQuickStartShared" HorizontalAlignment="Left" />
-                <!-- While the shared id is in effect: name it, and offer the once-per-tenant consent link. -->
-                <StackPanel x:Name="SharedAppRow" Spacing="6" Visibility="Collapsed">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <FontIcon Glyph="&#xE716;" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        <TextBlock Text="Shared Elevate app — no SLA" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+        <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto">
+            <StackPanel Padding="12,10,12,14">
+
+                <!-- General -->
+                <StackPanel x:Name="GeneralPage" Spacing="12" Visibility="Collapsed">
+                    <StackPanel Style="{StaticResource Card}">
+                        <Grid ColumnSpacing="14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="Start Elevate when I sign in" Style="{StaticResource Heading}" />
+                                <TextBlock Text="Adds a Run entry for the current user." Style="{StaticResource Caption}" />
+                                <TextBlock x:Name="StartupError" FontSize="12" Foreground="{ThemeResource ElevateDangerBrush}" Visibility="Collapsed" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <ToggleSwitch Grid.Column="1" x:Name="RunAtLogin" OnContent="" OffContent="" MinWidth="0" Toggled="OnRunAtLoginToggled"
+                                          VerticalAlignment="Center" AutomationProperties.Name="Start Elevate when I sign in" />
+                        </Grid>
                     </StackPanel>
-                    <Button Content="Grant admin consent…" Click="OnGrantSharedConsent" HorizontalAlignment="Left" />
-                </StackPanel>
-            </StackPanel>
-            <Grid Padding="14,12" CornerRadius="4" ColumnSpacing="14" Background="{ThemeResource LayerOnMicaBaseAltFillColorDefaultBrush}"
-                  BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="1">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <StackPanel Grid.Column="0" Spacing="2">
-                    <TextBlock Text="Redirect URIs" FontWeight="SemiBold" />
-                    <TextBlock x:Name="BrokerUri" FontSize="12" FontFamily="Cascadia Mono, Consolas" Foreground="{ThemeResource TextFillColorSecondaryBrush}" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
-                    <TextBlock x:Name="LoopbackUri" FontSize="12" FontFamily="Cascadia Mono, Consolas" Foreground="{ThemeResource TextFillColorSecondaryBrush}" IsTextSelectionEnabled="True" />
-                    <TextBlock x:Name="RedirectCaption" Text="Register both under the Mobile and desktop applications platform, and add the Graph PIM permissions listed in the app registration guide."
-                               FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0" />
-                    <views:DocsLinksRow Margin="0,2,0,0" />
-                </StackPanel>
-                <Button Grid.Column="1" x:Name="CopyUris" Content="Copy" Click="OnCopyUris" VerticalAlignment="Center" />
-            </Grid>
-            <InfoBar x:Name="SaveError" IsOpen="False" IsClosable="False" Severity="Error" />
-            <TextBlock x:Name="Saved" Text="Saved. Add your accounts with Add account." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Visibility="Collapsed" />
-        </StackPanel>
-
-        <!-- General -->
-        <StackPanel Grid.Row="2" Spacing="8">
-            <TextBlock Text="GENERAL" FontSize="11" FontWeight="SemiBold" CharacterSpacing="80" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-            <Grid Padding="14,12" CornerRadius="4" ColumnSpacing="14" Background="{ThemeResource LayerOnMicaBaseAltFillColorDefaultBrush}"
-                  BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="1">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <StackPanel Grid.Column="0" Spacing="2">
-                    <TextBlock Text="Start Elevate when I sign in" FontWeight="SemiBold" />
-                    <TextBlock Text="Adds a Run entry for the current user." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                    <TextBlock x:Name="StartupError" FontSize="12" Foreground="{ThemeResource SystemFillColorCriticalBrush}" Visibility="Collapsed" TextWrapping="Wrap" />
-                </StackPanel>
-                <ToggleSwitch Grid.Column="1" x:Name="RunAtLogin" OnContent="" OffContent="" MinWidth="0" Toggled="OnRunAtLoginToggled" VerticalAlignment="Center" />
-            </Grid>
-            <Grid Padding="14,12" CornerRadius="4" ColumnSpacing="14" Background="{ThemeResource LayerOnMicaBaseAltFillColorDefaultBrush}"
-                  BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="1">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <StackPanel Grid.Column="0" Spacing="2">
-                    <TextBlock Text="Version" FontWeight="SemiBold" />
-                    <TextBlock x:Name="Version" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
-                    <TextBlock x:Name="UpdateMessage" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Visibility="Collapsed" TextWrapping="Wrap" />
-                </StackPanel>
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                    <ProgressRing x:Name="Checking" Width="16" Height="16" IsActive="False" Visibility="Collapsed" />
-                    <Button x:Name="CheckUpdates" Content="Check for updates" Click="OnCheckUpdates" />
-                    <TextBlock x:Name="UpdatesManaged" Text="Updates are managed by your organization" FontSize="12"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" MaxWidth="220"
-                               VerticalAlignment="Center" Visibility="Collapsed" />
-                    <HyperlinkButton Content="Release notes" NavigateUri="https://github.com/FrodeHus/elevate/releases" />
-                </StackPanel>
-            </Grid>
-            <Grid Padding="14,12" CornerRadius="4" ColumnSpacing="14" Background="{ThemeResource LayerOnMicaBaseAltFillColorDefaultBrush}"
-                  BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="1">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <StackPanel Grid.Column="0" Spacing="2">
-                    <TextBlock Text="Diagnostics" FontWeight="SemiBold" />
-                    <TextBlock Text="Copies a report of your accounts, tenants, profiles and recent errors. It never contains tokens or client IDs."
-                               FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
-                </StackPanel>
-                <Button Grid.Column="1" x:Name="CopyDiagnostics" Content="Copy diagnostics" Click="OnCopyDiagnostics" VerticalAlignment="Center" />
-            </Grid>
-            <!-- The bootstrap failure the flyout shows (see elevate.log), kept here next to the diagnostics report. -->
-            <InfoBar x:Name="BootstrapError" IsOpen="False" IsClosable="False" Severity="Error" Title="Elevate cannot start" />
-        </StackPanel>
-
-        <!-- Global shortcut -->
-        <StackPanel Grid.Row="3" Spacing="8">
-            <TextBlock Text="GLOBAL SHORTCUT" FontSize="11" FontWeight="SemiBold" CharacterSpacing="80" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-            <StackPanel Padding="14,12" Spacing="10" CornerRadius="4" Background="{ThemeResource LayerOnMicaBaseAltFillColorDefaultBrush}"
-                        BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="1">
-                <Grid ColumnSpacing="14">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Text="Shortcut" FontWeight="SemiBold" VerticalAlignment="Center" />
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-                        <views:HotKeyRecorder x:Name="Recorder" BindingChanged="OnHotKeyChanged" />
-                        <Button x:Name="ClearHotKey" Content="Clear" Click="OnClearHotKey" />
+                    <StackPanel Style="{StaticResource Card}">
+                        <StackPanel Spacing="2">
+                            <TextBlock x:Name="VersionName" Style="{StaticResource Heading}" />
+                            <TextBlock x:Name="Version" Style="{StaticResource Caption}" IsTextSelectionEnabled="True" />
+                            <TextBlock x:Name="UpdateMessage" Style="{StaticResource Caption}" Visibility="Collapsed" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button x:Name="CheckUpdates" Content="Check for updates" Click="OnCheckUpdates" />
+                            <ProgressRing x:Name="Checking" Width="16" Height="16" IsActive="False" Visibility="Collapsed" />
+                            <TextBlock x:Name="UpdatesManaged" Text="Updates are managed by your organization" Style="{StaticResource Caption}"
+                                       VerticalAlignment="Center" Visibility="Collapsed" />
+                            <HyperlinkButton Content="Release notes" NavigateUri="https://github.com/FrodeHus/elevate/releases" />
+                        </StackPanel>
                     </StackPanel>
-                </Grid>
-                <Grid ColumnSpacing="14">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Text="Runs profile" FontWeight="SemiBold" VerticalAlignment="Center" />
-                    <ComboBox Grid.Column="1" x:Name="HotKeyProfile" MinWidth="220" SelectionChanged="OnHotKeyProfileChanged" />
-                </Grid>
-                <TextBlock Text="Runs the profile like Ctrl-clicking its sidebar button; opens the run window if input is needed."
-                           FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
-                <TextBlock x:Name="HotKeyError" FontSize="12" Foreground="{ThemeResource SystemFillColorCriticalBrush}" Visibility="Collapsed" TextWrapping="Wrap" />
-            </StackPanel>
-        </StackPanel>
+                    <!-- Where the other pages stand, each a way in. -->
+                    <StackPanel Style="{StaticResource Card}" Spacing="2" Padding="6,6">
+                        <Button Style="{StaticResource LinkRow}" Click="OnOpenAccounts" AutomationProperties.Name="Accounts">
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Accounts" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" x:Name="AccountsValue" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                                <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="10" Foreground="{ThemeResource ElevateMutedBrush}" />
+                            </Grid>
+                        </Button>
+                        <Button Style="{StaticResource LinkRow}" Click="OnOpenRegistration" AutomationProperties.Name="App registration">
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="App registration" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" x:Name="RegistrationValue" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                                <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="10" Foreground="{ThemeResource ElevateMutedBrush}" />
+                            </Grid>
+                        </Button>
+                        <Button Style="{StaticResource LinkRow}" Click="OnOpenShortcut" AutomationProperties.Name="Shortcut">
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Shortcut" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" x:Name="ShortcutValue" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                                <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="10" Foreground="{ThemeResource ElevateMutedBrush}" />
+                            </Grid>
+                        </Button>
+                    </StackPanel>
+                    <StackPanel x:Name="ManagedNote" Orientation="Horizontal" Spacing="6" Visibility="Collapsed">
+                        <FontIcon Glyph="&#xE825;" FontSize="12" Foreground="{ThemeResource ElevateMutedBrush}" />
+                        <TextBlock Text="Your organization manages some settings." Style="{StaticResource Caption}" />
+                    </StackPanel>
+                    <!-- The bootstrap failure the flyout shows (see elevate.log). -->
+                    <InfoBar x:Name="BootstrapError" IsOpen="False" IsClosable="False" Severity="Error" Title="Elevate cannot start" />
+                </StackPanel>
 
-        <!-- What the organization pushed, and where it came from. Hidden without a policy. -->
-        <StackPanel Grid.Row="4" x:Name="ManagedGroup" Spacing="8" Visibility="Collapsed">
-            <StackPanel Orientation="Horizontal" Spacing="6">
-                <FontIcon Glyph="&#xE825;" FontSize="12" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-                <TextBlock Text="Managed by your organization" FontSize="11" FontWeight="SemiBold" CharacterSpacing="80"
-                           Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-            </StackPanel>
-            <StackPanel x:Name="ManagedRows" Padding="14,12" Spacing="6" CornerRadius="4" Background="{ThemeResource LayerOnMicaBaseAltFillColorDefaultBrush}"
-                        BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="1" />
-        </StackPanel>
+                <!-- Accounts: the cards are built in code. -->
+                <StackPanel x:Name="AccountsPage" Spacing="10" Visibility="Collapsed">
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="AccountSearch" PlaceholderText="Search accounts or tenants" TextChanged="OnAccountSearchChanged"
+                                 AutomationProperties.Name="Search accounts or tenants" />
+                        <Button Grid.Column="1" Content="Add account…" Click="OnAddAccount" />
+                    </Grid>
+                    <StackPanel x:Name="Offline" Orientation="Horizontal" Spacing="6" Visibility="Collapsed">
+                        <FontIcon Glyph="&#xEB5E;" FontSize="12" Foreground="{ThemeResource ElevateMutedBrush}" />
+                        <TextBlock Text="Offline · showing what was last read" Style="{StaticResource Caption}" />
+                    </StackPanel>
+                    <StackPanel x:Name="AccountList" Spacing="10" />
+                </StackPanel>
 
-        <!-- About: who makes Elevate and where it lives. The version sits with the update check above. -->
-        <StackPanel Grid.Row="5" Spacing="8">
-            <TextBlock Text="ABOUT" FontSize="11" FontWeight="SemiBold" CharacterSpacing="80" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-            <StackPanel Padding="14,12" Spacing="4" CornerRadius="4" Background="{ThemeResource LayerOnMicaBaseAltFillColorDefaultBrush}"
-                        BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="1">
-                <TextBlock x:Name="AboutText" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
-                <StackPanel Orientation="Horizontal" Spacing="4" Margin="-12,0,0,0">
-                    <HyperlinkButton Content="Website" NavigateUri="https://frodehus.github.io/elevate/" />
-                    <HyperlinkButton Content="GitHub" NavigateUri="https://github.com/FrodeHus/elevate" />
-                    <HyperlinkButton Content="Report an issue" NavigateUri="https://github.com/FrodeHus/elevate/issues" />
-                    <HyperlinkButton Content="License" NavigateUri="https://github.com/FrodeHus/elevate/blob/main/LICENSE" />
+                <!-- Discover tenants, for the one account it was opened from. -->
+                <StackPanel x:Name="DiscoverPage" Spacing="10" Visibility="Collapsed">
+                    <Button x:Name="DiscoverBack" Style="{StaticResource SubtleButtonStyle}" Padding="6,4" Margin="-6,0,0,0" Click="OnDiscoverCancel"
+                            AutomationProperties.Name="Back to accounts">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xE72B;" FontSize="11" />
+                            <TextBlock Text="Accounts" FontSize="13" />
+                        </StackPanel>
+                    </Button>
+                    <TextBlock x:Name="DiscoverHeading" Style="{StaticResource Heading}" />
+                    <StackPanel x:Name="DiscoverLoading" Orientation="Horizontal" Spacing="10" Visibility="Collapsed">
+                        <ProgressRing Width="18" Height="18" IsActive="True" />
+                        <TextBlock Text="Reading this account's tenants…" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <StackPanel x:Name="DiscoverFailed" Spacing="8" Visibility="Collapsed">
+                        <TextBlock x:Name="DiscoverErrorText" FontSize="13" TextWrapping="Wrap" Foreground="{ThemeResource ElevateDangerBrush}" />
+                        <Button Content="Try again" Click="OnDiscoverRetry" />
+                    </StackPanel>
+                    <TextBlock x:Name="DiscoverEmpty" Text="No tenants were found for this account." Style="{StaticResource Caption}" Visibility="Collapsed" />
+                    <StackPanel x:Name="DiscoverResults" Spacing="10" Visibility="Collapsed">
+                        <TextBox x:Name="DiscoverSearch" PlaceholderText="Search tenants" TextChanged="OnDiscoverSearchChanged"
+                                 AutomationProperties.Name="Search tenants" />
+                        <StackPanel x:Name="DiscoverRows" Spacing="4" />
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- App registration: the saved default, and a draft that is only applied after review. -->
+                <StackPanel x:Name="RegistrationPage" Spacing="12" Visibility="Collapsed">
+                    <StackPanel Style="{StaticResource Card}">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="Current default" Style="{StaticResource Heading}" />
+                            <TextBlock Text="Used by accounts that sign in with the Elevate app registration." Style="{StaticResource Caption}" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock x:Name="CurrentName" FontSize="13" VerticalAlignment="Center" />
+                            <Border x:Name="NoSla" CornerRadius="4" Padding="6,1" BorderThickness="1" BorderBrush="{ThemeResource ElevateBorderBrush}" Visibility="Collapsed">
+                                <TextBlock Text="No SLA" FontSize="11" Foreground="{ThemeResource ElevateMutedBrush}" />
+                            </Border>
+                        </StackPanel>
+                        <TextBlock x:Name="CurrentId" FontSize="12" FontFamily="Cascadia Mono, Consolas" IsTextSelectionEnabled="True" TextWrapping="Wrap"
+                                   Foreground="{ThemeResource ElevateMutedBrush}" />
+                        <!-- A managed default is shown, never edited, and says who set it. -->
+                        <StackPanel x:Name="ClientIdManaged" Spacing="4" Visibility="Collapsed">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE825;" FontSize="12" Foreground="{ThemeResource ElevateMutedBrush}" />
+                                <TextBlock Text="Managed by your organization" FontSize="12" FontWeight="SemiBold" />
+                            </StackPanel>
+                            <TextBlock x:Name="ManagedExplanation" Style="{StaticResource Caption}" />
+                        </StackPanel>
+                        <Button x:Name="GrantConsent" Content="Grant admin consent…" Click="OnGrantSharedConsent" Visibility="Collapsed" />
+                    </StackPanel>
+
+                    <StackPanel x:Name="ChangeCard" Style="{StaticResource Card}">
+                        <TextBlock Text="Change default" Style="{StaticResource Heading}" />
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="Application (client) ID" FontSize="13" />
+                            <!-- A draft: nothing is saved on Enter, focus loss or leaving the page. -->
+                            <TextBox x:Name="Draft" PlaceholderText="00000000-0000-0000-0000-000000000000" FontFamily="Cascadia Mono, Consolas"
+                                     TextChanged="OnDraftChanged" AutomationProperties.Name="Application (client) ID" />
+                            <TextBlock x:Name="DraftHint" FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource ElevateAttentionBrush}" Visibility="Collapsed" />
+                        </StackPanel>
+                        <Button x:Name="QuickStartShared" Click="OnQuickStartShared" />
+                        <Expander Header="Setup requirements" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="Redirect URIs" FontSize="13" FontWeight="SemiBold" />
+                                    <TextBlock x:Name="BrokerUri" FontSize="12" FontFamily="Cascadia Mono, Consolas" Foreground="{ThemeResource ElevateMutedBrush}" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                                    <TextBlock x:Name="LoopbackUri" FontSize="12" FontFamily="Cascadia Mono, Consolas" Foreground="{ThemeResource ElevateMutedBrush}" IsTextSelectionEnabled="True" />
+                                    <TextBlock x:Name="RedirectCaption" Style="{StaticResource Caption}" Margin="0,4,0,0" />
+                                    <views:DocsLinksRow Margin="0,2,0,0" />
+                                </StackPanel>
+                                <Button Grid.Column="1" x:Name="CopyUris" Content="Copy" Click="OnCopyUris" VerticalAlignment="Top" AutomationProperties.Name="Copy redirect URIs" />
+                            </Grid>
+                        </Expander>
+                        <!-- What the change does, shown before it can be applied. -->
+                        <StackPanel x:Name="ReviewBox" Spacing="4" Padding="10,8" CornerRadius="4" BorderThickness="1"
+                                    BorderBrush="{ThemeResource ElevateAttentionBrush}" Visibility="Collapsed">
+                            <TextBlock x:Name="ReviewTitle" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <StackPanel x:Name="ReviewAccounts" />
+                            <TextBlock Text="Tenants, roles and profiles are kept. Accounts with their own registration and Azure CLI or Azure PowerShell sign-ins are unaffected."
+                                       Style="{StaticResource Caption}" />
+                        </StackPanel>
+                        <InfoBar x:Name="SaveError" IsOpen="False" IsClosable="False" Severity="Error" />
+                        <TextBlock x:Name="Saved" Style="{StaticResource Caption}" Visibility="Collapsed" />
+                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                            <Button x:Name="CancelDraft" Content="Cancel" Click="OnCancelDraft" MinWidth="80" />
+                            <Button x:Name="ChangeRegistration" Content="Change registration" Style="{StaticResource AccentButtonStyle}" Click="OnChangeRegistration" />
+                        </StackPanel>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- Shortcut -->
+                <StackPanel x:Name="ShortcutPage" Spacing="12" Visibility="Collapsed">
+                    <StackPanel Style="{StaticResource Card}" Spacing="10">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="Global shortcut" Style="{StaticResource Heading}" />
+                            <TextBlock Text="Runs the profile like Ctrl-clicking its sidebar button; opens the run window if input is needed." Style="{StaticResource Caption}" />
+                        </StackPanel>
+                        <Grid ColumnSpacing="14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Runs profile" FontSize="13" VerticalAlignment="Center" />
+                            <ComboBox Grid.Column="1" x:Name="HotKeyProfile" MinWidth="180" SelectionChanged="OnHotKeyProfileChanged" AutomationProperties.Name="Runs profile" />
+                        </Grid>
+                        <TextBlock x:Name="HotKeyProfileGone" Text="The profile this shortcut ran no longer exists. Choose another profile." FontSize="12"
+                                   TextWrapping="Wrap" Foreground="{ThemeResource ElevateAttentionBrush}" Visibility="Collapsed" />
+                        <Grid ColumnSpacing="14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Key combination" FontSize="13" VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                                <views:HotKeyRecorder x:Name="Recorder" BindingChanged="OnHotKeyChanged" />
+                                <Button x:Name="ClearHotKey" Content="Clear" Click="OnClearHotKey" />
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock x:Name="HotKeyError" FontSize="12" Foreground="{ThemeResource ElevateDangerBrush}" Visibility="Collapsed" TextWrapping="Wrap" />
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- What the organization pushed, and where it came from. Not listed without a policy. -->
+                <StackPanel x:Name="OrganizationPage" Spacing="12" Visibility="Collapsed">
+                    <StackPanel x:Name="ManagedRows" Style="{StaticResource Card}" Spacing="6" />
+                </StackPanel>
+
+                <!-- About & support -->
+                <StackPanel x:Name="AboutPage" Spacing="12" Visibility="Collapsed">
+                    <StackPanel Style="{StaticResource Card}" Spacing="4">
+                        <TextBlock x:Name="AboutVersion" Style="{StaticResource Heading}" />
+                        <TextBlock Text="Elevate is made by Frode Hus at Reothor Labs and released under the MIT License." Style="{StaticResource Caption}" />
+                        <StackPanel Orientation="Horizontal" Spacing="4" Margin="-12,0,0,0">
+                            <HyperlinkButton Content="Website" NavigateUri="https://frodehus.github.io/elevate/" />
+                            <HyperlinkButton Content="GitHub" NavigateUri="https://github.com/FrodeHus/elevate" />
+                            <HyperlinkButton Content="Report an issue" NavigateUri="https://github.com/FrodeHus/elevate/issues" />
+                            <HyperlinkButton Content="License" NavigateUri="https://github.com/FrodeHus/elevate/blob/main/LICENSE" />
+                        </StackPanel>
+                        <HyperlinkButton x:Name="SupportLink" Padding="0" Visibility="Collapsed" />
+                    </StackPanel>
+                    <StackPanel Style="{StaticResource Card}">
+                        <TextBlock Text="Diagnostics" Style="{StaticResource Heading}" />
+                        <TextBlock Text="The report lists your accounts, tenants and profiles by name and ID, and recent errors. It never holds tokens or client secrets. It is copied to the clipboard only and nothing is sent: review it before you share it."
+                                   Style="{StaticResource Caption}" />
+                        <Button x:Name="CopyDiagnostics" Content="Copy diagnostics" Click="OnCopyDiagnostics" />
+                    </StackPanel>
+                    <!-- The company mark lives here only. -->
+                    <Image Source="{ThemeResource ReothorLabsLogo}" Height="28" Stretch="Uniform" HorizontalAlignment="Center"
+                           Margin="0,4,0,0" AutomationProperties.Name="Reothor Labs" />
                 </StackPanel>
             </StackPanel>
-        </StackPanel>
+        </ScrollViewer>
 
-        <!-- The company mark lives here only, below everything the user came to change. -->
-        <Image Grid.Row="6" Source="{ThemeResource ReothorLabsLogo}" Height="28" Stretch="Uniform" HorizontalAlignment="Center"
-               Margin="0,4,0,0" AutomationProperties.Name="Reothor Labs" />
+        <!-- Discover tenants: the commit stays in view under the list. -->
+        <Border Grid.Row="1" x:Name="DiscoverFooter" Padding="12,8" BorderThickness="0,1,0,0" BorderBrush="{ThemeResource ElevateDividerBrush}" Visibility="Collapsed">
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                <ProgressRing x:Name="Tracking" Width="18" Height="18" IsActive="False" Visibility="Collapsed" VerticalAlignment="Center" />
+                <Button Content="Cancel" Click="OnDiscoverCancel" MinWidth="80" />
+                <Button x:Name="TrackButton" Content="Track tenants" Style="{StaticResource AccentButtonStyle}" Click="OnTrack" MinWidth="120" />
+            </StackPanel>
+        </Border>
     </Grid>
-    </ScrollViewer>
 </UserControl>

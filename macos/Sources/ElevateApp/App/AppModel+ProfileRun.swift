@@ -98,7 +98,7 @@ extension AppModel {
 
     func panelClosed() {
         panelIsOpen = false
-        showingSettings = false
+        closeSettings()
         // Every confirmation card lives in the panel; one whose onDisappear was skipped must not keep Escape off.
         openConfirmations = 0
     }

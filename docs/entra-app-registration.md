@@ -177,7 +177,8 @@ az ad app show --id <client id> --query "{name:displayName,audience:signInAudien
 You should see `audience` as `AzureADMultipleOrgs`, and both `msauth.no.reothor.elevate://auth`
 and `http://localhost` listed as public-client redirect URIs.
 
-Then, in Elevate, open Settings and paste the client id, and add an account to confirm sign-in
+Then, in Elevate, open **Settings → App registration**, paste the client id, click **Change
+registration**, and add an account to confirm sign-in
 works end to end.
 
 ## 6. Troubleshooting

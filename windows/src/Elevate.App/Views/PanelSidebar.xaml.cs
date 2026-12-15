@@ -50,6 +50,15 @@ public sealed partial class PanelSidebar : UserControl
         }
 
         _signature = signature;
+        var inSettings = model.PanelSelection is PanelSelection.Settings;
+        SettingsScroll.Visibility = inSettings ? Visibility.Visible : Visibility.Collapsed;
+        TenantsScroll.Visibility = FooterPanel.Visibility = inSettings ? Visibility.Collapsed : Visibility.Visible;
+        if (inSettings)
+        {
+            DrawSettings(model);
+            return;
+        }
+
         var showAccounts = model.IsConfigured && model.Identities.Count > 0;
         var offset = TenantsScroll.VerticalOffset;
         OverviewPanel.Children.Clear();
@@ -75,15 +84,52 @@ public sealed partial class PanelSidebar : UserControl
         add.Margin = new Thickness(0, 6, 0, 6);
         add.Content = Line(Icon("", 11, "TextFillColorSecondaryBrush"), Label("Add account…", "TextFillColorSecondaryBrush", semibold: false), null);
         FooterPanel.Children.Add(add);
-        var inSettings = model.PanelSelection is PanelSelection.Settings;
-        var settings = Row(inSettings, 30, "Settings", () => App.Current.OpenSettings());
-        var settingsFg = inSettings ? OnAccent : "TextFillColorSecondaryBrush";
-        settings.Content = Line(Icon("\uE713", 12, settingsFg), Label("Settings", settingsFg, false), null);
+        var settings = Row(selected: false, 30, "Settings", () => App.Current.OpenSettings());
+        settings.Content = Line(Icon("\uE713", 12, "TextFillColorSecondaryBrush"), Label("Settings", "TextFillColorSecondaryBrush", false), null);
         ToolTipService.SetToolTip(settings, "Settings (Ctrl+,)");
         FooterPanel.Children.Add(settings);
         // The rebuilt content is measured now so the scroll position can be put back.
         TenantsScroll.UpdateLayout();
         TenantsScroll.ChangeView(null, offset, null, disableAnimation: true);
+    }
+
+    // MARK: Settings
+
+    private static string SettingsGlyph(SettingsSection section) => section switch
+    {
+        SettingsSection.General => "\uE713",
+        SettingsSection.Accounts => "\uE716",
+        SettingsSection.Registration => "\uE8D7",
+        SettingsSection.Shortcut => "\uE765",
+        SettingsSection.Organization => "\uE825",
+        _ => "\uE946",
+    };
+
+    /// <summary>Back to roles, then one row per settings page.</summary>
+    private void DrawSettings(AppModel model)
+    {
+        SettingsPanel.Children.Clear();
+        var back = Row(selected: false, 30, "Back to roles", model.CloseSettings);
+        back.Content = Line(Icon("\uE72B", 12, "TextFillColorSecondaryBrush"), Label("Back to roles", "TextFillColorSecondaryBrush", false), null);
+        SettingsPanel.Children.Add(back);
+        SettingsPanel.Children.Add(new TextBlock
+        {
+            Text = "SETTINGS",
+            FontSize = 11,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            CharacterSpacing = 80,
+            Margin = new Thickness(8, 10, 0, 4),
+            Foreground = Res("TextFillColorTertiaryBrush"),
+        });
+        foreach (var section in model.SettingsSections)
+        {
+            var selected = section == model.SettingsSection;
+            var fg = selected ? OnAccent : "TextFillColorPrimaryBrush";
+            var title = AppModel.Title(section);
+            var row = Row(selected, 32, title, () => model.OpenSettings(section));
+            row.Content = Line(Icon(SettingsGlyph(section), 12, fg), Label(title, fg, selected), null);
+            SettingsPanel.Children.Add(row);
+        }
     }
 
     // MARK: Signature
@@ -92,7 +138,7 @@ public sealed partial class PanelSidebar : UserControl
     private static string Signature(AppModel model)
     {
         var sb = new StringBuilder();
-        sb.Append(model.IsConfigured).Append('#').Append(model.PanelSelection).Append(model.PanelContent.GetType().Name).Append('#').Append(model.TotalActiveCount)
+        sb.Append(model.SettingsSection).Append(model.SettingsSections.Count).Append(model.IsConfigured).Append('#').Append(model.PanelSelection).Append(model.PanelContent.GetType().Name).Append('#').Append(model.TotalActiveCount)
             .Append('#').Append(model.ProfilesCollapsed).Append(model.TenantsCollapsed).Append(model.TenantsNeedAttention);
         var hotKey = model.Settings.HotKeyProfileId is { } hk && model.Settings.HotKey is { } binding ? $"{hk}:{binding.Display}" : string.Empty;
         sb.Append("#hk:").Append(hotKey).Append("#profiles:").Append(model.Profiles.Count);

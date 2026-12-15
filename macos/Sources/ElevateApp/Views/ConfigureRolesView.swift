@@ -20,7 +20,7 @@ struct ConfigureRolesView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Roles you believe you are eligible for. Activation is still validated by Entra.").font(.caption).foregroundStyle(.secondary)
+            Text("Roles you believe you are eligible for. They are unverified until Entra confirms them: activation is still validated there.").font(.caption).foregroundStyle(.secondary)
             TabView {
                 entraTab.padding(8).tabItem { Text("Entra roles") }
                 azureTab.padding(8).tabItem { Text("Azure resources") }

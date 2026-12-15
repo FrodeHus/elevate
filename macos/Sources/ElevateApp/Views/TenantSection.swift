@@ -378,11 +378,14 @@ private struct RemoveTenantConfirmation: ViewModifier {
         // A `confirmationDialog` here would open its own window and take key focus from the
         // MenuBarExtra panel, which then dismisses itself before the click lands; the inline card
         // stays inside the panel's own window.
+        let account = model.identity(tenant.identityId)?.upn ?? tenant.identityId
+        let entries = model.localEntries { $0 == tenant.id }.map { ", with \($0)" } ?? ""
         content.inlineConfirmation(
-            "Remove \(tenant.displayName)?",
-            message: "Its roles, configured PIM roles and profile entries are removed from Elevate. Active assignments in Entra are not changed. You can add the tenant again later.",
+            "Remove \(tenant.displayName) from \(account)?",
+            message: "Elevate forgets this tenant for \(account)\(entries). This does not end active access: deactivate it under Active access first. The account stays signed in, and you can add the tenant again later.",
             confirmTitle: "Remove tenant",
-            isPresented: $isPresented
+            isPresented: $isPresented,
+            linksActiveAccess: true
         ) {
             model.removeTenant(tenant.id)
         }
