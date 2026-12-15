@@ -110,7 +110,8 @@ public sealed partial class AppModel : ObservableObject, IDisposable
     /// Scope nodes of the Azure pivot the user has closed, keyed by <c>ScopeNodeKey</c>. Scopes
     /// start open, like tenants do, so nothing an account is eligible for is hidden on first sight.
     /// </summary>
-    public HashSet<string> CollapsedScopes { get; } = [];
+    /// <summary>Subscription defaults fixed at first sight this session, so a later activation does not reshuffle the tree.</summary>
+    internal Dictionary<string, bool> ScopeDefaults { get; } = new(StringComparer.Ordinal);
 
     public HashSet<RoleKey> Selection { get; } = [];
 

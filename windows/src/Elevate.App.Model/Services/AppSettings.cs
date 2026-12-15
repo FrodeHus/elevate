@@ -110,7 +110,9 @@ public sealed class AppSettings : ObservableObject
         double? PanelWidth = null,
         double? PanelHeight = null,
         string[]? CollapsedCategories = null,
-        string[]? ExpandedRarelyUsed = null);
+        string[]? ExpandedRarelyUsed = null,
+        Dictionary<string, PanelTab>? TenantTabs = null,
+        Dictionary<string, bool>? ScopeExpansion = null);
 
     public string Directory { get; }
 
@@ -234,6 +236,31 @@ public sealed class AppSettings : ObservableObject
         {
             if (SetProperty(ref _panelHeight, Math.Max(value, MinPanelHeight))) Save();
         }
+    }
+
+    private Dictionary<string, PanelTab> _tenantTabs = new(StringComparer.Ordinal);
+    private Dictionary<string, bool> _scopeExpansion = new(StringComparer.Ordinal);
+
+    /// <summary>The kind last shown in one tenant's own view; All tenants keeps <see cref="PanelTab"/>.</summary>
+    public PanelTab TenantTab(TenantKey key) => _tenantTabs.GetValueOrDefault($"{key.IdentityId}|{key.TenantId}", PanelTab.All);
+
+    public void SetTenantTab(TenantKey key, PanelTab tab)
+    {
+        var id = $"{key.IdentityId}|{key.TenantId}";
+        if (tab == PanelTab.All ? _tenantTabs.Remove(id) : !_tenantTabs.TryGetValue(id, out var old) || old != tab)
+        {
+            if (tab != PanelTab.All) _tenantTabs[id] = tab;
+            Save();
+        }
+    }
+
+    /// <summary>A scope heading the user opened (true) or closed (false) by hand; null while the default applies.</summary>
+    public bool? ScopeExpanded(string scopeKey) => _scopeExpansion.TryGetValue(scopeKey, out var open) ? open : null;
+
+    public void SetScopeExpanded(string scopeKey, bool expanded)
+    {
+        _scopeExpansion[scopeKey] = expanded;
+        Save();
     }
 
     private static string CategoryKey(TenantKey key, PanelTab tab) => $"{key.IdentityId}|{key.TenantId}|{tab}";
@@ -489,6 +516,8 @@ public sealed class AppSettings : ObservableObject
             _panelHeight = Math.Max(model.PanelHeight ?? DefaultPanelHeight, MinPanelHeight);
             _collapsedCategories = new HashSet<string>(model.CollapsedCategories ?? [], StringComparer.Ordinal);
             _expandedRarelyUsed = new HashSet<string>(model.ExpandedRarelyUsed ?? [], StringComparer.Ordinal);
+            _tenantTabs = new Dictionary<string, PanelTab>(model.TenantTabs ?? [], StringComparer.Ordinal);
+            _scopeExpansion = new Dictionary<string, bool>(model.ScopeExpansion ?? [], StringComparer.Ordinal);
         }
         catch (JsonException)
         {
@@ -508,7 +537,9 @@ public sealed class AppSettings : ObservableObject
             _panelWidth == DefaultPanelWidth ? null : _panelWidth,
             _panelHeight == DefaultPanelHeight ? null : _panelHeight,
             _collapsedCategories.Count == 0 ? null : [.. _collapsedCategories.Order(StringComparer.Ordinal)],
-            _expandedRarelyUsed.Count == 0 ? null : [.. _expandedRarelyUsed.Order(StringComparer.Ordinal)]);
+            _expandedRarelyUsed.Count == 0 ? null : [.. _expandedRarelyUsed.Order(StringComparer.Ordinal)],
+            _tenantTabs.Count == 0 ? null : _tenantTabs,
+            _scopeExpansion.Count == 0 ? null : _scopeExpansion);
         var temp = _path + ".tmp";
         File.WriteAllBytes(temp, JsonSerializer.SerializeToUtf8Bytes(model, FileOptions));
         File.Move(temp, _path, overwrite: true);

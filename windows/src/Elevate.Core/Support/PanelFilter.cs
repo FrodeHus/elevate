@@ -24,7 +24,8 @@ public static class PanelFilter
             text ?? string.Empty, q, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0;
     }
 
-    public static bool Matches(string? query, EligibleRole role, string tenantName, string upn)
+    /// <param name="extra">What the row shows beyond the role itself: its parent subscription's name, an active instance's source group.</param>
+    public static bool Matches(string? query, EligibleRole role, string tenantName, string upn, IEnumerable<string>? extra = null)
     {
         ArgumentNullException.ThrowIfNull(role);
         if (!IsActive(query))
@@ -36,6 +37,6 @@ public static class PanelFilter
         // find an eligibility whose subscription is named only in the path.
         var path = role.Key.Scope is AzureResourceScope azure ? azure.Scope : null;
         string?[] fields = [role.DisplayName, role.Detail, role.ViaGroup, tenantName, upn, path];
-        return fields.Any(f => Matches(query, f ?? string.Empty));
+        return fields.Concat(extra ?? []).Any(f => Matches(query, f ?? string.Empty));
     }
 }

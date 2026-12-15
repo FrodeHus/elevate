@@ -97,12 +97,13 @@ public class AppModelSelectionStateTests
     }
 
     [Fact]
-    public async Task TypingBrowsingOrSelectModeShowTheRoleList()
+    public async Task BrowsingOrSelectModeShowTheRoleListAndTypingStaysInPlace()
     {
         using var test = await TwoTenantsAsync();
         var model = test.Model;
+        // A search filters Active access where it is; it no longer jumps to the role list.
         model.SearchQuery = "read";
-        model.PanelContent.Should().Be(new PanelContent.RoleList());
+        model.PanelContent.Should().Be(new PanelContent.Home());
         model.SearchQuery = string.Empty;
         model.Browsing = true;
         model.PanelContent.Should().Be(new PanelContent.RoleList());

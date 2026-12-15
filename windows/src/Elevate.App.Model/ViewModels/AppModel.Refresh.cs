@@ -537,6 +537,10 @@ public sealed partial class AppModel
             TenantErrors[key] = message;
             LogError($"{tenant.DisplayName}: {message}");
         }
+        else
+        {
+            LatchScopeDefaults(key);
+        }
 
         // A user refresh that signed in, or a silent one that succeeded on its own, lifts the flag.
         if (awaitingSignIn)

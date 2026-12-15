@@ -77,16 +77,16 @@ public class ScopeTreeTests
     }
 
     [Fact]
-    public void Flatten_ElidesAScopeThatLeadsToOneRoleAndBranchesNowhere()
+    public void Flatten_ASubscriptionAlwaysGetsAHeadingAndALoneChildScopeStaysInline()
     {
-        // The motivating case: many subscriptions, one eligibility each. A header per subscription
-        // would double the rows and show nothing the role row does not already say.
-        var tree = ScopeTree.Build([Role("Contributor", SubA, "Alpha · subscription"), Role("Contributor", SubB, "Zulu · subscription")]);
+        // The heading is the context its rows are read in, and what collapses when there are many.
+        var tree = ScopeTree.Build([Role("Contributor", SubA, "Alpha · subscription"), Role("Reader", SubB + "/resourceGroups/net", "net · resource group")]);
         var rows = ScopeTree.Flatten(tree);
 
-        rows.Should().HaveCount(2);
-        rows.Should().OnlyContain(r => !r.IsScope);
-        rows.Should().OnlyContain(r => r.Depth == 0);
+        rows.Select(r => (r.Depth, r.IsScope)).Should().Equal((0, true), (1, false), (0, true), (1, false));
+        rows[2].Node!.Kind.Should().Be(ArmScopeKind.Subscription);
+        // The resource group has one role and branches nowhere: its row stands in for it.
+        rows[3].Node!.Kind.Should().Be(ArmScopeKind.ResourceGroup);
     }
 
     [Fact]
@@ -140,27 +140,31 @@ public class ScopeTreeTests
         ]);
         var rows = ScopeTree.Flatten(tree);
 
-        // The subscription is folded away — it holds no role of its own and leads to a single child.
+        // The subscription keeps its heading even though it only leads to one child.
         rows.Select(r => (r.Depth, r.IsScope)).Should().Equal(
-            (0, true), (1, false), (1, false), (1, false));
-        rows[0].Node!.Kind.Should().Be(ArmScopeKind.ResourceGroup);
+            (0, true), (1, true), (2, false), (2, false), (2, false));
+        rows[0].Node!.Kind.Should().Be(ArmScopeKind.Subscription);
+        rows[1].Node!.Kind.Should().Be(ArmScopeKind.ResourceGroup);
     }
 
     [Fact]
     public void Build_FoldsAPassThroughScopeIntoTheNodeBelowIt()
     {
-        var rg = SubA + "/resourceGroups/prod";
+        var vm = SubA + "/resourceGroups/prod/providers/Microsoft.Compute/virtualMachines/web01";
         var tree = ScopeTree.Build(
         [
-            Role("Owner", rg, "prod · resource group"),
-            Role("Reader", rg, "prod · resource group"),
+            Role("Owner", vm, "web01 · virtualmachines"),
+            Role("Reader", vm, "web01 · virtualmachines"),
         ]);
 
+        // A subscription is never folded; the resource group that only passes through is.
         tree.Should().ContainSingle();
-        tree[0].Kind.Should().Be(ArmScopeKind.ResourceGroup);
-        tree[0].Ancestors.Should().Equal("aaaaaaaa-0000-0000-0000-000000000000");
-        tree[0].Path.Should().Be("aaaaaaaa-0000-0000-0000-000000000000 / prod");
-        tree[0].Scope.Should().Be(rg, because: "selecting the folded node must still reach the same subtree");
+        tree[0].Kind.Should().Be(ArmScopeKind.Subscription);
+        var folded = tree[0].Children[0];
+        folded.Kind.Should().Be(ArmScopeKind.Resource);
+        folded.Ancestors.Should().Equal("prod");
+        folded.Path.Should().Be("prod / web01");
+        folded.Scope.Should().Be(vm, because: "selecting the folded node must still reach the same subtree");
     }
 
     [Fact]
