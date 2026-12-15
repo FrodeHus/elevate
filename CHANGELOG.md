@@ -31,6 +31,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - macOS, Windows: **Save as profile…** in select mode opens a page in the panel instead of a
   window. Back or Cancel returns to the list or review page with every role still checked; a
   refused name keeps the page and what you entered.
+- macOS, Windows: **Configure known PIM roles…** opens a **Known roles** page over the tenant in
+  the panel instead of a window. Entra roles, Azure resources and Groups are a segmented choice,
+  Azure scopes get a full-width line above the role name, and the count with Cancel and Save stays
+  below. Escape clears the search, then leaves without saving; a panel that closes and reopens
+  keeps what was typed. On Windows, an Entra role that is not in the built-in catalogue is no
+  longer dropped when you save.
 - macOS, Windows: **Deactivate roles from run…** opens as a page over the profile in the panel
   instead of a window, with the run's roles in one scrolling list and the count and buttons below.
   Back or Escape returns to the profile, but not while roles are being ended. From the Profiles

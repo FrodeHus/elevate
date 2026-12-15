@@ -29,6 +29,8 @@ enum PanelContent: Hashable {
     case reviewRequest(ApprovalKey)
     /// Ending roles a run of this profile activated, over the profile's run form.
     case deactivateProfile(UUID)
+    /// The roles a manual-roles tenant is believed to hold, over the tenant's roles.
+    case knownRoles(TenantKey)
     case settings
 }
 
@@ -37,7 +39,7 @@ extension PanelContent {
     var isRoleView: Bool {
         switch self {
         case .home, .roleList, .tenant: true
-        case .profile, .accessPackages, .requestPackage, .settings, .reviewSelection, .reviewRequest, .deactivateProfile: false
+        case .profile, .accessPackages, .requestPackage, .settings, .reviewSelection, .reviewRequest, .deactivateProfile, .knownRoles: false
         }
     }
 }

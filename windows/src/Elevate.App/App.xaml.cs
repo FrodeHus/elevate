@@ -399,7 +399,15 @@ public partial class App : Application
         Open(wanted, () => new ActivationWindow(Model!, keys));
     }
 
-    public void OpenConfigureRoles(TenantKey tenantKey) => Open("configure:" + tenantKey, () => new ConfigureRolesWindow(Model!, tenantKey));
+    /// <summary>The flyout on the tenant, at its Known roles page.</summary>
+    public void OpenConfigureRoles(TenantKey tenantKey)
+    {
+        Model!.OpenKnownRoles(tenantKey);
+        if (_flyout is { IsOpen: false })
+        {
+            _flyout.Show(_tray?.IconRect);
+        }
+    }
 
     /// <summary>Moves one account between the Settings registration and one of its own.</summary>
     public void OpenChangeRegistration(string identityId) =>

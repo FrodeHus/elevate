@@ -38,6 +38,9 @@ public abstract record PanelContent
     /// <summary>Ending roles a run of this profile activated, over the profile's run form.</summary>
     public sealed record DeactivateProfile(Guid Id) : PanelContent;
 
+    /// <summary>The roles a manual-roles tenant is believed to hold, over the tenant's roles.</summary>
+    public sealed record KnownRoles(TenantKey Key) : PanelContent;
+
     public sealed record Settings : PanelContent;
 }
 

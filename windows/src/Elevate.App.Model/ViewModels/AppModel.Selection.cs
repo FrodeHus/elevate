@@ -111,6 +111,7 @@ public sealed partial class AppModel
         _reviewingSelection = false;
         ClearRequestReview();
         DeactivatingProfile = null;
+        KnownRolesDraft = null;
         switch (selection)
         {
             case PanelSelection.AllTenants:
@@ -212,7 +213,7 @@ public sealed partial class AppModel
         : RolesSelection switch
     {
         PanelSelection.Profile p => DeactivatingProfile == p.Id ? new PanelContent.DeactivateProfile(p.Id) : new PanelContent.Profile(p.Id),
-        PanelSelection.Tenant t => new PanelContent.Tenant(t.Key),
+        PanelSelection.Tenant t => KnownRolesDraft?.TenantKey == t.Key ? new PanelContent.KnownRoles(t.Key) : new PanelContent.Tenant(t.Key),
         PanelSelection.Settings => new PanelContent.Settings(),
         // A search stays where it was typed: Active access filters its own rows.
         _ => Browsing || SelectMode || (HomeIsEmpty && !_activeOverview) ? new PanelContent.RoleList()
@@ -295,6 +296,19 @@ public sealed partial class AppModel
             else
             {
                 CloseAccessPackages();
+            }
+        }
+        else if (content is PanelContent.KnownRoles)
+        {
+            // The search first, then the page; what was checked goes with it.
+            if (KnownRolesDraft is { Search.Length: > 0 } draft)
+            {
+                draft.Search = string.Empty;
+                Touch();
+            }
+            else
+            {
+                CloseKnownRoles();
             }
         }
         else if (content is PanelContent.DeactivateProfile)

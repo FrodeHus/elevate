@@ -76,6 +76,8 @@ final class AppModel {
     var accessOutcome: String?
     /// The request last opened for review: the list comes back to it, or to where it was.
     var lastReviewed: ApprovalKey?
+    /// The Known roles page and what is typed on it, over the tenant's roles.
+    var knownRolesDraft: KnownRolesDraft?
     /// The profile whose run history is open for deactivation, over its run form.
     var deactivatingProfile: UUID?
     /// The request open on its review page over To review; the list underneath keeps its place.

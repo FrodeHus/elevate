@@ -596,6 +596,9 @@
             <!-- A step on the review page (Save as profile): created when it opens, let go when it closes. -->
             <ContentControl x:Name="StepHost" Visibility="Collapsed" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
 
+            <!-- A tenant's Known roles page: created when it opens, let go when it closes. -->
+            <ContentControl x:Name="KnownRolesHost" Visibility="Collapsed" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+
             <!-- A profile's Deactivate roles page: created when it opens, let go when it closes. -->
             <ContentControl x:Name="DeactivationHost" Visibility="Collapsed" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
 

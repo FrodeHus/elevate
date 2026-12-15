@@ -76,10 +76,7 @@ struct TenantRoles: View {
                 Text(emptyText).font(.caption).foregroundStyle(.secondary)
                 if tenant.discoveryMode == .manualRoles, model.panelTab != .apps, !model.isNarrowing {
                     // The fix for "No roles configured." should not hide two clicks away in the menu.
-                    Button("Configure…") {
-                        openWindow(value: PanelRoute.configureRoles(tenant.id))
-                        NSApp.activate(ignoringOtherApps: true)
-                    }
+                    Button("Configure…") { model.openKnownRoles(tenant.id) }
                     .buttonStyle(.borderless).controlSize(.small)
                 }
             }
@@ -340,10 +337,7 @@ struct TenantMenuItems: View {
         if tenant.accessPackagesAvailable == true {
             Button("Access packages…") { model.openAccessPackages(tenant.id) }
         }
-        Button("Configure known PIM roles…") {
-            openWindow(value: PanelRoute.configureRoles(tenant.id))
-            NSApp.activate(ignoringOtherApps: true)
-        }
+        Button("Configure known PIM roles…") { model.openKnownRoles(tenant.id) }
         Button("Retry discovery") { Task { await model.retryDiscovery(tenant.id) } }
         // Each portal opens in this tenant; the browser session picks the account.
         Menu("Open…") {

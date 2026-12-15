@@ -7,7 +7,6 @@ struct RouteWindow: View {
     var body: some View {
         switch route {
         case .activate(let keys): ActivationView(keys: keys)
-        case .configureRoles(let tenantKey): ConfigureRolesView(tenantKey: tenantKey)
         case .changeRegistration(let identityId): ChangeRegistrationView(identityId: identityId)
         case .addAccount: AddAccountView()
         case .runProfile(let id): RunProfileView(profileId: id)

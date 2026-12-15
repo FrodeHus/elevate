@@ -1,145 +1,129 @@
 import SwiftUI
 import ElevateCore
 
+/// A manual-roles tenant's Known roles, as a page over its roles in the panel: the three
+/// categories, one scrolling list, Cancel and Save below. The draft is the model's.
 struct ConfigureRolesView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     let tenantKey: TenantKey
 
     @State private var catalogue: [CatalogueRole] = []
     @State private var catalogueError: String?
-    @State private var search = ""
-    @State private var selectedEntra: Set<String> = []          // template ids
-    @State private var azure: [AzureRow] = []
-    @State private var groups: [GroupRow] = []
-
-    struct AzureRow: Identifiable { let id = UUID(); var scope = ""; var roleName = "Contributor" }
-    struct GroupRow: Identifiable { let id = UUID(); var groupId = ""; var displayName = ""; var access: GroupAccess = .member }
 
     static let azureRoleNames = ["Owner", "Contributor", "Reader", "User Access Administrator", "Key Vault Administrator", "Storage Blob Data Contributor"]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Roles you believe you are eligible for. They are unverified until Entra confirms them: activation is still validated there.").font(.caption).foregroundStyle(.secondary)
-            TabView {
-                entraTab.padding(8).tabItem { Text("Entra roles") }
-                azureTab.padding(8).tabItem { Text("Azure resources") }
-                groupsTab.padding(8).tabItem { Text("Groups") }
-            }
-            HStack {
-                Spacer()
-                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Save") { save() }.keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
+        @Bindable var model = model
+        VStack(spacing: 0) {
+            if let draft = Binding($model.knownRolesDraft) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Roles you believe you are eligible for. They are unverified until Entra confirms them: activation is still validated there.")
+                            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        Picker("Category", selection: draft.category) {
+                            ForEach(KnownRolesDraft.Category.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                        }
+                        .pickerStyle(.segmented).labelsHidden()
+                        switch draft.wrappedValue.category {
+                        case .entra: entra(draft)
+                        case .azure: azure(draft)
+                        case .groups: groups(draft)
+                        }
+                    }
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                Divider()
+                RunFooterBar(text: "\(Plural.count(draft.wrappedValue.count, "role")) listed") {
+                    // Escape already steps back through the panel; a second handler would fight it.
+                    Button("Cancel") { model.closeKnownRoles() }.controlSize(.large)
+                    Button("Save") { model.saveKnownRoles(catalogue: catalogue) }
+                        .buttonStyle(.borderedProminent).controlSize(.large)
+                }
             }
         }
-        .padding(16)
-        .frame(width: 560, height: 520)
-        .navigationTitle("Known PIM roles in \(model.tenant(tenantKey)?.displayName ?? tenantKey.tenantId)")
-        .onAppear(perform: load)
+        .onAppear(perform: loadCatalogue)
     }
 
-    private var entraTab: some View {
-        VStack {
-            TextField("Search roles", text: $search)
-            if let catalogueError {
-                Text(catalogueError).font(.caption).foregroundStyle(.red)
-            }
-            List(filtered) { role in
-                Toggle(isOn: Binding(get: { selectedEntra.contains(role.templateId) },
-                                     set: { on in if on { selectedEntra.insert(role.templateId) } else { selectedEntra.remove(role.templateId) } })) {
-                    VStack(alignment: .leading) {
+    // MARK: Entra
+
+    @ViewBuilder private func entra(_ draft: Binding<KnownRolesDraft>) -> some View {
+        TextField("Search roles", text: draft.search).textFieldStyle(.roundedBorder)
+        if let catalogueError {
+            Text(catalogueError).font(.caption).foregroundStyle(PanelTheme.danger).fixedSize(horizontal: false, vertical: true)
+        }
+        let query = draft.wrappedValue.search
+        let shown = query.isEmpty ? catalogue : catalogue.filter { $0.displayName.localizedCaseInsensitiveContains(query) }
+        LazyVStack(alignment: .leading, spacing: 8) {
+            ForEach(shown) { role in
+                Toggle(isOn: Binding(get: { draft.wrappedValue.entra.contains(role.templateId) },
+                                     set: { on in if on { draft.wrappedValue.entra.insert(role.templateId) } else { draft.wrappedValue.entra.remove(role.templateId) } })) {
+                    VStack(alignment: .leading, spacing: 2) {
                         HStack { Text(role.displayName); if role.isPrivileged { StatusPill(text: "privileged", help: "Microsoft classes this role as privileged") } }
                         Text(role.description).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                     }
                 }
+                .toggleStyle(.checkbox)
+            }
+            if shown.isEmpty && !catalogue.isEmpty {
+                Text("No role matches “\(query)”.").font(.caption).foregroundStyle(.secondary)
             }
         }
     }
 
-    private var filtered: [CatalogueRole] {
-        search.isEmpty ? catalogue : catalogue.filter { $0.displayName.localizedCaseInsensitiveContains(search) }
-    }
+    // MARK: Azure
 
-    private var azureTab: some View {
-        VStack(alignment: .leading) {
-            Text("Scope is the full resource id, e.g. /subscriptions/<id> or /subscriptions/<id>/resourceGroups/<name>.").font(.caption).foregroundStyle(.secondary)
-            List($azure) { $row in
+    @ViewBuilder private func azure(_ draft: Binding<KnownRolesDraft>) -> some View {
+        Text("Scope is the full resource ID, for example /subscriptions/<id> or /subscriptions/<id>/resourceGroups/<name>.")
+            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        ForEach(draft.azure) { $row in
+            // Stacked: a resource ID is too long to share a line with the role.
+            VStack(alignment: .leading, spacing: 6) {
+                TextField("Scope", text: $row.scope).textFieldStyle(.roundedBorder)
                 HStack {
-                    TextField("Scope", text: $row.scope)
-                    TextField("Role name", text: $row.roleName).frame(width: 190)
+                    TextField("Role name", text: $row.roleName).textFieldStyle(.roundedBorder)
                     Menu {
-                        ForEach(Self.azureRoleNames, id: \.self) { name in
-                            Button(name) { $row.roleName.wrappedValue = name }
-                        }
+                        ForEach(Self.azureRoleNames, id: \.self) { name in Button(name) { row.roleName = name } }
                     } label: { Image(systemName: "chevron.down") }
-                        .menuStyle(.borderlessButton)
-                        .fixedSize()
+                        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
                         .accessibilityLabel("Suggested roles")
-                    Button { azure.removeAll { $0.id == row.id } } label: { Image(systemName: "minus.circle") }
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel("Remove row")
+                    Button { draft.wrappedValue.azure.removeAll { $0.id == row.id } } label: { Image(systemName: "minus.circle") }
+                        .buttonStyle(.borderless).accessibilityLabel("Remove row")
                 }
             }
-            Button("Add row") { azure.append(AzureRow()) }
+            .padding(10)
+            .background(PanelTheme.raised, in: RoundedRectangle(cornerRadius: 6))
         }
+        Button("Add row") { draft.wrappedValue.azure.append(.init()) }
     }
 
-    private var groupsTab: some View {
-        VStack(alignment: .leading) {
-            List($groups) { $row in
+    // MARK: Groups
+
+    @ViewBuilder private func groups(_ draft: Binding<KnownRolesDraft>) -> some View {
+        Text("The group ID is the group's object ID in Entra ID.").font(.caption).foregroundStyle(.secondary)
+        ForEach(draft.groups) { $row in
+            VStack(alignment: .leading, spacing: 6) {
+                TextField("Group ID", text: $row.groupId).textFieldStyle(.roundedBorder)
                 HStack {
-                    TextField("Group id", text: $row.groupId)
-                    TextField("Display name", text: $row.displayName)
-                    Picker("", selection: $row.access) { Text("Member").tag(GroupAccess.member); Text("Owner").tag(GroupAccess.owner) }.frame(width: 110)
-                    Button { groups.removeAll { $0.id == row.id } } label: { Image(systemName: "minus.circle") }
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel("Remove row")
+                    TextField("Display name", text: $row.displayName).textFieldStyle(.roundedBorder)
+                    Picker("Access", selection: $row.access) { Text("Member").tag(GroupAccess.member); Text("Owner").tag(GroupAccess.owner) }
+                        .labelsHidden().fixedSize()
+                    Button { draft.wrappedValue.groups.removeAll { $0.id == row.id } } label: { Image(systemName: "minus.circle") }
+                        .buttonStyle(.borderless).accessibilityLabel("Remove row")
                 }
             }
-            Button("Add row") { groups.append(GroupRow()) }
-            Text("The group id is the group's object id in Entra ID.").font(.caption2).foregroundStyle(.secondary)
+            .padding(10)
+            .background(PanelTheme.raised, in: RoundedRectangle(cornerRadius: 6))
         }
+        Button("Add row") { draft.wrappedValue.groups.append(.init()) }
     }
 
-    private func load() {
+    private func loadCatalogue() {
         do {
             catalogue = try RoleCatalogue.entraBuiltInRoles()
         } catch {
             catalogue = []
             catalogueError = "Could not load the built-in role catalogue: \(error.localizedDescription)"
         }
-        for m in model.manualRoles(for: tenantKey) {
-            switch m.scope {
-            case .entraDirectory(let id, _): selectedEntra.insert(id)
-            case .azureResource(let scope, let roleDefinitionId): azure.append(AzureRow(scope: scope, roleName: roleDefinitionId))
-            case .group(let gid, let access): groups.append(GroupRow(groupId: gid, displayName: m.displayName, access: access))
-            case .appRole: break   // app roles are discovered, never configured by hand
-            }
-        }
-    }
-
-    private func save() {
-        var manual: [ManualRole] = []
-        let existingEntra = model.manualRoles(for: tenantKey).reduce(into: [String: String]()) { dict, role in
-            if case .entraDirectory(let id, _) = role.scope { dict[id] = role.displayName }
-        }
-        for templateId in selectedEntra {
-            let displayName = catalogue.first { $0.templateId == templateId }?.displayName
-                ?? existingEntra[templateId]
-                ?? templateId
-            manual.append(ManualRole(tenantKey: tenantKey, scope: .entraDirectory(roleDefinitionId: templateId, directoryScopeId: "/"), displayName: displayName))
-        }
-        for row in azure {
-            let scope = row.scope.trimmingCharacters(in: .whitespaces)
-            let roleName = row.roleName.trimmingCharacters(in: .whitespaces)
-            guard !scope.isEmpty, !roleName.isEmpty else { continue }
-            manual.append(ManualRole(tenantKey: tenantKey, scope: .azureResource(scope: scope, roleDefinitionId: roleName), displayName: roleName))
-        }
-        for row in groups where !row.groupId.trimmingCharacters(in: .whitespaces).isEmpty {
-            manual.append(ManualRole(tenantKey: tenantKey, scope: .group(groupId: row.groupId.trimmingCharacters(in: .whitespaces), accessId: row.access),
-                                     displayName: row.displayName.isEmpty ? row.groupId : row.displayName))
-        }
-        model.setManualRoles(manual, for: tenantKey)
-        dismiss()
     }
 }

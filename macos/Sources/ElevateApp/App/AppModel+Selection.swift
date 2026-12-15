@@ -39,6 +39,7 @@ extension AppModel {
         reviewingSelection = false
         closeRequestReview()
         deactivatingProfile = nil
+        knownRolesDraft = nil
         showActiveOverview = false
         switch selection {
         case .settings: break
@@ -109,7 +110,7 @@ extension AppModel {
         }
         switch rolesSelection {
         case .profile(let id): return deactivatingProfile == id ? .deactivateProfile(id) : .profile(id)
-        case .tenant(let key): return .tenant(key)
+        case .tenant(let key): return knownRolesDraft?.tenantKey == key ? .knownRoles(key) : .tenant(key)
         case .settings: return .settings
         // Active access is searched in place; only browsing or selecting leaves it.
         case .allTenants:
@@ -141,6 +142,9 @@ extension AppModel {
             else { return false }
         } else if case .requestPackage = content {
             endPackageRequest()
+        } else if case .knownRoles = content {
+            // The search first, then the page; what was checked goes with it.
+            if knownRolesDraft?.search.isEmpty == false { knownRolesDraft?.search = "" } else { closeKnownRoles() }
         } else if case .deactivateProfile(let id) = content {
             // Never while roles are being ended: the rows show how each one went.
             if !profileDeactivationBusy(id) { deactivatingProfile = nil }
