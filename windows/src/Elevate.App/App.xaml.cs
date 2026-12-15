@@ -403,8 +403,11 @@ public partial class App : Application
     /// <summary>Discovery is a page of Settings' Accounts, scoped to the one account.</summary>
     public void OpenDiscoverTenants(string identityId)
     {
-        OpenSettings(SettingsSection.Accounts);
-        Model!.SettingsDiscover = identityId;
+        Model!.OpenDiscovery(identityId);
+        if (_flyout is { IsOpen: false })
+        {
+            _flyout.Show(_tray?.IconRect);
+        }
     }
 
     public void OpenSaveProfile(IReadOnlyList<RoleKey> keys)

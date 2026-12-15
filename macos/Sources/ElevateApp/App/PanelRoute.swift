@@ -5,7 +5,6 @@ enum PanelRoute: Codable, Hashable {
     case activate([RoleKey])
     case configureRoles(TenantKey)
     case addTenant(String)        // identity id
-    case discoverTenants(String)  // identity id
     case changeRegistration(String)  // identity id
     case addAccount
     case saveProfile([RoleKey])

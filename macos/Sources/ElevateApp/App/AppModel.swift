@@ -170,6 +170,10 @@ final class AppModel {
     /// The settings page on screen, and the account whose tenants are being discovered on it.
     var settingsSection: SettingsSection = .general
     var settingsDiscover: String?
+    /// Discovery was opened from outside Settings, so Back leaves Settings too.
+    var discoveryReturnsToCaller = false
+    /// Settings → App registration shows the shared app's disclosure in place of its form.
+    var reviewingSharedApp = false
     var startupError: String?
     /// The clock the usage log reads; tests replace it. Used by AppModel+Usage, +Refresh and +Activation.
     var usageNow: () -> Date = Date.init

@@ -19,6 +19,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- macOS, Windows: **Discover tenants** from an account's menu or a tenant's "No roles" card opens
+  Settings → Accounts → Discover tenants in the panel, where macOS used to open a separate window.
+  Back or Cancel returns to where you were; from the Accounts page it returns to the account list.
+- macOS, Windows: **Quick start with the shared Elevate app…** in Settings → App registration
+  shows the shared app's full terms as a page in the panel instead of a dialog. **Use shared app**
+  fills the field for the usual review; Cancel or Back leaves the draft as it was.
+
 - macOS, Windows: an "expires in 5 minutes" alert opened after that activation ended says the
   alert is out of date instead of opening a form, and one for a role not loaded yet says so instead
   of doing nothing. An assignment the service gave no ID keeps the same alerts across refreshes

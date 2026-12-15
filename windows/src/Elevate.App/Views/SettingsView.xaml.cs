@@ -31,6 +31,7 @@ public sealed partial class SettingsView : UserControl
     private bool _syncingHotKey;
     private SettingsSection? _shown;
     private string? _shownDiscover;
+    private bool _shownSharedApp;
     private string _accountsSignature = string.Empty;
 
     // The accounts the review box listed; a change is applied only while they still hold.
@@ -52,6 +53,9 @@ public sealed partial class SettingsView : UserControl
         _model = model;
         LoopbackUri.Text = AppSettings.LoopbackRedirectUri;
         QuickStartShared.Content = SharedAppConsent.QuickStartLabel;
+        SharedAppMessage.Text = SharedAppConsent.Message;
+        SharedAppGuide.NavigateUri = DocsLinks.AppRegistration;
+        UseSharedApp.Content = SharedAppConsent.ConfirmLabel;
         VersionName.Text = AboutVersion.Text = $"Elevate {BuildInfo.Version}";
         Version.Text = VersionText();
         SyncStartup();
@@ -108,14 +112,17 @@ public sealed partial class SettingsView : UserControl
     {
         var section = _model.SettingsSection;
         var discover = section == SettingsSection.Accounts ? _model.SettingsDiscover : null;
-        if (section != _shown || discover != _shownDiscover)
+        var sharedApp = section == SettingsSection.Registration && _model.ReviewingSharedApp;
+        if (section != _shown || discover != _shownDiscover || sharedApp != _shownSharedApp)
         {
             _shown = section;
             _shownDiscover = discover;
+            _shownSharedApp = sharedApp;
             GeneralPage.Visibility = Vis(section == SettingsSection.General);
             AccountsPage.Visibility = Vis(section == SettingsSection.Accounts && discover is null);
             DiscoverPage.Visibility = DiscoverFooter.Visibility = Vis(discover is not null);
-            RegistrationPage.Visibility = Vis(section == SettingsSection.Registration);
+            RegistrationPage.Visibility = Vis(section == SettingsSection.Registration && !sharedApp);
+            SharedAppPage.Visibility = SharedAppFooter.Visibility = Vis(sharedApp);
             ShortcutPage.Visibility = Vis(section == SettingsSection.Shortcut);
             OrganizationPage.Visibility = Vis(section == SettingsSection.Organization);
             AboutPage.Visibility = Vis(section == SettingsSection.About);
@@ -502,7 +509,7 @@ public sealed partial class SettingsView : UserControl
         }
     }
 
-    private void OnDiscoverCancel(object sender, RoutedEventArgs e) => _model.SettingsDiscover = null;
+    private void OnDiscoverCancel(object sender, RoutedEventArgs e) => _model.CloseDiscovery();
 
     private void OnDiscoverSearchChanged(object sender, TextChangedEventArgs e) => DrawDiscover(force: true);
 
@@ -735,13 +742,16 @@ public sealed partial class SettingsView : UserControl
 
     private void OnCancelDraft(object sender, RoutedEventArgs e) => Draft.Text = string.Empty;
 
+    /// <summary>A page of its own rather than a dialog, like the rest of the panel's flows.</summary>
+    private void OnQuickStartShared(object sender, RoutedEventArgs e) => _model.ReviewingSharedApp = true;
+
+    private void OnSharedAppCancel(object sender, RoutedEventArgs e) => _model.ReviewingSharedApp = false;
+
     /// <summary>The shared registration only fills the draft: it goes through the same review as a typed id.</summary>
-    private async void OnQuickStartShared(object sender, RoutedEventArgs e)
+    private void OnUseSharedApp(object sender, RoutedEventArgs e)
     {
-        if (await SharedAppConsent.ConfirmAsync(XamlRoot))
-        {
-            Draft.Text = AppSettings.SharedClientId;
-        }
+        Draft.Text = AppSettings.SharedClientId;
+        _model.ReviewingSharedApp = false;
     }
 
     private void OnChangeRegistration(object sender, RoutedEventArgs e)

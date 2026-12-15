@@ -231,13 +231,19 @@ public sealed partial class AppModel
         var content = PanelContent;
         if (content is PanelContent.Settings)
         {
-            // Only the discovery page is transient here; the views underneath keep their state.
-            if (SettingsDiscover is null)
+            // Only the discovery and shared-app pages are transient here; the views underneath keep their state.
+            if (ReviewingSharedApp)
+            {
+                ReviewingSharedApp = false;
+            }
+            else if (SettingsDiscover is not null)
+            {
+                CloseDiscovery();
+            }
+            else
             {
                 return false;
             }
-
-            SettingsDiscover = null;
         }
         else if (content is PanelContent.RequestPackage)
         {

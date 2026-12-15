@@ -44,7 +44,7 @@ struct PanelHeader: View {
             profileTitle(profile)
         } else {
             VStack(alignment: .leading, spacing: 0) {
-                Text(model.panelContent == .settings ? (model.settingsDiscover == nil ? model.settingsSection.rawValue : "Discover tenants") : model.identities.isEmpty || model.startupError != nil ? "Elevate" : model.panelContent == .home ? "Active access" : "All tenants").font(.title2.bold())
+                Text(model.panelContent == .settings ? model.settingsTitle : model.identities.isEmpty || model.startupError != nil ? "Elevate" : model.panelContent == .home ? "Active access" : "All tenants").font(.title2.bold())
                 if model.panelContent == .home, !model.identities.isEmpty {
                     let n = model.totalActiveCount
                     let tenants = model.state.tenants.count { model.activeNowCount(in: $0.id) > 0 }

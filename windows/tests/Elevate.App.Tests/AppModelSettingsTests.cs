@@ -62,6 +62,50 @@ public class AppModelSettingsTests
     }
 
     [Fact]
+    public async Task DiscoveryFromOutsideSettingsBacksOutToTheCaller()
+    {
+        using var test = await TestModel.BootstrappedAsync(TwoAccounts());
+        var model = test.Model;
+        model.Select(new PanelSelection.Tenant(One));
+
+        // Identity menu or "No roles" card: one Back step returns to the tenant.
+        model.OpenDiscovery("id-2");
+        model.PanelContent.Should().Be(new PanelContent.Settings());
+        model.SettingsSection.Should().Be(SettingsSection.Accounts);
+        model.SettingsDiscover.Should().Be("id-2");
+        model.HandleEscape().Should().BeTrue();
+        model.PanelContent.Should().Be(new PanelContent.Tenant(One));
+
+        // From within Settings, Back returns to the account list.
+        model.OpenSettings(SettingsSection.General);
+        model.OpenDiscovery("id-1");
+        model.CloseDiscovery();
+        model.PanelContent.Should().Be(new PanelContent.Settings());
+        model.SettingsSection.Should().Be(SettingsSection.Accounts);
+        model.SettingsDiscover.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task SharedAppDisclosureIsOneBackStepInsideSettings()
+    {
+        using var test = await TestModel.BootstrappedAsync(TwoAccounts());
+        var model = test.Model;
+        model.OpenSettings(SettingsSection.Registration);
+        model.ReviewingSharedApp = true;
+        model.SettingsTitle.Should().Be(AppModel.SharedAppTitle);
+        model.HandleEscape().Should().BeTrue();
+        model.ReviewingSharedApp.Should().BeFalse();
+        model.PanelContent.Should().Be(new PanelContent.Settings());
+        model.SettingsTitle.Should().Be("App registration");
+
+        // Leaving Settings never brings the page back on the next visit.
+        model.ReviewingSharedApp = true;
+        model.CloseSettings();
+        model.OpenSettings(SettingsSection.Registration);
+        model.ReviewingSharedApp.Should().BeFalse();
+    }
+
+    [Fact]
     public void OrganizationIsListedOnlyUnderPolicy()
     {
         using var plain = new TestModel();

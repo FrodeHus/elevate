@@ -51,7 +51,6 @@ struct TenantRolesBanner: View {
 /// said only after every source answered; before that, or offline, it never is.
 struct TenantRolesBody: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.openWindow) private var openWindow
     let tenant: TenantContext
     let state: TenantRolesState.Body
 
@@ -84,10 +83,7 @@ struct TenantRolesBody: View {
                 Text("\(upn) has no eligible or active roles here. Check another tenant or ask your administrator about eligible assignments for this account.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 HStack {
-                    Button("Discover tenants…") {
-                        openWindow(value: PanelRoute.discoverTenants(tenant.identityId))
-                        NSApp.activate(ignoringOtherApps: true)
-                    }
+                    Button("Discover tenants…") { model.openDiscovery(for: tenant.identityId) }
                     checkAgain
                 }
             }

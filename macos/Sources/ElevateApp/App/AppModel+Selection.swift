@@ -130,9 +130,10 @@ extension AppModel {
         // Branch on what is on screen: leftover fields of a view that is not shown must not swallow a press.
         let content = panelContent
         if content == .settings {
-            // Only the discovery page is transient here; the views underneath keep their state.
-            guard settingsDiscover != nil else { return false }
-            settingsDiscover = nil
+            // Only the discovery and shared-app pages are transient here; the views underneath keep their state.
+            if reviewingSharedApp { reviewingSharedApp = false }
+            else if settingsDiscover != nil { closeDiscovery() }
+            else { return false }
         } else if case .requestPackage = content {
             endPackageRequest()
         } else if case .reviewSelection = content {

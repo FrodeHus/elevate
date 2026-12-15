@@ -42,6 +42,47 @@ struct AppModelSettingsTests {
         #expect(model.selectMode)
     }
 
+    @Test func discoveryFromOutsideSettingsBacksOutToTheCaller() async {
+        let model = await makeModel(state: twoAccounts())
+        defer { cleanup(model) }
+        model.select(.tenant(Sample.tenantKey))
+
+        // Identity menu or "No roles" card: one Back step returns to the tenant.
+        model.openDiscovery(for: "id-2")
+        #expect(model.panelContent == .settings)
+        #expect(model.settingsSection == .accounts)
+        #expect(model.settingsDiscover == "id-2")
+        #expect(model.handleEscape())
+        #expect(model.panelContent == .tenant(Sample.tenantKey))
+        #expect(model.settingsDiscover == nil)
+
+        // From within Settings, Back returns to the account list.
+        model.openSettings(.general)
+        model.openDiscovery(for: "id-1")
+        model.closeDiscovery()
+        #expect(model.panelContent == .settings)
+        #expect(model.settingsSection == .accounts)
+        #expect(model.settingsDiscover == nil)
+    }
+
+    @Test func sharedAppDisclosureIsOneBackStepInsideSettings() async {
+        let model = await makeModel(state: twoAccounts())
+        defer { cleanup(model) }
+        model.openSettings(.registration)
+        model.reviewingSharedApp = true
+        #expect(model.settingsTitle == SharedAppConsent.title)
+        #expect(model.handleEscape())
+        #expect(!model.reviewingSharedApp)
+        #expect(model.panelContent == .settings)
+        #expect(model.settingsTitle == "App registration")
+
+        // Leaving Settings never brings the page back on the next visit.
+        model.reviewingSharedApp = true
+        model.closeSettings()
+        model.openSettings(.registration)
+        #expect(!model.reviewingSharedApp)
+    }
+
     @Test func organizationIsListedOnlyUnderPolicy() async {
         let plain = await makeModel()
         defer { cleanup(plain) }

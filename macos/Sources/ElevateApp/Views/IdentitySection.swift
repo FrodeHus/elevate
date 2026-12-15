@@ -160,7 +160,7 @@ struct IdentityMenuItems<Extra: View>: View {
                 .disabled(model.isAccountBusy(identity.id) || !model.isMethodAllowed(identity.signInMethod))
             Divider()
         }
-        Button("Discover tenants…") { open(.discoverTenants(identity.id)) }
+        Button("Discover tenants…") { model.openDiscovery(for: identity.id) }
         Button("Add tenant…") { open(.addTenant(identity.id)) }
         Button(identity.signInMethod.isOwnApp ? "Change app registration…" : "Upgrade to Entra app registration…") {
             open(.changeRegistration(identity.id))

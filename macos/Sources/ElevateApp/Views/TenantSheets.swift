@@ -38,12 +38,11 @@ struct AddTenantView: View {
 }
 
 /// The tenants one account can reach, and which of them to track for that account only.
-/// Shown as a Settings page (`close` set) or in a window of its own.
+/// Shown as a page of Settings → Accounts; `close` backs out of it.
 struct DiscoverTenantsView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     let identityId: String
-    var close: (() -> Void)? = nil
+    let close: () -> Void
     @State private var found: [DiscoveredTenant] = []
     /// Every ticked tenant, whatever the search shows right now.
     @State private var chosen: Set<String> = []
@@ -91,9 +90,8 @@ struct DiscoverTenantsView: View {
                 if working { ProgressView().controlSize(.small) }
                 Spacer()
                 // In the panel Escape already backs out of this page; a second handler would fight it.
-                Button("Cancel") { finish() }.keyboardShortcut(close == nil ? .cancelAction : nil)
+                Button("Cancel") { close() }
                 Button(commitTitle) { Task { await track() } }
-                    .keyboardShortcut(close == nil ? .defaultAction : nil)
                     .buttonStyle(.borderedProminent)
                     .disabled(chosen.isEmpty || working)
             }
@@ -163,10 +161,6 @@ struct DiscoverTenantsView: View {
         .disabled(!allowed || working)
     }
 
-    private func finish() {
-        if let close { close() } else { dismiss() }
-    }
-
     private func load() async {
         loading = true
         error = nil
@@ -189,6 +183,6 @@ struct DiscoverTenantsView: View {
         defer { working = false }
         failures = await model.trackDiscovered(identityId: identityId, tenantIds: chosen)
         chosen = Set(failures.keys)
-        if failures.isEmpty { finish() }
+        if failures.isEmpty { close() }
     }
 }

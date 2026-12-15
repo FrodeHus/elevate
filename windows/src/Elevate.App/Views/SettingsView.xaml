@@ -181,6 +181,18 @@
                     </StackPanel>
                 </StackPanel>
 
+                <!-- The shared app's full disclosure; accepting only fills the registration draft. -->
+                <StackPanel x:Name="SharedAppPage" Spacing="10" Visibility="Collapsed">
+                    <StackPanel Style="{StaticResource Card}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE7BA;" FontSize="14" Foreground="{ThemeResource ElevateAttentionBrush}" />
+                            <TextBlock Text="No service guarantee" Style="{StaticResource Heading}" />
+                        </StackPanel>
+                        <TextBlock x:Name="SharedAppMessage" FontSize="13" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                    </StackPanel>
+                    <HyperlinkButton x:Name="SharedAppGuide" Content="App registration guide" Padding="0" />
+                </StackPanel>
+
                 <!-- App registration: the saved default, and a draft that is only applied after review. -->
                 <StackPanel x:Name="RegistrationPage" Spacing="12" Visibility="Collapsed">
                     <StackPanel Style="{StaticResource Card}">
@@ -312,6 +324,13 @@
                 </StackPanel>
             </StackPanel>
         </ScrollViewer>
+
+        <Border Grid.Row="1" x:Name="SharedAppFooter" Padding="12,8" BorderThickness="0,1,0,0" BorderBrush="{ThemeResource ElevateDividerBrush}" Visibility="Collapsed">
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                <Button Content="Cancel" Click="OnSharedAppCancel" MinWidth="80" />
+                <Button x:Name="UseSharedApp" Style="{StaticResource AccentButtonStyle}" Click="OnUseSharedApp" MinWidth="120" />
+            </StackPanel>
+        </Border>
 
         <!-- Discover tenants: the commit stays in view under the list. -->
         <Border Grid.Row="1" x:Name="DiscoverFooter" Padding="12,8" BorderThickness="0,1,0,0" BorderBrush="{ThemeResource ElevateDividerBrush}" Visibility="Collapsed">

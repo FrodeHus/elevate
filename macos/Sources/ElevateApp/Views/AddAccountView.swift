@@ -227,19 +227,7 @@ struct AddAccountView: View {
 
     /// The shared app's full disclosure; accepting it is the only thing that changes the registration.
     @ViewBuilder private var sharedAppPage: some View {
-        Label {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("No service guarantee").font(.headline)
-                Text(SharedAppConsent.message).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }
-        } icon: {
-            Image(systemName: "exclamationmark.triangle").foregroundStyle(PanelTheme.attention)
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(PanelTheme.raised, in: RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).stroke(PanelTheme.border))
-        Link("App registration guide", destination: DocsLinks.appRegistration).font(.callout)
+        SharedAppDisclosure()
         if routes.settingsCanHelp { settingsHint }
     }
 

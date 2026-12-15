@@ -22,6 +22,8 @@ public sealed partial class AppModel
 
     private SettingsSection _settingsSection;
     private string? _settingsDiscover;
+    private bool _discoveryReturnsToCaller;
+    private bool _reviewingSharedApp;
 
     public static string Title(SettingsSection section) => section switch
     {
@@ -48,24 +50,70 @@ public sealed partial class AppModel
         }
     }
 
+    /// <summary>Settings → App registration shows the shared app's disclosure in place of its form.</summary>
+    public bool ReviewingSharedApp
+    {
+        get => _reviewingSharedApp;
+        set
+        {
+            _reviewingSharedApp = value;
+            Touch();
+        }
+    }
+
+    /// <summary>The heading over Settings: its page, or the subpage on top of it.</summary>
+    public string SettingsTitle =>
+        SettingsDiscover is not null ? "Discover tenants" : _reviewingSharedApp ? SharedAppTitle : Title(SettingsSection);
+
+    public const string SharedAppTitle = "Use the shared Elevate app?";
+
     public void OpenSettings(SettingsSection section)
     {
         _settingsSection = section;
         _settingsDiscover = null;
+        _discoveryReturnsToCaller = false;
+        _reviewingSharedApp = false;
         _showingSettings = true;
         Touch();
     }
 
     public void CloseSettings()
     {
-        if (!_showingSettings && _settingsDiscover is null)
+        if (!_showingSettings && _settingsDiscover is null && !_reviewingSharedApp)
         {
             return;
         }
 
         _showingSettings = false;
         _settingsDiscover = null;
+        _discoveryReturnsToCaller = false;
+        _reviewingSharedApp = false;
         Touch();
+    }
+
+    /// <summary>
+    /// Settings → Accounts → Discover tenants for one account, from anywhere in the panel. Opened from
+    /// outside Settings, backing out returns to that caller rather than to the account list.
+    /// </summary>
+    public void OpenDiscovery(string identityId)
+    {
+        var fromOutside = !_showingSettings;
+        OpenSettings(SettingsSection.Accounts);
+        _discoveryReturnsToCaller = fromOutside;
+        SettingsDiscover = identityId;
+    }
+
+    /// <summary>One Back step out of discovery.</summary>
+    public void CloseDiscovery()
+    {
+        if (_discoveryReturnsToCaller)
+        {
+            CloseSettings();
+        }
+        else
+        {
+            SettingsDiscover = null;
+        }
     }
 
     // MARK: Accounts

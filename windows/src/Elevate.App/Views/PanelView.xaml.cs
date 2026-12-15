@@ -579,7 +579,7 @@ public sealed partial class PanelView : UserControl
         // Select mode on the role list: the tenant's actions give way to the count, Clear and Done.
         var selecting = model.SelectMode && profile is null && !inPackages && !inSettings && !review;
         HeaderTitle.Text = review ? "Review selection" : packageList ? "Access packages"
-            : profile?.Name ?? tenant?.DisplayName ?? (inSettings ? model.SettingsDiscover is null ? AppModel.Title(model.SettingsSection) : "Discover tenants" : model.Identities.Count == 0 ? "Elevate"
+            : profile?.Name ?? tenant?.DisplayName ?? (inSettings ? model.SettingsTitle : model.Identities.Count == 0 ? "Elevate"
             : model.PanelContent is PanelContent.Home ? "Active access" : "All tenants");
         ProfileIcon.Visibility = profile is null ? Visibility.Collapsed : Visibility.Visible;
         SelectToggle.Visibility = profile is null && !inPackages && !inSettings && !review ? Visibility.Visible : Visibility.Collapsed;

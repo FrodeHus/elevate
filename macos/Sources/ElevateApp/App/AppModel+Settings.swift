@@ -34,12 +34,34 @@ extension AppModel {
     func openSettings(_ section: SettingsSection) {
         settingsSection = section
         settingsDiscover = nil
+        discoveryReturnsToCaller = false
+        reviewingSharedApp = false
         showingSettings = true
     }
 
     func closeSettings() {
         showingSettings = false
         settingsDiscover = nil
+        discoveryReturnsToCaller = false
+        reviewingSharedApp = false
+    }
+
+    var settingsTitle: String {
+        settingsDiscover != nil ? "Discover tenants" : reviewingSharedApp ? SharedAppConsent.title : settingsSection.rawValue
+    }
+
+    /// Settings → Accounts → Discover tenants for one account, from anywhere in the panel. Opened
+    /// from outside Settings, backing out returns to that caller rather than to the account list.
+    func openDiscovery(for identityId: String) {
+        let fromOutside = !showingSettings
+        openSettings(.accounts)
+        settingsDiscover = identityId
+        discoveryReturnsToCaller = fromOutside
+    }
+
+    /// One Back step out of discovery.
+    func closeDiscovery() {
+        if discoveryReturnsToCaller { closeSettings() } else { settingsDiscover = nil }
     }
 
     // MARK: Accounts
