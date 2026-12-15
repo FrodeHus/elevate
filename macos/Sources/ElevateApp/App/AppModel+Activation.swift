@@ -221,7 +221,8 @@ extension AppModel {
             return o.roleKey.tenantKey
         })
         refreshRolesAfterGroupChange(changedGroupTenants)
-        selectMode = false
+        // The activation step shows its results first; it leaves select mode when it is closed.
+        if selectionStep != .activate { selectMode = false }
         await rescheduleNotifications()
         // Runs independently so a slow policy fetch cannot hold the activation spinner; it only
         // updates cached policy/role data afterwards, never `inFlight`.

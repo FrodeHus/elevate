@@ -26,9 +26,10 @@ not yet consented to the Elevate app registration there. Two ways forward:
   warning first, because the shared registration has no verified publisher — see
   [The shared Elevate app](shared-app-registration.md).
 - **Configure the roles you know you hold.** Choose **Configure known PIM roles…** in the tenant
-  menu:
+  menu, or **Configure…** beside "No roles configured.". The **Known roles** page opens over the
+  tenant in the panel:
 
-![The Known PIM roles window with the Entra roles tab and a searchable catalogue](images/tutorials/configure-roles.png)
+![The Known roles page for Northwind Traders: the Entra roles category searched for "security", two roles checked, and Cancel and Save below](images/tutorials/configure-roles.png)
 
 Tick Entra roles from the catalogue, add Azure scopes with a role name, or add group IDs. Elevate
 lists them with a **manual** caption and tries to activate them when you ask; Entra still

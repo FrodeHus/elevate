@@ -50,7 +50,7 @@ public class AppModelSettingsTests
         model.RolesContent.Should().Be(new PanelContent.Tenant(One));
         // Escape has nothing transient to dismiss here, and must not eat the hidden search.
         model.HandleEscape().Should().BeFalse();
-        model.SettingsDiscover = "id-1";
+        model.AccountPage = new AccountPage.Discover("id-1");
         model.HandleEscape().Should().BeTrue();
         model.SettingsDiscover.Should().BeNull();
         model.PanelContent.Should().Be(new PanelContent.Settings());
@@ -59,6 +59,51 @@ public class AppModelSettingsTests
         model.PanelContent.Should().Be(new PanelContent.Tenant(One));
         model.SearchQuery.Should().Be("reader");
         model.SelectMode.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task AccountPageFromOutsideSettingsBacksOutToTheCaller()
+    {
+        using var test = await TestModel.BootstrappedAsync(TwoAccounts());
+        var model = test.Model;
+        model.Select(new PanelSelection.Tenant(One));
+
+        // Identity menu or "No roles" card: one Back step returns to the tenant.
+        model.OpenAccountPage(new AccountPage.Discover("id-2"));
+        model.PanelContent.Should().Be(new PanelContent.Settings());
+        model.SettingsSection.Should().Be(SettingsSection.Accounts);
+        model.SettingsDiscover.Should().Be("id-2");
+        model.HandleEscape().Should().BeTrue();
+        model.PanelContent.Should().Be(new PanelContent.Tenant(One));
+
+        // From within Settings, Back returns to the account list.
+        model.OpenSettings(SettingsSection.General);
+        model.OpenAccountPage(new AccountPage.AddTenant("id-1"));
+        model.SettingsTitle.Should().Be("Add tenant");
+        model.CloseAccountPage();
+        model.PanelContent.Should().Be(new PanelContent.Settings());
+        model.SettingsSection.Should().Be(SettingsSection.Accounts);
+        model.SettingsDiscover.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task SharedAppDisclosureIsOneBackStepInsideSettings()
+    {
+        using var test = await TestModel.BootstrappedAsync(TwoAccounts());
+        var model = test.Model;
+        model.OpenSettings(SettingsSection.Registration);
+        model.ReviewingSharedApp = true;
+        model.SettingsTitle.Should().Be(AppModel.SharedAppTitle);
+        model.HandleEscape().Should().BeTrue();
+        model.ReviewingSharedApp.Should().BeFalse();
+        model.PanelContent.Should().Be(new PanelContent.Settings());
+        model.SettingsTitle.Should().Be("App registration");
+
+        // Leaving Settings never brings the page back on the next visit.
+        model.ReviewingSharedApp = true;
+        model.CloseSettings();
+        model.OpenSettings(SettingsSection.Registration);
+        model.ReviewingSharedApp.Should().BeFalse();
     }
 
     [Fact]

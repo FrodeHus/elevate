@@ -8,12 +8,6 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <StackPanel Grid.Row="0" Spacing="2">
@@ -23,80 +17,7 @@
             <TextBlock x:Name="Subtitle" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
         </StackPanel>
 
-        <!-- Single role: the form the flyout's card shows, over the same session. Bulk: the rows below. -->
-        <views:ActivationForm Grid.Row="1" Grid.RowSpan="7" x:Name="SingleForm" Visibility="Collapsed" />
-
-        <!-- Bulk: a column header, then one boxed group per tenant. -->
-        <StackPanel Grid.Row="2" x:Name="BulkPane" Visibility="Collapsed" Spacing="6">
-            <Grid x:Name="BulkHeader" />
-            <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto">
-                <StackPanel x:Name="BulkRows" Spacing="8" />
-            </ScrollViewer>
-            <!-- One segment per requested role, beside the count: colour alone must not carry the result. -->
-            <Grid x:Name="ProgressRow" Visibility="Collapsed" ColumnSpacing="8" Margin="0,6,0,0">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" MinWidth="60" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <Grid x:Name="Segments" ColumnSpacing="2" VerticalAlignment="Center" />
-                <TextBlock Grid.Column="1" x:Name="ProgressText" FontSize="12" TextTrimming="CharacterEllipsis"
-                           AutomationProperties.LiveSetting="Polite" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-            </Grid>
-        </StackPanel>
-
-        <!-- Start: now, or a requested later time -->
-        <StackPanel Grid.Row="3" x:Name="ScheduleRow" Orientation="Horizontal" Spacing="12">
-            <TextBlock x:Name="StartLabel" Text="Start" VerticalAlignment="Center" FontSize="13" />
-            <ComboBox x:Name="StartMode" SelectedIndex="0" SelectionChanged="OnScheduleToggled" AutomationProperties.LabeledBy="{x:Bind StartLabel}">
-                <ComboBoxItem Content="Now" />
-                <ComboBoxItem Content="Later" />
-            </ComboBox>
-            <DatePicker x:Name="StartDate" Visibility="Collapsed" DateChanged="OnStartDateChanged" AutomationProperties.Name="Requested start date" />
-            <TimePicker x:Name="StartTime" Visibility="Collapsed" MinuteIncrement="5" TimeChanged="OnStartTimeChanged" AutomationProperties.Name="Requested start time" />
-        </StackPanel>
-
-        <!-- Justification; Enter adds a line, only the button sends -->
-        <StackPanel Grid.Row="4" x:Name="ReasonRow" Spacing="6">
-            <TextBlock x:Name="ReasonLabel" Text="Justification" FontSize="13" />
-            <TextBox x:Name="Reason" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" MaxHeight="120" TextChanged="OnInputChanged"
-                     PlaceholderText="Why you need this access" AutomationProperties.LabeledBy="{x:Bind ReasonLabel}" />
-            <TextBlock x:Name="ReasonCounter" Visibility="Collapsed" FontSize="12" TextWrapping="Wrap"
-                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.LiveSetting="Polite" />
-        </StackPanel>
-
-        <!-- Ticket, when a policy demands it -->
-        <Grid Grid.Row="5" x:Name="TicketRow" Visibility="Collapsed" ColumnSpacing="14">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <StackPanel Grid.Column="0" Spacing="6">
-                <TextBlock Text="Ticket number" FontSize="13" />
-                <TextBox x:Name="TicketNumber" TextChanged="OnInputChanged" PlaceholderText="Required by policy" />
-            </StackPanel>
-            <StackPanel Grid.Column="1" Spacing="6">
-                <TextBlock Text="Ticket system (optional)" FontSize="13" />
-                <TextBox x:Name="TicketSystem" PlaceholderText="e.g. ServiceNow" />
-            </StackPanel>
-        </Grid>
-
-        <InfoBar Grid.Row="6" x:Name="Failure" IsOpen="False" IsClosable="False" Severity="Error" />
-
-        <!-- Pinned under the rows: what the button will send, or why it cannot. -->
-        <Grid Grid.Row="7" ColumnSpacing="8">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <TextBlock x:Name="Summary" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"
-                       AutomationProperties.LiveSetting="Polite" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" TabFocusNavigation="Local">
-                <!-- Tab reaches the default button first, although Cancel is drawn first. -->
-                <ProgressRing x:Name="Running" Width="20" Height="20" IsActive="False" Visibility="Collapsed" VerticalAlignment="Center" />
-                <Button x:Name="RefreshButton" TabIndex="2" Content="Refresh" Click="OnRefresh" Visibility="Collapsed" />
-                <Button x:Name="CancelButton" TabIndex="1" Content="Cancel" Click="OnCancel" MinWidth="90" />
-                <Button x:Name="SubmitButton" TabIndex="0" Content="Activate" Style="{StaticResource AccentButtonStyle}" Click="OnSubmit" MinWidth="120" />
-            </StackPanel>
-        </Grid>
+        <!-- The form the flyout's card shows, over the same session. -->
+        <views:ActivationForm Grid.Row="1" x:Name="SingleForm" />
     </Grid>
 </Window>

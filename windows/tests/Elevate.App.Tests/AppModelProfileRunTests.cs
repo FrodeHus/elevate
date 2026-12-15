@@ -100,6 +100,27 @@ public class AppModelProfileRunTests
     }
 
     [Fact]
+    public async Task DeactivationIsAPageOverTheProfileThatBackLeavesOnlyWhenIdle()
+    {
+        var (test, id) = await ModelAsync();
+        using var _ = test;
+        var model = test.Model;
+        model.OpenProfileDeactivation(id);
+        model.PanelContent.Should().Be(new PanelContent.DeactivateProfile(id));
+        model.ProfileDeactivationBusy = true;
+        model.HandleEscape().Should().BeTrue();
+        model.PanelContent.Should().Be(new PanelContent.DeactivateProfile(id));
+        model.ProfileDeactivationBusy = false;
+        model.HandleEscape().Should().BeTrue();
+        model.PanelContent.Should().Be(new PanelContent.Profile(id));
+        // Another place in the sidebar closes the page too.
+        model.OpenProfileDeactivation(id);
+        model.Select(new PanelSelection.AllTenants());
+        model.ShowProfile(id);
+        model.PanelContent.Should().Be(new PanelContent.Profile(id));
+    }
+
+    [Fact]
     public async Task LeavingAnUnstartedDraftDropsIt()
     {
         var (test, id) = await ModelAsync();

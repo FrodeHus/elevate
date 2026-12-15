@@ -1,18 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
-<Window
-    x:Class="Elevate.App.Views.DecisionWindow"
+<UserControl
+    x:Class="Elevate.App.Views.DecisionContent"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <Grid x:Name="Root" Padding="22,6,22,22" RowSpacing="12">
+    <!-- A page over To review: the request scrolls, the buttons stay at the foot. -->
+    <Grid x:Name="Root" Padding="12,12,12,8" RowSpacing="8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <Grid RowSpacing="12">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <TextBlock Grid.Row="0" x:Name="Heading" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" />
+        <!-- Only the ending is headed here; the flyout's header names the page. -->
+        <TextBlock Grid.Row="0" x:Name="Heading" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" Visibility="Collapsed" />
         <StackPanel Grid.Row="1" x:Name="Details" Spacing="4" />
         <StackPanel Grid.Row="2" x:Name="ReasonBlock" Spacing="4">
             <TextBlock Text="Requester’s reason" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
@@ -27,7 +34,9 @@
             <TextBox x:Name="Justification" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" MaxHeight="120" TextChanged="OnInputChanged" />
         </StackPanel>
         <InfoBar Grid.Row="4" x:Name="Error" IsOpen="False" IsClosable="False" Severity="Error" />
-        <Grid Grid.Row="5" ColumnSpacing="8">
+        </Grid>
+        </ScrollViewer>
+        <Grid Grid.Row="1" ColumnSpacing="8" Padding="0,8,0,0" BorderThickness="0,1,0,0" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
@@ -45,4 +54,4 @@
             </StackPanel>
         </Grid>
     </Grid>
-</Window>
+</UserControl>

@@ -4,8 +4,9 @@ A profile is a saved set of roles that you activate together with one click: the
 your morning routine, for an incident, for a release day. This guide shows how to create, pin,
 run, edit and trigger them.
 
-> The pictures of the Profiles window and of the profile menu are design mockups with sample data
-> from a fictional organization; the panel, the All list and the save sheet are real renders. The
+> The pictures of the profile menu and of a published profile are design mockups with sample
+> data from a fictional organization; the panel, the All list, the save sheet and the Profiles
+> pages are real renders. The
 > Windows app matches feature for feature, with **Ctrl-click** where macOS uses Option-click.
 
 ## Save a profile
@@ -30,7 +31,7 @@ when all pins are in use the sheet says so and you can save without pinning.
 Click **Save profile**. Saving never changes current access. Every ticked role is saved, including ones that are active right now. If your
 organization publishes a profile with the name you chose, the sheet says so and stays open with
 your name and selection, so you can change the name and save again. The reason you type on a run is remembered per role, so later runs are pre-filled
-with it. You can also start from an empty profile in the Profiles window and add roles there:
+with it. You can also start from an empty profile on the Profiles page and add roles there:
 **New profile** asks for a name first and stores nothing until you choose **Create profile**.
 
 ## Pin the profiles you use most
@@ -45,8 +46,8 @@ marked with a star, and is listed once.
   room however many profiles you save; with more than four you would be reading a list anyway,
   and that is what **All N** is for. Names that do not fit are cut; hover for the full name, the
   role count and the global shortcut if one is bound.
-- Pin from the All list, from a profile's menu, from the star in a profile's header, or from the
-  Profiles window. When four are already pinned, the star in a profile's header is disabled and the All list says why; unpin one first.
+- Pin from the All list, from a profile's menu, from the star in a profile's header, or from a
+  profile's editor. When four are already pinned, the star in a profile's header is disabled and the All list says why; unpin one first.
 - With profiles but nothing pinned, the section shows only **All N**. With no profiles and no
   favorites, the section is hidden.
 - Click **QUICK ACCESS** to collapse the section.
@@ -90,8 +91,7 @@ and durations. If anything needs input, such as a missing reason or an MFA step,
 view opens instead.
 
 The profile also opens in its own **run window**, with the same content, when the global
-shortcut or a notification action needs input, and from **Run…** in the Profiles window; there
-the panel is not open.
+shortcut or a notification action needs input; there the panel is not open.
 
 ![The run window for Incident response, with one entry already active and skipped](images/tutorials/run-profile.png)
 
@@ -115,18 +115,21 @@ pin or **Delete…**.
 - The star on each row pins or unpins it without leaving the list.
 - Hover a row for **Run** and the **⋯** menu, the same menu as in the sidebar. A row whose roles
   are already active says so.
-- **Manage profiles…** at the bottom opens the Profiles window.
+- **Manage profiles…** at the bottom opens the Profiles page in the panel.
 
 ## Edit a profile
 
-Choose **Manage profiles…** from the All list, or **Edit…** from a profile's menu to open the window
-on that profile.
+Choose **Manage profiles…** from the All list or a profile's menu to open the **Profiles** page
+in the panel. It lists **My profiles** and, below them, the ones your **Organization** publishes,
+with a search field and **New profile** below.
 
-![The Profiles window: every profile on the left, the selected one edited on the right with its name, pin switch, shortcut, roles with durations and remove buttons](images/tutorials/manage-profiles.png)
+![The Profiles page: a search field, My profiles with each profile's role count and pin, 8 profiles and New profile below](images/tutorials/profiles-library.png)
 
-The list on the left holds **My profiles** and, below them, the ones your **Organization**
-publishes; the one you select is edited on the right, and every change is saved as you make it.
-Nothing in this window changes current access. **Done** only closes the window.
+Choose a profile, or **Edit…** from a profile's menu, to open its editor. Every change is saved
+as you make it, and nothing here changes current access. **Done**, Back or Escape returns to the
+list, or to where you were when you came from a profile's menu.
+
+![Editing Incident response: its name, Pin to Quick access and Use global shortcut, its roles grouped by tenant with a Next run duration and a remove button each, and Done below](images/tutorials/manage-profiles.png)
 
 - Rename in the name field. A name your organization already publishes is refused, with the
   reason under the field, and the old name stays until you pick another.
@@ -136,30 +139,31 @@ Nothing in this window changes current access. **Done** only closes the window.
 - The roles are grouped by account and tenant, each with its scope. **Next run** is the duration
   the next run will propose, which you can change here, and the **−** button removes the role
   from the profile only.
-- **Add roles** opens a picker over every account and tenant, with search across roles, tenants
+- **Add roles** opens a page over the editor with every account and tenant, with search across roles, tenants
   and subscriptions and an All / Entra / Azure / Groups / Apps filter. Roles already in the
   profile say **Already included**; a role that is active now can still be added. Ticked roles
   stay ticked while you search, new roles go after the ones already there, and the button counts
-  what will be added.
+  what will be added. Cancel, Back or Escape adds nothing.
 
-  ![The Add roles picker: roles with their scopes and a tick box each; two say Already included and others show Active now, Scheduled or Pending approval](images/tutorials/add-roles.png)
+  ![The Add roles page for Incident response: roles with their scopes and a tick box each; three say Already included and others show Scheduled, Pending approval or Active now](images/tutorials/add-roles.png)
 
-- **Run…** opens the run window. The **⋯** menu holds **Move up** and **Move down**,
+- **Run…** shows the profile's run form in the panel. The **⋯** menu holds **Move up** and **Move down**,
   **Deactivate roles from run…** and **Delete profile…**. Deleting asks first, says whether the
   profile leaves Quick access or the global shortcut, and never touches current access.
-- **New profile** under the list starts a named, empty profile. Drag your own profiles to
+- **New profile** below the list starts a named, empty profile. Drag your own profiles to
   reorder them, or use Move up and Move down; pinned profiles appear in the sidebar in that order.
 - A published profile is read-only: it shows who publishes it and its roles, and anything the
   organization named that could not be matched here is listed rather than replaced by a role
   with a similar name. You can still run it and give it the global shortcut.
 
-  ![A published profile in the Profiles window: Published by your organization, a read-only role list, and no pin, delete or reorder controls](images/tutorials/manage-profiles-published.png)
+  ![A published profile's page: Published by your organization, a read-only role list, and no pin, delete or reorder controls](images/tutorials/manage-profiles-published.png)
 
 ## End the roles a run activated
 
 Running a profile records which assignments that run created. **Deactivate roles from run…**, in
-a profile's menu or under **⋯** in the Profiles window, ends those and nothing else. It is not
-the same as deleting the profile, which never changes access.
+a profile's menu or under **⋯** in its editor, ends those and nothing else. It opens as
+a page over the profile in the panel; Back or Escape returns to the profile, except while roles
+are being ended. It is not the same as deleting the profile, which never changes access.
 
 ![Deactivate roles: a run picked by name, date and time, one role shared with another profile left unchecked as Keep active, one checked, and a Deactivate 1 role button](images/tutorials/deactivate-run.png)
 
@@ -176,16 +180,14 @@ the same as deleting the profile, which never changes access.
 
 ## On Windows
 
-The flyout and the Profiles window follow the same design with Fluent controls: the sidebar and
-the profile view are the same, **Ctrl-click** a profile in the sidebar to run it silently,
-**Enter** in the All list runs the first match, and **Add roles** opens a dialog. Confirmations,
-such as deleting a profile, are dialogs rather than cards inside the panel.
+The flyout follows the same design with Fluent controls: the sidebar, the profile view and the
+Profiles pages are the same, **Ctrl-click** a profile in the sidebar to run it silently, and
+**Enter** in the All list runs the first match. Confirmations, such as deleting a profile, are
+dialogs rather than cards inside the panel.
 
 ![The Windows sidebar with three pinned profiles, All 3, and the tenants below](images/tutorials/windows-profiles-row.png)
 
 ![A profile in the Windows flyout: Incident response with its roles grouped by tenant, a duration menu on each, the Reason field and Activate 4](images/tutorials/windows-panel-profile.png)
-
-![The Windows Profiles window with the list on the left and the editor on the right](images/tutorials/windows-manage-profiles.png)
 
 ## A global keyboard shortcut
 
@@ -195,7 +197,7 @@ panel. In **Settings** under **Global shortcut**:
 1. Click **Record shortcut** and press a combination that includes ⌘, ⌃ or ⌥ (Ctrl, Alt or Win on
    Windows).
 2. Choose the profile under **Runs profile**, or flip **Use global shortcut** in the
-   Profiles window.
+   profile's editor.
 
 The shortcut behaves like Option-clicking the profile: it runs silently when it can and opens the
 run window when it needs input. If the system refuses the combination, Elevate says so under the

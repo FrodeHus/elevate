@@ -3,16 +3,7 @@ import ElevateCore
 
 enum PanelRoute: Codable, Hashable {
     case activate([RoleKey])
-    case configureRoles(TenantKey)
-    case addTenant(String)        // identity id
-    case discoverTenants(String)  // identity id
-    case changeRegistration(String)  // identity id
-    case addAccount
-    case saveProfile([RoleKey])
     case runProfile(UUID)
-    case deactivateProfile(UUID)
-    case manageProfiles
-    case review(ApprovalKey)
 }
 
 /// A scheduled "access package expired" notification: the assignment id keys it, so repeated

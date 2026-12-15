@@ -31,15 +31,57 @@ struct AppModelSettingsTests {
         #expect(model.rolesContent == .tenant(Sample.tenantKey))
         // Escape has nothing transient to dismiss here, and must not eat the hidden search.
         #expect(!model.handleEscape())
-        model.settingsDiscover = "id-1"
+        model.accountPage = .discover("id-1")
         #expect(model.handleEscape())
-        #expect(model.settingsDiscover == nil)
+        #expect(model.accountPage == nil)
         #expect(model.panelContent == .settings)
 
         model.closeSettings()
         #expect(model.panelContent == .tenant(Sample.tenantKey))
         #expect(model.searchQuery == "reader")
         #expect(model.selectMode)
+    }
+
+    @Test func accountPageFromOutsideSettingsBacksOutToTheCaller() async {
+        let model = await makeModel(state: twoAccounts())
+        defer { cleanup(model) }
+        model.select(.tenant(Sample.tenantKey))
+
+        // Identity menu or "No roles" card: one Back step returns to the tenant.
+        model.openAccountPage(.discover("id-2"))
+        #expect(model.panelContent == .settings)
+        #expect(model.settingsSection == .accounts)
+        #expect(model.accountPage == .discover("id-2"))
+        #expect(model.handleEscape())
+        #expect(model.panelContent == .tenant(Sample.tenantKey))
+        #expect(model.accountPage == nil)
+
+        // From within Settings, Back returns to the account list.
+        model.openSettings(.general)
+        model.openAccountPage(.addTenant("id-1"))
+        #expect(model.settingsTitle == "Add tenant")
+        model.closeAccountPage()
+        #expect(model.panelContent == .settings)
+        #expect(model.settingsSection == .accounts)
+        #expect(model.accountPage == nil)
+    }
+
+    @Test func sharedAppDisclosureIsOneBackStepInsideSettings() async {
+        let model = await makeModel(state: twoAccounts())
+        defer { cleanup(model) }
+        model.openSettings(.registration)
+        model.reviewingSharedApp = true
+        #expect(model.settingsTitle == SharedAppConsent.title)
+        #expect(model.handleEscape())
+        #expect(!model.reviewingSharedApp)
+        #expect(model.panelContent == .settings)
+        #expect(model.settingsTitle == "App registration")
+
+        // Leaving Settings never brings the page back on the next visit.
+        model.reviewingSharedApp = true
+        model.closeSettings()
+        model.openSettings(.registration)
+        #expect(!model.reviewingSharedApp)
     }
 
     @Test func organizationIsListedOnlyUnderPolicy() async {

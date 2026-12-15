@@ -128,10 +128,15 @@ are in [entra-app-registration.md](entra-app-registration.md).
 
 ## 3. Add an account
 
-Click **Add account…** at the bottom of the sidebar. The dialog opens on the registration
-configured in Settings:
+Click **Add account…** at the bottom of the sidebar. **Add account** opens in the panel, under
+Settings → Accounts, on the registration configured in Settings:
 
-![The Add account dialog leading with the registration from Settings](images/tutorials/add-account.png)
+![The Add account page in the panel, leading with the registration from Settings and a Sign in with Microsoft button](images/tutorials/add-account.png)
+
+The sign-in itself opens in the browser or the system's sign-in window, outside the panel. The
+panel may close while it does; when you reopen it, it is back on Add account with what you typed,
+and a sign-in that failed or was cancelled says so there. Cancel, Back or Escape leaves the page,
+except while a sign-in is in progress.
 
 - **Sign in with Microsoft** uses the client ID from Settings — your own, your company's, or the
   shared Elevate app; the card names which. It supports Entra directory roles, Azure resource
@@ -153,7 +158,7 @@ configured in Settings:
   - **Other application** is for any existing public-client registration that lists
     `http://localhost`, such as a company-wide PIM app. Type its ID; what it can do depends on
     its permissions, which Elevate reads after sign-in.
-- With no client ID in Settings the dialog opens on the list instead, and when only one method
+- With no client ID in Settings the page opens on the list instead, and when only one method
   is permitted it opens straight on that method.
 - An account added with the Azure CLI app, the Azure PowerShell app or an other app registration
   can be upgraded to an Entra app registration later, from its account menu (**Upgrade to Entra
@@ -173,7 +178,7 @@ in the account menu, the **⋯** beside the account's address in the sidebar):
   ones it already tracks. Tick the ones you want and click **Track N tenants**; searching keeps
   what you ticked. A tenant that cannot be tracked says why on its own row and stays ticked, so
   **Retry** tries only those. Nothing changes for your other accounts.
-- **Add tenant…** takes a tenant ID or domain name directly, for the account named in the dialog.
+- **Add tenant…** takes a tenant ID or domain name directly, for the account named on the page.
 
 ![The Add tenant dialog asking for a tenant ID or domain](images/tutorials/add-tenant.png)
 

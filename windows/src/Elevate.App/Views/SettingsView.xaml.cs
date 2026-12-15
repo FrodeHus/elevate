@@ -31,6 +31,9 @@ public sealed partial class SettingsView : UserControl
     private bool _syncingHotKey;
     private SettingsSection? _shown;
     private string? _shownDiscover;
+    private bool _shownSharedApp;
+    private string? _shownAddTenant;
+    private bool _addingTenant;
     private string _accountsSignature = string.Empty;
 
     // The accounts the review box listed; a change is applied only while they still hold.
@@ -52,6 +55,9 @@ public sealed partial class SettingsView : UserControl
         _model = model;
         LoopbackUri.Text = AppSettings.LoopbackRedirectUri;
         QuickStartShared.Content = SharedAppConsent.QuickStartLabel;
+        SharedAppMessage.Text = SharedAppConsent.Message;
+        SharedAppGuide.NavigateUri = DocsLinks.AppRegistration;
+        UseSharedApp.Content = SharedAppConsent.ConfirmLabel;
         VersionName.Text = AboutVersion.Text = $"Elevate {BuildInfo.Version}";
         Version.Text = VersionText();
         SyncStartup();
@@ -107,15 +113,27 @@ public sealed partial class SettingsView : UserControl
     private void Sync()
     {
         var section = _model.SettingsSection;
+        SyncSetup(section);
         var discover = section == SettingsSection.Accounts ? _model.SettingsDiscover : null;
-        if (section != _shown || discover != _shownDiscover)
+        var addTenant = section == SettingsSection.Accounts && _model.AccountPage is AccountPage.AddTenant a ? a.IdentityId : null;
+        var sharedApp = section == SettingsSection.Registration && _model.ReviewingSharedApp;
+        if (section != _shown || discover != _shownDiscover || addTenant != _shownAddTenant || sharedApp != _shownSharedApp)
         {
             _shown = section;
             _shownDiscover = discover;
+            _shownSharedApp = sharedApp;
+            if (addTenant != _shownAddTenant)
+            {
+                _shownAddTenant = addTenant;
+                ShowAddTenant(addTenant);
+            }
+
             GeneralPage.Visibility = Vis(section == SettingsSection.General);
-            AccountsPage.Visibility = Vis(section == SettingsSection.Accounts && discover is null);
+            AccountsPage.Visibility = Vis(section == SettingsSection.Accounts && discover is null && addTenant is null);
+            AddTenantPage.Visibility = AddTenantFooter.Visibility = Vis(addTenant is not null);
             DiscoverPage.Visibility = DiscoverFooter.Visibility = Vis(discover is not null);
-            RegistrationPage.Visibility = Vis(section == SettingsSection.Registration);
+            RegistrationPage.Visibility = Vis(section == SettingsSection.Registration && !sharedApp);
+            SharedAppPage.Visibility = SharedAppFooter.Visibility = Vis(sharedApp);
             ShortcutPage.Visibility = Vis(section == SettingsSection.Shortcut);
             OrganizationPage.Visibility = Vis(section == SettingsSection.Organization);
             AboutPage.Visibility = Vis(section == SettingsSection.About);
@@ -150,6 +168,33 @@ public sealed partial class SettingsView : UserControl
                 UpdateRegistration();
                 break;
         }
+    }
+
+    /// <summary>Add account or an account's App registration, each over Settings → Accounts.</summary>
+    private void SyncSetup(SettingsSection section)
+    {
+        var accounts = section == SettingsSection.Accounts;
+        // An account's page opened meanwhile sits over Add account; backing out of it returns there.
+        if (accounts && _model.AccountPage is null && _model.AddAccountDraft is { } add)
+        {
+            if ((SetupHost.Content as AddAccountContent)?.Draft != add)
+            {
+                SetupHost.Content = new AddAccountContent(_model, add);
+            }
+        }
+        else if (accounts && _model.AccountPage is AccountPage.Registration && _model.RegistrationDraft is { } registration)
+        {
+            if ((SetupHost.Content as ChangeRegistrationContent)?.Draft != registration)
+            {
+                SetupHost.Content = new ChangeRegistrationContent(_model, registration);
+            }
+        }
+        else
+        {
+            SetupHost.Content = null;
+        }
+
+        SetupHost.Visibility = Vis(SetupHost.Content is not null);
     }
 
     // MARK: General
@@ -384,9 +429,9 @@ public sealed partial class SettingsView : UserControl
 
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         var discover = new Button { Content = "Discover tenants…", IsEnabled = !needsSignIn };
-        discover.Click += (_, _) => _model.SettingsDiscover = id;
+        discover.Click += (_, _) => _model.AccountPage = new AccountPage.Discover(id);
         var add = new Button { Content = "Add tenant…", IsEnabled = !needsSignIn };
-        add.Click += (_, _) => App.Current.OpenAddTenant(id);
+        add.Click += (_, _) => _model.AccountPage = new AccountPage.AddTenant(id);
         actions.Children.Add(discover);
         actions.Children.Add(add);
         card.Children.Add(actions);
@@ -502,7 +547,7 @@ public sealed partial class SettingsView : UserControl
         }
     }
 
-    private void OnDiscoverCancel(object sender, RoutedEventArgs e) => _model.SettingsDiscover = null;
+    private void OnDiscoverCancel(object sender, RoutedEventArgs e) => _model.CloseAccountPage();
 
     private void OnDiscoverSearchChanged(object sender, TextChangedEventArgs e) => DrawDiscover(force: true);
 
@@ -660,11 +705,85 @@ public sealed partial class SettingsView : UserControl
         _chosen.UnionWith(failures.Keys);
         if (failures.Count == 0)
         {
-            _model.SettingsDiscover = null;
+            _model.CloseAccountPage();
             return;
         }
 
         DrawDiscover(force: true);
+    }
+
+    // MARK: Add tenant
+
+    /// <summary>A fresh page for each account it is opened for.</summary>
+    private void ShowAddTenant(string? identityId)
+    {
+        if (identityId is null)
+        {
+            return;
+        }
+
+        AddTenantAccount.Text = _model.Identity(identityId)?.Upn ?? identityId;
+        AddTenantInput.Text = string.Empty;
+        AddTenantError.Visibility = Visibility.Collapsed;
+        UpdateAddTenant();
+        DispatcherQueue.TryEnqueue(() => AddTenantInput.Focus(FocusState.Programmatic));
+    }
+
+    private void UpdateAddTenant()
+    {
+        AddTenantButton.IsEnabled = !_addingTenant && AddTenantInput.Text.Trim().Length > 0;
+        AddTenantCancel.IsEnabled = AddTenantInput.IsEnabled = !_addingTenant;
+        AddingTenant.IsActive = _addingTenant;
+        AddingTenant.Visibility = Vis(_addingTenant);
+    }
+
+    private void OnAddTenantChanged(object sender, TextChangedEventArgs e)
+    {
+        AddTenantError.Visibility = Visibility.Collapsed;
+        UpdateAddTenant();
+    }
+
+    private void OnAddTenantKeyDown(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
+    {
+        if (e.Key == Windows.System.VirtualKey.Enter)
+        {
+            e.Handled = true;
+            OnAddTenant(sender, e);
+        }
+    }
+
+    private void OnAddTenantCancel(object sender, RoutedEventArgs e) => _model.CloseAccountPage();
+
+    private async void OnAddTenant(object sender, RoutedEventArgs e)
+    {
+        var input = AddTenantInput.Text.Trim();
+        if (_addingTenant || input.Length == 0 || _model.AccountPage is not AccountPage.AddTenant page)
+        {
+            return;
+        }
+
+        _addingTenant = true;
+        AddTenantError.Visibility = Visibility.Collapsed;
+        UpdateAddTenant();
+        try
+        {
+            await _model.AddTenantAsync(page.IdentityId, input);
+            // Only if this page is still the one on screen: never back out of something opened meanwhile.
+            if (_model.AccountPage == page)
+            {
+                _model.CloseAccountPage();
+            }
+        }
+        catch (Exception ex)
+        {
+            AddTenantError.Text = AppModel.Describe(ex);
+            AddTenantError.Visibility = Visibility.Visible;
+        }
+        finally
+        {
+            _addingTenant = false;
+            UpdateAddTenant();
+        }
     }
 
     // MARK: App registration
@@ -735,13 +854,16 @@ public sealed partial class SettingsView : UserControl
 
     private void OnCancelDraft(object sender, RoutedEventArgs e) => Draft.Text = string.Empty;
 
+    /// <summary>A page of its own rather than a dialog, like the rest of the panel's flows.</summary>
+    private void OnQuickStartShared(object sender, RoutedEventArgs e) => _model.ReviewingSharedApp = true;
+
+    private void OnSharedAppCancel(object sender, RoutedEventArgs e) => _model.ReviewingSharedApp = false;
+
     /// <summary>The shared registration only fills the draft: it goes through the same review as a typed id.</summary>
-    private async void OnQuickStartShared(object sender, RoutedEventArgs e)
+    private void OnUseSharedApp(object sender, RoutedEventArgs e)
     {
-        if (await SharedAppConsent.ConfirmAsync(XamlRoot))
-        {
-            Draft.Text = AppSettings.SharedClientId;
-        }
+        Draft.Text = AppSettings.SharedClientId;
+        _model.ReviewingSharedApp = false;
     }
 
     private void OnChangeRegistration(object sender, RoutedEventArgs e)

@@ -1,5 +1,4 @@
-using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
+using Elevate.App.ViewModels;
 
 namespace Elevate.App.Views;
 
@@ -10,7 +9,7 @@ namespace Elevate.App.Views;
 /// </summary>
 public static class SharedAppConsent
 {
-    public const string Title = "Use the shared Elevate app?";
+    public const string Title = AppModel.SharedAppTitle;
     public const string ConfirmLabel = "Use shared app";
     public const string QuickStartLabel = "Quick start with the shared Elevate app…";
     public const string Message =
@@ -20,19 +19,4 @@ public static class SharedAppConsent
         + "with no SLA: it may change or be withdrawn at any time. Organizations that need full "
         + "control should register their own app. An administrator must grant consent once per tenant "
         + "before sign-in works.";
-
-    /// <summary>Shows the caveat and returns true when the user chose to use the shared app.</summary>
-    public static async Task<bool> ConfirmAsync(XamlRoot root)
-    {
-        var dialog = new ContentDialog
-        {
-            XamlRoot = root,
-            Title = Title,
-            Content = Message,
-            PrimaryButtonText = ConfirmLabel,
-            CloseButtonText = "Cancel",
-            DefaultButton = ContentDialogButton.Close,
-        };
-        return await dialog.ShowAsync() == ContentDialogResult.Primary;
-    }
 }

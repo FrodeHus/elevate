@@ -593,6 +593,21 @@
                 <views:RequestPackageContent x:Name="RequestForm" />
             </ScrollViewer>
 
+            <!-- A step on the review page (Save as profile): created when it opens, let go when it closes. -->
+            <ContentControl x:Name="StepHost" Visibility="Collapsed" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+
+            <!-- The profile library, a new profile, a profile's editor, or Add roles over it. -->
+            <ContentControl x:Name="ProfilesHost" Visibility="Collapsed" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+
+            <!-- A tenant's Known roles page: created when it opens, let go when it closes. -->
+            <ContentControl x:Name="KnownRolesHost" Visibility="Collapsed" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+
+            <!-- A profile's Deactivate roles page: created when it opens, let go when it closes. -->
+            <ContentControl x:Name="DeactivationHost" Visibility="Collapsed" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+
+            <!-- A request's review page over To review: created when it opens, let go when it closes. -->
+            <ContentControl x:Name="RequestHost" Visibility="Collapsed" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+
             <!-- Every checked role, per tenant, before saving or activating; the bulk bar below stays in place. -->
             <ListView x:Name="ReviewList" Visibility="Collapsed" SelectionMode="None" IsItemClickEnabled="True" ItemClick="OnListItemClick"
                       PreviewKeyDown="OnListKeyDown" AutomationProperties.Name="Selected roles"

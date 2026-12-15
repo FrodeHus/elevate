@@ -159,7 +159,7 @@ common pattern is to ship a minimal safety net inline and keep the day-to-day se
 
 ## What users see
 
-- The profile is listed in the panel and in the Profiles window with a building marker and the
+- The profile is listed in the panel and on the Profiles page with a building marker and the
   caption **Published by your organization**.
 - It can be **run**, and bound to the global shortcut.
 - It cannot be renamed, edited, pinned, unpinned or deleted; the pin state is yours. In the CLI,

@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<Window
-    x:Class="Elevate.App.Views.ConfigureRolesWindow"
+<UserControl
+    x:Class="Elevate.App.Views.ConfigureRolesContent"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:views="using:Elevate.App.Views">
-    <Grid x:Name="Root" Padding="22,6,22,22" RowSpacing="10">
+    <!-- A page over the tenant in the flyout: the category scrolls, Cancel and Save stay below. -->
+    <Grid x:Name="Root" Padding="12,12,12,8" RowSpacing="10">
         <Grid.Resources>
             <!-- One built-in Entra role in the Configure known roles checklist. -->
             <DataTemplate x:Key="CatalogueTemplate" x:DataType="views:CatalogueItem">
@@ -37,7 +38,6 @@
         </Grid.RowDefinitions>
 
         <StackPanel Grid.Row="0" Spacing="2">
-            <TextBlock x:Name="Heading" FontSize="18" FontWeight="SemiBold" />
             <TextBlock Text="Roles you believe you are eligible for. They are unverified until Entra confirms them: activation is still validated there."
                        FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
         </StackPanel>
@@ -75,10 +75,10 @@
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
-            <TextBlock Grid.Row="0" Text="Scope is the full resource id, e.g. /subscriptions/&lt;id&gt; or /subscriptions/&lt;id&gt;/resourceGroups/&lt;name&gt;."
+            <TextBlock Grid.Row="0" Text="Scope is the full resource ID, for example /subscriptions/&lt;id&gt; or /subscriptions/&lt;id&gt;/resourceGroups/&lt;name&gt;."
                        FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
             <ScrollViewer Grid.Row="1" CornerRadius="4" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="1">
-                <StackPanel x:Name="AzureRows" Padding="8" Spacing="6" />
+                <StackPanel x:Name="AzureRows" Padding="8" Spacing="10" />
             </ScrollViewer>
             <Button Grid.Row="2" Content="Add row" Click="OnAddAzureRow" />
         </Grid>
@@ -91,13 +91,13 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <ScrollViewer Grid.Row="0" CornerRadius="4" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="1">
-                <StackPanel x:Name="GroupRows" Padding="8" Spacing="6" />
+                <StackPanel x:Name="GroupRows" Padding="8" Spacing="10" />
             </ScrollViewer>
             <Button Grid.Row="1" Content="Add row" Click="OnAddGroupRow" />
-            <TextBlock Grid.Row="2" Text="The group id is the group's object id in Entra ID." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <TextBlock Grid.Row="2" Text="The group ID is the group's object ID in Entra ID." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
         </Grid>
 
-        <Grid Grid.Row="3" ColumnSpacing="8">
+        <Grid Grid.Row="3" ColumnSpacing="8" Padding="0,8,0,0" BorderThickness="0,1,0,0" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
@@ -108,4 +108,4 @@
             <Button Grid.Column="2" x:Name="SaveButton" Content="Save" Style="{StaticResource AccentButtonStyle}" Click="OnSave" MinWidth="110" />
         </Grid>
     </Grid>
-</Window>
+</UserControl>

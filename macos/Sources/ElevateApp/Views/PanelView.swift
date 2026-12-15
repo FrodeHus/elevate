@@ -11,7 +11,6 @@ enum PanelMetrics {
 
 struct PanelView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.openWindow) private var openWindow
     @FocusState private var searchFocused: Bool
     @State private var host = PanelWindowReference()
     @State private var visibleSize = NSScreen.main?.visibleFrame.size ?? CGSize(width: 900, height: 900)
@@ -144,7 +143,7 @@ struct PanelView: View {
                 PanelHeader()
                 // The confirmation cards for the sidebar's menus render here: the sidebar is too narrow for them.
                 Color.clear.frame(height: 0)
-                    .rowLevelProfileDeleteConfirmation(pinned: model.pinnedProfiles + shownUnpinnedProfile, suppressedByPopover: model.allProfilesOpen)
+                    .rowLevelProfileDeleteConfirmation(pinned: model.pinnedProfiles + shownUnpinnedProfile, suppressedByPopover: model.allProfilesOpen || model.profilesPage != nil)
                     .signOutConfirmation()
                 // Always there while there is a list to filter, and focused when the panel opens.
                 if !model.identities.isEmpty && model.panelContent.isRoleView {
@@ -243,9 +242,9 @@ struct PanelView: View {
                 if model.showingSettings { SettingsView() }
             }
             VStack(spacing: 0) {
-                if model.selectMode && (model.panelContent.isRoleView || model.panelContent == .reviewSelection) {
+                if model.selectMode && model.selectionStep == nil && (model.panelContent.isRoleView || model.panelContent == .reviewSelection) {
                     Divider()
-                    SelectionBar(open: open)
+                    SelectionBar()
                 }
                 Divider()
                 footer
@@ -274,16 +273,32 @@ struct PanelView: View {
             case .home: HomeView()
             case .profile(let id): ProfilePanelView(profileId: id)
             case .roleList: RoleListView(tenant: nil)
-            case .reviewSelection: ReviewSelectionView()
+            case .reviewSelection:
+                switch model.selectionStep {
+                case .saveProfile: SaveProfileView(keys: model.selectionToSave) { model.closeSelectionStep() }
+                // Every checked role: one already active or on its way stays in view as skipped, with its reason.
+                case .activate: BulkActivationView(keys: model.selectionToSave) { model.closeSelectionStep() }
+                case nil: ReviewSelectionView()
+                }
+            case .reviewRequest(let key): DecisionView(key: key) { model.closeRequestReview() }
+            case .deactivateProfile(let id): DeactivateProfileView(profileId: id) { model.handleEscape() }
+            case .knownRoles(let key): ConfigureRolesView(tenantKey: key)
+            case .profiles(.library): ProfilesLibraryView()
+            case .profiles(.new): NewProfilePage()
+            case .profiles(.edit(let id)):
+                if model.addingProfileRoles, let profile = model.profile(id: id) {
+                    AddRolesPicker(profile: profile) { keys in
+                        if !keys.isEmpty { model.addProfileEntries(id: id, keys: keys) }
+                        model.addingProfileRoles = false
+                    }
+                } else if let profile = model.profile(id: id) {
+                    ProfileEditor(profile: profile).id(id)
+                }
             case .accessPackages, .requestPackage, .settings: EmptyView()   // drawn above
             }
         }
     }
 
-    private func open(_ route: PanelRoute) {
-        openWindow(value: route)
-        NSApp.activate(ignoringOtherApps: true)
-    }
 
     /// The shown profile when it is not pinned: its header menu's Delete… has no sidebar button to host the card.
     private var shownUnpinnedProfile: [ActivationProfile] {

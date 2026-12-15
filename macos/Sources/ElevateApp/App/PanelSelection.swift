@@ -25,6 +25,14 @@ enum PanelContent: Hashable {
     case profile(UUID)
     case accessPackages(TenantKey)
     case requestPackage(TenantKey, AccessPackage)
+    /// One incoming request in full, then the decision on it, over To review.
+    case reviewRequest(ApprovalKey)
+    /// Ending roles a run of this profile activated, over the profile's run form.
+    case deactivateProfile(UUID)
+    /// The roles a manual-roles tenant is believed to hold, over the tenant's roles.
+    case knownRoles(TenantKey)
+    /// The profile library, a profile's editor, or a new profile, over the view they were opened from.
+    case profiles(ProfilesPage)
     case settings
 }
 
@@ -33,7 +41,7 @@ extension PanelContent {
     var isRoleView: Bool {
         switch self {
         case .home, .roleList, .tenant: true
-        case .profile, .accessPackages, .requestPackage, .settings, .reviewSelection: false
+        case .profile, .accessPackages, .requestPackage, .settings, .reviewSelection, .reviewRequest, .deactivateProfile, .knownRoles, .profiles: false
         }
     }
 }

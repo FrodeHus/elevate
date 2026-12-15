@@ -16,7 +16,8 @@ public sealed partial class AppModel
     {
         // A stale filter must never survive a reopen: the panel always opens showing everything.
         // The one exception is a return from reviewing a request, which comes back to its list.
-        var returning = _keepsAccessView;
+        // So does a request's review page, with its draft: the flyout closes when it loses focus.
+        var returning = _keepsAccessView || (RolesSelection is PanelSelection.AllTenants && ReviewingRequest is not null && _accessView == AccessView.Review);
         _keepsAccessView = false;
         if (!returning)
         {
@@ -26,6 +27,7 @@ public sealed partial class AppModel
             _accessScope = null;
             _accessOutcome = null;
             LastReviewed = null;
+            ClearRequestReview();
         }
 
         RequestErrors.Clear();

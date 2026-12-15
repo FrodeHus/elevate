@@ -344,7 +344,11 @@ public sealed partial class AppModel
             .Select(o => o.RoleKey.TenantKey)
             .ToHashSet();
         RefreshRolesAfterGroupChange(changedGroupTenants);
-        SelectMode = false;
+        // The activation step shows its results first; it leaves select mode when it is closed.
+        if (SelectionStep != ViewModels.SelectionStep.Activate)
+        {
+            SelectMode = false;
+        }
         await RescheduleNotificationsAsync();
         // Runs independently so a slow policy fetch cannot hold the activation spinner; it only
         // updates cached policy/role data afterwards, never InFlight.

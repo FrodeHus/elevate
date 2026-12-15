@@ -1,22 +1,23 @@
 import SwiftUI
 import ElevateCore
 
-/// One incoming request in full, then the decision on it. The request stays in view while the
-/// reason is written, and nothing is sent by Return: only the button with the verb on it decides.
+/// One incoming request in full, then the decision on it, as a page over To review. The request
+/// stays in view while the reason is written, and nothing is sent by Return: only the button with
+/// the verb on it decides. The step and the draft live in the model, so a panel that closes and
+/// reopens comes back to them.
 struct DecisionView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     let key: ApprovalKey
+    /// Back to To review.
+    let close: () -> Void
 
-    private enum Step: Equatable { case details, decide(approve: Bool), done(String) }
+    private enum Step: Equatable { case details, decide(approve: Bool) }
 
-    @State private var step = Step.details
-    /// What was on screen when the reviewer started to decide: the decision is sent for exactly this.
-    @State private var reviewed: ApprovalRequest?
-    /// One reason per decision: what was typed for a denial never ends up on an approval.
-    @State private var approveReason = ""
-    @State private var denyReason = ""
-    @State private var running = false
+    private var step: Step { model.requestDecision.map { .decide(approve: $0) } ?? .details }
+    private var reviewed: ApprovalRequest? { model.requestDraft.reviewed }
+    private var running: Bool { model.decisionInFlight.contains(key) }
+    /// How the decision ended, for this page only.
+    @State private var done: String?
     @State private var reasonHeight: CGFloat = 0
     @State private var refreshing = false
     @FocusState private var reasonFocused: Bool
@@ -25,8 +26,22 @@ struct DecisionView: View {
     private var live: ApprovalRequest? { model.approval(key) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            if case .done(let message) = step {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) { page }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .onChange(of: live) { _, now in
+            // A refresh that brings the same request leaves the draft alone; a changed one is read again first.
+            guard case .decide = step, !running, let now, now != reviewed else { return }
+            model.approvalErrors[key] = AppModel.requestChanged
+            model.requestDecision = nil
+        }
+    }
+
+    @ViewBuilder private var page: some View {
+            // The model's outcome stands in when the page was rebuilt while the decision was sent.
+            if let message = done ?? (live == nil ? model.accessOutcome : nil) {
                 finished(message)
             } else if model.identity(key.tenantKey.identityId) == nil || model.tenant(key.tenantKey) == nil {
                 closing("That account or tenant is no longer in Elevate. Nothing was sent.")
@@ -35,34 +50,11 @@ struct DecisionView: View {
             } else {
                 closing(AppModel.noLongerPending)
             }
-        }
-        .padding(16)
-        .frame(width: 460)
-        .navigationTitle(title)
-        .onChange(of: live) { _, now in
-            // A refresh that brings the same request leaves the draft alone; a changed one is read again first.
-            guard case .decide = step, !running, let now, now != reviewed else { return }
-            model.approvalErrors[key] = AppModel.requestChanged
-            step = .details
-        }
-        .onDisappear { reset() }
-    }
-
-    private var title: String {
-        switch step {
-        case .decide(let approve): approve ? "Approve request" : "Deny request"
-        case .details, .done: "Review request"
-        }
-    }
-
-    private func reset() {
-        step = .details; reviewed = nil; approveReason = ""; denyReason = ""
     }
 
     // MARK: The request
 
     @ViewBuilder private func content(_ r: ApprovalRequest) -> some View {
-        Text(title).font(.title3.bold()).accessibilityAddTraits(.isHeader)
         details(r)
         reason(r)
         if let problem = blocked { blockedNotice(problem) }
@@ -152,13 +144,13 @@ struct DecisionView: View {
             Text("\(reason) Open Privileged Identity Management, then Approve requests.")
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
-                Button("Close") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Close") { close() }
                 Spacer()
                 Button("Open \(portal.title)") { NSWorkspace.shared.open(portal.url(tenantId: key.tenantKey.tenantId)) }
             }
         } else {
             HStack {
-                Button("Close") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Close") { close() }
                 Spacer()
                 Button("Deny…") { begin(r, approve: false) }.disabled(blocked != nil)
                 Button("Approve…") { begin(r, approve: true) }.buttonStyle(.borderedProminent).disabled(blocked != nil)
@@ -167,14 +159,15 @@ struct DecisionView: View {
     }
 
     private func begin(_ r: ApprovalRequest, approve: Bool) {
-        reviewed = r
+        model.requestDraft.reviewed = r
         model.approvalErrors[key] = nil
-        step = .decide(approve: approve)
+        model.requestDecision = approve
         reasonFocused = true
     }
 
     @ViewBuilder private func decision(_ r: ApprovalRequest, approve: Bool) -> some View {
-        let text = approve ? $approveReason : $denyReason
+        @Bindable var model = model
+        let text = approve ? $model.requestDraft.approveReason : $model.requestDraft.denyReason
         let blank = text.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         VStack(alignment: .leading, spacing: 4) {
             Text(approve ? "Your reason (optional)" : "Your reason (required)")
@@ -184,7 +177,8 @@ struct DecisionView: View {
                 .accessibilityLabel(approve ? "Your reason, optional" : "Your reason, required")
         }
         HStack {
-            Button("Back") { step = .details }.keyboardShortcut(.cancelAction).disabled(running)
+            // Escape does the same, through the panel's one Back step.
+            Button("Back") { model.requestDecision = nil }.disabled(running)
             Spacer()
             if running { ProgressView().controlSize(.small); Text("Sending…").foregroundStyle(.secondary) }
             Button(approve ? "Approve" : "Deny") { submit(approve: approve) }
@@ -196,24 +190,24 @@ struct DecisionView: View {
 
     private func submit(approve: Bool) {
         guard !running, let reviewed else { return }
-        running = true
+        let draft = model.requestDraft
         Task {
-            let outcome = await model.decide(reviewed, approve: approve, justification: approve ? approveReason : denyReason)
-            // A sign-in prompt may have taken the focus to the browser.
-            NSApp.activate(ignoringOtherApps: true)
-            running = false
+            let outcome = await model.decide(reviewed, approve: approve, justification: approve ? draft.approveReason : draft.denyReason)
+            // The reviewer may have left and opened another request meanwhile: its draft is not this one's.
+            guard model.reviewingRequest == key else { return }
             switch outcome {
             case .submitted: finish(approve ? "Approval submitted" : "Denial submitted")
             case .noLongerPending: finish(AppModel.noLongerPending)
-            case .changed: step = .details; announce(AppModel.requestChanged)
+            case .changed: model.requestDecision = nil; announce(AppModel.requestChanged)
             case .failed: announce(model.approvalErrors[key] ?? "The decision was not sent.")
             }
         }
     }
 
     private func finish(_ message: String) {
-        approveReason = ""; denyReason = ""
-        step = .done(message)
+        model.requestDraft = RequestDraft()
+        model.requestDecision = nil
+        done = message
         announce(message)
     }
 
@@ -236,6 +230,6 @@ struct DecisionView: View {
     }
 
     private var closeButton: some View {
-        HStack { Spacer(); Button("Close") { dismiss() }.keyboardShortcut(.cancelAction) }
+        HStack { Spacer(); Button("Back to To review") { close() }.buttonStyle(.borderedProminent) }
     }
 }

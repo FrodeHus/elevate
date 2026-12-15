@@ -15,13 +15,33 @@ public enum SettingsSection
     About,
 }
 
+/// <summary>A page of Settings → Accounts for one account. Port of the macOS <c>AccountPage</c>.</summary>
+public abstract record AccountPage(string IdentityId)
+{
+    public sealed record Discover(string IdentityId) : AccountPage(IdentityId);
+
+    public sealed record AddTenant(string IdentityId) : AccountPage(IdentityId);
+
+    /// <summary>Which app registration the account signs in with.</summary>
+    public sealed record Registration(string IdentityId) : AccountPage(IdentityId);
+
+    public string Title => this switch
+    {
+        Discover => "Discover tenants",
+        Registration => "App registration",
+        _ => "Add tenant",
+    };
+}
+
 /// <summary>Settings: its pages, the accounts list, the reviewed default-registration change and scoped tenant tracking. Port of <c>AppModel+Settings.swift</c>.</summary>
 public sealed partial class AppModel
 {
     public const string OfflineDiscoveryMessage = "You are offline. Connect to the internet and try again.";
 
     private SettingsSection _settingsSection;
-    private string? _settingsDiscover;
+    private AccountPage? _accountPage;
+    private bool _accountPageReturnsToCaller;
+    private bool _reviewingSharedApp;
 
     public static string Title(SettingsSection section) => section switch
     {
@@ -37,35 +57,106 @@ public sealed partial class AppModel
     /// <summary>The page on screen: Organization falls back to General once the policy is gone.</summary>
     public SettingsSection SettingsSection => SettingsSections.Contains(_settingsSection) ? _settingsSection : SettingsSection.General;
 
-    /// <summary>The account whose tenants are being discovered on the Accounts page; null when the page shows the accounts.</summary>
-    public string? SettingsDiscover
+    /// <summary>The page of Settings → Accounts on top of the account list; null once its account is gone.</summary>
+    public AccountPage? AccountPage
     {
-        get => _settingsDiscover is { } id && Identity(id) is not null ? id : null;
+        get => _accountPage is { } page && Identity(page.IdentityId) is not null ? page : null;
         set
         {
-            _settingsDiscover = value;
+            _accountPage = value;
             Touch();
         }
     }
 
+    /// <summary>The account whose tenants are being discovered; null when another page is shown.</summary>
+    public string? SettingsDiscover => AccountPage is AccountPage.Discover d ? d.IdentityId : null;
+
+    /// <summary>Settings → App registration shows the shared app's disclosure in place of its form.</summary>
+    public bool ReviewingSharedApp
+    {
+        get => _reviewingSharedApp;
+        set
+        {
+            _reviewingSharedApp = value;
+            Touch();
+        }
+    }
+
+    /// <summary>The heading over Settings: its page, or the subpage on top of it.</summary>
+    public string SettingsTitle =>
+        AccountPage?.Title ?? (AddAccountDraft is not null && SettingsSection == SettingsSection.Accounts ? "Add account" : null) ?? (_reviewingSharedApp ? SharedAppTitle : Title(SettingsSection));
+
+    public const string SharedAppTitle = "Use the shared Elevate app?";
+
     public void OpenSettings(SettingsSection section)
     {
         _settingsSection = section;
-        _settingsDiscover = null;
+        _accountPage = null;
+        _accountPageReturnsToCaller = false;
+        _reviewingSharedApp = false;
+        ClearAccountDrafts();
         _showingSettings = true;
         Touch();
     }
 
     public void CloseSettings()
     {
-        if (!_showingSettings && _settingsDiscover is null)
+        if (!_showingSettings && _accountPage is null && !_reviewingSharedApp)
         {
             return;
         }
 
         _showingSettings = false;
-        _settingsDiscover = null;
+        _accountPage = null;
+        _accountPageReturnsToCaller = false;
+        _reviewingSharedApp = false;
+        ClearAccountDrafts();
         Touch();
+    }
+
+    /// <summary>A sign-in in flight keeps its draft, so its outcome has somewhere to land.</summary>
+    private void ClearAccountDrafts()
+    {
+        if (AddAccountDraft is not { Working: true })
+        {
+            AddAccountDraft = null;
+        }
+
+        if (RegistrationDraft is not { Working: true })
+        {
+            RegistrationDraft = null;
+        }
+    }
+
+    /// <summary>
+    /// A page of Settings → Accounts for one account, from anywhere in the panel. Opened from outside
+    /// Settings, backing out returns to that caller rather than to the account list.
+    /// </summary>
+    public void OpenAccountPage(AccountPage page)
+    {
+        var fromOutside = !_showingSettings;
+        OpenSettings(SettingsSection.Accounts);
+        _accountPageReturnsToCaller = fromOutside;
+        AccountPage = page;
+    }
+
+    /// <summary>One Back step out of an account page.</summary>
+    public void CloseAccountPage()
+    {
+        if (RegistrationDraft is { Working: true })
+        {
+            return;   // never while the account is signing in
+        }
+
+        RegistrationDraft = null;
+        if (_accountPageReturnsToCaller)
+        {
+            CloseSettings();
+        }
+        else
+        {
+            AccountPage = null;
+        }
     }
 
     // MARK: Accounts

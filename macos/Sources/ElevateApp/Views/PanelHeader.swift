@@ -27,14 +27,48 @@ struct PanelHeader: View {
         ) { model.selectMode = false }
     }
 
+    private func profilesTitle(_ page: ProfilesPage) -> String {
+        switch page {
+        case .library: "Profiles"
+        case .new: "New profile"
+        case .edit(let id):
+            if model.addingProfileRoles { "Add roles" }
+            else { model.profile(id: id)?.source == .managed ? (model.profile(id: id)?.name ?? "Profile") : "Edit profile" }
+        }
+    }
+
     /// Where you are: the tenant with its account, the profile, or the place's name.
     @ViewBuilder private var title: some View {
         if model.panelContent == .reviewSelection {
             backButton
             VStack(alignment: .leading, spacing: 0) {
-                Text("Review selection").font(.title3.bold())
+                Text(model.selectionStep?.title ?? "Review selection").font(.title3.bold())
                 Text(reviewCaption).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
+        } else if case .knownRoles(let key) = model.panelContent {
+            backButton
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Known roles").font(.title3.bold()).lineLimit(1)
+                Text(model.tenant(key)?.displayName ?? key.tenantId).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+        } else if case .profiles(let page) = model.panelContent {
+            backButton
+            VStack(alignment: .leading, spacing: 0) {
+                Text(profilesTitle(page)).font(.title3.bold()).lineLimit(1)
+                if case .edit(let id) = page, let profile = model.profile(id: id), model.addingProfileRoles || profile.source == .managed {
+                    Text(model.addingProfileRoles ? profile.name : "Published by your organization")
+                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
+        } else if case .deactivateProfile(let id) = model.panelContent {
+            backButton
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Deactivate roles").font(.title3.bold()).lineLimit(1)
+                Text(model.profile(id: id)?.name ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+        } else if case .reviewRequest = model.panelContent {
+            backButton
+            Text(model.requestDecision.map { $0 ? "Approve request" : "Deny request" } ?? "Review request").font(.title3.bold()).lineLimit(1)
         } else if showsAccessPackages {
             backButton
             Text("Access packages").font(.title3.bold()).lineLimit(1)
@@ -44,7 +78,7 @@ struct PanelHeader: View {
             profileTitle(profile)
         } else {
             VStack(alignment: .leading, spacing: 0) {
-                Text(model.panelContent == .settings ? (model.settingsDiscover == nil ? model.settingsSection.rawValue : "Discover tenants") : model.identities.isEmpty || model.startupError != nil ? "Elevate" : model.panelContent == .home ? "Active access" : "All tenants").font(.title2.bold())
+                Text(model.panelContent == .settings ? model.settingsTitle : model.identities.isEmpty || model.startupError != nil ? "Elevate" : model.panelContent == .home ? "Active access" : "All tenants").font(.title2.bold())
                 if model.panelContent == .home, !model.identities.isEmpty {
                     let n = model.totalActiveCount
                     let tenants = model.state.tenants.count { model.activeNowCount(in: $0.id) > 0 }

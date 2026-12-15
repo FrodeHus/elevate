@@ -54,11 +54,14 @@ struct SettingsView: View {
         Group {
             switch model.shownSettingsSection {
             case .general: GeneralSettings()
+            // An account's page opened meanwhile sits over Add account; backing out of it returns there.
+            case .accounts where model.addAccountDraft != nil && model.shownAccountPage == nil: AddAccountView()
             case .accounts:
-                if let id = model.settingsDiscover, model.identity(id) != nil {
-                    DiscoverTenantsView(identityId: id) { model.settingsDiscover = nil }.id(id)
-                } else {
-                    AccountSettings(query: $accountQuery)
+                switch model.shownAccountPage {
+                case .discover(let id): DiscoverTenantsView(identityId: id) { model.closeAccountPage() }.id(id)
+                case .addTenant(let id): AddTenantView(identityId: id) { model.closeAccountPage() }.id(id)
+                case .registration(let id): ChangeRegistrationView(identityId: id).id(id)
+                case nil: AccountSettings(query: $accountQuery)
                 }
             case .registration: RegistrationSettings()
             case .shortcut: ShortcutSettings()
@@ -224,7 +227,6 @@ private struct GeneralSettings: View {
 
 private struct AccountSettings: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.openWindow) private var openWindow
     @Binding var query: String
 
     var body: some View {
@@ -233,10 +235,7 @@ private struct AccountSettings: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 8) {
                     SettingsSearchField(prompt: "Search accounts or tenants", text: $query)
-                    Button("Add account…") {
-                        openWindow(value: PanelRoute.addAccount)
-                        NSApp.activate(ignoringOtherApps: true)
-                    }
+                    Button("Add account…") { model.openAddAccount() }
                     .buttonStyle(.borderedProminent)
                 }
                 if !model.isOnline {
@@ -259,7 +258,6 @@ private struct AccountSettings: View {
 /// One account with its own state, sign-in and tenants: nothing here speaks for another account.
 private struct AccountCard: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.openWindow) private var openWindow
     let identity: Identity
     /// The tenants to list: all of them, or the ones the search matched.
     let tenants: [TenantContext]
@@ -290,7 +288,7 @@ private struct AccountCard: View {
                 }
                 Menu("Manage") {
                     Button(identity.signInMethod.isOwnApp ? "Change app registration…" : "Upgrade to Entra app registration…") {
-                        open(.changeRegistration(identity.id))
+                        model.openRegistrationChange(identity.id)
                     }
                     .disabled(!model.canChangeRegistration(for: identity) || model.isAccountBusy(identity.id))
                     Divider()
@@ -323,8 +321,8 @@ private struct AccountCard: View {
             }
             Divider()
             HStack(spacing: 8) {
-                Button("Discover tenants…") { model.settingsDiscover = identity.id }
-                Button("Add tenant…") { open(.addTenant(identity.id)) }
+                Button("Discover tenants…") { model.accountPage = .discover(identity.id) }
+                Button("Add tenant…") { model.accountPage = .addTenant(identity.id) }
             }
             .padding(12)
             .disabled(needsSignIn)
@@ -333,10 +331,6 @@ private struct AccountCard: View {
         .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(PanelTheme.divider))
     }
 
-    private func open(_ route: PanelRoute) {
-        openWindow(value: route)
-        NSApp.activate(ignoringOtherApps: true)
-    }
 
     private func signIn() {
         guard !signingIn else { return }
@@ -393,8 +387,9 @@ private struct RegistrationSettings: View {
     @Environment(AppModel.self) private var model
     @State private var draft = ""
     @State private var error: String?
-    @State private var confirmSharedApp = false
     @State private var saved = false
+    /// The form reappears after the shared-app page; the draft must survive that.
+    @State private var loaded = false
 
     private var trimmed: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var isValid: Bool { AppSettings.isValidClientId(trimmed) }
@@ -404,8 +399,34 @@ private struct RegistrationSettings: View {
     private var redirect: String { model.ownAppViaLoopback ? "http://localhost" : AppSettings.redirectUri }
 
     var body: some View {
+        if model.reviewingSharedApp { sharedAppReview } else { form }
+    }
+
+    /// A page of its own, not a native dialog: one opened from the menu bar panel takes key
+    /// status and the panel closes under it (see InlineConfirm.swift).
+    private var sharedAppReview: some View {
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) { SharedAppDisclosure() }.padding(16)
+            }
+            Divider()
+            HStack {
+                Spacer()
+                Button("Cancel") { model.reviewingSharedApp = false }
+                // Accepting only fills the field: the change still goes through the review there.
+                Button(SharedAppConsent.confirmLabel) {
+                    draft = AppSettings.sharedClientId
+                    model.reviewingSharedApp = false
+                }
+                .buttonStyle(.borderedProminent)
+            }
+            .padding(12)
+        }
+    }
+
+    private var form: some View {
         let affected = model.defaultRegistrationAccounts
-        Form {
+        return Form {
             Section {
                 LabeledContent {
                     if model.usesSharedApp { PanelPill(text: "No SLA") }
@@ -441,7 +462,7 @@ private struct RegistrationSettings: View {
                         Text("Enter the application (client) ID as a GUID").font(.caption).foregroundStyle(PanelTheme.attention)
                     }
                     if !model.usesSharedApp {
-                        Button(SharedAppConsent.quickStartLabel) { confirmSharedApp = true }
+                        Button(SharedAppConsent.quickStartLabel) { model.reviewingSharedApp = true }
                     }
                     DisclosureGroup("Setup requirements") { requirements }
                     if isValid && isChanged { review(affected) }
@@ -458,10 +479,8 @@ private struct RegistrationSettings: View {
             }
         }
         .formStyle(.grouped)
-        .onAppear { draft = model.settings.clientId }
+        .onAppear { if !loaded { draft = model.settings.clientId; loaded = true } }
         .onChange(of: draft) { error = nil }
-        // Accepting only fills the field: the change still goes through the review below.
-        .sharedAppConsentDialog(isPresented: $confirmSharedApp) { draft = AppSettings.sharedClientId }
     }
 
     @ViewBuilder private var requirements: some View {

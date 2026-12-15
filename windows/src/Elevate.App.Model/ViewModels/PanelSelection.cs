@@ -32,6 +32,18 @@ public abstract record PanelContent
 
     public sealed record RequestPackage(TenantKey Key, AccessPackage Package) : PanelContent;
 
+    /// <summary>One incoming request in full, then the decision on it, over To review.</summary>
+    public sealed record ReviewRequest(ApprovalKey Key) : PanelContent;
+
+    /// <summary>Ending roles a run of this profile activated, over the profile's run form.</summary>
+    public sealed record DeactivateProfile(Guid Id) : PanelContent;
+
+    /// <summary>The roles a manual-roles tenant is believed to hold, over the tenant's roles.</summary>
+    public sealed record KnownRoles(TenantKey Key) : PanelContent;
+
+    /// <summary>The profile library, a profile's editor, or a new profile, over the view they were opened from.</summary>
+    public sealed record Profiles(ProfilesPage Page) : PanelContent;
+
     public sealed record Settings : PanelContent;
 }
 

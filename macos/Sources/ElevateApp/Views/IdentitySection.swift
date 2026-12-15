@@ -6,7 +6,6 @@ import ElevateCore
 /// the tenant header is not shown at all.
 struct IdentityHeader: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.openWindow) private var openWindow
     let identity: Identity
     var soleTenant: TenantContext? = nil
 
@@ -123,10 +122,6 @@ struct IdentityHeader: View {
         .modifier(SoleTenantRemoval(tenant: soleTenant, isPresented: $confirmRemoveTenant))
     }
 
-    private func open(_ route: PanelRoute) {
-        openWindow(value: route)
-        NSApp.activate(ignoringOtherApps: true)
-    }
 
     private func retry() {
         guard !signingIn else { return }
@@ -147,7 +142,6 @@ extension Identity {
 /// renders the card (`signOutConfirmation()`), since the sidebar is too narrow for it.
 struct IdentityMenuItems<Extra: View>: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.openWindow) private var openWindow
     let identity: Identity
     @ViewBuilder var beforeSignOut: () -> Extra
 
@@ -160,10 +154,10 @@ struct IdentityMenuItems<Extra: View>: View {
                 .disabled(model.isAccountBusy(identity.id) || !model.isMethodAllowed(identity.signInMethod))
             Divider()
         }
-        Button("Discover tenants…") { open(.discoverTenants(identity.id)) }
-        Button("Add tenant…") { open(.addTenant(identity.id)) }
+        Button("Discover tenants…") { model.openAccountPage(.discover(identity.id)) }
+        Button("Add tenant…") { model.openAccountPage(.addTenant(identity.id)) }
         Button(identity.signInMethod.isOwnApp ? "Change app registration…" : "Upgrade to Entra app registration…") {
-            open(.changeRegistration(identity.id))
+            model.openRegistrationChange(identity.id)
         }
         .disabled(!model.canChangeRegistration(for: identity) || model.isAccountBusy(identity.id))
         beforeSignOut()
@@ -171,10 +165,6 @@ struct IdentityMenuItems<Extra: View>: View {
         Button("Sign out…", role: .destructive) { model.signOutRequest = identity.id }
     }
 
-    private func open(_ route: PanelRoute) {
-        openWindow(value: route)
-        NSApp.activate(ignoringOtherApps: true)
-    }
 }
 
 extension IdentityMenuItems where Extra == EmptyView {

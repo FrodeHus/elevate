@@ -1,78 +1,38 @@
 import SwiftUI
 import ElevateCore
 
-/// The Profiles window: the user's profiles and the organization's on the left, the selected one
-/// edited in place on the right. Edits apply as they are made; Done only closes. Nothing here
-/// changes current access.
-struct ManageProfilesView: View {
+/// The profile library as a page in the panel: the user's profiles and the organization's, a
+/// search, and New profile. A row opens its editor. Nothing here changes current access.
+struct ProfilesLibraryView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    @State private var selected: UUID?
-    @State private var search = ""
-    /// A new profile exists only as this draft until Create succeeds; Cancel leaves nothing behind.
-    @State private var drafting = false
 
     private func matching(_ profiles: [ActivationProfile]) -> [ActivationProfile] {
-        profiles.filter { PanelFilter.matches(query: search, text: $0.name) }
+        profiles.filter { PanelFilter.matches(query: model.profilesSearch, text: $0.name) }
     }
     private var mine: [ActivationProfile] { matching(model.state.profiles) }
     private var published: [ActivationProfile] { matching(model.managedProfiles) }
-    private var selectedProfile: ActivationProfile? { selected.flatMap { model.profile(id: $0) } }
 
     var body: some View {
-        HStack(spacing: 0) {
-            sidebar.frame(width: 210)
-            Divider()
-            if drafting {
-                NewProfileDraft(onCreated: { drafting = false; search = ""; selected = $0 },
-                                onCancel: { drafting = false; selected = model.profiles.first?.id })
-            } else if let p = selectedProfile {
-                ProfileEditor(profile: p).id(p.id)
-            } else {
-                VStack(spacing: 8) {
-                    Text(model.profiles.isEmpty ? "No profiles yet" : "Select a profile")
-                        .font(.headline)
-                    Text("Select roles in the panel and choose \"Save as profile…\", or choose New profile to start an empty one here.")
-                        .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-        }
-        .frame(minWidth: 680, idealWidth: 720, minHeight: 440, idealHeight: 480)
-        .navigationTitle("Profiles")
-        .onAppear { select(model.profileToEdit ?? model.profiles.first?.id) }
-        .onChange(of: model.profileToEdit) { _, id in if id != nil { select(id) } }
-        .onChange(of: selected) { _, id in if id != nil { drafting = false } }
-        .onChange(of: model.profiles.map(\.id)) { _, ids in
-            if let s = selected, !ids.contains(s) { selected = ids.first }
-        }
-    }
-
-    /// Reordering only makes sense over the whole list; while filtering the handles are off.
-    private var moveAction: ((IndexSet, Int) -> Void)? {
-        search.isEmpty ? { model.moveProfile(fromOffsets: $0, toOffset: $1) } : nil
-    }
-
-    private func select(_ id: UUID?) {
-        selected = id
-        if model.profileToEdit != nil { model.profileToEdit = nil }
-    }
-
-    private var sidebar: some View {
+        @Bindable var model = model
         VStack(spacing: 0) {
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Search profiles", text: $search).textFieldStyle(.plain)
+                TextField("Search profiles", text: $model.profilesSearch).textFieldStyle(.plain)
             }
-            .padding(.horizontal, 10).padding(.vertical, 8)
+            .padding(.horizontal, 12).padding(.vertical, 8)
             Divider()
             if mine.isEmpty && published.isEmpty {
-                Text(search.isEmpty ? "No profiles yet." : "No profile matches \"\(search)\".")
-                    .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                    .padding(12).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                VStack(spacing: 8) {
+                    Text(model.profilesSearch.isEmpty ? "No profiles yet" : "No profile matches \"\(model.profilesSearch)\".").font(.headline)
+                    if model.profilesSearch.isEmpty {
+                        Text("Select roles in the panel and choose \"Save as profile…\", or choose New profile to start an empty one here.")
+                            .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(24).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             } else {
-                List(selection: $selected) {
+                List {
                     if !mine.isEmpty {
                         // Its own ForEach, so a drag can never land among the published ones.
                         Section("My profiles") { ForEach(mine) { row($0) }.onMove(perform: moveAction) }
@@ -81,94 +41,93 @@ struct ManageProfilesView: View {
                         Section("Organization") { ForEach(published) { row($0) } }
                     }
                 }
-                .listStyle(.sidebar)
+                .listStyle(.inset)
             }
             Divider()
-            HStack {
-                Button { selected = nil; drafting = true } label: { Label("New profile", systemImage: "plus") }
-                    .buttonStyle(.borderless)
-                Spacer()
-                if !search.isEmpty {
-                    Text("\(mine.count + published.count) of \(model.profiles.count)").font(.caption2).foregroundStyle(.secondary)
-                }
+            RunFooterBar(text: model.profilesSearch.isEmpty ? Plural.count(model.profiles.count, "profile")
+                         : "\(mine.count + published.count) of \(model.profiles.count)") {
+                Button { model.startNewProfile() } label: { Label("New profile", systemImage: "plus") }
+                    .buttonStyle(.borderedProminent).controlSize(.large)
             }
-            .padding(.horizontal, 10).padding(.vertical, 6)
         }
     }
 
+    /// Reordering only makes sense over the whole list; while filtering the handles are off.
+    private var moveAction: ((IndexSet, Int) -> Void)? {
+        model.profilesSearch.isEmpty ? { model.moveProfile(fromOffsets: $0, toOffset: $1) } : nil
+    }
+
     private func row(_ p: ActivationProfile) -> some View {
-        HStack(spacing: 7) {
-            Image(systemName: p.source == .managed ? "building.2" : "bolt")
-                .font(.caption).foregroundStyle(p.source == .managed ? Color.secondary : PanelTheme.profile)
-                .accessibilityLabel(p.source == .managed ? "Published by your organization" : "Profile")
-            VStack(alignment: .leading, spacing: 1) {
-                Text(p.name).lineLimit(1)
-                Text(ProfileSummary.caption(entries: p.entries) + (p.pinned ? " · pinned" : ""))
-                    .font(.caption2).foregroundStyle(.secondary)
+        Button { model.editProfileFromLibrary(p.id) } label: {
+            HStack(spacing: 8) {
+                Image(systemName: p.source == .managed ? "building.2" : "bolt")
+                    .font(.caption).foregroundStyle(p.source == .managed ? Color.secondary : PanelTheme.profile)
+                    .accessibilityLabel(p.source == .managed ? "Published by your organization" : "Profile")
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(p.name).lineLimit(1)
+                    Text(ProfileSummary.caption(entries: p.entries) + (p.pinned ? " · pinned" : ""))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
             }
+            .contentShape(Rectangle())
         }
-        .tag(p.id)
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(p.name), \(ProfileSummary.caption(entries: p.entries))")
+        .accessibilityHint(p.source == .managed ? "Shows the profile" : "Edits the profile")
     }
 }
 
 /// A profile that does not exist yet: a name, and nothing stored until Create succeeds.
-private struct NewProfileDraft: View {
+struct NewProfilePage: View {
     @Environment(AppModel.self) private var model
-    let onCreated: (UUID) -> Void
-    let onCancel: () -> Void
-    @State private var name = ""
-    @State private var refusal: String?
     @FocusState private var nameFocused: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("New profile").font(.title3.weight(.semibold))
-            Text("Profile name").font(.subheadline.weight(.medium))
-            TextField("Profile name", text: $name).textFieldStyle(.roundedBorder).labelsHidden()
-                .focused($nameFocused).onSubmit(create).onChange(of: name) { refusal = nil }
-            if let refusal {
-                Label(refusal, systemImage: "exclamationmark.triangle.fill")
-                    .font(.caption).foregroundStyle(PanelTheme.danger).fixedSize(horizontal: false, vertical: true)
+        @Bindable var model = model
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Profile name").font(.headline)
+                    TextField("Profile name", text: $model.profileNameDraft).textFieldStyle(.roundedBorder).labelsHidden()
+                        .focused($nameFocused).onSubmit { model.createProfileFromDraft() }
+                        .onChange(of: model.profileNameDraft) { model.profileNameRefusal = nil }
+                    if let refusal = model.profileNameRefusal {
+                        Label(refusal, systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption).foregroundStyle(PanelTheme.danger).fixedSize(horizontal: false, vertical: true)
+                    }
+                    Text("The profile starts empty; add roles once it exists. Creating a profile changes no access.")
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            Text("The profile starts empty; add roles once it exists. Creating a profile changes no access.")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            Spacer()
-            HStack {
-                Spacer()
-                Button("Cancel", action: onCancel).keyboardShortcut(.cancelAction)
-                Button("Create profile", action: create).buttonStyle(.borderedProminent)
-                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            Divider()
+            RunFooterBar(text: "") {
+                Button("Cancel") { model.profilesPageBack() }.controlSize(.large)
+                Button("Create profile") { model.createProfileFromDraft() }
+                    .buttonStyle(.borderedProminent).controlSize(.large)
+                    .disabled(model.profileNameDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
-        .padding(14)
         .onAppear { nameFocused = true }
-    }
-
-    private func create() {
-        refusal = model.profileNameRefusal(name)
-        guard refusal == nil, let created = model.saveProfile(name: name, keys: []) else { nameFocused = true; return }
-        onCreated(created.id)
     }
 }
 
-/// One profile's editor: name, pin, shortcut, and its roles with the durations the next run proposes.
-private struct ProfileEditor: View {
+/// One profile's editor as a page in the panel: name, pin, shortcut, and its roles with the
+/// durations the next run proposes. Edits apply as they are made; the name when Return is pressed,
+/// the field is left, or Back is chosen.
+struct ProfileEditor: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.openWindow) private var openWindow
     let profile: ActivationProfile
-    @State private var name: String
-    @State private var nameRefusal: String?
     @State private var pinHint: String?
-    @State private var showPicker = false
     /// The profile the shortcut runs today, while the user is asked whether to move it here.
     @State private var shortcutHolder: ActivationProfile?
     @FocusState private var nameFocused: Bool
 
-    init(profile: ActivationProfile) {
-        self.profile = profile
-        _name = State(initialValue: profile.name)
-    }
+    private var name: String { model.profileNameDraft }
+    private var nameRefusal: String? { model.profileNameRefusal }
 
     /// A profile the organization published: read-only here, run like any other.
     private var isManaged: Bool { profile.source == .managed }
@@ -187,7 +146,26 @@ private struct ProfileEditor: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        @Bindable var model = model
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) { form($model.profileNameDraft) }
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Divider()
+            footer
+        }
+        .inlineProfileDeleteConfirmation(profile)
+        .inlineConfirmation("Move the global shortcut?",
+                            message: "\(model.settings.hotKey?.display ?? "The shortcut") currently runs \"\(shortcutHolder?.name ?? "")\". It can run one profile at a time.",
+                            confirmTitle: "Use for \"\(profile.name)\"",
+                            isPresented: Binding(get: { shortcutHolder != nil }, set: { if !$0 { shortcutHolder = nil } })) {
+            model.setHotKeyProfile(profile.id)
+        }
+    }
+
+    @ViewBuilder private func form(_ nameField: Binding<String>) -> some View {
             HStack(spacing: 10) {
                 if isManaged {
                     VStack(alignment: .leading, spacing: 1) {
@@ -196,16 +174,16 @@ private struct ProfileEditor: View {
                     }
                     Spacer()
                 } else {
-                    TextField("Profile name", text: $name)
+                    TextField("Profile name", text: nameField)
                         .textFieldStyle(.roundedBorder).font(.title3.weight(.semibold))
                         .focused($nameFocused)
                         .onSubmit { commitName() }
-                        .onChange(of: name) { nameRefusal = nil }
+                        .onChange(of: name) { model.profileNameRefusal = nil }
                         .onChange(of: nameFocused) { _, focused in if !focused { commitName() } }
                 }
                 // Runs what is stored: a refused rename keeps the editor here instead of running the old name.
                 Button("Run…") {
-                    if commitName() { ProfileActions.run(profile.id, model: model, openWindow: openWindow, silentlyIfPossible: false, inPanel: false) }
+                    if commitName() { ProfileActions.run(profile.id, model: model, silentlyIfPossible: false) }
                 }
                     .buttonStyle(.borderedProminent).disabled(profile.entries.isEmpty)
                     .help(profile.entries.isEmpty ? "Add roles before running" : "Review and activate this profile's roles")
@@ -230,11 +208,14 @@ private struct ProfileEditor: View {
                         } else {
                             Text("No shortcut recorded.").font(.caption2).foregroundStyle(.secondary)
                         }
-                        Button { model.openSettings(.shortcut); PanelOpener.open() } label: { Text("Settings…").font(.caption2) }.buttonStyle(.borderless)
+                        Button { model.openSettings(.shortcut) } label: { Text("Settings…").font(.caption2) }.buttonStyle(.borderless)
                     }
                 }
             }
             roles
+    }
+
+    private var footer: some View {
             HStack {
                 if isManaged {
                     Text("Managed by your organization. Read-only here.").font(.caption).foregroundStyle(.secondary)
@@ -247,19 +228,10 @@ private struct ProfileEditor: View {
                     Label("Name not saved", systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(PanelTheme.danger)
                 }
                 Spacer()
-                // Neutral: Run is this pane's one emphasized action.
-                Button("Done") { if commitName() { dismiss() } }.keyboardShortcut(.cancelAction)
+                // Neutral: Run is this page's one emphasized action. Escape does the same.
+                Button("Done") { model.profilesPageBack() }.controlSize(.large)
             }
-        }
-        .padding(14)
-        .profileDeleteConfirmation(profile)
-        .confirmationDialog("Move the global shortcut?", isPresented: Binding(get: { shortcutHolder != nil }, set: { if !$0 { shortcutHolder = nil } }),
-                            titleVisibility: .visible, presenting: shortcutHolder) { _ in
-            Button("Use for \"\(profile.name)\"") { model.setHotKeyProfile(profile.id) }
-            Button("Cancel", role: .cancel) {}
-        } message: { holder in
-            Text("\(model.settings.hotKey?.display ?? "The shortcut") currently runs \"\(holder.name)\". It can run one profile at a time.")
-        }
+            .padding(.horizontal, 12).padding(.vertical, 8)
     }
 
     /// Everything that is not the next step: reordering by keyboard, ending a run's roles, deleting.
@@ -272,7 +244,7 @@ private struct ProfileEditor: View {
                     .disabled(model.state.profiles.last?.id == profile.id)
                 Divider()
             }
-            Button("Deactivate roles from run…") { ProfileActions.open(.deactivateProfile(profile.id), openWindow: openWindow) }
+            Button("Deactivate roles from run…") { if commitName() { model.openProfileDeactivation(profile.id) } }
                 .disabled(model.profileRuns(for: profile.id).isEmpty)
             if !isManaged {
                 Divider()
@@ -289,20 +261,13 @@ private struct ProfileEditor: View {
                 Text("Roles").font(.headline)
                 Spacer()
                 if !isManaged {
-                    Button { showPicker = true } label: { Label("Add roles", systemImage: "plus") }
-                        .popover(isPresented: $showPicker, arrowEdge: .bottom) {
-                            AddRolesPicker(profile: profile) { keys in
-                                model.addProfileEntries(id: profile.id, keys: keys)
-                                showPicker = false
-                            }
-                        }
+                    Button { if commitName() { model.addingProfileRoles = true } } label: { Label("Add roles", systemImage: "plus") }
                 }
                 if !profile.entries.isEmpty { Text("Next run").font(.caption).foregroundStyle(.secondary).frame(width: 110) }
             }
             .padding(8)
             Divider()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 8) {
                     if profile.entries.isEmpty {
                         Text(isManaged
                              ? "No roles resolved yet. They appear once the tenants they name have loaded and you are eligible there."
@@ -321,9 +286,8 @@ private struct ProfileEditor: View {
                             }
                         }
                     }
-                }
-                .padding(8)
             }
+            .padding(8)
             Divider()
             Text(isManaged
                  ? "Durations come from your organization; you can still change them on the run."
@@ -331,7 +295,7 @@ private struct ProfileEditor: View {
                 .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 .padding(8)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(maxWidth: .infinity)
         .background(.background, in: RoundedRectangle(cornerRadius: 8))
         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.quaternary))
     }
@@ -391,12 +355,5 @@ private struct ProfileEditor: View {
 
     /// Stores the name; false when it was refused, with the draft and the reason left in place.
     @discardableResult
-    private func commitName() -> Bool {
-        guard !isManaged else { return true }
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.isEmpty { name = profile.name; nameRefusal = nil } else if trimmed != profile.name {
-            nameRefusal = model.renameProfile(id: profile.id, name: trimmed)
-        }
-        return nameRefusal == nil
-    }
+    private func commitName() -> Bool { model.commitProfileName() }
 }

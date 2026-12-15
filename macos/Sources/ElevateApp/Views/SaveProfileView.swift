@@ -5,8 +5,9 @@ import ElevateCore
 /// what the next run would ask for (its duration). Saving changes no access.
 struct SaveProfileView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     let keys: [RoleKey]
+    /// Backs out to where the step was opened from, checks as they were.
+    let close: () -> Void
     @State private var name = ""
     /// Why the last Save was refused; shown under the name until it is edited.
     @State private var refusal: String?
@@ -35,58 +36,58 @@ struct SaveProfileView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 10) {
-                Image(systemName: "bolt").font(.title2).foregroundStyle(PanelTheme.profile).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("Save as profile").font(.title3.weight(.semibold))
-                    Text(summary).font(.subheadline).foregroundStyle(.secondary)
-                }
-            }
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Profile name").font(.subheadline.weight(.medium))
-                TextField("Profile name", text: $name).textFieldStyle(.roundedBorder).labelsHidden()
-                    .focused($nameFocused)
-                    .onChange(of: name) { refusal = nil }
-                if let refusal {
-                    Label(refusal, systemImage: "exclamationmark.triangle.fill")
-                        .font(.caption).foregroundStyle(PanelTheme.danger).fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            HStack { Spacer(); Text("Next run").font(.caption).foregroundStyle(.secondary) }
+        VStack(alignment: .leading, spacing: 0) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(summary).font(.callout).foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Profile name").font(.subheadline.weight(.medium))
+                        TextField("Profile name", text: $name).textFieldStyle(.roundedBorder).labelsHidden()
+                            .focused($nameFocused)
+                            .onSubmit(save)
+                            .onChange(of: name) { refusal = nil }
+                        if let refusal {
+                            Label(refusal, systemImage: "exclamationmark.triangle.fill")
+                                .font(.caption).foregroundStyle(PanelTheme.danger).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    HStack { Spacer(); Text("Next run").font(.caption).foregroundStyle(.secondary) }
                     ForEach(grouped, id: \.0) { tk, tkeys in
                         TenantGroup(tenantKey: tk) { ForEach(tkeys, id: \.self) { row($0) } }
                     }
+                    Label("Saving includes all \(Plural.count(keys.count, "role")) and does not change current access.", systemImage: "info.circle")
+                        .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Toggle("Pin to Quick access", isOn: $pin).toggleStyle(.checkbox).disabled(!model.canPinAnotherProfile)
+                        if !model.canPinAnotherProfile {
+                            Text("Quick access already holds \(ProfilePins.limit) pinned profiles. Save without pinning, or unpin one first.")
+                                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
                 }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxHeight: 320)
-            Label("Saving includes all \(Plural.count(keys.count, "role")) and does not change current access.", systemImage: "info.circle")
-                .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            VStack(alignment: .leading, spacing: 2) {
-                Toggle("Pin to Quick access", isOn: $pin).toggleStyle(.checkbox).disabled(!model.canPinAnotherProfile)
-                if !model.canPinAnotherProfile {
-                    Text("Quick access already holds \(ProfilePins.limit) pinned profiles. Save without pinning, or unpin one first.")
-                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                }
-            }
+            Divider()
             HStack {
                 Spacer()
-                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-                // Closes, and leaves select mode, only once the profile exists; a refusal keeps the draft.
-                Button("Save profile") {
-                    refusal = model.saveSelectedProfile(name: name, keys: keys, durations: durations,
-                                                        pin: pin && model.canPinAnotherProfile)
-                    if refusal == nil { dismiss() } else { nameFocused = true }
-                }
-                    .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
+                // In the panel Escape already backs out of this page; a second handler would fight it.
+                Button("Cancel") { close() }
+                Button("Save profile", action: save)
+                    .buttonStyle(.borderedProminent)
                     .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
+            .padding(12)
         }
-        .padding(16).frame(width: 480)
-        .navigationTitle("Save as profile")
         .onAppear { nameFocused = true }
+    }
+
+    /// Leaves select mode only once the profile exists; a refusal keeps the draft and the checks.
+    private func save() {
+        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        refusal = model.saveSelectedProfile(name: name, keys: keys, durations: durations,
+                                            pin: pin && model.canPinAnotherProfile)
+        if refusal != nil { nameFocused = true }
     }
 
     private func row(_ k: RoleKey) -> some View {

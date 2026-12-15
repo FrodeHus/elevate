@@ -76,6 +76,16 @@ final class AppModel {
     var accessOutcome: String?
     /// The request last opened for review: the list comes back to it, or to where it was.
     var lastReviewed: ApprovalKey?
+    /// The Known roles page and what is typed on it, over the tenant's roles.
+    var knownRolesDraft: KnownRolesDraft?
+    /// The profile whose run history is open for deactivation, over its run form.
+    var deactivatingProfile: UUID?
+    /// The request open on its review page over To review; the list underneath keeps its place.
+    var reviewingRequest: ApprovalKey?
+    /// Approve… or Deny… pressed on that page: true approves, false denies, nil is the request's details.
+    var requestDecision: Bool?
+    /// The decision being written, held here so closing and reopening the panel keeps it.
+    var requestDraft = RequestDraft()
     /// The first row in view of To review, held here so the list comes back at the same place.
     var reviewAnchor: ApprovalKey?
     /// The next time the panel opens it keeps the list, search and scope it was left on.
@@ -99,11 +109,20 @@ final class AppModel {
 
     var selectMode = false {
         didSet {
-            if selectMode { collapseActivation() } else { selection.removeAll(); reviewingSelection = false; confirmingDiscardSelection = false }
+            if selectMode { collapseActivation() } else { selection.removeAll(); reviewingSelection = false; selectionStep = nil; confirmingDiscardSelection = false }
         }
     }
     /// The review page of the bulk selection is showing instead of the role list.
-    var reviewingSelection = false
+    var reviewingSelection = false { didSet { if !reviewingSelection { selectionStep = nil } } }
+    /// A step that acts on the selection, drawn in place of the review page.
+    var selectionStep: SelectionStep?
+    /// The step was opened from the role list, so Back returns there rather than to the review page.
+    var selectionStepReturnsToList = false
+    /// The step is sending: Back waits for it.
+    var selectionStepBusy = false
+    /// The step has sent something: Back leaves select mode rather than returning to the checks.
+    var selectionStepFinished = false
+    var bulkRun = BulkActivationRun()
     /// Done or Escape was pressed with roles checked: the header asks before letting them go.
     var confirmingDiscardSelection = false
     /// The access packages search; held here so Escape can clear it before stepping back.
@@ -169,7 +188,16 @@ final class AppModel {
     var showingSettings = false
     /// The settings page on screen, and the account whose tenants are being discovered on it.
     var settingsSection: SettingsSection = .general
-    var settingsDiscover: String?
+    /// A page of Settings → Accounts for one account, on top of the account list.
+    var accountPage: AccountPage?
+    /// The account page was opened from outside Settings, so Back leaves Settings too.
+    var accountPageReturnsToCaller = false
+    /// Settings → Accounts → Add account, with what is typed there.
+    var addAccountDraft: AddAccountDraft?
+    /// An account's App registration page, with what is chosen there.
+    var registrationDraft: RegistrationDraft?
+    /// Settings → App registration shows the shared app's disclosure in place of its form.
+    var reviewingSharedApp = false
     var startupError: String?
     /// The clock the usage log reads; tests replace it. Used by AppModel+Usage, +Refresh and +Activation.
     var usageNow: () -> Date = Date.init
@@ -235,7 +263,16 @@ final class AppModel {
 
     /// The profile "Edit…" asked the Profiles window to select. The window reads and clears it,
     /// on open and again when the existing window is refocused with a new request.
-    var profileToEdit: UUID?
+    /// The profile library or editor, over the view it was opened from.
+    var profilesPage: ProfilesPage?
+    /// The editor was opened straight away (a profile's Edit…): Back leaves the pages instead of showing the library.
+    var profilesPageReturnsToCaller = false
+    /// Add roles, over the editor. What is checked there is the picker's own until Add.
+    var addingProfileRoles = false
+    var profilesSearch = ""
+    /// The name typed in the editor or on New profile, and why it was refused.
+    var profileNameDraft = ""
+    var profileNameRefusal: String?
     /// The profile a chip or list menu asked to delete; the confirmation dialog reads it. Lives
     /// here because the menu and the dialog are on different views.
     var profileToDelete: UUID?

@@ -135,14 +135,25 @@ struct AppModelApprovalTests {
         #expect(model.accessView == .active && model.accessScope == nil)
     }
 
-    @Test func thePanelComesBackToTheListItLeftForAReviewAndOtherwiseOpensOnActive() async {
+    @Test func thePanelComesBackToAnOpenReviewAndOtherwiseOpensOnActive() async {
         let model = await makeModel()
         defer { cleanup(model) }
         model.openReview()
         model.searchQuery = "maya"
-        model.reviewOpened(request().key)
+        model.openRequestReview(request().key)
+        model.requestDecision = false
+        model.requestDraft.denyReason = "not now"
+        #expect(model.panelContent == .reviewRequest(request().key))
+        // The panel closes on its own when it loses focus: the page and its draft are still there.
         model.panelClosed(); model.panelOpened()
-        #expect(model.accessView == .review && model.searchQuery == "maya" && model.lastReviewed == request().key)
+        #expect(model.panelContent == .reviewRequest(request().key) && model.requestDecision == false)
+        #expect(model.requestDraft.denyReason == "not now" && model.searchQuery == "maya")
+        // Escape steps back from the decision, then to the list, at the request that was open.
+        #expect(model.handleEscape())
+        #expect(model.requestDecision == nil && model.panelContent == .reviewRequest(request().key))
+        #expect(model.handleEscape())
+        #expect(model.panelContent == .home && model.accessView == .review && model.lastReviewed == request().key)
+        #expect(model.requestDraft.denyReason.isEmpty)
         model.panelClosed(); model.panelOpened()
         #expect(model.accessView == .active && model.searchQuery.isEmpty && model.lastReviewed == nil)
         model.panelClosed()
@@ -193,6 +204,20 @@ struct AppModelApprovalTests {
     }
 
     // MARK: Decisions
+
+    @Test func leavingToReviewClosesTheRequestPage() async {
+        let model = await makeModel()
+        defer { cleanup(model) }
+        model.openReview()
+        model.openRequestReview(request().key)
+        model.accessView = .active
+        #expect(model.panelContent != .reviewRequest(request().key))
+        model.accessView = .review
+        // Still open underneath the other list; another place closes it.
+        #expect(model.panelContent == .reviewRequest(request().key))
+        model.select(.allTenants)
+        #expect(model.reviewingRequest == nil)
+    }
 
     @Test func anAcceptedDecisionRemovesOneRequestAndSendsTheTrimmedReason() async throws {
         let (model, http) = try await setup([page([row(), row("req-2")]), page([row(), row("req-2")]), page([row("req-2")])])

@@ -268,7 +268,20 @@ public class AppModelSelectionStateTests
         model.SelectionToSave.Should().BeEquivalentTo([ProdOwner, ProdContributor, SecAdmin]);
         model.SelectionToActivate.Should().BeEquivalentTo([ProdContributor, SecAdmin]);
 
+        // Save as profile from the review page: Back returns to the review page, checks kept.
+        model.OpenSelectionStep(SelectionStep.SaveProfile);
+        model.PanelContent.Should().Be(new PanelContent.ReviewSelection());
+        model.HandleEscape().Should().BeTrue();
+        model.SelectionStep.Should().BeNull();
+        model.PanelContent.Should().Be(new PanelContent.ReviewSelection());
+
         // Back restores the list with the selection as it was.
+        model.HandleEscape().Should().BeTrue();
+        model.PanelContent.Should().Be(new PanelContent.Tenant(Lab));
+        model.Selection.Should().HaveCount(3);
+
+        // From the list, Back returns to the list in one step.
+        model.OpenSelectionStep(SelectionStep.SaveProfile);
         model.HandleEscape().Should().BeTrue();
         model.PanelContent.Should().Be(new PanelContent.Tenant(Lab));
         model.Selection.Should().HaveCount(3);
@@ -284,6 +297,53 @@ public class AppModelSelectionStateTests
         saved.Entries.Select(e => e.RoleKey).Should().BeEquivalentTo([ProdOwner, ProdContributor, SecAdmin]);
         model.InFlight.Should().BeEmpty();   // saving never starts an activation
         model.Assignment(ProdOwner)!.Status.Kind.Should().Be(AssignmentStatusKind.Active);
+        model.SelectMode.Should().BeFalse();
+        model.SelectionStep.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task TheActivationStepKeepsItsResultsUntilClosed()
+    {
+        using var test = await FixtureAsync();
+        var model = test.Model;
+        model.Select(new PanelSelection.Tenant(Lab));
+        model.SelectMode = true;
+        model.ToggleSelection(ProdOwner);
+        model.ToggleSelection(ProdContributor);
+
+        // Before a run, Back returns to the list with both checks.
+        model.OpenSelectionStep(SelectionStep.Activate);
+        model.PanelContent.Should().Be(new PanelContent.ReviewSelection());
+        model.HandleEscape().Should().BeTrue();
+        model.PanelContent.Should().Be(new PanelContent.Tenant(Lab));
+        model.Selection.Should().HaveCount(2);
+
+        // A run from the step leaves select mode only when the step is closed.
+        model.OpenSelectionStep(SelectionStep.Activate);
+        model.SelectionStepBusy = true;
+        model.SelectionStepFinished = true;
+        await model.ActivateAsync([new ActivationRequest(ProdContributor, TimeSpan.FromHours(1), "j")]);
+        model.SelectMode.Should().BeTrue();
+        model.SelectionStep.Should().Be(SelectionStep.Activate);
+        // Back waits while the step is sending.
+        model.HandleEscape().Should().BeTrue();
+        model.SelectionStep.Should().Be(SelectionStep.Activate);
+        // So do the sidebar and opening the step again: nothing is sent twice.
+        model.Select(new PanelSelection.Tenant(Lab));
+        model.PanelContent.Should().Be(new PanelContent.ReviewSelection());
+        model.OpenSelectionStep(SelectionStep.Activate);
+        model.SelectionStepBusy.Should().BeTrue();
+        model.SelectionStepBusy = false;
+        model.HandleEscape().Should().BeTrue();
+        model.SelectMode.Should().BeFalse();
+        model.Selection.Should().BeEmpty();
+        model.PanelContent.Should().Be(new PanelContent.Tenant(Lab));
+
+        // Without the step, a run ends select mode as before.
+        model.SelectMode = true;
+        model.ToggleSelection(ProdContributor);
+        await model.ActivateAsync([new ActivationRequest(ProdContributor, TimeSpan.FromHours(1), "j")]);
+        model.SelectMode.Should().BeFalse();
     }
 
     [Fact]

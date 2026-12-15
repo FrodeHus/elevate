@@ -5,8 +5,9 @@ import ElevateCore
 /// entries: a role the run found already active was never its own and is not offered here.
 struct DeactivateProfileView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     let profileId: UUID
+    /// Back to the profile.
+    let close: () -> Void
     @State private var selectedRun: UUID?
     @State private var running = false
     @State private var attempted = false
@@ -27,16 +28,16 @@ struct DeactivateProfileView: View {
         "\(run.profileName) · \(run.startedAt.formatted(.dateTime.day().month(.abbreviated).hour().minute().timeZone()))"
     }
 
+    // A page over the profile in the panel: the run's roles scroll, the count and the buttons stay below.
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Deactivate roles").font(.title3.weight(.semibold))
-            Picker("Run", selection: $selectedRun) {
-                ForEach(runs) { run in Text(label(run)).tag(Optional(run.id)) }
-            }.disabled(running)
-            Text("Only roles activated by this run can be ended here. Roles that were already active when it ran stay active.")
-                .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        VStack(spacing: 0) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 12) {
+                    Picker("Run", selection: $selectedRun) {
+                        ForEach(runs) { run in Text(label(run)).tag(Optional(run.id)) }
+                    }.disabled(running)
+                    Text("Only roles activated by this run can be ended here. Roles that were already active when it ran stay active.")
+                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     if let run {
                         ForEach(tenantKeys, id: \.self) { tk in
                             TenantGroup(tenantKey: tk) {
@@ -44,34 +45,34 @@ struct DeactivateProfileView: View {
                             }
                         }
                     }
+                    if !model.isOnline {
+                        Label("You are offline. Nothing can be deactivated until the connection is back.", systemImage: "wifi.slash")
+                            .font(.caption).foregroundStyle(PanelTheme.attention)
+                    }
                 }
-            }.frame(maxHeight: 360)
-            if !model.isOnline {
-                Label("You are offline. Nothing can be deactivated until the connection is back.", systemImage: "wifi.slash")
-                    .font(.caption).foregroundStyle(PanelTheme.attention)
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
+            Divider()
             // The count follows the clock: a role inside its minimum period joins once it may end.
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 let targets = run.map { model.profileRunTargets($0, excluding: excluded, now: context.date) } ?? []
                 // Already ended or replaced: verified and marked handled in the same pass, never written to.
                 let ended = run.map { model.profileRunEnded($0, excluding: excluded, now: context.date) } ?? []
-                HStack {
-                    Text("\(targets.count) selected").font(.subheadline).foregroundStyle(.secondary)
-                    Spacer()
-                    Button(attempted ? "Close" : "Cancel") { dismiss() }.keyboardShortcut(.cancelAction).disabled(running)
+                RunFooterBar(text: "\(targets.count) selected") {
+                    // Escape already steps back through the panel; a second handler would fight it.
+                    Button(attempted ? "Done" : "Cancel") { close() }.controlSize(.large).disabled(running)
                     Button(targets.isEmpty ? (ended.isEmpty ? "Deactivate roles" : "Clear ended roles")
                            : "\(attempted ? "Retry" : "Deactivate") \(Plural.count(targets.count, "role"))") {
                         guard let id = selectedRun else { return }
                         running = true; attempted = true
                         Task { await model.deactivateProfileRun(id, only: targets.union(ended)); running = false }
                     }
-                    .buttonStyle(.borderedProminent).tint(targets.isEmpty ? PanelTheme.primary : PanelTheme.critical)
+                    .buttonStyle(.borderedProminent).controlSize(.large).tint(targets.isEmpty ? PanelTheme.primary : PanelTheme.critical)
                     .disabled(running || !model.isOnline || (targets.isEmpty && ended.isEmpty))
                 }
             }
         }
-        .padding(16).frame(width: 620)
-        .navigationTitle("Deactivate roles")
         .onAppear { selectedRun = runs.first(where: { $0.entries.contains(where: { !$0.completed }) })?.id ?? runs.first?.id }
         .onChange(of: selectedRun, initial: true) { _, _ in
             attempted = false

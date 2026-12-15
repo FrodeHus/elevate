@@ -103,10 +103,25 @@ public sealed partial class AppModel
         }
 
         _showingSettings = false;
-        _settingsDiscover = null;
+        _accountPage = null;
+        _accountPageReturnsToCaller = false;
+        _reviewingSharedApp = false;
+        ClearAccountDrafts();
         _activeOverview = false;
         CloseAccessPackages();
-        _reviewingSelection = false;
+        // A step that is sending keeps the page, as Escape does: its rows show how each role went.
+        if (!SelectionStepBusy)
+        {
+            _reviewingSelection = false;
+            _selectionStep = null;
+        }
+
+        ClearRequestReview();
+        DeactivatingProfile = null;
+        KnownRolesDraft = null;
+        // A name typed in the editor is stored on the way out, as Back does; a refused one stays as it was.
+        CommitProfileName();
+        ClearProfilesPages();
         switch (selection)
         {
             case PanelSelection.AllTenants:
@@ -202,16 +217,19 @@ public sealed partial class AppModel
     public PanelContent PanelContent => _showingSettings ? new PanelContent.Settings() : RolesContent;
 
     /// <summary>The view underneath Settings; the flyout leaves it as it was while Settings is open.</summary>
-    public PanelContent RolesContent => SelectMode && ReviewingSelection ? new PanelContent.ReviewSelection()
+    public PanelContent RolesContent => ShownProfilesPage is { } page ? new PanelContent.Profiles(page)
+        : SelectMode && ReviewingSelection ? new PanelContent.ReviewSelection()
         : AccessPackagesTenant is { } packages && RolesSelection is PanelSelection.Tenant tenant && tenant.Key == packages
         ? RequestingPackage is { } package ? new PanelContent.RequestPackage(packages, package) : new PanelContent.AccessPackages(packages)
         : RolesSelection switch
     {
-        PanelSelection.Profile p => new PanelContent.Profile(p.Id),
-        PanelSelection.Tenant t => new PanelContent.Tenant(t.Key),
+        PanelSelection.Profile p => DeactivatingProfile == p.Id ? new PanelContent.DeactivateProfile(p.Id) : new PanelContent.Profile(p.Id),
+        PanelSelection.Tenant t => KnownRolesDraft?.TenantKey == t.Key ? new PanelContent.KnownRoles(t.Key) : new PanelContent.Tenant(t.Key),
         PanelSelection.Settings => new PanelContent.Settings(),
         // A search stays where it was typed: Active access filters its own rows.
-        _ => Browsing || SelectMode || (HomeIsEmpty && !_activeOverview) ? new PanelContent.RoleList() : new PanelContent.Home(),
+        _ => Browsing || SelectMode || (HomeIsEmpty && !_activeOverview) ? new PanelContent.RoleList()
+            : AccessView == AccessView.Review && ReviewingRequest is { } request ? new PanelContent.ReviewRequest(request)
+            : new PanelContent.Home(),
     };
 
     /// <summary>Roles matching the filter in every tracked tenant but the scoped one, so the list can offer to widen the search.</summary>
@@ -231,22 +249,57 @@ public sealed partial class AppModel
         var content = PanelContent;
         if (content is PanelContent.Settings)
         {
-            // Only the discovery page is transient here; the views underneath keep their state.
-            if (SettingsDiscover is null)
+            // Only account pages and the shared-app page are transient here; the views underneath keep their state.
+            if (ReviewingSharedApp)
+            {
+                ReviewingSharedApp = false;
+            }
+            else if (AccountPage is not null)
+            {
+                CloseAccountPage();
+            }
+            else if (AddAccountDraft is not null && SettingsSection == SettingsSection.Accounts)
+            {
+                AddAccountBack();
+            }
+            else
             {
                 return false;
             }
-
-            SettingsDiscover = null;
         }
         else if (content is PanelContent.RequestPackage)
         {
             EndPackageRequest();
         }
+        else if (content is PanelContent.ReviewRequest review)
+        {
+            // Never while a decision is being sent: the page shows how it ended.
+            if (DecisionInFlight.Contains(review.Key))
+            {
+                return true;
+            }
+
+            if (RequestDecision is not null)
+            {
+                RequestDecision = null;
+                Touch();
+            }
+            else
+            {
+                CloseRequestReview();
+            }
+        }
         else if (content is PanelContent.ReviewSelection)
         {
-            // Back to the list, selection as it was.
-            ReviewingSelection = false;
+            if (SelectionStep is not null)
+            {
+                CloseSelectionStep();
+            }
+            else
+            {
+                // Back to the list, selection as it was.
+                ReviewingSelection = false;
+            }
         }
         else if (content is PanelContent.AccessPackages)
         {
@@ -258,6 +311,32 @@ public sealed partial class AppModel
             else
             {
                 CloseAccessPackages();
+            }
+        }
+        else if (content is PanelContent.Profiles)
+        {
+            ProfilesPageBack();
+        }
+        else if (content is PanelContent.KnownRoles)
+        {
+            // The search first, then the page; what was checked goes with it.
+            if (KnownRolesDraft is { Search.Length: > 0 } draft)
+            {
+                draft.Search = string.Empty;
+                Touch();
+            }
+            else
+            {
+                CloseKnownRoles();
+            }
+        }
+        else if (content is PanelContent.DeactivateProfile)
+        {
+            // Never while roles are being ended: the rows show how each one went.
+            if (!ProfileDeactivationBusy)
+            {
+                DeactivatingProfile = null;
+                Touch();
             }
         }
         else if (PanelSelection is PanelSelection.Profile)

@@ -19,6 +19,54 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- macOS, Windows: **Discover tenants** from an account's menu or a tenant's "No roles" card opens
+  Settings → Accounts → Discover tenants in the panel, where macOS used to open a separate window.
+  Back or Cancel returns to where you were; from the Accounts page it returns to the account list.
+- macOS, Windows: **Quick start with the shared Elevate app…** in Settings → App registration
+  shows the shared app's full terms as a page in the panel instead of a dialog. **Use shared app**
+  fills the field for the usual review; Cancel or Back leaves the draft as it was.
+- macOS, Windows: **Add tenant…** opens Settings → Accounts → Add tenant in the panel instead of a
+  window, with the account above the field and any error beside it. Back or Cancel returns to where
+  you were.
+- macOS, Windows: **Save as profile…** in select mode opens a page in the panel instead of a
+  window. Back or Cancel returns to the list or review page with every role still checked; a
+  refused name keeps the page and what you entered.
+- macOS, Windows: **Add account…** and an account's **Change app registration…** (or **Upgrade to
+  Entra app registration…**) open as pages in Settings → Accounts in the panel instead of their
+  own windows. The Microsoft sign-in still opens outside the panel; what you typed is kept while it
+  does, and the panel comes back on the same page with how the sign-in ended. A sign-in is never
+  retried on its own, and the page cannot be left while one is in progress. Opened from the
+  sidebar or the welcome screen, Cancel returns there; from Settings → Accounts, to the list.
+- macOS, Windows: **Manage profiles…** and a profile's **Edit…** open the profile library and
+  editor as pages in the panel instead of the Profiles window. The library lists your profiles
+  and the organization's with a search and **New profile**; a profile opens its editor, and
+  **Add roles** is a page over the editor instead of a popover or dialog. Done, Back or Escape
+  steps back one page, to the list or to where **Edit…** was chosen; a name being typed is kept
+  if the panel closes and reopens. **Run…** in the editor shows the run form in the panel.
+- macOS, Windows: **Configure known PIM roles…** opens a **Known roles** page over the tenant in
+  the panel instead of a window. Entra roles, Azure resources and Groups are a segmented choice,
+  Azure scopes get a full-width line above the role name, and the count with Cancel and Save stays
+  below. Escape clears the search, then leaves without saving; a panel that closes and reopens
+  keeps what was typed. On Windows, an Entra role that is not in the built-in catalogue is no
+  longer dropped when you save.
+- macOS, Windows: **Deactivate roles from run…** opens as a page over the profile in the panel
+  instead of a window, with the run's roles in one scrolling list and the count and buttons below.
+  Back or Escape returns to the profile, but not while roles are being ended. From the Profiles
+  window it still opens in a window on macOS; on Windows it opens the panel on that page.
+- macOS, Windows: **Review** and **Details** on a request in **To review** open the request as a
+  page in the panel instead of a window. **To review** stays selected in the sidebar, the header
+  names the step (**Review request**, **Approve request**, **Deny request**), and Back or Escape
+  steps out of the decision, then returns to the list at the same request. A panel that closes
+  while you decide reopens on the page with your reason as you left it.
+- macOS, Windows: **Activate** in select mode continues on the review page instead of opening a
+  window, for one role as for several. Every checked role is listed; one already active or on its
+  way stays in view as skipped, with its reason. Results stay until you press **Done**, and only
+  confirmed failures can be retried. A notification's or shortcut's single-role form still opens
+  in a window of its own.
+  The page is laid out as a profile run: the same rows with the duration beside the name, a
+  checkbox to leave a role out of this run, the same **Start at**, justification and ticket
+  fields, and "N roles selected" in the footer.
+
 - macOS, Windows: an "expires in 5 minutes" alert opened after that activation ended says the
   alert is out of date instead of opening a form, and one for a role not loaded yet says so instead
   of doing nothing. An assignment the service gave no ID keeps the same alerts across refreshes

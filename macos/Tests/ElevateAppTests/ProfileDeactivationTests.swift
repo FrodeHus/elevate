@@ -31,6 +31,28 @@ struct ProfileDeactivationTests {
         #expect(model.state.profileRuns[0].entries[0].displayName == "Reader")
     }
 
+    @Test func deactivationIsAPageOverTheProfileThatEscapeLeavesOnlyWhenIdle() async {
+        let model = await setup(StubHTTPClient())
+        defer { cleanup(model) }
+        let profile = model.saveProfile(name: "Ops", keys: [Sample.entraKey])!
+        let run = ProfileRun(profileId: profile.id, profileName: profile.name)
+        model.state.profileRuns.append(run)
+        model.openProfileDeactivation(profile.id)
+        #expect(model.panelContent == .deactivateProfile(profile.id))
+        // While a role is being ended, Escape stays on the page.
+        model.profileDeactivationProgress[run.id] = [Sample.entraKey: .working]
+        #expect(model.handleEscape())
+        #expect(model.panelContent == .deactivateProfile(profile.id))
+        model.profileDeactivationProgress[run.id] = [Sample.entraKey: .succeeded]
+        #expect(model.handleEscape())
+        #expect(model.panelContent == .profile(profile.id))
+        // Another place in the sidebar closes the page too.
+        model.openProfileDeactivation(profile.id)
+        model.select(.allTenants)
+        model.showProfile(profile.id)
+        #expect(model.panelContent == .profile(profile.id))
+    }
+
     @Test func aPassTargetsOnlyCheckedEntriesThatMayEndAndLeavesSharedOnesUnchecked() async {
         let model = await setup(StubHTTPClient())
         defer { cleanup(model) }

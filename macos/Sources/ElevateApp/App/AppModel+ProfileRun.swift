@@ -98,7 +98,8 @@ extension AppModel {
 
     func panelClosed() {
         panelIsOpen = false
-        closeSettings()
+        // Account setup hands off to the browser or broker, which closes the panel: it comes back on that page.
+        if !accountSetupOnScreen { closeSettings() }
         // Every confirmation card lives in the panel; one whose onDisappear was skipped must not keep Escape off.
         openConfirmations = 0
     }

@@ -5,7 +5,6 @@ import ElevateCore
 /// Keep navigation in a single scroll area so long account lists cannot push out Settings.
 struct PanelSidebar: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -25,10 +24,7 @@ struct PanelSidebar: View {
             Divider()
             // Omitted when policy permits no route at all; Settings stays reachable regardless.
             if model.emptyPanel != .unavailable {
-                SidebarRowButton(accessibilityLabel: "Add account", action: {
-                    openWindow(value: PanelRoute.addAccount)
-                    NSApp.activate(ignoringOtherApps: true)
-                }) {
+                SidebarRowButton(accessibilityLabel: "Add account", action: { model.openAddAccount() }) {
                     Image(systemName: "plus").frame(width: 14)
                     Text("Add account…").lineLimit(1)
                 }
@@ -62,7 +58,8 @@ struct PanelSidebar: View {
             }
             // Its own line: what waits on this user is not access they hold.
             if model.pendingApprovalCount > 0 {
-                SidebarRowButton(selected: model.panelContent == .home && model.accessView == .review,
+                SidebarRowButton(selected: (model.panelContent == .home && model.accessView == .review)
+                                    || model.reviewingRequest.map { model.panelContent == .reviewRequest($0) } == true,
                                  accessibilityLabel: "To review, \(model.pendingApprovalCount)", action: {
                     model.openReview()
                 }) {
@@ -255,7 +252,6 @@ private struct SectionHeader<Badge: View>: View {
 
 private struct ProfileButton: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.openWindow) private var openWindow
     let profile: ActivationProfile
 
     private var help: String {
@@ -268,8 +264,7 @@ private struct ProfileButton: View {
         SidebarRowButton(selected: model.panelSelection == .profile(profile.id), height: 40,
                          accessibilityLabel: "\(profile.name), \(ProfileSummary.caption(entries: profile.entries))",
                          action: {
-            ProfileActions.run(profile.id, model: model, openWindow: openWindow,
-                               silentlyIfPossible: NSEvent.modifierFlags.contains(.option), inPanel: true)
+            ProfileActions.run(profile.id, model: model, silentlyIfPossible: NSEvent.modifierFlags.contains(.option))
         }) {
             Image(systemName: profile.source == .managed ? "building.2" : "bolt").font(.caption)
                 .foregroundStyle(PanelTheme.profile).frame(width: 16)

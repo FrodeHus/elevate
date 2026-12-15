@@ -16,23 +16,21 @@ enum SharedAppConsent {
         """
 }
 
-/// Attaches the shared-app confirmation dialog to a view.
-struct SharedAppConsentDialog: ViewModifier {
-    @Binding var isPresented: Bool
-    let onConfirm: () -> Void
-
-    func body(content: Content) -> some View {
-        content.confirmationDialog(SharedAppConsent.title, isPresented: $isPresented) {
-            Button(SharedAppConsent.confirmLabel) { onConfirm() }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text(SharedAppConsent.message)
+/// The shared app's full disclosure, as a page of Add account and of Settings → App registration.
+struct SharedAppDisclosure: View {
+    var body: some View {
+        Label {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("No service guarantee").font(.headline)
+                Text(SharedAppConsent.message).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        } icon: {
+            Image(systemName: "exclamationmark.triangle").foregroundStyle(PanelTheme.attention)
         }
-    }
-}
-
-extension View {
-    func sharedAppConsentDialog(isPresented: Binding<Bool>, onConfirm: @escaping () -> Void) -> some View {
-        modifier(SharedAppConsentDialog(isPresented: isPresented, onConfirm: onConfirm))
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(PanelTheme.raised, in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(PanelTheme.border))
+        Link("App registration guide", destination: DocsLinks.appRegistration).font(.callout)
     }
 }

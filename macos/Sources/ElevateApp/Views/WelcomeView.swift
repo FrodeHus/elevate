@@ -6,7 +6,6 @@ import ElevateCore
 /// registration change shows here at once. No tutorial and no first-run preference.
 struct WelcomeView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.openWindow) private var openWindow
     let state: EmptyPanel
 
     var body: some View {
@@ -59,8 +58,7 @@ struct WelcomeView: View {
         switch state {
         case .welcome:
             Button {
-                openWindow(value: PanelRoute.addAccount)
-                NSApp.activate(ignoringOtherApps: true)
+                model.openAddAccount()
             } label: { Text("Add account…").frame(maxWidth: .infinity) }
                 .buttonStyle(.borderedProminent).controlSize(.large)
         case .needsSettings:

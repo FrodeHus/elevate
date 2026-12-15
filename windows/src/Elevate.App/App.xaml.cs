@@ -140,7 +140,7 @@ public partial class App : Application
                 _notifier?.HandleLaunch(toast);
             }
             // Developer switches, for screenshots and smoke tests: `--flyout` opens the flyout at once,
-            // `--show <settings|add-account|registration|configure|activation|bulk|add-tenant|discover|save-profile|manage-profiles|run-profile|decision>` opens one window
+            // `--show <settings|add-account|registration|configure|activation|bulk|add-tenant|discover|save-profile|manage-profiles|run-profile|decision>` opens one window, or the flyout on that page
             // (`access-packages` opens the flyout on the first tenant's packages),
             // `--test-toast <seconds>` schedules one Extend toast that far out (quit the app to prove the OS delivers it).
             var args = Environment.GetCommandLineArgs();
@@ -366,7 +366,15 @@ public partial class App : Application
         }
     }
 
-    public void OpenAddAccount(SignInMethod? preselected = null) => Open("add-account", () => new AddAccountWindow(Model!, preselected));
+    /// <summary>The flyout at Settings → Accounts → Add account.</summary>
+    public void OpenAddAccount(SignInMethod? preselected = null)
+    {
+        Model!.OpenAddAccount(preselected);
+        if (_flyout is { IsOpen: false })
+        {
+            _flyout.Show(_tray?.IconRect);
+        }
+    }
 
     public void OpenActivation(IReadOnlyList<RoleKey> keys)
     {
@@ -376,8 +384,15 @@ public partial class App : Application
             return;
         }
 
+        // Several roles: a step on the flyout's review page, over a selection of exactly those.
+        if (keys.Count > 1)
+        {
+            OpenSelectionStep(SelectionStep.Activate, keys);
+            return;
+        }
+
         // A single role that is not listed (its tenant has not been read yet) has no form to show.
-        if (keys.Count == 1 && Model?.Role(keys[0]) is null)
+        if (Model?.Role(keys[0]) is null)
         {
             return;
         }
@@ -392,19 +407,39 @@ public partial class App : Application
         Open(wanted, () => new ActivationWindow(Model!, keys));
     }
 
-    public void OpenConfigureRoles(TenantKey tenantKey) => Open("configure:" + tenantKey, () => new ConfigureRolesWindow(Model!, tenantKey));
+    /// <summary>The flyout on the tenant, at its Known roles page.</summary>
+    public void OpenConfigureRoles(TenantKey tenantKey)
+    {
+        Model!.OpenKnownRoles(tenantKey);
+        if (_flyout is { IsOpen: false })
+        {
+            _flyout.Show(_tray?.IconRect);
+        }
+    }
 
     /// <summary>Moves one account between the Settings registration and one of its own.</summary>
-    public void OpenChangeRegistration(string identityId) =>
-        Open("registration:" + identityId, () => new ChangeRegistrationWindow(Model!, identityId));
-
-    public void OpenAddTenant(string identityId) => Open("add-tenant:" + identityId, () => new TenantWindow(Model!, identityId));
-
-    /// <summary>Discovery is a page of Settings' Accounts, scoped to the one account.</summary>
-    public void OpenDiscoverTenants(string identityId)
+    /// <summary>The flyout at Settings → Accounts → the account's App registration.</summary>
+    public void OpenChangeRegistration(string identityId)
     {
-        OpenSettings(SettingsSection.Accounts);
-        Model!.SettingsDiscover = identityId;
+        Model!.OpenRegistrationChange(identityId);
+        if (_flyout is { IsOpen: false })
+        {
+            _flyout.Show(_tray?.IconRect);
+        }
+    }
+
+    /// <summary>Add tenant and discovery are pages of Settings' Accounts, scoped to the one account.</summary>
+    public void OpenAddTenant(string identityId) => OpenAccountPage(new AccountPage.AddTenant(identityId));
+
+    public void OpenDiscoverTenants(string identityId) => OpenAccountPage(new AccountPage.Discover(identityId));
+
+    private void OpenAccountPage(AccountPage page)
+    {
+        Model!.OpenAccountPage(page);
+        if (_flyout is { IsOpen: false })
+        {
+            _flyout.Show(_tray?.IconRect);
+        }
     }
 
     public void OpenSaveProfile(IReadOnlyList<RoleKey> keys)
@@ -415,27 +450,54 @@ public partial class App : Application
             return;
         }
 
-        Open("save-profile", () => new SaveProfileWindow(Model!, keys));
+        OpenSelectionStep(SelectionStep.SaveProfile, keys);
     }
 
-    /// <summary>The Profiles window, opened on <paramref name="profileId"/> when given; an open window selects it instead.</summary>
+    /// <summary>A step on the review page, from outside the flyout: the keys become the selection it acts on.</summary>
+    private void OpenSelectionStep(SelectionStep step, IReadOnlyList<RoleKey> keys)
+    {
+        var model = Model!;
+        model.SelectMode = true;
+        model.Selection.Clear();
+        model.Selection.UnionWith(keys);
+        model.OpenSelectionStep(step);
+        if (_flyout is { IsOpen: false })
+        {
+            _flyout.Show(_tray?.IconRect);
+        }
+    }
+
+    /// <summary>The flyout at the profile library, or at <paramref name="profileId"/>'s editor when given.</summary>
     public void OpenManageProfiles(Guid? profileId = null)
     {
-        if (profileId is not null)
+        Model!.OpenProfiles(profileId);
+        if (_flyout is { IsOpen: false })
         {
-            Model!.ProfileToEdit = profileId;
+            _flyout.Show(_tray?.IconRect);
         }
-
-        Open("manage-profiles", () => new ManageProfilesWindow(Model!));
     }
 
     public void OpenRunProfile(Guid profileId) => Open("run-profile:" + profileId, () => new RunProfileWindow(Model!, profileId));
 
-    /// <summary>One review window per request, whichever list or window asked for it.</summary>
+    /// <summary>The flyout on the profile, at its Deactivate roles page.</summary>
+    public void OpenProfileDeactivation(Guid profileId)
+    {
+        Model!.OpenProfileDeactivation(profileId);
+        if (_flyout is { IsOpen: false })
+        {
+            _flyout.Show(_tray?.IconRect);
+        }
+    }
+
+    /// <summary>The flyout on To review, at this request's review page.</summary>
     public void OpenDecision(ApprovalKey request)
     {
-        Model!.ReviewOpened(request);
-        Open($"decision:{request.TenantKey.IdentityId}:{request.TenantKey.TenantId}:{request.Kind}:{request.RequestId}", () => new DecisionWindow(Model!, request));
+        Model!.OpenReview(request);
+        Model.OpenRequestReview(request);
+        if (_flyout is { IsOpen: false })
+        {
+            _flyout.Show(_tray?.IconRect);
+        }
     }
 
     public void Quit()

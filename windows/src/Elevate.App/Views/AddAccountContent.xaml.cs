@@ -6,43 +6,34 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Media.Imaging;
 
 namespace Elevate.App.Views;
 
 /// <summary>
-/// Signs a new account in. Leads with the registration configured in Settings; the permitted
-/// alternatives sit behind "Other sign-in options" as further pages of the same window. Which
-/// pages exist and where the dialog opens is <see cref="AddAccountRoutes"/>, read live from the
-/// model. Port of the macOS <c>AddAccountView</c>.
+/// Signs a new account in, as Settings → Accounts → Add account in the flyout. Leads with the
+/// registration configured in Settings; the permitted alternatives sit behind "Other sign-in
+/// options" as further pages. Which pages exist is <see cref="AddAccountRoutes"/>; what is typed is
+/// the model's <see cref="AddAccountDraft"/>, so it survives the flyout hiding while the sign-in
+/// picker or browser has focus. Port of the macOS <c>AddAccountView</c>.
 /// </summary>
-public sealed partial class AddAccountWindow : Window
+public sealed partial class AddAccountContent : UserControl
 {
     private readonly AppModel _model;
+    private readonly AddAccountDraft _draft;
     private readonly Dictionary<AddAccountScreen, Button> _rows = [];
-    private AddAccountScreen _screen;
-    private bool _working;
+    private AddAccountScreen? _drawn;
+    private bool _filling;
 
-    public AddAccountWindow(AppModel model, SignInMethod? preselected)
+    public AddAccountContent(AppModel model, AddAccountDraft draft)
     {
         InitializeComponent();
         _model = model;
-        // A fixed height: the window keeps one size across pages instead of following the content.
-        DialogWindows.Configure(this, "Add account", 460, 540, Root);
-        var icon = Path.Combine(AppContext.BaseDirectory, "Assets", "Elevate.ico");
-        if (File.Exists(icon))
-        {
-            Logo.Source = new BitmapImage(new Uri(icon));
-        }
-
+        _draft = draft;
         // Kept in separate boxes so an id typed for one kind of registration never reaches the other.
-        CustomClientId.Text = model.RememberedCustomClientId;
-        PinnedClientId.Text = model.RememberedPinnedClientId;
-        _screen = model.AddAccountRoutes.Initial(preselected);
-        if (_screen == AddAccountScreen.Pinned && preselected?.PinnedClientId is { } pin)
-        {
-            PinnedClientId.Text = pin;
-        }
+        _filling = true;
+        CustomClientId.Text = draft.CustomClientId;
+        PinnedClientId.Text = draft.PinnedClientId;
+        _filling = false;
 
         // Enter signs in from a client id box; on a button (an options row included) Enter is
         // that button's own, so a row only navigates.
@@ -58,11 +49,28 @@ public sealed partial class AddAccountWindow : Window
         SharedAppGuide.NavigateUri = DocsLinks.AppRegistration;
         UseSharedButton.Content = SharedAppConsent.ConfirmLabel;
         Update();
-        Root.Loaded += (_, _) => FocusPage(null);
+        Loaded += (_, _) =>
+        {
+            _model.Changed += OnModelChanged;
+            FocusPage(null);
+        };
+        Unloaded += (_, _) => _model.Changed -= OnModelChanged;
+    }
+
+    public AddAccountDraft Draft => _draft;
+
+    private void OnModelChanged(object? sender, EventArgs e)
+    {
+        var moved = _drawn != _draft.Screen;
+        Update();
+        if (moved)
+        {
+            FocusPage(null);
+        }
     }
 
     /// <summary>The method the current page signs in with, or null on a page that only navigates.</summary>
-    private SignInMethod? Method => _screen switch
+    private SignInMethod? Method => _draft.Screen switch
     {
         AddAccountScreen.DefaultSignIn => SignInMethod.OwnApp,
         AddAccountScreen.AzureCLI => SignInMethod.AzureCLI,
@@ -79,13 +87,20 @@ public sealed partial class AddAccountWindow : Window
 
     private void Update()
     {
+        if (_drawn != _draft.Screen)
+        {
+            _drawn = _draft.Screen;
+            Setup.IsExpanded = false;
+        }
+
+        ShowOutcome();
         var routes = _model.AddAccountRoutes;
         var method = Method;
-        ScreenTitle.Text = AddAccountRoutes.Title(_screen);
-        ScreenSubtitle.Text = AddAccountRoutes.Subtitle(_screen);
+        ScreenTitle.Text = AddAccountRoutes.Title(_draft.Screen);
+        ScreenSubtitle.Text = AddAccountRoutes.Subtitle(_draft.Screen);
         ScreenSubtitle.Visibility = Shown(ScreenSubtitle.Text.Length > 0);
 
-        DefaultPage.Visibility = Shown(_screen == AddAccountScreen.DefaultSignIn);
+        DefaultPage.Visibility = Shown(_draft.Screen == AddAccountScreen.DefaultSignIn);
         // The real registration behind the default route; the shared-app wording only when it is one.
         RegistrationName.Text = _model.UsesSharedApp
             ? "Shared Elevate app"
@@ -97,28 +112,28 @@ public sealed partial class AddAccountWindow : Window
             ? "Signs in with Windows. Requires admin consent in each tenant. The shared app is a convenience with no SLA."
             : "Signs in with Windows. Requires admin consent in each tenant.";
         OptionsLink.Visibility = Shown(routes.ShowsOptionsLink);
-        OptionsLink.IsEnabled = !_working;
+        OptionsLink.IsEnabled = !_draft.Working;
 
-        OptionsPage.Visibility = Shown(_screen == AddAccountScreen.Options);
-        if (_screen == AddAccountScreen.Options)
+        OptionsPage.Visibility = Shown(_draft.Screen == AddAccountScreen.Options);
+        if (_draft.Screen == AddAccountScreen.Options)
         {
             BuildRows(routes);
         }
 
-        var shared = _screen == AddAccountScreen.SharedApp;
+        var shared = _draft.Screen == AddAccountScreen.SharedApp;
         SharedAppPage.Visibility = Shown(shared);
         UseSharedButton.Visibility = Shown(shared);
 
-        var tool = _screen is AddAccountScreen.AzureCLI or AddAccountScreen.AzurePowerShell;
+        var tool = _draft.Screen is AddAccountScreen.AzureCLI or AddAccountScreen.AzurePowerShell;
         ToolPage.Visibility = Shown(tool);
         ToolLimit.Text = method?.LimitationSummary ?? string.Empty;
 
-        var pinned = _screen == AddAccountScreen.Pinned;
-        var custom = _screen == AddAccountScreen.Custom;
+        var pinned = _draft.Screen == AddAccountScreen.Pinned;
+        var custom = _draft.Screen == AddAccountScreen.Custom;
         ClientIdPage.Visibility = Shown(pinned || custom);
         PinnedClientId.Visibility = Shown(pinned);
         CustomClientId.Visibility = Shown(custom);
-        PinnedClientId.IsEnabled = CustomClientId.IsEnabled = !_working;
+        PinnedClientId.IsEnabled = CustomClientId.IsEnabled = !_draft.Working;
         var typed = pinned ? Typed(PinnedClientId) : Typed(CustomClientId);
         var isGuid = AppSettings.IsValidClientId(typed);
         GuidHint.Visibility = Shown((pinned || custom) && typed.Length > 0 && !isGuid);
@@ -131,22 +146,22 @@ public sealed partial class AddAccountWindow : Window
             : "The registration needs http://localhost as a redirect URI under the Mobile and desktop applications platform (no secret is used). Elevate reads the granted scopes after sign-in: if RoleAssignmentSchedule.ReadWrite.Directory is missing, the account is marked as supporting Azure resource roles only.";
         PinnedConsent.Visibility = Shown(pinned);
 
-        var blocked = _screen == AddAccountScreen.Blocked;
+        var blocked = _draft.Screen == AddAccountScreen.Blocked;
         // Settings is offered only when changing it can help; otherwise the organization's notice.
-        SettingsHint.Visibility = Shown(routes.SettingsCanHelp && (blocked || shared || _screen == AddAccountScreen.Options));
+        SettingsHint.Visibility = Shown(routes.SettingsCanHelp && (blocked || shared || _draft.Screen == AddAccountScreen.Options));
         BlockedNotice.Visibility = Shown(blocked && !routes.SettingsCanHelp);
         BlockedNotice.Text = AppModel.DisallowedMethodNotice;
 
-        var canSubmit = !_working && method is { } m && _model.IsAvailable(m);
+        var canSubmit = !_draft.Working && method is { } m && _model.IsAvailable(m);
         MicrosoftButton.IsEnabled = canSubmit;
         SignInButton.IsEnabled = canSubmit;
-        SignInButton.Visibility = Shown(method is not null && _screen != AddAccountScreen.DefaultSignIn);
-        BackButton.Visibility = Shown(routes.Back(_screen) is not null);
-        BackButton.IsEnabled = !_working;
+        SignInButton.Visibility = Shown(method is not null && _draft.Screen != AddAccountScreen.DefaultSignIn);
+        BackButton.Visibility = Shown(routes.Back(_draft.Screen) is not null);
+        BackButton.IsEnabled = !_draft.Working;
         CancelButton.Content = blocked ? "Close" : "Cancel";
-        CancelButton.IsEnabled = !_working || blocked;
-        Working.IsActive = _working;
-        Working.Visibility = Shown(_working);
+        CancelButton.IsEnabled = !_draft.Working || blocked;
+        Working.IsActive = _draft.Working;
+        Working.Visibility = Shown(_draft.Working);
     }
 
     private void BuildRows(AddAccountRoutes routes)
@@ -191,7 +206,7 @@ public sealed partial class AddAccountWindow : Window
                 MinHeight = 48,
                 Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
                 BorderThickness = new Thickness(0),
-                IsEnabled = !_working,
+                IsEnabled = !_draft.Working,
             };
             AutomationProperties.SetName(row, $"{AddAccountRoutes.Title(option)}. {AddAccountRoutes.Subtitle(option)}");
             row.Click += (_, _) => Go(option, null);
@@ -212,18 +227,33 @@ public sealed partial class AddAccountWindow : Window
     /// <summary>Moves to <paramref name="next"/>; drafts stay as typed and nothing is saved.</summary>
     private void Go(AddAccountScreen next, AddAccountScreen? cameFrom)
     {
-        Error.IsOpen = false;
-        ConsentNeeded.IsOpen = false;
+        _model.GoAddAccount(next);
+        _drawn = next;
         Setup.IsExpanded = false;
-        _screen = next;
         Update();
         FocusPage(cameFrom);
+    }
+
+    /// <summary>How the last sign-in ended, from the draft: consent told apart from other failures.</summary>
+    private void ShowOutcome()
+    {
+        if (_draft.ConsentNeeded is { } method)
+        {
+            // Opening the page does not prove consent; the user signs in again once they hear back.
+            ConsentNeeded.Message = $"An administrator in your organization must approve this app ({method.DetailedName}) before you can sign in. After they confirm, try again.";
+            ConsentLink.NavigateUri = _model.SignInConsentUrl(method);
+            ConsentLink.Visibility = ConsentLink.NavigateUri is null ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        ConsentNeeded.IsOpen = _draft.ConsentNeeded is not null;
+        Error.Message = _draft.Error ?? string.Empty;
+        Error.IsOpen = _draft.Error is not null;
     }
 
     /// <summary>Focus follows the page; going back, it returns to the row that was left.</summary>
     private void FocusPage(AddAccountScreen? cameFrom)
     {
-        Control? target = _screen switch
+        Control? target = _draft.Screen switch
         {
             AddAccountScreen.DefaultSignIn => cameFrom is null ? MicrosoftButton : OptionsLink,
             AddAccountScreen.Options => cameFrom is { } left && _rows.TryGetValue(left, out var row) ? row : _rows.Values.FirstOrDefault(),
@@ -236,25 +266,31 @@ public sealed partial class AddAccountWindow : Window
         DispatcherQueue.TryEnqueue(() => target?.Focus(FocusState.Programmatic));
     }
 
-    private void OnClientIdChanged(object sender, TextChangedEventArgs e) => Update();
+    private void OnClientIdChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_filling)
+        {
+            return;
+        }
+
+        _draft.CustomClientId = CustomClientId.Text;
+        _draft.PinnedClientId = PinnedClientId.Text;
+        Update();
+    }
 
     private void OnOptions(object sender, RoutedEventArgs e) => Go(AddAccountScreen.Options, null);
 
     private void OnBack(object sender, RoutedEventArgs e)
     {
-        if (_model.AddAccountRoutes.Back(_screen) is { } back)
+        if (_model.AddAccountRoutes.Back(_draft.Screen) is { } back)
         {
-            Go(back, _screen);
+            Go(back, _draft.Screen);
         }
     }
 
-    private void OnCancel(object sender, RoutedEventArgs e) => Close();
+    private void OnCancel(object sender, RoutedEventArgs e) => _model.CloseAddAccount();
 
-    private void OnOpenSettings(object sender, RoutedEventArgs e)
-    {
-        App.Current.OpenSettings(SettingsSection.Registration);
-        Close();
-    }
+    private void OnOpenSettings(object sender, RoutedEventArgs e) => _model.OpenSettings(SettingsSection.Registration);
 
     private void OnSignIn(object sender, RoutedEventArgs e) => Submit();
 
@@ -271,59 +307,19 @@ public sealed partial class AddAccountWindow : Window
         }
         catch (Exception ex) when (ex is PimException or InvalidOperationException)
         {
-            Error.Message = ex is PimException pim ? pim.UserMessage : ex.Message;
-            Error.IsOpen = true;
+            _draft.Error = ex is PimException pim ? pim.UserMessage : ex.Message;
+            Update();
         }
     }
 
-    private async void Submit()
+    private void Submit()
     {
         // One sign-in at a time: a repeated Enter while the picker or browser is open does nothing.
-        if (_working || Method is not { } chosen || !_model.IsAvailable(chosen))
+        if (_draft.Working || Method is not { } chosen || !_model.IsAvailable(chosen))
         {
             return;
         }
 
-        _working = true;
-        Error.IsOpen = false;
-        ConsentNeeded.IsOpen = false;
-        Update();
-        var previousNotice = _model.Notice;
-        bool added;
-        try
-        {
-            // The model rechecks policy and availability itself and never substitutes a method.
-            added = await _model.AddAccountAsync(chosen);
-        }
-        catch (Exception ex)
-        {
-            added = false;
-            _model.Notice = ex.Message;
-        }
-
-        _working = false;
-        if (added)
-        {
-            Close();
-            return;
-        }
-
-        // The failure belongs to this window, not to the flyout's notice bar.
-        if (_model.Notice == new PimException(PimErrorKind.ConsentRequired).UserMessage)
-        {
-            // Opening the page does not prove consent; the user signs in again once they hear back.
-            ConsentNeeded.Message = $"An administrator in your organization must approve this app ({chosen.DetailedName}) before you can sign in. After they confirm, try again.";
-            ConsentLink.NavigateUri = _model.SignInConsentUrl(chosen);
-            ConsentLink.Visibility = ConsentLink.NavigateUri is null ? Visibility.Collapsed : Visibility.Visible;
-            ConsentNeeded.IsOpen = true;
-        }
-        else
-        {
-            Error.Message = _model.Notice ?? "Sign-in did not complete";
-            Error.IsOpen = true;
-        }
-
-        _model.Notice = previousNotice;
-        Update();
+        _ = _model.SubmitAddAccountAsync(chosen);
     }
 }

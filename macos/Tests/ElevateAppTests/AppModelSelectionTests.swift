@@ -120,15 +120,77 @@ struct AppModelSelectionTests {
         #expect(Set(model.selectionToSave) == [Fx.prodOwner, Fx.prodContributor, Fx.secAdmin])
         #expect(Set(model.selectionToActivate) == [Fx.prodContributor, Fx.secAdmin])
 
+        // Save as profile from the review page: Back returns to the review page, checks kept.
+        model.openSelectionStep(.saveProfile)
+        #expect(model.panelContent == .reviewSelection)
+        #expect(model.handleEscape())
+        #expect(model.selectionStep == nil)
+        #expect(model.panelContent == .reviewSelection)
+
         // Back restores the list with the selection as it was.
         #expect(model.handleEscape())
         #expect(model.panelContent == .tenant(Fx.lab))
         #expect(model.selection.count == 3)
 
+        // From the list, Back returns to the list in one step.
+        model.openSelectionStep(.saveProfile)
+        #expect(model.selectionStep == .saveProfile)
+        #expect(model.handleEscape())
+        #expect(model.panelContent == .tenant(Fx.lab))
+        #expect(model.selection.count == 3)
+        // Saving from the step leaves select mode and the step with it.
+        model.openSelectionStep(.saveProfile)
+
         #expect(model.saveSelectedProfile(name: "Fixture", keys: model.selectionToSave) == nil)
         let saved = model.profiles.first { $0.name == "Fixture" }
         #expect(Set(saved?.entries.map(\.roleKey) ?? []) == [Fx.prodOwner, Fx.prodContributor, Fx.secAdmin])
         #expect(model.inFlight.isEmpty)   // saving never starts an activation
+        #expect(!model.selectMode)
+        #expect(model.selectionStep == nil)
+    }
+
+    @Test func theActivationStepKeepsItsResultsUntilClosed() async {
+        let model = await fixture()
+        defer { cleanup(model) }
+        model.select(.tenant(Fx.lab))
+        model.selectMode = true
+        model.toggleSelection(Fx.prodOwner)
+        model.toggleSelection(Fx.prodContributor)
+
+        // Before a run, Back returns to the list with both checks.
+        model.openSelectionStep(.activate)
+        #expect(model.panelContent == .reviewSelection)
+        #expect(model.handleEscape())
+        #expect(model.panelContent == .tenant(Fx.lab))
+        #expect(model.selection.count == 2)
+
+        // A run from the step leaves select mode only when the step is closed.
+        model.openSelectionStep(.activate)
+        model.selectionStepBusy = true
+        model.selectionStepFinished = true
+        _ = await model.activate([ActivationRequest(roleKey: Fx.prodContributor, duration: .seconds(3600), justification: "j")])
+        #expect(model.selectMode)
+        #expect(model.selectionStep == .activate)
+        // Back waits while the step is sending.
+        #expect(model.handleEscape())
+        #expect(model.selectionStep == .activate)
+        // So do the sidebar and opening the step again: nothing is sent twice.
+        model.select(.tenant(Fx.lab))
+        #expect(model.panelContent == .reviewSelection && model.selectionStep == .activate)
+        model.bulkRun.submitted = [Fx.prodContributor]
+        model.openSelectionStep(.activate)
+        #expect(model.selectionStepBusy && model.bulkRun.submitted == [Fx.prodContributor])
+        model.selectionStepBusy = false
+        #expect(model.handleEscape())
+        #expect(!model.selectMode)
+        #expect(model.selection.isEmpty)
+        #expect(model.panelContent == .tenant(Fx.lab))
+
+        // Without the step, a run ends select mode as before.
+        model.selectMode = true
+        model.toggleSelection(Fx.prodContributor)
+        _ = await model.activate([ActivationRequest(roleKey: Fx.prodContributor, duration: .seconds(3600), justification: "j")])
+        #expect(!model.selectMode)
     }
 
     @Test func onlyActiveRolesCanBeSavedButNotActivated() async {

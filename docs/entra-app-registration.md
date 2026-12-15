@@ -230,13 +230,12 @@ Admin consent links for such an account use its own client ID, not the one in Se
 registration**, with a field for the Application (client) ID. If the ID you type matches the one in Settings, Elevate says so and still keeps that
 account pinned to it, so a later change to Settings does not affect it.
 
-**Changing it later:** open the account's menu and choose **Change app registration…**. The sheet
-(a window on Windows) offers "Follow the registration in Settings" or "Use a different
-registration", and a **Sign in
-and switch** button. Elevate signs the account in with the chosen registration and keeps its
+**Changing it later:** open the account's menu and choose **Change app registration…**. An **App
+registration** page opens in Settings → Accounts in the panel, with "Follow the registration in
+Settings" or "Use a different registration", and a **Sign in and switch** button. Elevate signs the account in with the chosen registration and keeps its
 tenants, roles and profiles. Nothing changes if you cancel the sign-in, a different account signs
 in instead, or something else changes the account meanwhile. When your organization manages the client ID,
-an account with its own registration can only be moved to the managed one: the sheet then offers
+an account with its own registration can only be moved to the managed one: the page then offers
 just "Follow the registration in Settings", and **Sign in** on that account says so.
 
 In Add account, both options are hidden when your organization manages the client ID with the
