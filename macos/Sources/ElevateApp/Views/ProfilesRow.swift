@@ -150,7 +150,7 @@ struct ProfileMenuItems: View {
 
     var body: some View {
         if !model.profileRuns(for: profile.id).isEmpty {
-            Button("Deactivate roles from run…") { ProfileActions.open(.deactivateProfile(profile.id), openWindow: openWindow) }
+            Button("Deactivate roles from run…") { model.openProfileDeactivation(profile.id) }
         }
         Button("Run…") { ProfileActions.run(profile.id, model: model, openWindow: openWindow, silentlyIfPossible: false, inPanel: true) }
         Button("Run with last reason") { ProfileActions.run(profile.id, model: model, openWindow: openWindow, silentlyIfPossible: true, inPanel: true) }

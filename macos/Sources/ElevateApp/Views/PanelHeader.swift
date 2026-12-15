@@ -35,6 +35,12 @@ struct PanelHeader: View {
                 Text(model.selectionStep?.title ?? "Review selection").font(.title3.bold())
                 Text(reviewCaption).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
+        } else if case .deactivateProfile(let id) = model.panelContent {
+            backButton
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Deactivate roles").font(.title3.bold()).lineLimit(1)
+                Text(model.profile(id: id)?.name ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
         } else if case .reviewRequest = model.panelContent {
             backButton
             Text(model.requestDecision.map { $0 ? "Approve request" : "Deny request" } ?? "Review request").font(.title3.bold()).lineLimit(1)

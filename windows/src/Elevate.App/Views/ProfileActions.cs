@@ -83,7 +83,8 @@ internal static class ProfileActions
         return menu;
     }
 
-    public static void OpenDeactivation(AppModel model, Guid profileId) => new DeactivationWindow(model, profileId).Activate();
+    /// <summary>The flyout on the profile, at its Deactivate roles page.</summary>
+    public static void OpenDeactivation(AppModel model, Guid profileId) => App.Current.OpenProfileDeactivation(profileId);
 
     /// <summary>Deleting has no undo: the dialog names the profile and what it holds, and says the assignments stay.</summary>
     public static async Task ConfirmDeleteAsync(AppModel model, Guid id, XamlRoot root)

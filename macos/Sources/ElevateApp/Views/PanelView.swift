@@ -282,6 +282,7 @@ struct PanelView: View {
                 case nil: ReviewSelectionView()
                 }
             case .reviewRequest(let key): DecisionView(key: key) { model.closeRequestReview() }
+            case .deactivateProfile(let id): DeactivateProfileView(profileId: id) { model.handleEscape() }
             case .accessPackages, .requestPackage, .settings: EmptyView()   // drawn above
             }
         }

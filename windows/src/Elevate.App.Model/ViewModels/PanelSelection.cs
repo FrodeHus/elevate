@@ -35,6 +35,9 @@ public abstract record PanelContent
     /// <summary>One incoming request in full, then the decision on it, over To review.</summary>
     public sealed record ReviewRequest(ApprovalKey Key) : PanelContent;
 
+    /// <summary>Ending roles a run of this profile activated, over the profile's run form.</summary>
+    public sealed record DeactivateProfile(Guid Id) : PanelContent;
+
     public sealed record Settings : PanelContent;
 }
 

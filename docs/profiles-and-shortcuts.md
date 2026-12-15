@@ -158,8 +158,9 @@ Nothing in this window changes current access. **Done** only closes the window.
 ## End the roles a run activated
 
 Running a profile records which assignments that run created. **Deactivate roles from run…**, in
-a profile's menu or under **⋯** in the Profiles window, ends those and nothing else. It is not
-the same as deleting the profile, which never changes access.
+a profile's menu or under **⋯** in the Profiles window, ends those and nothing else. It opens as
+a page over the profile in the panel; Back or Escape returns to the profile, except while roles
+are being ended. It is not the same as deleting the profile, which never changes access.
 
 ![Deactivate roles: a run picked by name, date and time, one role shared with another profile left unchecked as Keep active, one checked, and a Deactivate 1 role button](images/tutorials/deactivate-run.png)
 

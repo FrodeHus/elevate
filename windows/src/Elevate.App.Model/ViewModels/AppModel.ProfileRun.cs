@@ -118,6 +118,21 @@ public sealed partial class AppModel
     }
 
     /// <summary>Opens the profile in the main view; one that already ran starts over with a fresh plan.</summary>
+    /// <summary>The profile whose run history is open for deactivation, over its run form.</summary>
+    public Guid? DeactivatingProfile { get; private set; }
+
+    /// <summary>A pass is ending roles: Back waits for it.</summary>
+    public bool ProfileDeactivationBusy { get; set; }
+
+    /// <summary>Opens the profile's run history for deactivation, as a page over its run form.</summary>
+    public void OpenProfileDeactivation(Guid id)
+    {
+        ShowProfile(id);
+        ProfileDeactivationBusy = false;
+        DeactivatingProfile = id;
+        Touch();
+    }
+
     public void ShowProfile(Guid id)
     {
         if (RunSession(id).Finished)

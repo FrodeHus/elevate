@@ -76,6 +76,8 @@ final class AppModel {
     var accessOutcome: String?
     /// The request last opened for review: the list comes back to it, or to where it was.
     var lastReviewed: ApprovalKey?
+    /// The profile whose run history is open for deactivation, over its run form.
+    var deactivatingProfile: UUID?
     /// The request open on its review page over To review; the list underneath keeps its place.
     var reviewingRequest: ApprovalKey?
     /// Approve… or Deny… pressed on that page: true approves, false denies, nil is the request's details.

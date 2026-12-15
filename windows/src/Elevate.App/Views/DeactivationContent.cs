@@ -1,4 +1,3 @@
-using Elevate.App.Shell;
 using Elevate.App.ViewModels;
 using Elevate.Core.Models;
 using Elevate.Core.Support;
@@ -12,9 +11,10 @@ namespace Elevate.App.Views;
 /// <summary>
 /// Ends roles one recorded run activated. The list is that run's snapshot, never today's profile
 /// entries: a role the run found already active was never its own and is not offered here. Port
-/// of the macOS <c>DeactivateProfileView</c>.
+/// of the macOS <c>DeactivateProfileView</c>. A page over the profile in the flyout: the run's roles
+/// scroll, the count and the buttons stay below.
 /// </summary>
-internal sealed class DeactivationWindow : Window
+internal sealed class DeactivationContent : UserControl
 {
     private sealed record Row(ActiveAssignment Assignment, TextBlock Status, ActivationStatusIcon Icon, CheckBox Include)
     {
@@ -44,17 +44,19 @@ internal sealed class DeactivationWindow : Window
     private bool _running;
     private bool _attempted;
 
-    public DeactivationWindow(AppModel model, Guid profileId)
+    public DeactivationContent(AppModel model, Guid profileId)
     {
         _model = model;
+        ProfileId = profileId;
         _runs = [.. model.ProfileRuns(profileId)];
         var resources = Application.Current.Resources;
         var secondary = (Brush)resources["TextFillColorSecondaryBrush"];
-        var root = new Grid { Padding = new Thickness(22) };
+        var root = new Grid { Padding = new Thickness(12, 12, 12, 8), RowSpacing = 8 };
+        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         var content = new StackPanel { Spacing = 12 };
-        root.Children.Add(content);
+        root.Children.Add(new ScrollViewer { Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         Content = root;
-        content.Children.Add(new TextBlock { Text = "Deactivate roles", FontSize = 20, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
 
         // The run as it was captured: its name then, and when it started, in local time with the zone.
         foreach (var run in _runs)
@@ -73,7 +75,7 @@ internal sealed class DeactivationWindow : Window
             Foreground = secondary,
             TextWrapping = TextWrapping.Wrap,
         });
-        content.Children.Add(new ScrollViewer { Content = _list, MaxHeight = 380, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        content.Children.Add(_list);
         _offline.Foreground = (Brush)resources["ElevateAttentionBrush"];
         content.Children.Add(_offline);
 
@@ -86,7 +88,13 @@ internal sealed class DeactivationWindow : Window
             _submit.Resources["AccentButtonForeground" + state] = resources["ElevateOnPrimaryBrush"];
         }
 
-        var footer = new Grid { ColumnSpacing = 8 };
+        var footer = new Grid
+        {
+            ColumnSpacing = 8,
+            Padding = new Thickness(0, 8, 0, 0),
+            BorderThickness = new Thickness(0, 1, 0, 0),
+            BorderBrush = (Brush)resources["DividerStrokeColorDefaultBrush"],
+        };
         footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -95,17 +103,20 @@ internal sealed class DeactivationWindow : Window
         footer.Children.Add(_cancel);
         Grid.SetColumn(_submit, 2);
         footer.Children.Add(_submit);
-        content.Children.Add(footer);
+        Grid.SetRow(footer, 1);
+        root.Children.Add(footer);
 
-        _cancel.Click += (_, _) => Close();
+        // The same one Back step as Escape and the header's arrow.
+        _cancel.Click += (_, _) => _model.HandleEscape();
         _submit.Click += async (_, _) => await SubmitAsync();
         _timer.Tick += (_, _) => Refresh();
-        Closed += (_, _) => _timer.Stop();
-        DialogWindows.Configure(this, "Deactivate roles", 620, 520, root, autoHeight: true);
+        Loaded += (_, _) => _timer.Start();
+        Unloaded += (_, _) => _timer.Stop();
         _picker.SelectedIndex = _runs.Count > 0 ? 0 : -1;
         Refresh();
-        _timer.Start();
     }
+
+    public Guid ProfileId { get; }
 
     private void ShowRun()
     {
@@ -225,6 +236,7 @@ internal sealed class DeactivationWindow : Window
         // Only checked, verified entries; a completed one is never in the set, so a retry cannot repeat it.
         var targets = _model.ProfileRunTargets(run, Excluded).Union(_model.ProfileRunEnded(run, Excluded)).ToHashSet();
         _running = true;
+        _model.ProfileDeactivationBusy = true;
         _submit.IsEnabled = _cancel.IsEnabled = _picker.IsEnabled = false;
         foreach (var row in _rows) row.Include.IsEnabled = false;
         foreach (var row in _rows.Where(r => targets.Contains(r.Assignment.RoleKey)))
@@ -243,9 +255,10 @@ internal sealed class DeactivationWindow : Window
             row.Status.Text = row.Done ? "Deactivated" : row.Error;
         }
         _running = false;
+        _model.ProfileDeactivationBusy = false;
         _attempted = true;
         _cancel.IsEnabled = true;
-        _cancel.Content = "Close";
+        _cancel.Content = "Done";
         Refresh();
     }
 }

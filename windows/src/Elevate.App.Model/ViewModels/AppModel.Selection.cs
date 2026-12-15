@@ -110,6 +110,7 @@ public sealed partial class AppModel
         CloseAccessPackages();
         _reviewingSelection = false;
         ClearRequestReview();
+        DeactivatingProfile = null;
         switch (selection)
         {
             case PanelSelection.AllTenants:
@@ -210,7 +211,7 @@ public sealed partial class AppModel
         ? RequestingPackage is { } package ? new PanelContent.RequestPackage(packages, package) : new PanelContent.AccessPackages(packages)
         : RolesSelection switch
     {
-        PanelSelection.Profile p => new PanelContent.Profile(p.Id),
+        PanelSelection.Profile p => DeactivatingProfile == p.Id ? new PanelContent.DeactivateProfile(p.Id) : new PanelContent.Profile(p.Id),
         PanelSelection.Tenant t => new PanelContent.Tenant(t.Key),
         PanelSelection.Settings => new PanelContent.Settings(),
         // A search stays where it was typed: Active access filters its own rows.
@@ -294,6 +295,15 @@ public sealed partial class AppModel
             else
             {
                 CloseAccessPackages();
+            }
+        }
+        else if (content is PanelContent.DeactivateProfile)
+        {
+            // Never while roles are being ended: the rows show how each one went.
+            if (!ProfileDeactivationBusy)
+            {
+                DeactivatingProfile = null;
+                Touch();
             }
         }
         else if (PanelSelection is PanelSelection.Profile)

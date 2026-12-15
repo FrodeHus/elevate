@@ -62,6 +62,17 @@ extension AppModel {
         }.map(\.assignment.roleKey))
     }
 
+    /// Opens the profile's run history for deactivation, as a page over its run form.
+    func openProfileDeactivation(_ id: UUID) {
+        showProfile(id)
+        deactivatingProfile = id
+    }
+
+    /// Whether a pass over one of this profile's runs is still ending roles.
+    func profileDeactivationBusy(_ profileId: UUID) -> Bool {
+        state.profileRuns.contains { $0.profileId == profileId && profileDeactivationProgress[$0.id]?.values.contains(.working) == true }
+    }
+
     /// Entries another profile also lists start unchecked: ending one can interrupt other work.
     func profileRunSharedEntries(_ run: ProfileRun) -> Set<RoleKey> {
         Set(run.entries.map(\.assignment.roleKey).filter { !sharedProfileNames(for: $0, excluding: run.profileId).isEmpty })

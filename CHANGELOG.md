@@ -31,6 +31,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - macOS, Windows: **Save as profile…** in select mode opens a page in the panel instead of a
   window. Back or Cancel returns to the list or review page with every role still checked; a
   refused name keeps the page and what you entered.
+- macOS, Windows: **Deactivate roles from run…** opens as a page over the profile in the panel
+  instead of a window, with the run's roles in one scrolling list and the count and buttons below.
+  Back or Escape returns to the profile, but not while roles are being ended. From the Profiles
+  window it still opens in a window on macOS; on Windows it opens the panel on that page.
 - macOS, Windows: **Review** and **Details** on a request in **To review** open the request as a
   page in the panel instead of a window. **To review** stays selected in the sidebar, the header
   names the step (**Review request**, **Approve request**, **Deny request**), and Back or Escape

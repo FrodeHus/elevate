@@ -457,6 +457,16 @@ public partial class App : Application
 
     public void OpenRunProfile(Guid profileId) => Open("run-profile:" + profileId, () => new RunProfileWindow(Model!, profileId));
 
+    /// <summary>The flyout on the profile, at its Deactivate roles page.</summary>
+    public void OpenProfileDeactivation(Guid profileId)
+    {
+        Model!.OpenProfileDeactivation(profileId);
+        if (_flyout is { IsOpen: false })
+        {
+            _flyout.Show(_tray?.IconRect);
+        }
+    }
+
     /// <summary>The flyout on To review, at this request's review page.</summary>
     public void OpenDecision(ApprovalKey request)
     {

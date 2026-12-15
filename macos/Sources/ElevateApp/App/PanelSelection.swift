@@ -27,6 +27,8 @@ enum PanelContent: Hashable {
     case requestPackage(TenantKey, AccessPackage)
     /// One incoming request in full, then the decision on it, over To review.
     case reviewRequest(ApprovalKey)
+    /// Ending roles a run of this profile activated, over the profile's run form.
+    case deactivateProfile(UUID)
     case settings
 }
 
@@ -35,7 +37,7 @@ extension PanelContent {
     var isRoleView: Bool {
         switch self {
         case .home, .roleList, .tenant: true
-        case .profile, .accessPackages, .requestPackage, .settings, .reviewSelection, .reviewRequest: false
+        case .profile, .accessPackages, .requestPackage, .settings, .reviewSelection, .reviewRequest, .deactivateProfile: false
         }
     }
 }
