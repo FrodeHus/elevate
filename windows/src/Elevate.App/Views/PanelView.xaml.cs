@@ -468,8 +468,8 @@ public sealed partial class PanelView : UserControl
         {
             // Activation lists every checked role: one already active or on its way stays in view as skipped.
             StepHost.Content = step == SelectionStep.Activate
-                ? new BulkActivationContent(model, [.. model.SelectionToSave])
-                : new SaveProfileContent(model, [.. model.SelectionToSave]);
+                ? new BulkActivationContent(model, (RoleKey[])[.. model.SelectionToSave])
+                : new SaveProfileContent(model, (RoleKey[])[.. model.SelectionToSave]);
         }
 
         ReviewList.Visibility = review && step is null ? Visibility.Visible : Visibility.Collapsed;
