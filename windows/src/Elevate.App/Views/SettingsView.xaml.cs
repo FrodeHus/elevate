@@ -55,6 +55,7 @@ public sealed partial class SettingsView : UserControl
         VersionName.Text = AboutVersion.Text = $"Elevate {BuildInfo.Version}";
         Version.Text = VersionText();
         SyncStartup();
+        SyncNotifications();
         SyncHotKey();
         UpdateDraft();
         ApplyManaged();
@@ -63,6 +64,7 @@ public sealed partial class SettingsView : UserControl
         {
             _model.Changed -= OnModelChanged;
             _model.Changed += OnModelChanged;
+            SyncNotifications();
             Sync();
         };
         Unloaded += (_, _) => _model.Changed -= OnModelChanged;
@@ -174,6 +176,25 @@ public sealed partial class SettingsView : UserControl
     private void OnOpenRegistration(object sender, RoutedEventArgs e) => _model.OpenSettings(SettingsSection.Registration);
 
     private void OnOpenShortcut(object sender, RoutedEventArgs e) => _model.OpenSettings(SettingsSection.Shortcut);
+
+    /// <summary>Mirrors the privacy choice and Windows' own notification switch; read again whenever the page shows.</summary>
+    private void SyncNotifications()
+    {
+        _syncingToggle = true;
+        HideNotificationDetails.IsOn = _model.Settings.HideNotificationDetails;
+        _syncingToggle = false;
+        NotificationsOff.Visibility = App.Current.NotificationsEnabled ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private async void OnHideNotificationDetailsToggled(object sender, RoutedEventArgs e)
+    {
+        if (_syncingToggle)
+        {
+            return;
+        }
+
+        await _model.SetHideNotificationDetailsAsync(HideNotificationDetails.IsOn);
+    }
 
     private void SyncStartup()
     {

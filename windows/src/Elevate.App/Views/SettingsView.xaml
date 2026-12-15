@@ -57,6 +57,26 @@
                         </Grid>
                     </StackPanel>
                     <StackPanel Style="{StaticResource Card}">
+                        <Grid ColumnSpacing="14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="Hide notification details" Style="{StaticResource Heading}" />
+                                <TextBlock Text="Alerts say only that access is expiring or that something changed, with no role, tenant or account names and no Extend button. Clicking one still opens Elevate."
+                                           Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <ToggleSwitch Grid.Column="1" x:Name="HideNotificationDetails" OnContent="" OffContent="" MinWidth="0" Toggled="OnHideNotificationDetailsToggled"
+                                          VerticalAlignment="Center" AutomationProperties.Name="Hide notification details" />
+                        </Grid>
+                        <StackPanel x:Name="NotificationsOff" Spacing="6" Visibility="Collapsed">
+                            <TextBlock Text="Notifications are off for Elevate, so expiry alerts do not appear. Expiry times still show in the panel."
+                                       FontSize="12" Foreground="{ThemeResource ElevateAttentionBrush}" TextWrapping="Wrap" />
+                            <HyperlinkButton Content="Open notification settings" NavigateUri="ms-settings:notifications" Padding="0" />
+                        </StackPanel>
+                    </StackPanel>
+                    <StackPanel Style="{StaticResource Card}">
                         <StackPanel Spacing="2">
                             <TextBlock x:Name="VersionName" Style="{StaticResource Heading}" />
                             <TextBlock x:Name="Version" Style="{StaticResource Caption}" IsTextSelectionEnabled="True" />

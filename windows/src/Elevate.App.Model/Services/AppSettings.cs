@@ -55,6 +55,8 @@ public sealed class AppSettings : ObservableObject
     private Guid? _hotKeyProfileId;
     private DateTimeOffset? _lastUpdateCheck;
     private string? _dismissedUpdateVersion;
+    // True until a settings file says otherwise: a fresh installation hides notification details.
+    private bool _hideNotificationDetails = true;
     private HashSet<string> _dismissedTokenHintAccounts = new(StringComparer.Ordinal);
     private DateTimeOffset? _managedProfilesFetchedAt;
     private TenantKey? _panelTenant;
@@ -110,7 +112,8 @@ public sealed class AppSettings : ObservableObject
         string[]? CollapsedCategories = null,
         string[]? ExpandedRarelyUsed = null,
         Dictionary<string, PanelTab>? TenantTabs = null,
-        Dictionary<string, bool>? ScopeExpansion = null);
+        Dictionary<string, bool>? ScopeExpansion = null,
+        bool? HideNotificationDetails = null);
 
     public string Directory { get; }
 
@@ -452,6 +455,22 @@ public sealed class AppSettings : ObservableObject
         }
     }
 
+    /// <summary>
+    /// Toasts say only that something happened, with no role, tenant, account or package names and
+    /// no quick actions. On for a fresh installation; an upgrade keeps detailed toasts until changed.
+    /// </summary>
+    public bool HideNotificationDetails
+    {
+        get => _hideNotificationDetails;
+        set
+        {
+            if (SetProperty(ref _hideNotificationDetails, value))
+            {
+                Save();
+            }
+        }
+    }
+
     public bool IsConfigured => IsValidClientId(ClientId);
 
     /// <summary>
@@ -510,6 +529,8 @@ public sealed class AppSettings : ObservableObject
             _expandedRarelyUsed = new HashSet<string>(model.ExpandedRarelyUsed ?? [], StringComparer.Ordinal);
             _tenantTabs = new Dictionary<string, PanelTab>(model.TenantTabs ?? [], StringComparer.Ordinal);
             _scopeExpansion = new Dictionary<string, bool>(model.ScopeExpansion ?? [], StringComparer.Ordinal);
+            // A file from before the setting is an upgrade: it keeps detailed alerts until the user changes it.
+            _hideNotificationDetails = model.HideNotificationDetails ?? false;
         }
         catch (JsonException)
         {
@@ -532,7 +553,8 @@ public sealed class AppSettings : ObservableObject
             _collapsedCategories.Count == 0 ? null : [.. _collapsedCategories.Order(StringComparer.Ordinal)],
             _expandedRarelyUsed.Count == 0 ? null : [.. _expandedRarelyUsed.Order(StringComparer.Ordinal)],
             _tenantTabs.Count == 0 ? null : _tenantTabs,
-            _scopeExpansion.Count == 0 ? null : _scopeExpansion);
+            _scopeExpansion.Count == 0 ? null : _scopeExpansion,
+            _hideNotificationDetails);
         var temp = _path + ".tmp";
         File.WriteAllBytes(temp, JsonSerializer.SerializeToUtf8Bytes(model, FileOptions));
         File.Move(temp, _path, overwrite: true);

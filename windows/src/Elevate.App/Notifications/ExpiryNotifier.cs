@@ -31,14 +31,18 @@ public sealed class ExpiryNotifier : IExpiryNotifier, IDisposable
     private bool _registered;
     private ToastNotifier? _scheduler;
     private bool _fallbackLogged;
+    private volatile bool _hideDetails;
 
     public ExpiryNotifier(DispatcherQueue dispatcher)
     {
         _dispatcher = dispatcher;
     }
 
-    /// <summary>Receives the role to re-activate when the user presses Extend or Activate again; raised on the UI thread.</summary>
-    public Action<RoleKey>? OnExtend { get; set; }
+    /// <summary>
+    /// Receives the role to re-activate when the user presses Extend or Activate again, or clicks a
+    /// role toast, plus the end an "expires in 5 minutes" toast announced; raised on the UI thread.
+    /// </summary>
+    public Action<RoleKey, DateTimeOffset?>? OnExtend { get; set; }
 
     /// <summary>The toast's Extend button, as against a click on its body; falls back to <see cref="OnExtend"/>.</summary>
     public Action<RoleKey>? OnQuickExtend { get; set; }
@@ -158,7 +162,18 @@ public sealed class ExpiryNotifier : IExpiryNotifier, IDisposable
 
         App.Log($"Toast action '{arguments[ExpiryPlan.ActionArgument]}' for {key.TenantId}");
         var quick = arguments[ExpiryPlan.ActionArgument] == ExpiryPlan.ExtendAction;
-        _dispatcher.TryEnqueue(() => ((quick ? OnQuickExtend : null) ?? OnExtend)?.Invoke(key));
+        var expectedEnd = ExpiryPlan.ExpectedEndFor(arguments);
+        _dispatcher.TryEnqueue(() =>
+        {
+            if (quick && OnQuickExtend is { } onQuick)
+            {
+                onQuick(key);
+            }
+            else
+            {
+                OnExtend?.Invoke(key, expectedEnd);
+            }
+        });
     }
 
     public Task RescheduleAsync(
@@ -166,7 +181,7 @@ public sealed class ExpiryNotifier : IExpiryNotifier, IDisposable
         IReadOnlyDictionary<RoleKey, string> names,
         IReadOnlyDictionary<TenantKey, string> tenantNames)
     {
-        Replace(ExpiryPlan.ForRoles(assignments, names, tenantNames), ExpiryPlan.IsRoleTag, p => p.IsRoleToast);
+        Replace(ExpiryPlan.ForRoles(assignments, names, tenantNames, _hideDetails), ExpiryPlan.IsRoleTag, p => p.IsRoleToast);
         return Task.CompletedTask;
     }
 
@@ -177,7 +192,7 @@ public sealed class ExpiryNotifier : IExpiryNotifier, IDisposable
     /// </summary>
     public Task SetPackageExpiriesAsync(IReadOnlyList<PackageExpiry> expiries)
     {
-        Replace(ExpiryPlan.ForPackages(expiries), ExpiryPlan.IsPackageTag, p => !p.IsRoleToast);
+        Replace(ExpiryPlan.ForPackages(expiries, _hideDetails), ExpiryPlan.IsPackageTag, p => !p.IsRoleToast);
         return Task.CompletedTask;
     }
 
@@ -259,15 +274,35 @@ public sealed class ExpiryNotifier : IExpiryNotifier, IDisposable
         App.Log(message);
     }
 
+    /// <summary>
+    /// Private previews from now on. Toasts already in Action Center keep the text they were shown
+    /// with, so they are removed; the caller reschedules so pending ones are rebuilt.
+    /// </summary>
+    public void SetHidesDetails(bool hide)
+    {
+        _hideDetails = hide;
+        if (hide && _registered)
+        {
+            _ = AppNotificationManager.Default.RemoveAllAsync().AsTask().ContinueWith(
+                t => App.Log("Toasts: could not clear delivered toasts: " + t.Exception?.GetBaseException().Message),
+                TaskContinuationOptions.OnlyOnFaulted);
+        }
+    }
+
     public Task NotifyAsync(string title, string body)
     {
-        Show(new AppNotificationBuilder().AddText(title).AddText(body).BuildNotification());
+        Show(new AppNotificationBuilder()
+            .AddText(_hideDetails ? ExpiryAlert.PrivateUpdateTitle : title)
+            .AddText(_hideDetails ? ExpiryAlert.PrivateBody : body)
+            .BuildNotification());
         return Task.CompletedTask;
     }
 
     public Task NotifyApprovalAsync(string title, string body, ApprovalKey request)
     {
-        Show(new AppNotificationBuilder().AddText(title).AddText(body)
+        Show(new AppNotificationBuilder()
+            .AddText(_hideDetails ? "Approval requested" : title)
+            .AddText(_hideDetails ? ExpiryAlert.PrivateBody : body)
             .AddArgument(ExpiryPlan.ActionArgument, ExpiryPlan.ReviewAction)
             .AddArgument(ExpiryPlan.RequestArgument, ExpiryPlan.EncodeRequest(request))
             .BuildNotification());
@@ -331,10 +366,27 @@ public sealed class ExpiryNotifier : IExpiryNotifier, IDisposable
         }
 
         var keyJson = ExpiryPlan.EncodeKey(toast.Key);
+        var end = toast.ExpectedEnd?.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture);
+        builder.AddArgument(ExpiryPlan.ActionArgument, ExpiryPlan.OpenAction).AddArgument(ExpiryPlan.KeyArgument, keyJson);
+        if (end is not null)
+        {
+            builder.AddArgument(ExpiryPlan.EndArgument, end);
+        }
+
+        if (toast.Button.Length == 0)
+        {
+            // A private toast: no quick action, the body click opens Elevate.
+            return builder.BuildNotification();
+        }
+
+        var button = new AppNotificationButton(toast.Button).AddArgument(ExpiryPlan.ActionArgument, toast.Action!).AddArgument(ExpiryPlan.KeyArgument, keyJson);
+        if (end is not null)
+        {
+            button.AddArgument(ExpiryPlan.EndArgument, end);
+        }
+
         return builder
-            .AddArgument(ExpiryPlan.ActionArgument, ExpiryPlan.OpenAction)
-            .AddArgument(ExpiryPlan.KeyArgument, keyJson)
-            .AddButton(new AppNotificationButton(toast.Button).AddArgument(ExpiryPlan.ActionArgument, toast.Action!).AddArgument(ExpiryPlan.KeyArgument, keyJson))
+            .AddButton(button)
             .AddButton(new AppNotificationButton("Dismiss").AddArgument(ExpiryPlan.ActionArgument, "dismiss"))
             .BuildNotification();
     }

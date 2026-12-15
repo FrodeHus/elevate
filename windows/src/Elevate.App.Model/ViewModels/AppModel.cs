@@ -353,6 +353,7 @@ public sealed partial class AppModel : ObservableObject, IDisposable
         Packages = MakeAccessPackageProvider(http, tokens);
         Discovery = new TenantDiscovery(http, tokens);
         LoadInlineProfiles();
+        Notifier.SetHidesDetails(settings.HideNotificationDetails);
         _network.Changed += OnNetworkChanged;
     }
 

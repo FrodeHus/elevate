@@ -22,6 +22,11 @@ public interface IExpiryNotifier
 
     /// <summary>A new request to review; clicking it opens To review at <paramref name="request"/>.</summary>
     Task NotifyApprovalAsync(string title, string body, ApprovalKey request) => NotifyAsync(title, body);
+
+    /// <summary>Private previews: generic text and no quick actions in every toast from now on.</summary>
+    void SetHidesDetails(bool hide)
+    {
+    }
 }
 
 public sealed class NoopNotifier : IExpiryNotifier

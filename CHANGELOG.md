@@ -7,7 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- macOS, Windows: **Settings → General → Hide notification details**. Alerts then say only that
+  access is expiring or expired, that an access package expired, that an approval was requested or
+  that Elevate has an update, with **Open Elevate for details** and no Extend or Activate again
+  button; clicking one still opens Elevate. On for new installations; an upgrade keeps detailed
+  alerts until you change it. Changing it rebuilds every scheduled alert, and turning it on clears
+  those already shown. When notifications are off for Elevate, the same section says so and links
+  to the system's notification settings.
+
 ### Changed
+
+- macOS, Windows: an "expires in 5 minutes" alert opened after that activation ended says the
+  alert is out of date instead of opening a form, and one for a role not loaded yet says so instead
+  of doing nothing. An assignment the service gave no ID keeps the same alerts across refreshes
+  instead of gaining duplicates.
 
 - macOS, Windows: the first-run panel is now **Welcome to Elevate** with one button, **Add
   account…**, the same dialog the sidebar opens. Without a registration, Add account lists the

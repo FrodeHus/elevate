@@ -22,7 +22,7 @@ public class ExpiryPlanTests
             new Dictionary<TenantKey, string> { [Key.TenantKey] = "Contoso" });
 
         planned.Should().HaveCount(2);
-        planned[0].Should().BeEquivalentTo(new PlannedToast(end - ExpiryPlan.LeadTime, "expiry-a1", "Global Reader expires in 5 minutes", "Contoso", "Extend", Key));
+        planned[0].Should().BeEquivalentTo(new PlannedToast(end - ExpiryPlan.LeadTime, "expiry-a1", "Global Reader expires in 5 minutes", "Contoso", "Extend", Key, end));
         planned[1].Should().BeEquivalentTo(new PlannedToast(end + ExpiryPlan.ExpiredDelay, "expired-a1", "Global Reader expired", "Contoso", "Activate again", Key));
         planned[0].Action.Should().Be("extend");
         planned[1].Action.Should().Be("again");
@@ -35,6 +35,34 @@ public class ExpiryPlanTests
         var planned = ExpiryPlan.ForRoles([Assignment("a1", Now.AddHours(1))], new Dictionary<RoleKey, string>(), new Dictionary<TenantKey, string>());
         planned[0].Title.Should().Be("PIM role expires in 5 minutes");
         planned[0].Body.Should().Be("tenant1");
+    }
+
+    /// <summary>Private previews: no names, no buttons, and a tag of their own so flipping the setting replaces same-time toasts.</summary>
+    [Fact]
+    public void ForRoles_HidingDetailsDropsNamesAndButtons()
+    {
+        var end = Now.AddHours(1);
+        var planned = ExpiryPlan.ForRoles([Assignment("a1", end)], new Dictionary<RoleKey, string> { [Key] = "Global Reader" },
+            new Dictionary<TenantKey, string> { [Key.TenantKey] = "Contoso" }, hideDetails: true);
+
+        planned.Should().HaveCount(2);
+        planned.Should().OnlyContain(p => p.Button.Length == 0 && p.Body == ExpiryAlert.PrivateBody && !p.Title.Contains("Global Reader") && p.IsRoleToast);
+        planned[0].Title.Should().Be(ExpiryAlert.PrivateWarningTitle);
+        planned[0].ExpectedEnd.Should().Be(end);
+        planned.Select(p => p.Tag).Should().Equal("expiry-p-a1", "expired-p-a1");
+        planned.Should().OnlyContain(p => ExpiryPlan.IsRoleTag(p.Tag));
+
+        var package = ExpiryPlan.ForPackages([new PackageExpiry("pkg1", "Finance", "Contoso", end)], hideDetails: true).Single();
+        package.Title.Should().Be(ExpiryAlert.PrivatePackageTitle);
+        package.Tag.Should().Be("package-expired-p-pkg1");
+    }
+
+    [Fact]
+    public void ExpectedEndFor_ReadsUnixSecondsAndIgnoresJunk()
+    {
+        ExpiryPlan.ExpectedEndFor(new Dictionary<string, string> { ["end"] = "1000000" }).Should().Be(DateTimeOffset.FromUnixTimeSeconds(1_000_000));
+        ExpiryPlan.ExpectedEndFor(new Dictionary<string, string> { ["end"] = "soon" }).Should().BeNull();
+        ExpiryPlan.ExpectedEndFor(new Dictionary<string, string>()).Should().BeNull();
     }
 
     [Fact]

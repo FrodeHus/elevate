@@ -319,4 +319,18 @@ Elevate sends macOS notifications:
 The menu bar icon shows the number of active roles, an exclamation badge when one expires within
 a few minutes, a clock while one awaits approval, and a person-with-clock when an approval waits
 for you. If notifications do not arrive, allow them for Elevate under System Settings →
-Notifications.
+Notifications (Windows: Settings → System → Notifications); **Settings → General** says when they
+are off and links there. Expiry times still show in the panel either way.
+
+### Hiding notification details
+
+**Settings → General → Hide notification details** keeps names off your screen: alerts say only
+**Access expires in 5 minutes**, **Access expired**, **Access package expired**, **Approval
+requested** or **Elevate has an update**, with **Open Elevate for details** and no Extend or
+Activate again button. Clicking one still opens the same place in Elevate. It is on for a new
+installation; after an upgrade alerts stay detailed until you turn it on. Changing it rebuilds the
+alerts already scheduled, and turning it on clears the ones already shown.
+
+An "expires in 5 minutes" alert is checked before it opens anything: if that activation has
+already ended, the panel says the alert is out of date instead of opening a form, and nothing is
+activated again on its own.

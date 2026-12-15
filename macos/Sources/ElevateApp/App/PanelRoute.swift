@@ -32,9 +32,15 @@ protocol ExpiryNotifying: Sendable {
     func notifyApproval(title: String, body: String, request: ApprovalKey) async
     /// Replaces the set of access package expiries to notify about at their end dates.
     func setPackageExpiries(_ expiries: [PackageExpiry]) async
+    /// Private previews: generic text and no quick actions in every alert posted from now on.
+    func setHidesDetails(_ hide: Bool)
+    /// Whether the system refuses Elevate's notifications.
+    func isDenied() async -> Bool
 }
 
 extension ExpiryNotifying {
+    func setHidesDetails(_ hide: Bool) {}
+    func isDenied() async -> Bool { false }
     func notifyApproval(title: String, body: String, request: ApprovalKey) async { await notify(title: title, body: body) }
 }
 
