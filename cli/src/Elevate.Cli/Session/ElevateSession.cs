@@ -68,7 +68,7 @@ public sealed partial class ElevateSession
 
     public Dictionary<TenantKey, List<EligibleRole>> Roles { get; } = [];
 
-    public Dictionary<RoleKey, ActiveAssignment> Active { get; } = [];
+    public ActiveStore Active { get; } = new();
 
     public Dictionary<TenantKey, string> TenantErrors { get; } = [];
 

@@ -28,9 +28,9 @@ public sealed partial class ElevateSession
         var dropped = false;
         Mutate(() =>
         {
-            foreach (var key in Active.Where(p => p.Value.HasLapsed(now)).Select(p => p.Key).ToList())
+            foreach (var lapsed in Active.All.Where(a => a.HasLapsed(now)).ToList())
             {
-                Active.Remove(key);
+                Active.Remove(lapsed.Id);
                 dropped = true;
             }
         });

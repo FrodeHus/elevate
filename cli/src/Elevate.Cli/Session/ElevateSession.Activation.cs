@@ -127,10 +127,17 @@ public sealed partial class ElevateSession
 
     public async Task DeactivateAsync(RoleKey key, CancellationToken ct = default)
     {
+        // The CLI names a role, not one of its assignments: with several it refuses rather than pick one.
+        if (Active.Instances(key).Count > 1)
+        {
+            throw new PimException(PimErrorKind.Unexpected,
+                "That role has more than one active assignment (directly and through a group, for example). Deactivate the one you mean in the Elevate app or the portal.");
+        }
+
         var assignment = Active.GetValueOrDefault(key) ?? throw new PimException(PimErrorKind.Unexpected, "That role is not active");
         var identity = Identity(key.IdentityId) ?? throw new PimException(PimErrorKind.Unexpected, "Unknown account");
         await Coordinator.DeactivateAsync(assignment, identity, ct).ConfigureAwait(false);
-        Mutate(() => Active.Remove(key));
+        Mutate(() => Active.Remove(assignment.Id));
     }
 
     public async Task CancelPendingAsync(RoleKey key, CancellationToken ct = default)
