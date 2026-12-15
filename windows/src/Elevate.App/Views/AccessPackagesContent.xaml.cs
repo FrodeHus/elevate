@@ -28,7 +28,7 @@ public sealed class PackageRow
     /// <summary>The state pill's text; empty for a package that can simply be requested.</summary>
     public string StateText { get; init; } = string.Empty;
 
-    /// <summary>"Caution" for pending, "Success" for delivered, "Critical" for denied or failed, "Neutral" for canceled.</summary>
+    /// <summary>"Caution" for pending, "Accent" for delivering, "Success" for delivered, "Critical" for denied or failed, "Neutral" for canceled.</summary>
     public string StateTint { get; init; } = "Neutral";
 
     public PackageRowAction Action { get; init; }
@@ -59,22 +59,24 @@ public sealed class PackageRow
 
     public static string Label(AccessPackageRequestState s) => s switch
     {
-        AccessPackageRequestState.Submitted => "submitted",
-        AccessPackageRequestState.PendingApproval => "pending approval",
-        AccessPackageRequestState.Delivering => "delivering",
-        AccessPackageRequestState.Delivered => "delivered",
-        AccessPackageRequestState.DeliveryFailed => "delivery failed",
-        AccessPackageRequestState.Denied => "denied",
-        AccessPackageRequestState.Scheduled => "scheduled",
-        AccessPackageRequestState.Canceled => "canceled",
-        AccessPackageRequestState.PartiallyDelivered => "partially delivered",
-        _ => "unknown",
+        AccessPackageRequestState.Submitted => "Submitted",
+        AccessPackageRequestState.PendingApproval => "Pending approval",
+        AccessPackageRequestState.Delivering => "Delivering",
+        AccessPackageRequestState.Delivered => "Delivered",
+        AccessPackageRequestState.DeliveryFailed => "Delivery failed",
+        AccessPackageRequestState.Denied => "Denied",
+        AccessPackageRequestState.Scheduled => "Scheduled",
+        AccessPackageRequestState.Canceled => "Canceled",
+        AccessPackageRequestState.PartiallyDelivered => "Partially delivered",
+        _ => "Unknown",
     };
 
     public static string Tint(AccessPackageRequestState s) => s switch
     {
         AccessPackageRequestState.Submitted or AccessPackageRequestState.PendingApproval or AccessPackageRequestState.Scheduled => "Caution",
-        AccessPackageRequestState.Delivering or AccessPackageRequestState.Delivered or AccessPackageRequestState.PartiallyDelivered => "Success",
+        // Amber waits on a person; blue is Entra at work.
+        AccessPackageRequestState.Delivering or AccessPackageRequestState.PartiallyDelivered => "Accent",
+        AccessPackageRequestState.Delivered => "Success",
         AccessPackageRequestState.Denied or AccessPackageRequestState.DeliveryFailed => "Critical",
         _ => "Neutral",
     };
@@ -172,6 +174,8 @@ public sealed partial class AccessPackagesContent : UserControl
     private readonly HashSet<string> _cancelling = [];
     private IReadOnlyList<AccessPackage> _packages = [];
     private string? _packagesError;
+    // False until the catalogue has been read once: its count is not known before that.
+    private bool _packagesLoaded;
     private bool _loadingPackages;
     private string? _actionError;
     private bool _syncingTab;
@@ -191,7 +195,11 @@ public sealed partial class AccessPackagesContent : UserControl
         _model = model;
         _bound = true;
         _key = key;
-        Search.Text = string.Empty;
+        Search.Text = model.AccessPackagesQuery;
+        var tenant = model.Tenant(key);
+        Mark.Content = TenantMonogram.Create(tenant?.DisplayName ?? key.TenantId, key.TenantId, 24);
+        TenantName.Text = tenant?.DisplayName ?? key.TenantId;
+        AccountName.Text = " · " + (model.Identity(key.IdentityId)?.Upn ?? key.IdentityId);
         model.Changed += OnModelChanged;
         Update();
         _ = ReloadAsync();
@@ -209,6 +217,7 @@ public sealed partial class AccessPackagesContent : UserControl
         _bound = false;
         _packages = [];
         _packagesError = null;
+        _packagesLoaded = false;
         _loadingPackages = false;
         _actionError = null;
         _cancelling.Clear();
@@ -231,7 +240,17 @@ public sealed partial class AccessPackagesContent : UserControl
 
     private AccessPackageSnapshot Snapshot => _model.AccessPackageSnapshot(_key) ?? new AccessPackageSnapshot();
 
-    private string Query => Search.Text;
+    /// <summary>The model holds the query, so Escape can clear it from anywhere in the flyout.</summary>
+    private string Query => _model.AccessPackagesQuery;
+
+    /// <summary>The header's Refresh: the catalogue, requests and assignments together. A press while one is running is dropped.</summary>
+    public void Reload()
+    {
+        if (_bound && !_loadingPackages && !_model.AccessPackagesPolling.Contains(_key))
+        {
+            _ = ReloadAsync();
+        }
+    }
 
     private bool Matches(string name, string? detail) =>
         !PanelFilter.IsActive(Query) || PanelFilter.Matches(Query, name) || (detail is not null && PanelFilter.Matches(Query, detail));
@@ -246,6 +265,19 @@ public sealed partial class AccessPackagesContent : UserControl
         }
 
         SyncTabs();
+        // Escape can clear the query while focus is elsewhere. Never while typing: see PanelView's search box.
+        if (Search.FocusState == FocusState.Unfocused && Search.Text != Query)
+        {
+            Search.Text = Query;
+        }
+
+        // The same unfiltered collections as the rows; a catalogue not read (yet) has no count to show.
+        var catalogue = _packagesLoaded && _packagesError is null ? _packages : null;
+        foreach (var (item, tab) in new[] { (AvailableTab, AccessPackageTab.Available), (RequestedTab, AccessPackageTab.Requested), (AssignedTab, AccessPackageTab.Assigned), (DeclinedTab, AccessPackageTab.Declined) })
+        {
+            item.Text = AppModel.AccessPackageTabTitle(tab, _model.AccessPackageCount(_key, tab, catalogue));
+        }
+
         var consentError = _model.AccessPackageConsentError(_key)
             ?? (_packagesError is not null && _packagesError == AppModel.ConsentMessage ? _packagesError : null);
         Consent.Visibility = consentError is null ? Visibility.Collapsed : Visibility.Visible;
@@ -275,11 +307,9 @@ public sealed partial class AccessPackagesContent : UserControl
         Error.Message = error ?? string.Empty;
         Error.IsOpen = error is not null;
 
-        Updated.Text = _model.AccessPackagesPolledAt(_key) is { } at ? "Updated " + PanelListBuilder.Relative(at, DateTimeOffset.UtcNow) : "Not updated yet";
         var working = _loadingPackages || _model.AccessPackagesPolling.Contains(_key);
         Working.IsActive = working;
         Working.Visibility = working ? Visibility.Visible : Visibility.Collapsed;
-        RefreshButton.IsEnabled = !working;
     }
 
     /// <summary>Replaces the rows wholesale; the lists are short and a full swap keeps the code simple.</summary>
@@ -314,7 +344,7 @@ public sealed partial class AccessPackagesContent : UserControl
                 Id = package.Id,
                 Name = package.DisplayName,
                 Detail = package.Description,
-                StateText = pending is not null ? PackageRow.Label(pending.State) : held ? "assigned" : string.Empty,
+                StateText = pending is not null ? PackageRow.Label(pending.State) : held ? "Assigned" : string.Empty,
                 StateTint = pending is not null ? PackageRow.Tint(pending.State) : "Success",
                 Action = pending is null && !held ? PackageRowAction.Request : PackageRowAction.None,
                 Package = package,
@@ -340,7 +370,7 @@ public sealed partial class AccessPackagesContent : UserControl
 
     private (IReadOnlyList<PackageRow> Rows, string? Caption) RequestedRows()
     {
-        var open = Snapshot.Requests.Where(r => r.State.IsOpen()).OrderByDescending(r => r.CreatedAt ?? DateTimeOffset.MinValue).ToList();
+        var open = _model.OpenPackageRequests(_key);
         var rows = open.Where(r => Matches(r.PackageName, r.Justification)).Select(r => new PackageRow
         {
             Id = r.Id,
@@ -357,7 +387,7 @@ public sealed partial class AccessPackagesContent : UserControl
     private (IReadOnlyList<PackageRow> Rows, string? Caption) AssignedRows()
     {
         var now = DateTimeOffset.UtcNow;
-        var held = Snapshot.Assignments.Where(a => a.State == AccessPackageAssignmentState.Delivered).ToList();
+        var held = _model.HeldPackages(_key);
         var rows = held.Where(a => Matches(a.PackageName, a.PolicyName)).Select(a =>
         {
             var soon = PackageRow.ExpiresSoon(a, now);
@@ -367,7 +397,7 @@ public sealed partial class AccessPackagesContent : UserControl
                 Id = a.Id,
                 Name = a.PackageName,
                 Detail = PackageRow.AssignmentCaption(a),
-                StateText = soon ? "expires soon" : "delivered",
+                StateText = soon ? "Expiring soon" : "Assigned",
                 StateTint = soon ? "Caution" : "Success",
                 Action = package is null ? PackageRowAction.None : PackageRowAction.RequestAgain,
                 Package = package,
@@ -378,9 +408,7 @@ public sealed partial class AccessPackagesContent : UserControl
 
     private (IReadOnlyList<PackageRow> Rows, string? Caption) DeclinedRows()
     {
-        var ended = Snapshot.Requests.Where(r => r.State.IsDeclined())
-            .OrderByDescending(r => r.CompletedAt ?? r.CreatedAt ?? DateTimeOffset.MinValue)
-            .ToList();
+        var ended = _model.DeclinedPackageRequests(_key);
         var rows = ended.Where(r => Matches(r.PackageName, r.Justification)).Select(r =>
         {
             var package = r.State == AccessPackageRequestState.Canceled ? null : _packages.FirstOrDefault(p => p.Id == r.PackageId);
@@ -417,6 +445,7 @@ public sealed partial class AccessPackagesContent : UserControl
             }
 
             _packages = packages;
+            _packagesLoaded = true;
             _packagesError = null;
         }
         catch (Exception e)
@@ -500,11 +529,10 @@ public sealed partial class AccessPackagesContent : UserControl
     {
         if (_bound)
         {
-            Update();
+            // The model notifies, which redraws through Update.
+            _model.AccessPackagesQuery = Search.Text;
         }
     }
-
-    private void OnRefresh(object sender, RoutedEventArgs e) => _ = ReloadAsync();
 
     private void OnConsentLink(object sender, RoutedEventArgs e)
     {

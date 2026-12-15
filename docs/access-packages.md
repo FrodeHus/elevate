@@ -34,9 +34,10 @@ packages…** is also at the top of the tenant menu.
 ![A tenant's view with the Access packages button in its header, beside the tenant menu](images/access-packages/panel.png)
 
 Click any of them to open that tenant's access packages in the panel's main
-view. There is no separate window: the tenant header stays, with a back arrow beside
-the tenant's name, and each tenant has its own packages, so if you have several
-tenants you pick the one you want first.
+view. There is no separate window: the header reads **Access packages** with a back
+arrow, an info button, **Refresh** and the tenant menu, and the tenant and account the
+packages belong to are named right below it. Each tenant has its own packages, so if
+you have several tenants you pick the one you want first.
 Selecting anything in the sidebar leaves the packages.
 
 If a tenant shows none of these, see
@@ -44,9 +45,11 @@ If a tenant shows none of these, see
 
 ## The access packages view
 
-The view has four tabs and a search field. Search filters the tab you are on
-by package name and description, so with hundreds of packages you can type a
-word or two instead of scrolling.
+The view has a search field and four tabs, each with the number of entries it
+holds (before the search narrows it). A tab whose number is not known yet, because
+the list is still loading or could not be read, shows its name alone rather than 0.
+Search filters the tab you are on by package name and description, so with
+hundreds of packages you can type a word or two instead of scrolling.
 
 ![The Available tab listing packages, some with a Request button and some already requested or assigned](images/access-packages/available.png)
 
@@ -61,9 +64,10 @@ If your search does not match anything on the current tab, the list shows a
 caption such as "No matches for “finance”." instead of the tab's usual
 empty message.
 
-At the bottom, the refresh button fetches the latest state from Entra, and the
-caption next to it tells you when the view was last updated. Press the back
-arrow or Escape to return to the tenant's role list.
+**Refresh** in the header fetches the latest state from Entra, and the panel's
+footer tells you when the packages were last synced. Press the back arrow or
+Escape to return to the tenant's role list, with its search and filters as you
+left them; Escape clears the package search first if you typed one.
 
 ## Requesting a package
 
@@ -105,9 +109,10 @@ The coloured dot tells you the state at a glance:
 
 | Dot | State | Meaning |
 |---|---|---|
-| Yellow | submitted, pending approval | Waiting for Entra, or for an approver |
-| Green | delivering | Approved; Entra is granting the access now |
-| Orange | expires soon | The assignment ends within a week |
+| Amber | Submitted, Pending approval | Waiting for Entra, or for an approver |
+| Blue | Delivering | Approved; Entra is granting the access now |
+| Green | Assigned | You hold the package |
+| Amber | Expiring soon | The assignment ends within a week |
 | Red | denied, delivery failed | Not granted, or granting it failed |
 | Grey | canceled | You withdrew the request |
 

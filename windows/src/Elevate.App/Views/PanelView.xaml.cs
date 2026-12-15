@@ -22,6 +22,9 @@ namespace Elevate.App.Views;
 public sealed partial class PanelView : UserControl
 {
     private readonly ObservableCollection<PanelGroup> _groups = [];
+    private readonly ObservableCollection<PanelGroup> _reviewGroups = [];
+    // The "Discard selection?" dialog is up; the model's flag stays set until it is answered.
+    private bool _askingDiscard;
     private readonly DispatcherQueueTimer _clock;
     private AppModel? _model;
     private FlyoutWindow? _window;
@@ -35,6 +38,7 @@ public sealed partial class PanelView : UserControl
     {
         InitializeComponent();
         GroupedSource.Source = _groups;
+        ReviewSource.Source = _reviewGroups;
         QuickStartShared.Content = SharedAppConsent.QuickStartLabel;
         Accelerate(SearchBox, Windows.System.VirtualKey.F, Windows.System.VirtualKeyModifiers.Control, "Filter roles and groups (Ctrl+F)", FocusSearch);
         Accelerate(RefreshButton, Windows.System.VirtualKey.F5, Windows.System.VirtualKeyModifiers.None, "Refresh (F5)", () => OnRefresh(RefreshButton, new RoutedEventArgs()));
@@ -179,7 +183,10 @@ public sealed partial class PanelView : UserControl
     /// <summary>The footer says what the last refresh did; its own clock keeps "N min ago" current.</summary>
     private void DrawSync(AppModel model)
     {
-        var (state, text) = model.SyncStatus(DateTimeOffset.UtcNow);
+        // On the access packages page the line is about that page's own data.
+        var (state, text) = PackagesView.Visibility == Visibility.Visible && _boundPackages is { } packages
+            ? model.AccessPackagesSyncStatus(packages, DateTimeOffset.UtcNow)
+            : model.SyncStatus(DateTimeOffset.UtcNow);
         if (FooterHint.Text != text) FooterHint.Text = text;
         SyncDot.Fill = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources[state switch
         {
@@ -326,8 +333,16 @@ public sealed partial class PanelView : UserControl
         var content = model.PanelContent;
         var profileId = !bodyHidden && content is PanelContent.Profile p ? p.Id : (Guid?)null;
         var inPackages = !bodyHidden && content is PanelContent.AccessPackages or PanelContent.RequestPackage;
-        List.Visibility = bodyHidden || profileId is not null || inPackages ? Visibility.Collapsed : Visibility.Visible;
-        if (!bodyHidden && profileId is null && !inPackages)
+        var review = !bodyHidden && content is PanelContent.ReviewSelection;
+        List.Visibility = bodyHidden || profileId is not null || inPackages || review ? Visibility.Collapsed : Visibility.Visible;
+        List.IsItemClickEnabled = model.SelectMode;
+        ReviewList.Visibility = review ? Visibility.Visible : Visibility.Collapsed;
+        if (review)
+        {
+            // The role list is left as it was underneath: Back finds its rows and position unchanged.
+            DrawReview(model);
+        }
+        else if (!bodyHidden && profileId is null && !inPackages)
         {
             PanelListBuilder.Reconcile(_groups, PanelListBuilder.Build(model, DateTimeOffset.UtcNow));
         }
@@ -342,45 +357,63 @@ public sealed partial class PanelView : UserControl
         BulkBar.Visibility = model.SelectMode && profileId is null && !inPackages && !inSettings ? Visibility.Visible : Visibility.Collapsed;
         if (model.SelectMode)
         {
-            var count = model.SelectionCount;
+            var summary = model.SelectionSummary;
             var noun = model.SelectionNoun;
-            var tenants = model.Selection.Select(k => k.TenantKey).Distinct().Count();
-            // What is checked, how much of it the search or filters hide, and what Activate acts on.
-            BulkCaption.Text = count == 0
-                ? "Pick the roles to activate together"
-                : $"{model.SelectionSummary.Text} · {tenants} tenant{(tenants == 1 ? "" : "s")}";
-            ToolTipService.SetToolTip(BulkCaption, count == 0 ? null
-                : "Hidden roles stay selected. Roles that are already active are saved to a profile but not activated again.");
-            // Already active (or scheduled, or pending) roles stay selectable for a profile; activation skips them.
+            // On the role list: what is checked but out of sight, and the way to the whole selection.
+            BulkOffscreenRow.Visibility = summary.Selected > 0 && !review ? Visibility.Visible : Visibility.Collapsed;
+            BulkOffscreen.Text = summary.OffscreenText ?? string.Empty;
+            BulkCaption.Text = summary.Text;
+            // Already active (or scheduled, or pending) roles are saved to a profile; activation skips them.
+            // Nothing to activate reads "Activate", never "Activate 0 roles", and saving becomes the main action.
             var toActivate = model.SelectionToActivate.Count;
-            BulkActivate.Content = count == 0 ? "Activate" : $"Activate {toActivate} {noun}{(toActivate == 1 ? "" : "s")}";
+            BulkActivate.Content = toActivate == 0 ? "Activate" : $"Activate {toActivate} {noun}{(toActivate == 1 ? "" : "s")}";
             BulkActivate.IsEnabled = toActivate > 0 && model.IsOnline;
-            ToolTipService.SetToolTip(BulkActivate, toActivate < count ? "Roles that are already active are skipped" : null);
-            BulkProfile.IsEnabled = count > 0;
-            var (entra, azure, groups, apps) = model.SelectionBreakdown;
-            var parts = new List<string>();
-            if (entra > 0)
+            // A role that is no longer available holds both actions back until it is unchecked in review.
+            BulkProfile.IsEnabled = summary.Selected > 0 && !model.SelectionBlocked;
+            var saveFirst = summary.Selected > 0 && toActivate == 0;
+            var resources = Application.Current.Resources;
+            BulkProfile.Style = (Style)resources[saveFirst ? "AccentButtonStyle" : "DefaultButtonStyle"];
+            BulkActivate.Style = (Style)resources[saveFirst ? "DefaultButtonStyle" : "AccentButtonStyle"];
+            if (model.ConfirmingDiscardSelection && !_askingDiscard)
             {
-                parts.Add($"{entra} Entra");
+                _ = AskDiscardAsync(model);
             }
+        }
+    }
 
-            if (azure > 0)
+    /// <summary>The review page's rows and the line under them; redrawn by the clock too, for the countdowns.</summary>
+    private void DrawReview(AppModel model)
+    {
+        PanelListBuilder.Reconcile(_reviewGroups, PanelListBuilder.BuildReview(model, DateTimeOffset.UtcNow));
+        ReviewInfo.Text = model.ReviewNote;
+    }
+
+    /// <summary>Done or Escape with roles checked: ask once, in the flyout, before unchecking them.</summary>
+    private async Task AskDiscardAsync(AppModel model)
+    {
+        _askingDiscard = true;
+        try
+        {
+            var count = model.SelectionCount;
+            if (await DialogWindows.ConfirmAsync(XamlRoot, "Discard selection?",
+                $"{count} selected role{(count == 1 ? "" : "s")} will be unchecked.", "Discard", "Keep selecting"))
             {
-                parts.Add($"{azure} Azure");
+                model.SelectMode = false;
             }
-
-            if (groups > 0)
+            else
             {
-                parts.Add($"{groups} group{(groups == 1 ? "" : "s")}");
+                model.ConfirmingDiscardSelection = false;
             }
-
-            if (apps > 0)
-            {
-                parts.Add($"{apps} app role{(apps == 1 ? "" : "s")}");
-            }
-
-            BulkHint.Text = parts.Count > 1 ? string.Join(", ", parts) + " — switch tabs to add more" : string.Empty;
-            BulkHint.Visibility = parts.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        }
+        catch (Exception e)
+        {
+            // Another dialog was already open: nothing was asked, so nothing is discarded.
+            App.Log("Discard selection dialog failed: " + e.Message);
+            model.ConfirmingDiscardSelection = false;
+        }
+        finally
+        {
+            _askingDiscard = false;
         }
     }
 
@@ -466,14 +499,25 @@ public sealed partial class PanelView : UserControl
             _ => (TenantKey?)null,
         };
         var inPackages = model.PanelContent is PanelContent.AccessPackages or PanelContent.RequestPackage;
+        // The package list names the page and carries tenant and account itself; the request form keeps the tenant's header.
+        var packageList = model.PanelContent is PanelContent.AccessPackages;
+        var review = model.PanelContent is PanelContent.ReviewSelection;
         var tenant = key is { } shown ? model.Tenant(shown) : null;
         var identity = tenant is null ? null : model.Identity(tenant.IdentityId);
         var inSettings = model.PanelContent is PanelContent.Settings;
-        HeaderTitle.Text = profile?.Name ?? tenant?.DisplayName ?? (inSettings ? "Settings" : model.Identities.Count == 0 ? "Elevate"
+        // Select mode on the role list: the tenant's actions give way to the count, Clear and Done.
+        var selecting = model.SelectMode && profile is null && !inPackages && !inSettings && !review;
+        HeaderTitle.Text = review ? "Review selection" : packageList ? "Access packages"
+            : profile?.Name ?? tenant?.DisplayName ?? (inSettings ? "Settings" : model.Identities.Count == 0 ? "Elevate"
             : model.PanelContent is PanelContent.Home ? "Active access" : "All tenants");
         ProfileIcon.Visibility = profile is null ? Visibility.Collapsed : Visibility.Visible;
-        SelectToggle.Visibility = profile is null && !inPackages && !inSettings ? Visibility.Visible : Visibility.Collapsed;
-        BackButton.Visibility = inPackages ? Visibility.Visible : Visibility.Collapsed;
+        SelectToggle.Visibility = profile is null && !inPackages && !inSettings && !review ? Visibility.Visible : Visibility.Collapsed;
+        InfoButton.Visibility = packageList ? Visibility.Visible : Visibility.Collapsed;
+        BackButton.Visibility = inPackages || review ? Visibility.Visible : Visibility.Collapsed;
+        HeaderTools.Visibility = selecting ? Visibility.Collapsed : Visibility.Visible;
+        SelectTools.Visibility = selecting ? Visibility.Visible : Visibility.Collapsed;
+        SelectCount.Text = $"{model.SelectionCount} selected";
+        ClearButton.IsEnabled = model.SelectionCount > 0;
         PinButton.Visibility = Visibility.Collapsed;
         if (profile is not null)
         {
@@ -482,20 +526,21 @@ public sealed partial class PanelView : UserControl
         }
 
         AutomationProperties.SetName(TenantMenuButton, "Tenant menu");
-        HomeTag.Visibility = tenant?.Source == TenantSource.Home ? Visibility.Visible : Visibility.Collapsed;
+        // The tag belongs to the tenant's name, not to the packages page's title.
+        HomeTag.Visibility = tenant?.Source == TenantSource.Home && !packageList ? Visibility.Visible : Visibility.Collapsed;
         // Active access says how much is held; an organization's caption stays first when there is one.
         var active = model.TotalActiveCount;
         var across = model.ActiveAccessGroups.Count;
         var held = model.PanelContent is PanelContent.Home && model.Identities.Count > 0 && active > 0
             ? $"{active} active {(active == 1 ? "assignment" : "assignments")} across {across} {(across == 1 ? "tenant" : "tenants")}"
             : null;
-        var caption = tenant is not null ? identity?.Upn
+        var caption = review ? model.ReviewCaption : packageList ? null : tenant is not null ? identity?.Upn
             : model.HeaderCaption is { } organization && held is not null ? $"{organization} · {held}" : model.HeaderCaption ?? held;
         OrganizationCaption.Text = caption ?? string.Empty;
         OrganizationCaption.Visibility = string.IsNullOrEmpty(caption) ? Visibility.Collapsed : Visibility.Visible;
         OfflinePill.Visibility = tenant is null && !model.IsOnline ? Visibility.Visible : Visibility.Collapsed;
-        AccessPackagesButton.Visibility = tenant?.AccessPackagesAvailable == true && !inPackages ? Visibility.Visible : Visibility.Collapsed;
-        TenantMenuButton.Visibility = tenant is null ? Visibility.Collapsed : Visibility.Visible;
+        AccessPackagesButton.Visibility = tenant?.AccessPackagesAvailable == true && !inPackages && !selecting ? Visibility.Visible : Visibility.Collapsed;
+        TenantMenuButton.Visibility = tenant is null || selecting ? Visibility.Collapsed : Visibility.Visible;
         SearchBox.PlaceholderText = tenant is null ? "Search roles" : $"Search roles in {tenant.DisplayName}";
     }
 
@@ -597,6 +642,11 @@ public sealed partial class PanelView : UserControl
 
         DrawSync(_model);
         var now = DateTimeOffset.UtcNow;
+        if (ReviewList.Visibility == Visibility.Visible)
+        {
+            DrawReview(_model);
+        }
+
         foreach (var group in _groups)
         {
             foreach (var item in group)
@@ -617,7 +667,12 @@ public sealed partial class PanelView : UserControl
 
     private void OnRefresh(object sender, RoutedEventArgs e)
     {
-        if (_model is not null)
+        // On the access packages page the one Refresh reads that page: catalogue, requests and assignments.
+        if (PackagesView.Visibility == Visibility.Visible)
+        {
+            PackagesView.Reload();
+        }
+        else if (_model is not null)
         {
             _ = _model.RefreshAllAsync(userInitiated: true);
         }
@@ -656,7 +711,7 @@ public sealed partial class PanelView : UserControl
     private void LayoutHeader()
     {
         var unbounded = new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity);
-        FrameworkElement[] tools = [OfflinePill, AccessPackagesButton, PinButton, TenantMenuButton, HeaderTools];
+        FrameworkElement[] tools = [OfflinePill, AccessPackagesButton, PinButton, TenantMenuButton, HeaderTools, SelectTools];
         var toolsWidth = 0.0;
         foreach (var tool in tools)
         {
@@ -731,12 +786,23 @@ public sealed partial class PanelView : UserControl
             return;
         }
 
-        if (e.Key == Windows.System.VirtualKey.Enter && item.Content is RoleRow row && CanActivate(row))
+        // Select mode: Space checks the row, once (handled here, so the list raises no click of its own); Return activates nothing.
+        if (_model?.SelectMode == true && item.Content is RoleRow selectable
+            && e.Key is Windows.System.VirtualKey.Space or Windows.System.VirtualKey.Enter)
+        {
+            if (e.Key == Windows.System.VirtualKey.Space && selectable.SelectEnabled)
+            {
+                _model.ToggleSelection(selectable.RoleKey);
+            }
+
+            e.Handled = true;
+        }
+        else if (e.Key == Windows.System.VirtualKey.Enter && item.Content is RoleRow row && CanActivate(row))
         {
             Activate(row);
             e.Handled = true;
         }
-        else if (e.Key == Windows.System.VirtualKey.Up && List.IndexFromContainer(item) == 0)
+        else if (e.Key == Windows.System.VirtualKey.Up && ReferenceEquals(sender, List) && List.IndexFromContainer(item) == 0)
         {
             FocusSearch();
             e.Handled = true;
@@ -842,14 +908,36 @@ public sealed partial class PanelView : UserControl
 
     // MARK: Profiles
 
+    /// <summary>Every checked role, active ones included; saving never activates anything.</summary>
     private void OnBulkProfile(object sender, RoutedEventArgs e)
     {
-        if (_model is null || _model.Selection.Count == 0)
+        if (_model is null || _model.Selection.Count == 0 || _model.SelectionBlocked)
         {
             return;
         }
 
-        App.Current.OpenSaveProfile((RoleKey[])[.. _model.Selection.OrderBy(k => k.ToString(), StringComparer.Ordinal)]);
+        App.Current.OpenSaveProfile((RoleKey[])[.. _model.SelectionToSave]);
+    }
+
+    private void OnReviewSelection(object sender, RoutedEventArgs e)
+    {
+        if (_model is not null)
+        {
+            _model.ReviewingSelection = true;
+        }
+    }
+
+    private void OnClearSelection(object sender, RoutedEventArgs e) => _model?.ClearSelection();
+
+    private void OnDoneSelection(object sender, RoutedEventArgs e) => _model?.LeaveSelectMode();
+
+    /// <summary>Select mode: a click anywhere on a role's row checks or unchecks it. The checkbox handles its own clicks.</summary>
+    private void OnListItemClick(object sender, ItemClickEventArgs e)
+    {
+        if (_model?.SelectMode == true && e.ClickedItem is RoleRow { SelectEnabled: true } row)
+        {
+            _model.ToggleSelection(row.RoleKey);
+        }
     }
 
     // MARK: Approvals
@@ -999,6 +1087,13 @@ public sealed partial class PanelView : UserControl
     {
         if (_model is null || _model.SelectionToActivate is not { Count: > 0 } keys)
         {
+            return;
+        }
+
+        // Part of the selection is out of sight (another tenant, a filter): show all of it first.
+        if (_model.ActivationNeedsReview)
+        {
+            _model.ReviewingSelection = true;
             return;
         }
 

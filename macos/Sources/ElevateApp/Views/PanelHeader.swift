@@ -5,6 +5,7 @@ import ElevateCore
 struct PanelHeader: View {
     @Environment(AppModel.self) private var model
     @State private var confirmRemove = false
+    @State private var showInfo = false
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -18,11 +19,26 @@ struct PanelHeader: View {
         .buttonStyle(.borderless)
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
+        .inlineConfirmation(
+            "Discard selection?",
+            message: "\(model.selectionCount) selected role\(model.selectionCount == 1 ? "" : "s") will be unchecked. Nothing is saved or activated.",
+            confirmTitle: "Discard",
+            isPresented: Binding(get: { model.confirmingDiscardSelection }, set: { model.confirmingDiscardSelection = $0 })
+        ) { model.selectMode = false }
     }
 
     /// Where you are: the tenant with its account, the profile, or the place's name.
     @ViewBuilder private var title: some View {
-        if let key = tenantKey, let tenant = model.tenant(key) {
+        if model.panelContent == .reviewSelection {
+            backButton
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Review selection").font(.title3.bold())
+                Text(reviewCaption).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+        } else if showsAccessPackages {
+            backButton
+            Text("Access packages").font(.title3.bold()).lineLimit(1)
+        } else if let key = tenantKey, let tenant = model.tenant(key) {
             tenantTitle(tenant)
         } else if case .profile(let id) = model.panelContent, let profile = model.profile(id: id) {
             profileTitle(profile)
@@ -53,26 +69,73 @@ struct PanelHeader: View {
     }
 
     /// What you can do here. Packages and Select carry their names: an icon alone did not say.
-    private var actions: some View {
+    @ViewBuilder private var actions: some View {
+        if model.selectMode && model.panelContent.isRoleView { selectActions } else { placeActions }
+    }
+
+    /// Select mode takes the place's own actions away: the count, Clear and Done are all there is to do.
+    private var selectActions: some View {
         HStack(spacing: 8) {
+            Text("\(model.selectionCount) selected").font(.callout).foregroundStyle(.secondary).fixedSize()
+            Button("Clear") { model.selection.removeAll() }
+                .buttonStyle(.bordered).disabled(model.selection.isEmpty)
+                .help("Uncheck every role, in every tenant")
+            Button("Done") { model.leaveSelectMode() }
+                .buttonStyle(.borderedProminent)
+                .help("Leave select mode without saving or activating")
+        }
+    }
+
+    /// One step back, as Escape: request form to package list, package list or review to the role list.
+    private var backButton: some View {
+        Button { model.handleEscape() } label: { Image(systemName: "chevron.left") }
+            .help("Back").accessibilityLabel("Back")
+    }
+
+    private var reviewCaption: String {
+        func count(_ n: Int, _ noun: String) -> String { "\(n) \(noun)\(n == 1 ? "" : "s")" }
+        let keys = model.selection
+        return [count(keys.count, "role"), count(Set(keys.map(\.tenantKey)).count, "tenant"), count(Set(keys.map(\.identityId)).count, "account")]
+            .joined(separator: " · ")
+    }
+
+    private var placeActions: some View {
+        HStack(spacing: 8) {
+            if showsAccessPackages {
+                Button { showInfo.toggle() } label: { Image(systemName: "info.circle") }
+                    .help("About access packages").accessibilityLabel("About access packages")
+                    .popover(isPresented: $showInfo, arrowEdge: .bottom) {
+                        Text("Packages you can request through Entra entitlement management. Approvals and delivery happen in Entra.")
+                            .font(.callout).fixedSize(horizontal: false, vertical: true).frame(width: 260).padding(12)
+                    }
+            }
             if let key = tenantKey, let tenant = model.tenant(key) { tenantActions(tenant) }
             if model.panelContent.isRoleView {
                 Toggle(isOn: Binding(get: { model.selectMode }, set: { model.selectMode = $0 })) {
                     Label("Select", systemImage: "checkmark.square").labelStyle(.titleAndIcon)
                 }
                 .toggleStyle(.button)
+                .buttonStyle(.bordered)
                 .fixedSize()
                 .help("Select several roles to activate together")
                 .accessibilityLabel("Select roles")
             }
-            Button { Task { await model.refreshAll(userInitiated: true) } } label: {
+            Button {
+                // On the packages page the one Refresh reloads the packages, not the roles.
+                if showsAccessPackages { model.accessPackagesReload += 1 } else { Task { await model.refreshAll(userInitiated: true) } }
+            } label: {
                 // The spinner takes the icon's place while any tenant is being read, whichever view is showing.
-                if model.busy.isEmpty { Image(systemName: "arrow.clockwise") } else { ProgressView().controlSize(.small) }
+                if refreshing { ProgressView().controlSize(.small) } else { Image(systemName: "arrow.clockwise") }
             }
                 .keyboardShortcut("r")
                 .help("Refresh (⌘R)")
-                .accessibilityLabel(model.busy.isEmpty ? "Refresh" : "Refreshing")
+                .accessibilityLabel(refreshing ? "Refreshing" : "Refresh")
                 .disabled(!model.isOnline)
+            // Last, as everywhere: the tenant's own actions.
+            if let key = tenantKey, let tenant = model.tenant(key) {
+                HeaderMenu(label: "Tenant actions") { TenantMenuItems(tenant: tenant, confirmRemove: $confirmRemove) }
+                    .removeTenantConfirmation(tenant, isPresented: $confirmRemove)
+            }
         }
     }
 
@@ -85,6 +148,10 @@ struct PanelHeader: View {
     }
 
     private var showsAccessPackages: Bool { model.accessPackagesTenant != nil && tenantKey != nil }
+    private var refreshing: Bool {
+        if showsAccessPackages, let tenantKey { return model.accessPackagesPolling.contains(tenantKey) }
+        return !model.busy.isEmpty
+    }
 
     private func profileTitle(_ profile: ActivationProfile) -> some View {
         let tenants = Set(profile.entries.map(\.roleKey.tenantKey)).count
@@ -116,11 +183,6 @@ struct PanelHeader: View {
 
     private func tenantTitle(_ tenant: TenantContext) -> some View {
         HStack(spacing: 8) {
-            if showsAccessPackages {
-                // One step back, as Escape: request form to package list, package list to the role list.
-                Button { model.handleEscape() } label: { Image(systemName: "chevron.left") }
-                    .help("Back").accessibilityLabel("Back")
-            }
             TenantMonogram(name: tenant.displayName, tenantId: tenant.id.tenantId, size: 30)
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 6) {
@@ -139,12 +201,9 @@ struct PanelHeader: View {
             Button { model.openAccessPackages(tenant.id) } label: {
                 Label("Packages", systemImage: "shippingbox").labelStyle(.titleAndIcon)
             }
+            .buttonStyle(.bordered)
             .fixedSize()
             .help("Access packages").accessibilityLabel("Access packages")
         }
-        HeaderMenu(label: "Tenant actions") {
-            TenantMenuItems(tenant: tenant, confirmRemove: $confirmRemove)
-        }
-        .removeTenantConfirmation(tenant, isPresented: $confirmRemove)
     }
 }

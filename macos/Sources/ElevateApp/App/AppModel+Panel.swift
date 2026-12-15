@@ -482,9 +482,9 @@ extension AppModel {
         return kinds.contains(.group) ? "item" : "role"
     }
 
+    /// A checked role can always be let go, even one that has since become unavailable.
     func toggleSelection(_ key: RoleKey) {
-        guard canActivate(key) else { return }
-        if selection.contains(key) { selection.remove(key) } else { selection.insert(key) }
+        if selection.remove(key) == nil, canSelect(key) { selection.insert(key) }
     }
 
     /// Where a scope node's checkbox stands: nothing under it chosen, some of it, or all of it.
@@ -499,23 +499,62 @@ extension AppModel {
 
     /// Whether a role's own checkbox would be enabled. An active, scheduled or pending role can be
     /// chosen too, so it can be saved to a profile; a bulk activation skips it (`selectionToActivate`).
-    func canSelect(_ key: RoleKey) -> Bool { canActivate(key) }
+    /// Only a real eligibility counts: an assignment with none behind it (active-only, permanent)
+    /// is not something a profile could activate again.
+    func canSelect(_ key: RoleKey) -> Bool { canActivate(key) && role(for: key) != nil }
+
+    /// Where a checked role stands: what saving and activating would each do with it.
+    func selectionState(_ key: RoleKey) -> SelectionState {
+        guard canSelect(key) else { return .unavailable }
+        guard let assignment = assignment(for: key) else { return .ready }
+        return switch assignment.status {
+        case .active: .active
+        case .scheduled: .scheduled
+        case .pendingApproval: .pendingApproval
+        case .pendingProvisioning: .provisioning
+        case .failed: .retry
+        }
+    }
+
+    /// What Save as profile takes: every checked role, in a stable order. Blocked (`selectionBlocked`)
+    /// while one of them no longer resolves to an eligibility.
+    var selectionToSave: [RoleKey] { selection.sorted { "\($0)" < "\($1)" } }
+
+    /// A checked role no longer resolves to an eligibility: neither action runs until it is removed.
+    var selectionBlocked: Bool { selection.contains { !canSelect($0) } }
+
+    /// The checked roles as the review page lists them: per tenant in sidebar order, roles in list order.
+    var reviewGroups: [(tenant: TenantKey, keys: [RoleKey])] {
+        let byTenant = Dictionary(grouping: selection, by: \.tenantKey)
+        let known = state.tenants.map(\.id).filter { byTenant[$0] != nil }
+        let gone = byTenant.keys.filter { !known.contains($0) }.sorted { "\($0)" < "\($1)" }
+        return (known + gone).map { tenant in
+            let order = roles(for: tenant).map(\.key)
+            let keys = byTenant[tenant]!.sorted {
+                let (a, b) = (order.firstIndex(of: $0) ?? .max, order.firstIndex(of: $1) ?? .max)
+                return a == b ? "\($0)" < "\($1)" : a < b
+            }
+            return (tenant, keys)
+        }
+    }
 
     /// The part of the selection a bulk activation acts on: roles already active, scheduled or
     /// awaiting approval are skipped. A failed one is tried again.
     var selectionToActivate: [RoleKey] {
-        selection.filter { key in
-            guard let assignment = assignment(for: key) else { return true }
-            if case .failed = assignment.status { return true }
-            return false
-        }.sorted { "\($0)" < "\($1)" }
+        selectionBlocked ? [] : selection.filter { selectionState($0).activates }.sorted { "\($0)" < "\($1)" }
     }
 
     /// What the bulk bar counts: checked, checked but not listed under the search and filters, and
     /// what a bulk activation acts on.
     var selectionSummary: SelectionSummary {
         let listed = Set(listTenants.flatMap { roles(for: $0.id, tab: panelTab) }.map(\.key))
-        return SelectionSummary(selected: selection.count, hidden: selection.count { !listed.contains($0) }, ready: selectionToActivate.count)
+        let states = selection.map(selectionState)
+        return SelectionSummary(
+            selected: selection.count, hidden: selection.count { !listed.contains($0) }, ready: states.count { $0.activates },
+            active: states.count { $0 == .active },
+            waiting: states.count { $0 == .scheduled || $0 == .pendingApproval || $0 == .provisioning },
+            unavailable: states.count { $0 == .unavailable },
+            elsewhere: scopeTenant.map { scoped in selection.count { $0.tenantKey != scoped } } ?? 0)
     }
 
     func subtreeState(_ node: ScopeNode) -> SubtreeSelection {

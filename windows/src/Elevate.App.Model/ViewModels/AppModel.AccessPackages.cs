@@ -37,6 +37,52 @@ public sealed partial class AppModel
 
     public DateTimeOffset? AccessPackagesPolledAt(TenantKey key) => State.AccessPackagesFor(key)?.PolledAt;
 
+    /// <summary>The Requested tab's rows before the search, newest first. The tab's count is their number.</summary>
+    public IReadOnlyList<AccessPackageRequest> OpenPackageRequests(TenantKey key) =>
+        [.. (AccessPackageSnapshot(key)?.Requests ?? []).Where(r => r.State.IsOpen()).OrderByDescending(r => r.CreatedAt ?? DateTimeOffset.MinValue)];
+
+    /// <summary>The Declined tab's rows before the search: denied, failed and canceled, newest first.</summary>
+    public IReadOnlyList<AccessPackageRequest> DeclinedPackageRequests(TenantKey key) =>
+        [.. (AccessPackageSnapshot(key)?.Requests ?? []).Where(r => r.State.IsDeclined()).OrderByDescending(r => r.CompletedAt ?? r.CreatedAt ?? DateTimeOffset.MinValue)];
+
+    /// <summary>The Assigned tab's rows before the search.</summary>
+    public IReadOnlyList<AccessPackageAssignment> HeldPackages(TenantKey key) =>
+        [.. (AccessPackageSnapshot(key)?.Assignments ?? []).Where(a => a.State == AccessPackageAssignmentState.Delivered)];
+
+    /// <summary>
+    /// How many rows a tab holds, from the same unfiltered collection as the rows. Null when that is
+    /// not known: no snapshot read yet, or (Available) no catalogue, which the view holds and passes
+    /// in as null while it is loading or after it failed. Unknown is never shown as zero.
+    /// </summary>
+    public int? AccessPackageCount(TenantKey key, AccessPackageTab tab, IReadOnlyList<AccessPackage>? catalogue) => tab switch
+    {
+        AccessPackageTab.Available => catalogue?.Count,
+        _ when AccessPackageSnapshot(key) is null => null,
+        AccessPackageTab.Requested => OpenPackageRequests(key).Count,
+        AccessPackageTab.Assigned => HeldPackages(key).Count,
+        _ => DeclinedPackageRequests(key).Count,
+    };
+
+    /// <summary>"Requested · 2", or the name alone while the count is not known.</summary>
+    public static string AccessPackageTabTitle(AccessPackageTab tab, int? count) => count is { } n ? $"{tab} · {n}" : tab.ToString();
+
+    /// <summary>
+    /// The footer's line on the access packages page: when the package data itself was last read
+    /// successfully, which the role refresh says nothing about.
+    /// </summary>
+    public (SyncState State, string Text) AccessPackagesSyncStatus(TenantKey key, DateTimeOffset now)
+    {
+        if (!IsOnline) return (SyncState.Offline, "Offline · showing what was last read");
+        if (AccessPackagesPolling.Contains(key)) return (SyncState.Syncing, "Syncing…");
+        var ago = AccessPackagesPolledAt(key) is { } at ? ((int)(now - at).TotalMinutes is var m && m < 1 ? "just now" : $"{m} min ago") : null;
+        if (AccessPackageErrors.ContainsKey(key))
+        {
+            return (SyncState.Attention, ago is null ? "Access packages could not be read" : $"Access packages could not be read · last synced {ago}");
+        }
+
+        return ago is null ? (SyncState.Syncing, "Not synced yet") : (SyncState.Synced, "Synced " + ago);
+    }
+
     /// <summary>Whether the tenant's Graph token carries the entitlement scope, so the entry point shows.</summary>
     public bool AccessPackagesAvailable(TenantKey key) => Tenant(key)?.AccessPackagesAvailable == true;
 

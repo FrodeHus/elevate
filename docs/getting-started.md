@@ -227,8 +227,8 @@ small box icon next to a tenant means it offers access packages.
 **Settings** is at the bottom of the sidebar and opens in the main view. **Quit** is at the bottom
 of the main view.
 
-Press **Escape** to step back one thing at a time: it closes the access package form, then the
-access packages, clears the filter, leaves a profile, leaves select mode and, with **All tenants** selected, leaves the
+Press **Escape** to step back one thing at a time: it closes the access package form, clears the package search, then the
+access packages, clears the filter, leaves a profile, leaves the selection review, leaves select mode (asking first when roles are ticked) and, with **All tenants** selected, leaves the
 role list for Active access. It never changes the tenant you selected. With nothing left to close, Escape
 closes the panel.
 

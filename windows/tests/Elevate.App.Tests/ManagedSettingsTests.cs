@@ -198,10 +198,11 @@ public class ManagedSettingsTests
 
         model.SearchQuery = "global";
         model.Selection.Should().BeEquivalentTo([reader, owner, userAdmin]);
-        model.SelectionSummary.Should().Be(new SelectionSummary(3, 2, 2));
-        model.SelectionSummary.Text.Should().Be("3 selected · 2 hidden · 2 ready");
+        model.SelectionSummary.Should().Be(new SelectionSummary(3, 2, 2, Active: 1));
+        model.SelectionSummary.Text.Should().Be("3 selected · 2 ready to activate · 1 already active");
+        model.SelectionSummary.OffscreenText.Should().Be("2 hidden by search or filters");
         model.SearchQuery = string.Empty;
-        model.SelectionSummary.Should().Be(new SelectionSummary(3, 0, 2));
+        model.SelectionSummary.Should().Be(new SelectionSummary(3, 0, 2, Active: 1));
         model.SelectionToActivate.Should().BeEquivalentTo([reader, userAdmin]);
 
         RoleKey[] keys = [.. model.Selection];

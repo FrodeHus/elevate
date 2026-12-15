@@ -167,6 +167,26 @@ struct AppModelAccessPackagesTests {
         cleanup(model)
     }
 
+    /// Handoff §5: three requestable, two in flight, two delivered, none declined; then the declined cases.
+    @Test func tabCountsComeFromTheUnfilteredCollectionsAndAnUnknownCountIsNotZero() {
+        typealias V = AccessPackagesView
+        func request(_ id: String, _ state: AccessPackageRequestState) -> AccessPackageRequest {
+            AccessPackageRequest(id: id, packageId: "p-\(id)", packageName: "Package \(id)", requestType: "userAdd", state: state)
+        }
+        let packages = (1...3).map { AccessPackage(id: "p\($0)", displayName: "Package \($0)") }
+        let assignments = ["a1", "a2"].map { AccessPackageAssignment(id: $0, packageId: $0, packageName: $0, state: .delivered) }
+        var snapshot = AccessPackageSnapshot(requests: [request("r1", .pendingApproval), request("r2", .delivering)], assignments: assignments)
+        let titles = { AccessPackageTab.allCases.map { V.tabTitle($0, count: V.count($0, packages: packages, snapshot: snapshot)) } }
+        #expect(titles() == ["Available · 3", "Requested · 2", "Assigned · 2", "Declined · 0"])
+        snapshot.requests += [request("r3", .denied), request("r4", .deliveryFailed), request("r5", .canceled)]
+        #expect(titles().last == "Declined · 3")
+        // A catalogue that failed to load and a tenant never polled have no count to show.
+        #expect(AccessPackageTab.allCases.map { V.tabTitle($0, count: V.count($0, packages: nil, snapshot: nil)) }
+                == ["Available", "Requested", "Assigned", "Declined"])
+        #expect(V.syncCaption(nil) == "Not synced yet")
+        #expect(V.syncCaption(Date(timeIntervalSince1970: 100), now: Date(timeIntervalSince1970: 110)) == "Synced just now")
+    }
+
     @Test func windowSearchFiltersByNameAndDescription() {
         let rows = [
             AccessPackagesView.Row(id: "1", name: "Finance Reporting Tools", detail: "Power BI workspace"),

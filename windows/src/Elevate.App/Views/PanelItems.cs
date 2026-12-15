@@ -279,14 +279,15 @@ public sealed class RoleRow : PanelItem
 
     public Visibility ActivateVisibility => ShowActivate && !SelectMode && !InFlight && !Expanded ? Visibility.Visible : Visibility.Collapsed;
 
-    public Visibility ExtendVisibility => ShowExtend && !InFlight && !Expanded ? Visibility.Visible : Visibility.Collapsed;
+    // Select mode is for choosing: every per-row action steps aside, the status stays.
+    public Visibility ExtendVisibility => ShowExtend && !SelectMode && !InFlight && !Expanded ? Visibility.Visible : Visibility.Collapsed;
 
     // Deactivate steps aside while the Extend card is open.
-    public Visibility DeactivateVisibility => ShowDeactivate && !InFlight && !Expanded ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility DeactivateVisibility => ShowDeactivate && !SelectMode && !InFlight && !Expanded ? Visibility.Visible : Visibility.Collapsed;
 
-    public Visibility CancelVisibility => ShowCancel && !InFlight ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility CancelVisibility => ShowCancel && !SelectMode && !InFlight ? Visibility.Visible : Visibility.Collapsed;
 
-    public Visibility CancelPendingVisibility => ShowCancelPending && !InFlight ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility CancelPendingVisibility => ShowCancelPending && !SelectMode && !InFlight ? Visibility.Visible : Visibility.Collapsed;
 
     public Visibility ProvisioningVisibility => Status == RowStatus.Provisioning && !InFlight ? Visibility.Visible : Visibility.Collapsed;
 
@@ -322,8 +323,8 @@ public sealed class RoleRow : PanelItem
 
     public Visibility NewVisibility => IsNew ? Visibility.Visible : Visibility.Collapsed;
 
-    /// <summary>The accent at low opacity behind a new role; transparent otherwise. Decoration only: the badge carries the meaning.</summary>
-    public Brush RowBrush => IsNew || Expanded
+    /// <summary>The accent at low opacity behind a new or checked role; transparent otherwise. Decoration only: the badge and the checkbox carry the meaning.</summary>
+    public Brush RowBrush => IsNew || Expanded || (SelectMode && Selected)
         ? new SolidColorBrush(Windows.UI.Color.FromArgb(0x1A, AccentColor.R, AccentColor.G, AccentColor.B))
         : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
 
@@ -947,6 +948,55 @@ public static class PanelListBuilder
         return groups;
     }
 
+    /// <summary>
+    /// The review page: every checked role under its tenant, drawn as the list draws it, with the
+    /// full scope caption, what the policy asks for and where the role stands.
+    /// </summary>
+    public static IReadOnlyList<PanelGroup> BuildReview(AppModel model, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        var groups = new List<PanelGroup>();
+        foreach (var (tenantKey, keys) in model.ReviewGroups)
+        {
+            var group = new PanelGroup("review:" + tenantKey.IdentityId + ":" + tenantKey.TenantId, GroupKind.Plain)
+            {
+                TenantKey = tenantKey,
+                Title = model.Tenant(tenantKey)?.DisplayName ?? tenantKey.TenantId,
+                Caption = model.Identity(tenantKey.IdentityId)?.Upn ?? tenantKey.IdentityId,
+            };
+            foreach (var key in keys)
+            {
+                var assignment = model.Assignment(key);
+                RoleRow row;
+                if (model.Role(key) is { } role)
+                {
+                    row = RoleRowFor(model, role, assignment, model.SubscriptionName(key), now);
+                    // A profile asks for these again later, whatever the role holds right now.
+                    row.PolicyNotes = PolicyNotes.Caption(role.Policy);
+                    row.PolicyTooltip = PolicyNotes.Explanation(role.Policy);
+                }
+                else
+                {
+                    // A refresh no longer lists it: kept, named as well as the key allows, until it is unchecked.
+                    row = new RoleRow(key, isSummary: false) { Name = model.SummaryName(key), IsPrivileged = model.IsPrivileged(key) };
+                    Fill(model, row, assignment, null, now, allowActivate: false);
+                }
+
+                // A running countdown already says active; every other state is spelled out.
+                if (row.Countdown.Length == 0)
+                {
+                    row.StatusText = model.SelectionState(key).Label();
+                }
+
+                group.Add(row);
+            }
+
+            groups.Add(group);
+        }
+
+        return groups;
+    }
+
     private static PanelGroup Plain(string key, PanelItem item)
     {
         var group = new PanelGroup(key, GroupKind.Plain);
@@ -1502,7 +1552,6 @@ public static class PanelListBuilder
                 // Extend re-activates the role; it is offered once, on the assignment that speaks for it.
                 row.ShowExtend = model.Assignment(key)?.Id == assignment.Id && model.CanExtendNow(key, now);
                 row.ExtendSummary = row.ShowExtend ? model.ExtendSummary(key) : null;
-                row.SelectEnabled = viewOnlyReason is null;
 
                 // PIM calls it active; only a probe can call it usable. Until one does, the row says
                 // so rather than showing the plain green that means "go ahead".
@@ -1520,31 +1569,28 @@ public static class PanelListBuilder
                 row.Status = RowStatus.Scheduled;
                 row.StatusText = $"starts in {Countdown.Until(assignment.StartDateTime, now)}";
                 row.ShowCancel = true;
-                row.SelectEnabled = viewOnlyReason is null;
                 break;
             case AssignmentStatusKind.PendingApproval:
                 row.Status = RowStatus.Pending;
                 row.StatusText = "awaiting approval";
                 row.ShowCancelPending = true;
-                row.SelectEnabled = viewOnlyReason is null;
                 break;
             case AssignmentStatusKind.PendingProvisioning:
                 row.Status = RowStatus.Provisioning;
                 row.StatusText = "provisioning";
-                row.SelectEnabled = viewOnlyReason is null;
                 break;
             case AssignmentStatusKind.Failed:
                 row.Status = RowStatus.Failed;
                 row.FailedText = assignment.Status.FailureReason;
-                row.SelectEnabled = viewOnlyReason is null;
                 break;
             default:
                 row.Status = RowStatus.None;
                 row.ShowActivate = allowActivate && viewOnlyReason is null;
-                row.SelectEnabled = viewOnlyReason is null;
                 break;
         }
 
+        // Only a real eligibility can be checked; one already checked can always be let go.
+        row.SelectEnabled = row.Selected || model.CanSelect(key);
         row.FailedText = model.DeactivationErrors.GetValueOrDefault(key) ?? row.FailedText;
         row.RaiseAll();
     }

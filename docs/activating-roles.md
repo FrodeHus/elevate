@@ -106,16 +106,36 @@ the role requires approval or a ticket number, or when there is no remembered re
 ## Activate several at once
 
 Click **Select** in the header, tick roles in any tenant, on any of the All, Entra, Azure, Groups
-and Apps views, then click **Activate N roles**. Switching tenant or view keeps what you ticked,
-and so does searching: a search only hides rows. The line by the buttons counts what is
-**selected**, how much of that the search or filters currently **hide**, and how much is
-**ready**, which is what **Activate** will act on:
+and Apps views, then click **Activate N roles**. While you select, the header shows how many
+roles are ticked, **Clear** (untick everything and keep selecting) and **Done** (leave select
+mode; with roles ticked it asks before letting them go). The rows drop their own buttons and
+stars and keep what tells roles apart: the privilege mark, policy labels, scope, and the time
+left on an active role. Click anywhere on a row to tick it.
 
-![Select mode with three roles ticked across Entra and Azure, and the Activate 3 roles button](images/tutorials/panel-select.png)
+Switching tenant or view keeps what you ticked, and so does searching: a search only hides rows.
+The lines above the buttons say what is **selected**, how much of it is **ready to activate**,
+and what **Activate** will skip (already active, scheduled or pending). When ticked roles are
+out of view they are counted too, once each: "1 selected in another tenant", "2 hidden by search
+or filters".
+
+![Select mode with three roles ticked across Entra and Azure, and the Activate 2 roles button](images/tutorials/panel-select.png)
 
 A role that is already active can be ticked too, so it can go into a profile; **Activate** skips
-it and counts only the rest. The window that opens lists every role it will ask for under its
-tenant and account, with where the role applies, before anything is sent.
+it, leaves its remaining time alone and counts only the rest. A row that is active without an
+eligibility behind it (a permanent assignment, say) cannot be ticked: there is nothing to
+activate again.
+
+**Review selection** lists every ticked role under its tenant and account, with its full scope,
+what it requires and where it stands: Ready, Active with the time left, Scheduled, Pending
+approval. Untick a row to drop it; the back arrow returns to the list as you left it. When the
+selection reaches beyond the tenant you are looking at, or part of it is hidden, **Activate**
+opens this page first. If a refresh no longer offers a ticked role, the page marks it "No
+longer available" and both buttons wait until you untick it.
+
+![The review page listing the ticked roles per tenant and account, with their state](images/tutorials/panel-review.png)
+
+The window that **Activate** then opens lists every role it will ask for under its tenant and
+account, with where the role applies, before anything is sent.
 
 The sheet groups the roles by account and tenant, with a duration per role and one reason for
 all of them. Progress shows next to each row as Elevate works through them, one tenant at a time.

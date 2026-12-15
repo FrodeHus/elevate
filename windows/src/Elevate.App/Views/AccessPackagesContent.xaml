@@ -33,20 +33,31 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <TextBlock Grid.Row="0" Text="Packages you can request through Entra entitlement management. Approvals and delivery happen in Entra."
-                   FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+        <!-- Whose packages these are: the tenant's mark, then "Tenant · account". The ring shows while the page reads. -->
+        <Grid Grid.Row="0" ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <ContentControl x:Name="Mark" IsTabStop="False" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" FontSize="14" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                <Run x:Name="TenantName" FontWeight="SemiBold" /><Run x:Name="AccountName" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            </TextBlock>
+            <ProgressRing Grid.Column="2" x:Name="Working" Width="16" Height="16" IsActive="False" Visibility="Collapsed" VerticalAlignment="Center" />
+        </Grid>
 
-        <SelectorBar Grid.Row="1" x:Name="Tabs" SelectionChanged="OnTabChanged">
+        <TextBox Grid.Row="1" x:Name="Search" PlaceholderText="Search access packages" TextChanged="OnSearchChanged" KeyDown="OnSearchKeyDown" AutomationProperties.Name="Search access packages" />
+
+        <!-- Each tab carries its count once that is known; the names alone until then. -->
+        <SelectorBar Grid.Row="2" x:Name="Tabs" SelectionChanged="OnTabChanged">
             <SelectorBarItem x:Name="AvailableTab" Text="Available" IsSelected="True" />
             <SelectorBarItem x:Name="RequestedTab" Text="Requested" />
             <SelectorBarItem x:Name="AssignedTab" Text="Assigned" />
             <SelectorBarItem x:Name="DeclinedTab" Text="Declined" />
         </SelectorBar>
-
-        <TextBox Grid.Row="2" x:Name="Search" PlaceholderText="Search packages" TextChanged="OnSearchChanged" KeyDown="OnSearchKeyDown" AutomationProperties.Name="Search packages" />
 
         <Grid Grid.Row="3">
             <ListView x:Name="List" SelectionMode="None" IsItemClickEnabled="False" ItemTemplate="{StaticResource PackageRowTemplate}">
@@ -73,19 +84,5 @@
         </Grid>
 
         <InfoBar Grid.Row="4" x:Name="Error" IsOpen="False" IsClosable="True" Severity="Error" />
-
-        <Grid Grid.Row="5" ColumnSpacing="8">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <Button Grid.Column="0" x:Name="RefreshButton" Click="OnRefresh" Width="36" Height="32" Padding="0" AutomationProperties.Name="Refresh"
-                    ToolTipService.ToolTip="Refresh">
-                <FontIcon Glyph="&#xE72C;" FontSize="14" />
-            </Button>
-            <TextBlock Grid.Column="1" x:Name="Updated" FontSize="12" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-            <ProgressRing Grid.Column="2" x:Name="Working" Width="16" Height="16" IsActive="False" Visibility="Collapsed" VerticalAlignment="Center" />
-        </Grid>
     </Grid>
 </UserControl>

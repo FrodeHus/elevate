@@ -422,6 +422,7 @@ extension AppModel {
         declinedTenants.remove(key)
         state.removeTenant(key)
         roles[key] = nil
+        selection = selection.filter { $0.tenantKey != key }
         active.removeAll { $0.roleKey.tenantKey == key }
         dropApprovals { $0 == key }
         dropPolicies { $0.tenantKey == key }

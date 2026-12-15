@@ -14,7 +14,6 @@ struct AccessPackagesView: View {
     }
 
     @FocusState private var searchFocused: Bool
-    @State private var search = ""
     @State private var packages: [AccessPackage] = []
     @State private var packagesError: String?
     @State private var loadingPackages = true
@@ -44,10 +43,32 @@ struct AccessPackagesView: View {
     }
 
     private var tab: AccessPackageTab { model.accessPackagesTab }
+    private var search: String { model.accessPackagesQuery }
+
+    /// How many rows a tab holds before the search narrows it, or nil while that is not known:
+    /// a catalogue that failed or is still loading, or a tenant never polled. Never shown as 0.
+    static func count(_ tab: AccessPackageTab, packages: [AccessPackage]?, snapshot: AccessPackageSnapshot?) -> Int? {
+        switch tab {
+        case .available: packages?.count
+        case .requested: snapshot?.requests.count { $0.state.isOpen }
+        case .assigned: snapshot?.assignments.count { $0.state == .delivered }
+        case .declined: snapshot?.requests.count { $0.state.isDeclined }
+        }
+    }
+
+    static func tabTitle(_ tab: AccessPackageTab, count: Int?) -> String { count.map { "\(tab.rawValue) · \($0)" } ?? tab.rawValue }
+
+    /// The footer's line: when the requests and assignments were last read successfully.
+    static func syncCaption(_ at: Date?, now: Date = .now) -> String {
+        guard let at else { return "Not synced yet" }
+        return now.timeIntervalSince(at) < 60 ? "Synced just now" : "Synced " + at.formatted(.relative(presentation: .named))
+    }
+
+    private struct ReloadKey: Hashable { let tenant: TenantKey; let n: Int }
 
     var body: some View {
         ScrollView { page }
-            .task(id: tenantKey) { await reload() }
+            .task(id: ReloadKey(tenant: tenantKey, n: model.accessPackagesReload)) { await reload() }
             .onChange(of: model.accessPackagesTab) { _, _ in Task { await model.pollAccessPackages(tenantKey) } }
             .onAppear { searchFocused = true }
             // Back from the request form, which this list stays alive under.
@@ -56,14 +77,30 @@ struct AccessPackagesView: View {
 
     private var page: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Packages you can request through Entra entitlement management. Approvals and delivery happen in Entra.")
-                .font(.caption).foregroundStyle(.secondary)
+            HStack(spacing: 8) {
+                let name = model.tenant(tenantKey)?.displayName ?? tenantKey.tenantId
+                TenantMonogram(name: name, tenantId: tenantKey.tenantId, size: 26)
+                Text(name).font(.callout.weight(.semibold)).lineLimit(1)
+                Text("·").foregroundStyle(.tertiary)
+                Text(model.identity(tenantKey.identityId)?.upn ?? tenantKey.identityId)
+                    .font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+            }
+            .accessibilityElement(children: .combine)
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                TextField("Search access packages", text: Binding(get: { model.accessPackagesQuery }, set: { model.accessPackagesQuery = $0 }))
+                    .textFieldStyle(.plain).focused($searchFocused)
+            }
+            .padding(.horizontal, 9).padding(.vertical, 6)
+            .background(PanelTheme.raised, in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(PanelTheme.border))
             Picker("", selection: Binding(get: { model.accessPackagesTab }, set: { model.accessPackagesTab = $0 })) {
-                ForEach(AccessPackageTab.allCases) { Text($0.rawValue).tag($0) }
+                let known = loadingPackages || packagesError != nil ? nil : packages
+                ForEach(AccessPackageTab.allCases) { tab in
+                    Text(Self.tabTitle(tab, count: Self.count(tab, packages: known, snapshot: model.accessPackageSnapshot(tenantKey)))).tag(tab)
+                }
             }
             .pickerStyle(.segmented).labelsHidden()
-            TextField("Search packages", text: $search)
-                .focused($searchFocused)
             if let consentError {
                 VStack(alignment: .leading, spacing: 6) {
                     Label("Access packages are not permitted in this tenant.", systemImage: "info.circle")
@@ -82,12 +119,7 @@ struct AccessPackagesView: View {
                 Label(pollError, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.red)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            HStack(spacing: 8) {
-                Button { Task { await reload() } } label: { Image(systemName: "arrow.clockwise") }
-                    .accessibilityLabel("Refresh")
-                Text(updatedCaption).font(.caption).foregroundStyle(.secondary)
-                if loadingPackages || !model.accessPackagesPolling.isDisjoint(with: [tenantKey]) { ProgressView().controlSize(.small) }
-            }
+            if loadingPackages { ProgressView().controlSize(.small) }
         }
         .padding(12)
     }
@@ -144,7 +176,7 @@ struct AccessPackagesView: View {
             return (Self.label(r.state), Self.color(r.state))
         }
         if snapshot.assignments.contains(where: { $0.packageId == packageId && $0.state == .delivered }) {
-            return ("assigned", .green)
+            return ("Assigned", PanelTheme.active)
         }
         return nil
     }
@@ -197,7 +229,7 @@ struct AccessPackagesView: View {
                     HStack(alignment: .top, spacing: 10) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(a.packageName)
-                            stateLabel(soon ? "expires soon" : "delivered", color: soon ? .orange : .green)
+                            stateLabel(soon ? "Expiring soon" : "Assigned", color: soon ? PanelTheme.attention : PanelTheme.active)
                             Text(Self.assignmentCaption(a)).font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
@@ -262,24 +294,25 @@ struct AccessPackagesView: View {
 
     static func label(_ s: AccessPackageRequestState) -> String {
         switch s {
-        case .submitted: "submitted"
-        case .pendingApproval: "pending approval"
-        case .delivering: "delivering"
-        case .delivered: "delivered"
-        case .deliveryFailed: "delivery failed"
-        case .denied: "denied"
-        case .scheduled: "scheduled"
-        case .canceled: "canceled"
-        case .partiallyDelivered: "partially delivered"
-        case .unknown: "unknown"
+        case .submitted: "Submitted"
+        case .pendingApproval: "Pending approval"
+        case .delivering: "Delivering"
+        case .delivered: "Delivered"
+        case .deliveryFailed: "Delivery failed"
+        case .denied: "Denied"
+        case .scheduled: "Scheduled"
+        case .canceled: "Canceled"
+        case .partiallyDelivered: "Partially delivered"
+        case .unknown: "Unknown"
         }
     }
 
     static func color(_ s: AccessPackageRequestState) -> Color {
         switch s {
-        case .submitted, .pendingApproval, .scheduled: .yellow
-        case .delivering, .delivered, .partiallyDelivered: .green
-        case .denied, .deliveryFailed: .red
+        case .submitted, .pendingApproval, .scheduled: PanelTheme.attention   // waiting on someone
+        case .delivering, .partiallyDelivered: PanelTheme.accent               // on its way
+        case .delivered: PanelTheme.active
+        case .denied, .deliveryFailed: PanelTheme.danger
         case .canceled, .unknown: .gray
         }
     }
@@ -313,20 +346,19 @@ struct AccessPackagesView: View {
         return parts.joined(separator: " · ")
     }
 
-    private var updatedCaption: String {
-        guard let at = model.accessPackagesPolledAt(tenantKey) else { return "Not updated yet" }
-        return "Updated " + at.formatted(.relative(presentation: .named))
-    }
-
     private func reload() async {
         actionError = nil
         loadingPackages = true
         defer { loadingPackages = false }
         async let poll: Void = model.pollAccessPackages(tenantKey)
         do {
-            packages = try await model.requestablePackages(tenantKey)
+            let loaded = try await model.requestablePackages(tenantKey)
+            // An answer for the tenant that was showing before must not land in this one's list.
+            guard !Task.isCancelled else { return }
+            packages = loaded
             packagesError = nil
         } catch {
+            guard !Task.isCancelled else { return }
             packagesError = (error as? PIMError)?.userMessage ?? error.localizedDescription
         }
         await poll

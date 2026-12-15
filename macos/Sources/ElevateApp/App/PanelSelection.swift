@@ -19,6 +19,8 @@ enum AccessPackageTab: String, CaseIterable, Identifiable {
 enum PanelContent: Hashable {
     case home
     case roleList
+    /// Every checked role, grouped by account and tenant, before saving or activating.
+    case reviewSelection
     case tenant(TenantKey)
     case profile(UUID)
     case accessPackages(TenantKey)
@@ -31,7 +33,7 @@ extension PanelContent {
     var isRoleView: Bool {
         switch self {
         case .home, .roleList, .tenant: true
-        case .profile, .accessPackages, .requestPackage, .settings: false
+        case .profile, .accessPackages, .requestPackage, .settings, .reviewSelection: false
         }
     }
 }

@@ -263,6 +263,28 @@ struct AppModelSelectionStateTests {
         cleanup(model)
     }
 
+    @Test func escapeClearsThePackageQueryBeforeLeavingThePageAndRolesComeBackAsTheyWere() async {
+        let model = await makeTwoTenantModel()
+        defer { cleanup(model) }
+        model.select(.tenant(Sample.tenantKey))
+        model.searchQuery = "reader"
+        model.statusFilter = .active
+        model.openAccessPackages(Sample.tenantKey)
+        model.accessPackagesTab = .assigned
+        model.accessPackagesQuery = "finance"
+        model.beginPackageRequest(Self.package)
+        #expect(model.handleEscape())   // the form, unsubmitted: same tab, same query
+        #expect(model.accessPackagesTab == .assigned && model.accessPackagesQuery == "finance")
+        #expect(model.handleEscape())   // the query
+        #expect(model.accessPackagesQuery.isEmpty && model.panelContent == .accessPackages(Sample.tenantKey))
+        #expect(model.handleEscape())   // the page
+        #expect(model.panelContent == .tenant(Sample.tenantKey))
+        #expect(model.searchQuery == "reader" && model.statusFilter == .active)
+        model.accessPackagesQuery = "left over"
+        model.openAccessPackages(Sample.tenantKey)
+        #expect(model.accessPackagesQuery.isEmpty && model.accessPackagesTab == .available)
+    }
+
     @Test func escapeStepsBackFormThenPackagesThenTheRoleListThenReturnsFalse() async {
         let model = await makeTwoTenantModel()
         model.select(.tenant(Sample.tenantKey))

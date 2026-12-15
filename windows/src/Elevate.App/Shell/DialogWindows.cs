@@ -121,7 +121,7 @@ internal static class DialogWindows
     /// A confirmation for a destructive action: the action is the primary button, Cancel the close
     /// button, and Enter cancels so a stray keypress destroys nothing. Returns whether to go ahead.
     /// </summary>
-    public static async Task<bool> ConfirmAsync(XamlRoot root, string title, string message, string action)
+    public static async Task<bool> ConfirmAsync(XamlRoot root, string title, string message, string action, string cancel = "Cancel")
     {
         var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog
         {
@@ -129,7 +129,7 @@ internal static class DialogWindows
             Title = title,
             Content = message,
             PrimaryButtonText = action,
-            CloseButtonText = "Cancel",
+            CloseButtonText = cancel,
             DefaultButton = Microsoft.UI.Xaml.Controls.ContentDialogButton.Close,
         };
         return await dialog.ShowAsync() == Microsoft.UI.Xaml.Controls.ContentDialogResult.Primary;

@@ -51,11 +51,10 @@ struct RoleRow: View {
         let labels = assignment == nil ? PolicyNotes.labels(for: role.policy) : []
         HStack(spacing: 8) {
             if model.selectMode {
-                Toggle("", isOn: Binding(get: { model.selection.contains(role.key) }, set: { _ in model.toggleSelection(role.key) }))
-                    .labelsHidden()
-                    .accessibilityLabel("Select \(role.displayName), \(spokenContext)")
-                    .disabled(viewOnlyReason != nil)
-                    .help(viewOnlyReason ?? "")
+                SelectionCheckbox(state: selected ? .all : .none, label: "Select \(role.displayName), \(spokenContext)") { model.toggleSelection(role.key) }
+                    .disabled(!selectable)
+                    .opacity(selectable ? 1 : 0.35)
+                    .help(viewOnlyReason ?? (selectable ? "" : "Active without an eligibility: there is nothing to activate again"))
             }
             PrivilegeMark(isPrivileged: model.isPrivileged(role.key))
             VStack(alignment: .leading, spacing: 1) {
@@ -79,8 +78,13 @@ struct RoleRow: View {
                     .accessibilityHidden(true)   // spoken with the title
             }
             Spacer(minLength: 6)
-            AssignmentControls(key: role.key, assignment: assignment, viewOnlyReason: viewOnlyReason, policy: role.policy, place: .roleList)
-            FavoriteStar(role: role, rowHovered: hovering)
+            if model.selectMode {
+                // No per-row actions or star while selecting: only where the role stands.
+                SelectionStateLabel(key: role.key, assignment: assignment, showsReady: false)
+            } else {
+                AssignmentControls(key: role.key, assignment: assignment, viewOnlyReason: viewOnlyReason, policy: role.policy, place: .roleList)
+                FavoriteStar(role: role, rowHovered: hovering)
+            }
         }
         .frame(minHeight: 34)
         .padding(.vertical, 2)
@@ -88,7 +92,7 @@ struct RoleRow: View {
         .padding(.trailing, 8)
         // In the gutter: a waiting, failed or just-deactivated state. Active access shows its ring instead.
         .overlay(alignment: .leading) { if showsStatus { statusDot.frame(width: 18) } }
-        .background(Color.accentColor.opacity(expanded ? 0 : highlighted ? 0.25 : hovering ? 0.06 : model.isNewRole(role.key) ? 0.08 : 0),
+        .background(Color.accentColor.opacity(expanded ? 0 : highlighted ? 0.25 : model.selectMode && selected ? 0.16 : hovering ? 0.06 : model.isNewRole(role.key) ? 0.08 : 0),
                     in: RoundedRectangle(cornerRadius: 6))
         .padding(.horizontal, 4)
         .overlay(alignment: .bottom) { Rectangle().fill(PanelTheme.divider).frame(height: 1).padding(.leading, 40) }
@@ -96,7 +100,14 @@ struct RoleRow: View {
         .accessibilityAddTraits(highlighted ? .isSelected : [])
         .modifier(RoleAnchor(key: role.key, isFirst: isFirst))
         .contentShape(Rectangle())
+        // The whole line is the checkbox while selecting; the checkbox itself takes its own clicks.
+        // Only while selecting: outside it the row carries no gesture of its own, as before.
+        .gesture(TapGesture().onEnded { model.toggleSelection(role.key) }, including: model.selectMode ? .all : .subviews)
     }
+
+    private var selected: Bool { model.selection.contains(role.key) }
+    /// A checked row can always be unchecked, whatever became of its eligibility.
+    private var selectable: Bool { selected || model.canSelect(role.key) }
 
     private var deactivation: DeactivationPhase? {
         if let assignment { return model.deactivationPhase(for: assignment) }

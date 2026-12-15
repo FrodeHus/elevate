@@ -71,7 +71,19 @@ final class AppModel {
 
     // MARK: Panel — AppModel+Panel
 
-    var selectMode = false { didSet { if selectMode { collapseActivation() } else { selection.removeAll() } } }
+    var selectMode = false {
+        didSet {
+            if selectMode { collapseActivation() } else { selection.removeAll(); reviewingSelection = false; confirmingDiscardSelection = false }
+        }
+    }
+    /// The review page of the bulk selection is showing instead of the role list.
+    var reviewingSelection = false
+    /// Done or Escape was pressed with roles checked: the header asks before letting them go.
+    var confirmingDiscardSelection = false
+    /// The access packages search; held here so Escape can clear it before stepping back.
+    var accessPackagesQuery = ""
+    /// Bumped by the header's Refresh on the access packages page: the page reloads its catalogue.
+    var accessPackagesReload = 0
     /// Panel search. Not persisted. It only hides rows: what is checked in select mode stays
     /// checked, while the keyboard highlight goes, since its row may no longer be listed.
     var searchQuery = "" { didSet { if searchQuery != oldValue { highlightedRole = nil } } }
@@ -521,6 +533,8 @@ final class AppModel {
     // internal for AppModel+Accounts
     func dropRuntime(_ identityId: String) {
         for key in roles.keys where key.identityId == identityId { roles[key] = nil }
+        // A selection never outlives the sign-in session it was made in.
+        selection = selection.filter { $0.identityId != identityId }
         pruneActivationSessions()
         active.removeAll { $0.roleKey.identityId == identityId }
         progress = progress.filter { $0.key.identityId != identityId }

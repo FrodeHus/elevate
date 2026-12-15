@@ -9,6 +9,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- macOS, Windows: select mode shows what each action will touch. The header shows the number of
+  ticked roles with **Clear** and **Done** in place of the tenant's actions; **Done** and Escape
+  ask before discarding a selection. Rows drop their buttons and stars while selecting and are
+  ticked by clicking anywhere on them. The footer reads "3 selected · 2 ready to activate · 1
+  already active", counts ticked roles that are in another tenant or hidden by the search or
+  filters, and never offers "Activate 0 roles": with only active roles ticked, **Save as
+  profile…** is the highlighted button. The new **Review selection** page lists every ticked role
+  per tenant and account with its scope, requirements and state, lets you untick rows, and opens
+  before **Activate** whenever the selection reaches beyond what the list shows.
+- macOS, Windows: a row that is active without an eligibility behind it can no longer be ticked,
+  and a ticked role that a refresh stops offering stays listed as "No longer available" and
+  holds both actions until it is unticked. Removing a tenant or signing an account out drops its
+  ticked roles.
+- macOS, Windows: the access packages page has its own header (**Back**, **Access packages**,
+  info, **Refresh**, the tenant menu) with the tenant and account named below it, a search field
+  above the tabs, and a count on each tab; a count that is not known shows no number rather than
+  0. The explanatory text moved behind the info button, the page's second refresh button is
+  gone, and the panel footer shows when the packages were last synced. State labels are capitalised; Delivering is
+  blue, waiting is amber. Escape clears the package search before leaving the page.
+- macOS: in a tenant's header, **Packages** and **Select** are bordered buttons and the tenant
+  menu comes last, after **Refresh**.
+
 - macOS, Windows: **Add account** is a sign-in flow instead of nested radio buttons. It opens on
   the registration configured in Settings, named for what it is, with one **Sign in with
   Microsoft** button; **Other sign-in options** lists only the methods your organization permits

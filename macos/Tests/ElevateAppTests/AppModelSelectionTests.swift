@@ -57,4 +57,149 @@ struct AppModelSelectionTests {
         #expect(model.selection.isEmpty)
         cleanup(model)
     }
+
+    // MARK: Acceptance fixture (handoff §5)
+
+    private enum Fx {
+        static let lab = TenantKey(identityId: "sam", tenantId: "reothor-lab")
+        static let lyse = TenantKey(identityId: "ops", tenantId: "lyse")
+        static func azure(_ sub: String, _ role: String, rg: String? = nil) -> RoleKey {
+            Sample.key(.azureResource(scope: "/subscriptions/\(sub)" + (rg.map { "/resourceGroups/\($0)" } ?? ""), roleDefinitionId: role),
+                       identityId: "sam", tenantId: "reothor-lab")
+        }
+        static let prodOwner = azure("prod", "owner"), prodContributor = azure("prod", "contributor")
+        static let prodReader = azure("prod", "reader", rg: "RG-Networking")
+        static let devOwner = azure("dev", "owner"), devReader = azure("dev", "reader")
+        static let secAdmin = Sample.key(.entraDirectory(roleDefinitionId: "sec-admin", directoryScopeId: "/"), identityId: "ops", tenantId: "lyse")
+    }
+
+    private func fixture() async -> AppModel {
+        var state = AppState()
+        state.identities = [Sample.identity("sam"), Sample.identity("ops")]
+        state.tenants = [Sample.tenant(identityId: "sam", tenantId: "reothor-lab", name: "Reothor Lab"),
+                         Sample.tenant(identityId: "ops", tenantId: "lyse", name: "Lyse AS")]
+        let model = await makeModel(state: state)
+        model.roles[Fx.lab] = [
+            Sample.role(Fx.prodOwner, name: "Owner"), Sample.role(Fx.prodContributor, name: "Contributor"),
+            Sample.role(Fx.prodReader, name: "Reader"), Sample.role(Fx.devOwner, name: "Owner"), Sample.role(Fx.devReader, name: "Reader"),
+        ]
+        model.roles[Fx.lyse] = [Sample.role(Fx.secAdmin, name: "Security Administrator")]
+        model.active.upsert(Sample.assignment(Fx.prodOwner, ends: .now.addingTimeInterval(2 * 3600 + 900)))
+        model.active.upsert(Sample.assignment(Fx.devOwner, ends: .now.addingTimeInterval(3 * 3600 + 1200)))
+        return model
+    }
+
+    @Test func fixtureCountsReviewAndActionSets() async {
+        let model = await fixture()
+        defer { cleanup(model) }
+        model.select(.tenant(Fx.lyse))
+        model.selectMode = true
+        model.toggleSelection(Fx.secAdmin)
+        model.select(.tenant(Fx.lab))
+        model.toggleSelection(Fx.prodOwner)
+        model.toggleSelection(Fx.prodContributor)
+
+        var summary = model.selectionSummary
+        #expect(summary.text == "3 selected · 2 ready to activate · 1 already active")
+        #expect(summary.offscreenText == "1 selected in another tenant")
+
+        model.searchQuery = "Contributor"
+        summary = model.selectionSummary
+        #expect(summary.selected - summary.hidden == 1)
+        #expect(summary.hidden == 2)
+        #expect(summary.offscreenText == "1 selected in other tenants · 1 hidden by search or filters")
+        model.searchQuery = ""
+
+        model.reviewingSelection = true
+        #expect(model.panelContent == .reviewSelection)
+        #expect(model.reviewGroups.map(\.tenant) == [Fx.lab, Fx.lyse])
+        #expect(model.reviewGroups.map(\.keys) == [[Fx.prodOwner, Fx.prodContributor], [Fx.secAdmin]])
+        #expect(model.selectionState(Fx.prodOwner) == .active)
+
+        // Save takes all three, the active Owner included; activation skips it.
+        #expect(Set(model.selectionToSave) == [Fx.prodOwner, Fx.prodContributor, Fx.secAdmin])
+        #expect(Set(model.selectionToActivate) == [Fx.prodContributor, Fx.secAdmin])
+
+        // Back restores the list with the selection as it was.
+        #expect(model.handleEscape())
+        #expect(model.panelContent == .tenant(Fx.lab))
+        #expect(model.selection.count == 3)
+
+        #expect(model.saveSelectedProfile(name: "Fixture", keys: model.selectionToSave) == nil)
+        let saved = model.profiles.first { $0.name == "Fixture" }
+        #expect(Set(saved?.entries.map(\.roleKey) ?? []) == [Fx.prodOwner, Fx.prodContributor, Fx.secAdmin])
+        #expect(model.inFlight.isEmpty)   // saving never starts an activation
+    }
+
+    @Test func onlyActiveRolesCanBeSavedButNotActivated() async {
+        let model = await fixture()
+        defer { cleanup(model) }
+        model.selectMode = true
+        model.toggleSelection(Fx.prodOwner)
+        model.toggleSelection(Fx.devOwner)
+        #expect(model.selection == [Fx.prodOwner, Fx.devOwner])   // two subscriptions, two keys
+        #expect(model.selectionToActivate.isEmpty)
+        #expect(model.selectionToSave.count == 2)
+        #expect(model.selectionSummary.text == "2 selected · 0 ready to activate · 2 already active")
+    }
+
+    @Test func eachAssignmentStateSavesAndActivatesAsTheTableSays() async {
+        let model = await fixture()
+        defer { cleanup(model) }
+        func put(_ key: RoleKey, _ status: ActiveAssignment.Status) {
+            model.active.upsert(ActiveAssignment(roleKey: key, assignmentId: "x-\(key)", startDateTime: .now, endDateTime: nil, status: status))
+        }
+        put(Fx.prodContributor, .scheduled)
+        put(Fx.prodReader, .pendingApproval)
+        put(Fx.devReader, .failed("nope"))
+        // An assignment with no eligibility behind it: listed, never selectable.
+        let activeOnly = Fx.azure("prod", "permanent")
+        put(activeOnly, .active)
+        model.selectMode = true
+        for key in [Fx.prodContributor, Fx.prodReader, Fx.devReader, activeOnly] { model.toggleSelection(key) }
+        #expect(model.selection == [Fx.prodContributor, Fx.prodReader, Fx.devReader])
+        #expect(model.selectionToActivate == [Fx.devReader])   // only the failed one is tried again
+        #expect(model.selectionSummary.waiting == 2)
+    }
+
+    @Test func aStaleRefreshKeepsTheEntryAndBlocksBothActionsUntilRemoved() async {
+        let model = await fixture()
+        defer { cleanup(model) }
+        model.selectMode = true
+        model.toggleSelection(Fx.prodContributor)
+        model.toggleSelection(Fx.secAdmin)
+        model.roles[Fx.lab]?.removeAll { $0.key == Fx.prodContributor }   // the refresh no longer lists it
+        #expect(model.selection.contains(Fx.prodContributor))
+        #expect(model.selectionState(Fx.prodContributor) == .unavailable)
+        #expect(model.selectionBlocked)
+        #expect(model.selectionToActivate.isEmpty)
+        model.toggleSelection(Fx.prodContributor)   // removal is always allowed
+        #expect(!model.selectionBlocked)
+        #expect(model.selectionToActivate == [Fx.secAdmin])
+    }
+
+    @Test func removingATenantOrAccountDropsItsSelection() async {
+        let model = await fixture()
+        defer { cleanup(model) }
+        model.selectMode = true
+        model.toggleSelection(Fx.prodContributor)
+        model.toggleSelection(Fx.secAdmin)
+        model.forgetTenant(Fx.lab)
+        #expect(model.selection == [Fx.secAdmin])
+        model.forgetIdentity("ops")
+        #expect(model.selection.isEmpty)
+    }
+
+    @Test func doneAndEscapeAskBeforeDiscardingASelection() async {
+        let model = await fixture()
+        defer { cleanup(model) }
+        model.selectMode = true
+        model.leaveSelectMode()
+        #expect(!model.selectMode)   // nothing checked: nothing to ask
+        model.selectMode = true
+        model.toggleSelection(Fx.prodContributor)
+        #expect(model.handleEscape())
+        #expect(model.selectMode && model.confirmingDiscardSelection)
+        #expect(model.selection == [Fx.prodContributor])
+    }
 }
