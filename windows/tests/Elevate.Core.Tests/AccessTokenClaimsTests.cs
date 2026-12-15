@@ -22,46 +22,6 @@ public class AccessTokenClaimsTests
     }
 
     [Fact]
-    public void ReadsScopesFromScpClaim()
-    {
-        var scopes = AccessTokenClaims.GrantedScopes(Token("User.Read RoleEligibilitySchedule.Read.Directory"));
-        scopes.Should().BeEquivalentTo(["User.Read", "RoleEligibilitySchedule.Read.Directory"]);
-    }
-
-    [Fact]
-    public void ReadOnlyTokenDoesNotPermitActivation()
-    {
-        AccessTokenClaims.PermitsEntraActivation(
-                Token("User.Read RoleEligibilitySchedule.Read.Directory RoleAssignmentSchedule.Read.Directory"))
-            .Should().BeFalse();
-    }
-
-    [Theory]
-    [InlineData("RoleAssignmentSchedule.ReadWrite.Directory")]
-    [InlineData("RoleManagement.ReadWrite.Directory")]
-    [InlineData("PrivilegedAccess.ReadWrite.AzureAD")]
-    public void AnyWriteScopePermitsActivation(string scope)
-    {
-        AccessTokenClaims.PermitsEntraActivation(Token($"User.Read {scope}")).Should().BeTrue();
-    }
-
-    [Fact]
-    public void OpaqueOrScopelessTokenIsUnknown()
-    {
-        AccessTokenClaims.PermitsEntraActivation("not-a-jwt").Should().BeNull();
-        AccessTokenClaims.PermitsEntraActivation(Token(null)).Should().BeNull();
-    }
-
-    [Fact]
-    public void EntitlementScopeIsDetected()
-    {
-        AccessTokenClaims.PermitsEntitlementSelfService(Token("User.Read EntitlementMgmt-SubjectAccess.ReadWrite")).Should().BeTrue();
-        AccessTokenClaims.PermitsEntitlementSelfService(Token("User.Read RoleAssignmentSchedule.ReadWrite.Directory")).Should().BeFalse();
-        AccessTokenClaims.PermitsEntitlementSelfService("not-a-jwt").Should().BeNull();
-        AccessTokenClaims.PermitsEntitlementSelfService(Token(null)).Should().BeNull();
-    }
-
-    [Fact]
     public void EntitlementScopeSetHoldsOneUserConsentableScope()
     {
         Scopes.EntitlementAll.Should().Equal("https://graph.microsoft.com/EntitlementMgmt-SubjectAccess.ReadWrite");

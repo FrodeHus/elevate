@@ -77,6 +77,19 @@ public sealed class CompositeTokenProvider : ITokenProvider
         return Provider(identity.SignInMethod).AcquireInteractivelyAsync(identity, tenantId, scopes, claims, ct);
     }
 
+    public IReadOnlyCollection<string>? GrantedScopes(Identity identity, string tenantId, IReadOnlyList<string> scopes)
+    {
+        ArgumentNullException.ThrowIfNull(identity);
+        try
+        {
+            return Provider(identity.SignInMethod).GrantedScopes(identity, tenantId, scopes);
+        }
+        catch (PimException)
+        {
+            return null;
+        }
+    }
+
     private ITokenProvider Provider(SignInMethod method)
     {
         if (method.PinnedClientId is { } pinnedClientId)

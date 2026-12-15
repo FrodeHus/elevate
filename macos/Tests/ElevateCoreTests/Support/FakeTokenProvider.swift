@@ -60,6 +60,11 @@ actor FakeTokenProvider: TokenProviding {
         return refreshedToken ?? "token-\(tenantId)"
     }
 
+    /// What the token service is said to have reported, per tenant; a tenant not listed has no evidence.
+    var reportedScopes: [String: Set<String>] = [:]
+    func setReportedScopes(_ scopes: Set<String>?, tenantId: String) { reportedScopes[tenantId] = scopes }
+    func grantedScopes(identity: Identity, tenantId: String, scopes: [String]) async -> Set<String>? { reportedScopes[tenantId] }
+
     func acquireInteractively(identity: Identity, tenantId: String, scopes: [String], claims: String?) async throws -> String {
         interactiveCalls.append(InteractiveCall(tenantId: tenantId, scopes: scopes, claims: claims))
         if let interactiveError { throw interactiveError }

@@ -16,6 +16,12 @@ public sealed class FakeTokenProvider : ITokenProvider
 
     public List<string> InteractiveTenants { get; } = [];
 
+    /// <summary>What the token service is said to have reported, per tenant; a tenant not listed has no evidence.</summary>
+    public Dictionary<string, IReadOnlyCollection<string>> ReportedScopes { get; } = [];
+
+    public IReadOnlyCollection<string>? GrantedScopes(Identity identity, string tenantId, IReadOnlyList<string> scopes) =>
+        ReportedScopes.GetValueOrDefault(tenantId);
+
     public Task<Identity> SignInAsync(SignInMethod method, CancellationToken ct = default)
     {
         var identity = NextSignIn with { SignInMethod = method };

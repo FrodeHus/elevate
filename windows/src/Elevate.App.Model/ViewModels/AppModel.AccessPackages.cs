@@ -51,29 +51,16 @@ public sealed partial class AppModel
     private IEnumerable<TenantContext> AccessPackageTenants => State.Tenants.Where(t => t.AccessPackagesAvailable == true);
 
     /// <summary>
-    /// Whether the cached Graph token for this tenant carries the entitlement scope. False for the
-    /// first-party apps, which never do; null when nothing can be told without a prompt, so the
-    /// caller keeps the previous answer. Mirror of the macOS <c>probeAccessPackages</c>.
+    /// Whether the sign-in holds the entitlement scope in this tenant. Null when there is no
+    /// evidence, so the caller keeps the previous answer. Mirror of the macOS <c>probeAccessPackages</c>.
     /// </summary>
-    internal async Task<bool?> ProbeAccessPackagesAsync(Identity identity, string tenantId)
-    {
-        if (!identity.SignInMethod.IsPreauthorisedForEntraActivation)
+    internal async Task<bool?> ProbeAccessPackagesAsync(Identity identity, string tenantId) =>
+        (await CapabilitiesAsync(identity, tenantId, Scopes.EntitlementAll)).AccessPackages switch
         {
-            return false;
-        }
-
-        string token;
-        try
-        {
-            token = await Tokens.AccessTokenAsync(identity, tenantId, Scopes.EntitlementAll, CancellationToken.None);
-        }
-        catch (Exception e) when (e is not OperationCanceledException)
-        {
-            return null;
-        }
-
-        return AccessTokenClaims.PermitsEntitlementSelfService(token);
-    }
+            Capability.Available => true,
+            Capability.Unavailable => false,
+            _ => null,
+        };
 
     // MARK: Polling
 

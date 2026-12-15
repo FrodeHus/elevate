@@ -1,5 +1,6 @@
 using Elevate.Cli.Commands;
 using Elevate.Cli.Infrastructure;
+using Elevate.Cli.Rendering;
 using Elevate.Cli.Selection;
 using Elevate.Cli.Session;
 using Elevate.Cli.Tests.Support;
@@ -96,13 +97,35 @@ public class PackageSessionTests
     }
 
     [Fact]
-    public async Task ProbeIsFalseForFirstPartyAndNullForOpaqueTokens()
+    public async Task AFirstPartyAccountReadsEntraRolesOnlyWhereTheTokenServiceReportedAScope()
+    {
+        using var t = new TestSession();
+        t.Session.State.Identities[0] = TestSession.Account with { SignInMethod = SignInMethod.AzureCLI };
+        t.Entra.Eligible.Add(TestSession.Role("r1", "Global Reader"));
+
+        await t.Session.RefreshAllAsync();
+        t.Session.Roles.GetValueOrDefault(Home, []).Should().BeEmpty();
+        Views.TenantFlags(t.Session, TestSession.Tenant).Should().Contain("azure roles only");
+
+        t.Tokens.ReportedScopes["t1"] = ["RoleEligibilitySchedule.Read.Directory"];
+        await t.Session.RefreshAllAsync();
+        t.Session.Roles[Home].Should().ContainSingle().Which.DisplayName.Should().Be("Global Reader");
+        Views.TenantFlags(t.Session, TestSession.Tenant).Should().NotContain("azure roles only");
+    }
+
+    [Fact]
+    public async Task ProbeFollowsWhatTheTokenServiceReportedAndIsNullWithoutEvidence()
     {
         using var t = new TestSession();
         var cli = TestSession.Account with { SignInMethod = SignInMethod.AzureCLI };
-        (await t.Session.ProbeAccessPackagesAsync(cli, "t1")).Should().BeFalse();
-        // The fake token provider hands out the opaque string "token".
+        // Nothing reported: unknown, for a first-party app as for any other. The token is never read.
+        (await t.Session.ProbeAccessPackagesAsync(cli, "t1")).Should().BeNull();
         (await t.Session.ProbeAccessPackagesAsync(TestSession.Account, "t1")).Should().BeNull();
+
+        t.Tokens.ReportedScopes["t1"] = ["User.Read", "Group.ReadWrite.All"];
+        (await t.Session.ProbeAccessPackagesAsync(cli, "t1")).Should().BeFalse();
+        t.Tokens.ReportedScopes["t1"] = ["https://graph.microsoft.com/EntitlementMgmt-SubjectAccess.ReadWrite"];
+        (await t.Session.ProbeAccessPackagesAsync(cli, "t1")).Should().BeTrue();
     }
 
     [Fact]

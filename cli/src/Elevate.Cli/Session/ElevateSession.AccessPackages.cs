@@ -114,29 +114,18 @@ public sealed partial class ElevateSession
     }
 
     /// <summary>
-    /// Whether the cached Graph token for this tenant carries the entitlement scope. False for the
-    /// first-party apps, which never do; null when nothing can be told without a prompt.
-    /// Mirror of the macOS <c>probeAccessPackages</c>.
+    /// Whether the sign-in holds the entitlement scope in this tenant. Null when there is no
+    /// evidence. Mirror of the macOS <c>probeAccessPackages</c>.
     /// </summary>
     public async Task<bool?> ProbeAccessPackagesAsync(Identity identity, string tenantId)
     {
         ArgumentNullException.ThrowIfNull(identity);
-        if (!identity.SignInMethod.IsPreauthorisedForEntraActivation)
+        return (await CapabilitiesAsync(identity, tenantId, Scopes.EntitlementAll).ConfigureAwait(false)).AccessPackages switch
         {
-            return false;
-        }
-
-        string token;
-        try
-        {
-            token = await Tokens.AccessTokenAsync(identity, tenantId, Scopes.EntitlementAll, CancellationToken.None).ConfigureAwait(false);
-        }
-        catch (Exception e) when (e is not OperationCanceledException)
-        {
-            return null;
-        }
-
-        return AccessTokenClaims.PermitsEntitlementSelfService(token);
+            Capability.Available => true,
+            Capability.Unavailable => false,
+            _ => null,
+        };
     }
 
     private (Identity Identity, TenantContext Tenant) Require(TenantKey key)

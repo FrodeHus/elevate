@@ -140,7 +140,8 @@ public static class Views
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(tenant);
         var flags = new List<string>();
-        if (session.Identity(tenant.IdentityId)?.SignInMethod.IsPreauthorisedForEntraActivation == false)
+        if (session.Identity(tenant.IdentityId)?.SignInMethod.IsPreauthorisedForEntraActivation == false
+            && session.SignInCapabilities.GetValueOrDefault(tenant.Key)?.EntraRead != Capability.Available)
         {
             flags.Add("azure roles only");
         }

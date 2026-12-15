@@ -13,14 +13,6 @@ public class AppModelAccessPackageTests
 {
     private const string Entitlement = "User.Read EntitlementMgmt-SubjectAccess.ReadWrite";
 
-    /// <summary>A JWT-shaped token whose <c>scp</c> claim carries the given space-separated scopes.</summary>
-    private static string Token(string scp)
-    {
-        static string B64(string s) => Convert.ToBase64String(Encoding.UTF8.GetBytes(s)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
-        var payload = JsonSerializer.Serialize(new Dictionary<string, string> { ["aud"] = "https://graph.microsoft.com", ["tid"] = "t", ["scp"] = scp });
-        return B64("""{"alg":"none"}""") + "." + B64(payload) + ".sig";
-    }
-
     /// <summary>Stubs for a refresh that finds nothing, so only the probes matter.</summary>
     private static StubHttpClient QuietRefresh()
     {
@@ -45,12 +37,12 @@ public class AppModelAccessPackageTests
     {
         var tokens = new FakeTokenProvider();
         tokens.AddIdentity(Sample.Identity());
-        tokens.SetToken(Sample.IdentityId, Sample.TenantId, Token(Entitlement));
+        tokens.ReportedScopes[Sample.TenantId] = Entitlement.Split(' ');
         return tokens;
     }
 
     [Fact]
-    public async Task RefreshProbesTheTokenForTheEntitlementScope()
+    public async Task RefreshAsksWhatTheTokenServiceReportedForTheEntitlementScope()
     {
         var state = new AppState { Identities = [Sample.Identity()], Tenants = [Sample.Tenant()] };
         using var test = await TestModel.BootstrappedAsync(state, http: QuietRefresh(), online: true, tokens: EntitledTokens());
@@ -60,12 +52,12 @@ public class AppModelAccessPackageTests
     }
 
     [Fact]
-    public async Task TokenWithoutTheScopeLeavesTheEntryPointHidden()
+    public async Task AReportWithoutTheScopeLeavesTheEntryPointHidden()
     {
         var state = new AppState { Identities = [Sample.Identity()], Tenants = [Sample.Tenant()] };
         var tokens = new FakeTokenProvider();
         tokens.AddIdentity(Sample.Identity());
-        tokens.SetToken(Sample.IdentityId, Sample.TenantId, Token("User.Read RoleAssignmentSchedule.ReadWrite.Directory"));
+        tokens.ReportedScopes[Sample.TenantId] = ["User.Read", "RoleAssignmentSchedule.ReadWrite.Directory"];
         using var test = await TestModel.BootstrappedAsync(state, http: QuietRefresh(), online: true, tokens: tokens);
 
         test.Model.Tenant(Sample.TenantKey)!.AccessPackagesAvailable.Should().BeFalse();

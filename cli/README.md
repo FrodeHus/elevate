@@ -87,7 +87,8 @@ prints a code to enter at microsoft.com/devicelogin from any device. The device 
 requires *Allow public client flows* on your own registration.
 
 Microsoft's Azure CLI and Azure PowerShell apps are not pre-authorised for the Graph PIM
-permissions, so an account added that way sees and activates Azure resource roles only. See the
+permissions, so an account added that way sees and activates Azure resource roles only, unless
+the token service reports that the tenant granted them to Microsoft's app. See the
 [sign-in methods](../macos/README.md#sign-in-methods) section of the macOS guide for the details;
 they apply here unchanged.
 

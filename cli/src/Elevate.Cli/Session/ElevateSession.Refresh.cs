@@ -75,7 +75,19 @@ public sealed partial class ElevateSession
             : [RoleScopeKind.EntraDirectory, RoleScopeKind.Group, RoleScopeKind.AppRole];
         if (!identity.SignInMethod.IsPreauthorisedForEntraActivation)
         {
-            eligibleKinds.RemoveAll(k => k is RoleScopeKind.EntraDirectory or RoleScopeKind.Group or RoleScopeKind.AppRole);
+            // A first-party sign-in (Azure CLI / PowerShell) is not known to hold any Graph PIM scope, so
+            // its Graph providers are read only where the token service reported one.
+            var known = await CapabilitiesAsync(identity, key.TenantId).ConfigureAwait(false);
+            Mutate(() => SignInCapabilities[key] = known);
+            if (known.EntraRead != Capability.Available)
+            {
+                eligibleKinds.Remove(RoleScopeKind.EntraDirectory);
+            }
+
+            if (known.Groups != Capability.Available)
+            {
+                eligibleKinds.RemoveAll(k => k is RoleScopeKind.Group or RoleScopeKind.AppRole);
+            }
         }
 
         if (tenant.GroupsUnavailableReason is not null)
@@ -360,32 +372,39 @@ public sealed partial class ElevateSession
         _ => "App roles",
     };
 
-    /// <summary>Reads the cached Graph token's scopes; silent only, null when nothing can be told.</summary>
-    internal async Task<EntraActivationSupport?> ProbeEntraActivationAsync(Identity identity, string tenantId)
+    /// <summary>
+    /// What the token service reported for this tenant's token for the scopes' resource. Silent only,
+    /// and unknown when no token is at hand or the service reported no scopes. The token itself is not read.
+    /// </summary>
+    internal async Task<SignInCapabilities> CapabilitiesAsync(Identity identity, string tenantId, IReadOnlyList<string>? scopes = null)
     {
-        string token;
+        scopes ??= Scopes.GraphAll;
         try
         {
-            token = await Tokens.AccessTokenAsync(identity, tenantId, Scopes.GraphAll, CancellationToken.None).ConfigureAwait(false);
+            await Tokens.AccessTokenAsync(identity, tenantId, scopes, CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            return null;
+            return Core.Models.SignInCapabilities.Unknown;
         }
 
-        if (AccessTokenClaims.PermitsEntraActivation(token) is not { } permitted)
+        return new SignInCapabilities(Tokens.GrantedScopes(identity, tenantId, scopes));
+    }
+
+    /// <summary>Whether the sign-in holds a scope that permits Entra activation here; null when there is no evidence.</summary>
+    internal async Task<EntraActivationSupport?> ProbeEntraActivationAsync(Identity identity, string tenantId)
+    {
+        switch ((await CapabilitiesAsync(identity, tenantId).ConfigureAwait(false)).EntraActivation)
         {
-            return null;
+            case Capability.Available:
+                return EntraActivationSupport.Supported;
+            case Capability.Unavailable:
+                var reason = identity.SignInMethod.EntraViewOnlyReason
+                    ?? $"The app registration used for this account ({identity.SignInMethod.DisplayName}) was not granted RoleAssignmentSchedule.ReadWrite.Directory in this tenant, so it supports activation of Azure resource roles only here; Entra roles are listed but cannot be activated.";
+                return EntraActivationSupport.Unsupported(reason);
+            default:
+                return null;
         }
-
-        if (permitted)
-        {
-            return EntraActivationSupport.Supported;
-        }
-
-        var reason = identity.SignInMethod.EntraViewOnlyReason
-            ?? $"The app registration used for this account ({identity.SignInMethod.DisplayName}) was not granted RoleAssignmentSchedule.ReadWrite.Directory in this tenant, so it supports activation of Azure resource roles only here; Entra roles are listed but cannot be activated.";
-        return EntraActivationSupport.Unsupported(reason);
     }
 
     /// <summary>Fills in policies, at most four fetches at a time; a failed fetch keeps the cached policy or the manual default.</summary>

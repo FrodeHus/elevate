@@ -136,8 +136,21 @@ public sealed class MsalCliProvider : ITokenProvider
             .WithTenantId(tenantId)
             .WithForceRefresh(forceRefresh)
             .ExecuteAsync(ct)).ConfigureAwait(false);
+        _granted[GrantKey(identity, tenantId, scopes)] = [.. result.Scopes];
         return result.AccessToken;
     }
+
+    /// <summary><c>AuthenticationResult.Scopes</c> of the last token per identity, tenant and resource: what the service granted.</summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, IReadOnlyCollection<string>> _granted = new();
+
+    public IReadOnlyCollection<string>? GrantedScopes(Identity identity, string tenantId, IReadOnlyList<string> scopes)
+    {
+        ArgumentNullException.ThrowIfNull(identity);
+        return _granted.GetValueOrDefault(GrantKey(identity, tenantId, scopes));
+    }
+
+    private static string GrantKey(Identity identity, string tenantId, IReadOnlyList<string> scopes) =>
+        $"{identity.Id}|{tenantId}|{ResourceDefault(scopes)}";
 
     public async Task<string> AcquireInteractivelyAsync(Identity identity, string tenantId, IReadOnlyList<string> scopes, string? claims, CancellationToken ct = default)
     {
@@ -146,6 +159,7 @@ public sealed class MsalCliProvider : ITokenProvider
         var account = await FindAccountAsync(identity).ConfigureAwait(false);
         var result = await _gate.RunAsync(
             () => InteractiveAsync(Requested(scopes), account, tenantId, claims, ct), ct).ConfigureAwait(false);
+        _granted[GrantKey(identity, tenantId, scopes)] = [.. result.Scopes];
 
         // Only a claims acquisition is worth holding: a plain one has nothing MSAL's cache lacks.
         if (!string.IsNullOrEmpty(claims))

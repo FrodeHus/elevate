@@ -387,6 +387,7 @@ public sealed partial class ElevateSession
                 EntraActivation = null,
                 AccessPackagesAvailable = null,
             });
+            SignInCapabilities.Remove(key);
             foreach (var roleKey in PolicyCache.Keys.Where(k => k.TenantKey == key).ToList())
             {
                 PolicyCache.Remove(roleKey);

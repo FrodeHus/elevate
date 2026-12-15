@@ -183,15 +183,35 @@ public sealed partial class AppModel
         }
 
         // A tenant with no Azure at all is not worth a request per refresh; the breaker is cleared by Retry discovery.
-        // A first-party sign-in (Azure CLI / PowerShell) has no Graph PIM scopes at all, so its
-        // Entra reads fail every time: skip that provider outright and keep the account Azure-only.
+        // A first-party sign-in (Azure CLI / PowerShell) is not known to hold any Graph PIM scope, so
+        // its Graph providers are read only where the token service reported one; otherwise they are
+        // skipped and the account stays Azure-only.
         // Every kind this identity can read at all, before any per-refresh restriction.
         var eligibleKinds = tenant.AzureUnavailableReason is null
             ? new List<RoleScopeKind> { RoleScopeKind.EntraDirectory, RoleScopeKind.AzureResource, RoleScopeKind.Group, RoleScopeKind.AppRole }
             : [RoleScopeKind.EntraDirectory, RoleScopeKind.Group, RoleScopeKind.AppRole];
         if (!identity.SignInMethod.IsPreauthorisedForEntraActivation)
         {
-            eligibleKinds.RemoveAll(k => k is RoleScopeKind.EntraDirectory or RoleScopeKind.Group or RoleScopeKind.AppRole);
+            var reported = await CapabilitiesAsync(identity, key.TenantId);
+            if (generation != ConfigGeneration || Tenant(key) is null)
+            {
+                return;
+            }
+
+            // No evidence this time (offline, a sign-in needed) keeps the last answer instead of dropping rows.
+            var known = reported == Core.Models.SignInCapabilities.Unknown
+                ? SignInCapabilities.GetValueOrDefault(key) ?? reported
+                : reported;
+            SignInCapabilities[key] = known;
+            if (known.EntraRead != Capability.Available)
+            {
+                eligibleKinds.Remove(RoleScopeKind.EntraDirectory);
+            }
+
+            if (known.Groups != Capability.Available)
+            {
+                eligibleKinds.RemoveAll(k => k is RoleScopeKind.Group or RoleScopeKind.AppRole);
+            }
         }
 
         if (tenant.GroupsUnavailableReason is not null)

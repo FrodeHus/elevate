@@ -137,11 +137,20 @@ extension AppModel {
         }
 
         // A tenant with no Azure at all is not worth a request per refresh; the breaker is cleared by Retry discovery.
-        // A first-party sign-in (Azure CLI / PowerShell) has no Graph PIM scopes at all, so its
-        // Entra reads fail every time: skip that provider outright and keep the account Azure-only.
+        // A first-party sign-in (Azure CLI / PowerShell) is not known to hold any Graph PIM scope, so
+        // its Graph providers are read only where the token service reported one; otherwise they are
+        // skipped and the account stays Azure-only.
         // Every kind this identity can read at all, before any per-refresh restriction.
         var eligibleKinds: [RoleScopeKind] = tenant.azureUnavailableReason == nil ? [.entraDirectory, .azureResource, .group, .appRole] : [.entraDirectory, .group, .appRole]
-        if !identity.signInMethod.isPreauthorisedForEntraActivation { eligibleKinds.removeAll { $0 == .entraDirectory || $0 == .group || $0 == .appRole } }
+        if !identity.signInMethod.isPreauthorisedForEntraActivation {
+            let reported = await capabilities(identity: identity, tenantId: key.tenantId)
+            guard generation == configGeneration, self.tenant(key) != nil else { return }
+            // No evidence this time (offline, a sign-in needed) keeps the last answer instead of dropping rows.
+            let known = reported == .unknown ? signInCapabilities[key] ?? .unknown : reported
+            signInCapabilities[key] = known
+            if known.entraRead != .available { eligibleKinds.removeAll { $0 == .entraDirectory } }
+            if known.groups != .available { eligibleKinds.removeAll { $0 == .group || $0 == .appRole } }
+        }
         // App roles are read with the group permissions, so a tenant that refused those has neither.
         if tenant.groupsUnavailableReason != nil { eligibleKinds.removeAll { $0 == .group || $0 == .appRole } }
         // A kinds-restricted refresh reads only these providers.

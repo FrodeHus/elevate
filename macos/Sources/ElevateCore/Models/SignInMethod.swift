@@ -87,12 +87,11 @@ public enum SignInMethod: Hashable, Sendable {
         }
     }
 
-    /// Whether the client is known to carry the Graph scope that activates Entra directory roles.
-    /// Neither Microsoft first-party app is: they can list PIM schedules but
-    /// `RoleAssignmentSchedule.ReadWrite.Directory` is admin-consent only, so Entra roles are
-    /// view-only with them unless an admin grants it to the enterprise app. Another app is
-    /// assumed capable until its token says otherwise. Azure resource roles go through ARM
-    /// (`user_impersonation`) and are unaffected either way.
+    /// Whether the client is assumed to hold the Graph PIM scopes before any evidence is in.
+    /// Neither Microsoft first-party app is: no Microsoft page documents a Graph PIM scope for
+    /// them, so their Graph providers are read only where the token service reports one
+    /// (`SignInCapabilities`). Another app is assumed capable until the service says otherwise.
+    /// Azure resource roles go through ARM (`user_impersonation`) and are unaffected either way.
     public var isPreauthorisedForEntraActivation: Bool {
         switch self {
         case .ownApp, .pinnedApp, .custom: true

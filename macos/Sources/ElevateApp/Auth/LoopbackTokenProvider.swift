@@ -83,6 +83,10 @@ final class LoopbackTokenProvider: TokenProviding, Sendable {
         try await session.accessToken(identityId: identity.id, tenantId: tenantId, scopes: scopes, forceRefresh: forceRefresh)
     }
 
+    func grantedScopes(identity: Identity, tenantId: String, scopes: [String]) async -> Set<String>? {
+        await session.grantedScopes(identityId: identity.id, tenantId: tenantId, scopes: scopes)
+    }
+
     @discardableResult
     func acquireInteractively(identity: Identity, tenantId: String, scopes: [String], claims: String?) async throws -> String {
         try await gate.run { [self] in

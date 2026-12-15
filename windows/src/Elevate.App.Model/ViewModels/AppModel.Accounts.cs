@@ -513,12 +513,14 @@ public sealed partial class AppModel
     /// discovery mode, last error and per-surface unavailable reasons, and drops its cached
     /// policies (learned under whatever was blocking discovery). Does not persist or refresh.
     /// </summary>
-    private void ResetDiscoveryFlags(TenantKey key)
+    internal void ResetDiscoveryFlags(TenantKey key)
     {
         if (Tenant(key) is not { } t)
         {
             return;
         }
+
+        SignInCapabilities.Remove(key);
 
         State.UpsertTenant(t with
         {

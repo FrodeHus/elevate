@@ -22,6 +22,9 @@ public abstract class MsalProviderBase : ITokenProvider
     /// </summary>
     private readonly StepUpTokenCache _stepUp = new();
 
+    /// <summary><c>AuthenticationResult.Scopes</c> of the last token per identity, tenant and resource: what the service granted.</summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, IReadOnlyCollection<string>> _granted = new();
+
     protected MsalProviderBase(IPublicClientApplication app, TokenCache cache, InteractiveGate gate)
     {
         ArgumentNullException.ThrowIfNull(app);
@@ -100,8 +103,21 @@ public abstract class MsalProviderBase : ITokenProvider
             .WithTenantId(tenantId)
             .WithForceRefresh(forceRefresh)
             .ExecuteAsync(ct)).ConfigureAwait(false);
+        Record(result, identity, tenantId, scopes);
         return result.AccessToken;
     }
+
+    public IReadOnlyCollection<string>? GrantedScopes(Identity identity, string tenantId, IReadOnlyList<string> scopes)
+    {
+        ArgumentNullException.ThrowIfNull(identity);
+        return _granted.GetValueOrDefault(GrantKey(identity, tenantId, scopes));
+    }
+
+    private static string GrantKey(Identity identity, string tenantId, IReadOnlyList<string> scopes) =>
+        $"{identity.Id}|{tenantId}|{FirstPartyTokenProvider.ResourceDefault(scopes)}";
+
+    private void Record(AuthenticationResult result, Identity identity, string tenantId, IReadOnlyList<string> scopes) =>
+        _granted[GrantKey(identity, tenantId, scopes)] = [.. result.Scopes];
 
     public async Task<string> AcquireInteractivelyAsync(Identity identity, string tenantId, IReadOnlyList<string> scopes, string? claims, CancellationToken ct)
     {
@@ -111,6 +127,7 @@ public abstract class MsalProviderBase : ITokenProvider
         var result = await _gate.RunAsync(
             () => Interactive(Requested(scopes), account, tenantId, claims, account is null ? Prompt.SelectAccount : Prompt.NoPrompt, ct), ct)
             .ConfigureAwait(false);
+        Record(result, identity, tenantId, scopes);
 
         // Only a claims acquisition is worth holding: a plain one has nothing MSAL's cache lacks.
         if (!string.IsNullOrEmpty(claims))

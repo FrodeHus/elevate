@@ -55,6 +55,10 @@ public protocol TokenProviding: Sendable {
     /// Interactive acquisition, optionally carrying a claims challenge. Throws `PIMError.consentRequired` on AADSTS65001.
     @discardableResult
     func acquireInteractively(identity: Identity, tenantId: String, scopes: [String], claims: String?) async throws -> String
+    /// The scope names the token service reported with the token last issued to `identity` for
+    /// these scopes' resource in `tenantId`. nil when it reported none, or no token has been
+    /// issued since launch. Evidence for `SignInCapabilities`; never read out of the token.
+    func grantedScopes(identity: Identity, tenantId: String, scopes: [String]) async -> Set<String>?
 }
 
 public extension TokenProviding {
@@ -66,6 +70,9 @@ public extension TokenProviding {
     }
 
     var canForceRefresh: Bool { false }
+
+    /// A provider that keeps no record of what the service reported has no evidence to give.
+    func grantedScopes(identity: Identity, tenantId: String, scopes: [String]) async -> Set<String>? { nil }
 }
 
 public enum InteractionRetry {

@@ -175,6 +175,9 @@ final class AppModel {
     var refreshDeadline: Duration = .seconds(300)
     /// Bumped whenever a tenant's refresh reads something, so a slow read is told from a stuck one.
     var refreshProgress: [TenantKey: Int] = [:]                 // internal for AppModel+Refresh
+    /// What the token service last reported an Azure CLI / PowerShell account's Graph token may do,
+    /// per tenant. In memory only, so it is read again after every launch; a tenant not listed is unknown.
+    var signInCapabilities: [TenantKey: SignInCapabilities] = [:]   // internal for AppModel+Refresh, AppModel+Accounts
     var lastRefresh: Date = .distantPast              // internal for AppModel+Refresh
     /// Policies are stable per role; fetching them again on every refresh is wasted quota.
     var policyCache: [RoleKey: RolePolicy] = [:]      // internal for AppModel+Refresh, AppModel+Activation
@@ -547,7 +550,7 @@ final class AppModel {
     /// Why the Groups tab is empty by construction for this tenant, or nil when groups are read normally.
     func groupsUnavailableReason(for key: TenantKey) -> String? {
         guard let identity = identity(key.identityId) else { return nil }
-        if !identity.signInMethod.isPreauthorisedForEntraActivation {
+        if !identity.signInMethod.isPreauthorisedForEntraActivation, signInCapabilities[key]?.groups != .available {
             return "The \(identity.signInMethod.displayName) supports Azure resource roles only; PIM for Groups needs your own or another app registration."
         }
         return tenant(key)?.groupsUnavailableReason

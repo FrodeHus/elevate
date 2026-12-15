@@ -30,6 +30,20 @@ import Foundation
         #expect(arm.contains("scope=https%3A%2F%2Fmanagement.azure.com%2F.default") && arm.contains("refresh_token=RT1"))
     }
 
+    @Test func reportsTheScopesTheTokenEndpointNamedAndNothingWhenItNamedNone() async throws {
+        let http = StubHTTPClient()
+        let store = InMemoryRefreshTokenStore(); try store.save("RT", identityId: "i")
+        await http.on("POST", "/t/oauth2/v2.0/token", body: Data(#"{"expires_in":3600,"access_token":"opaque","scope":"User.Read Group.ReadWrite.All"}"#.utf8))
+        await http.on("POST", "/u/oauth2/v2.0/token", body: Data(#"{"expires_in":3600,"access_token":"opaque"}"#.utf8))
+        let s = session(http, store: store)
+        #expect(await s.grantedScopes(identityId: "i", tenantId: "t", scopes: GraphScopes.all) == nil)   // nothing issued yet
+        _ = try await s.accessToken(identityId: "i", tenantId: "t", scopes: GraphScopes.all)
+        _ = try await s.accessToken(identityId: "i", tenantId: "u", scopes: GraphScopes.all)
+        #expect(await s.grantedScopes(identityId: "i", tenantId: "t", scopes: GraphScopes.all) == ["User.Read", "Group.ReadWrite.All"])
+        #expect(await s.grantedScopes(identityId: "i", tenantId: "t", scopes: ArmScopes.all) == nil)     // another resource
+        #expect(await s.grantedScopes(identityId: "i", tenantId: "u", scopes: GraphScopes.all) == nil)   // field omitted
+    }
+
     @Test func expiredCacheEntryIsRefreshed() async throws {
         let http = StubHTTPClient()
         let store = InMemoryRefreshTokenStore(); try store.save("RT", identityId: "i")

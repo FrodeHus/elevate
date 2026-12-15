@@ -84,6 +84,15 @@ public interface ITokenProvider
         IReadOnlyList<string> scopes,
         string? claims,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// The scope names the token service reported with the token last issued to
+    /// <paramref name="identity"/> for these scopes' resource in <paramref name="tenantId"/>. Null
+    /// when it reported none, or no token has been issued since launch (the default: a provider that
+    /// keeps no record has no evidence to give). Evidence for <see cref="SignInCapabilities"/>; never
+    /// read out of the token.
+    /// </summary>
+    IReadOnlyCollection<string>? GrantedScopes(Identity identity, string tenantId, IReadOnlyList<string> scopes) => null;
 }
 
 /// <summary>Port of the Swift <c>InteractionRetry</c>: one interactive attempt, one retry.</summary>

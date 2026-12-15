@@ -446,6 +446,12 @@ public sealed partial class AppModel : ObservableObject, IDisposable
     public IReadOnlyList<EligibleRole> RolesFor(TenantKey tenantKey) =>
         Roles.TryGetValue(tenantKey, out var list) ? list : [];
 
+    /// <summary>
+    /// What the token service last reported an Azure CLI / PowerShell account's Graph token may do,
+    /// per tenant. In memory only, so it is read again after every launch; a tenant not listed is unknown.
+    /// </summary>
+    internal Dictionary<TenantKey, SignInCapabilities> SignInCapabilities { get; } = [];
+
     /// <summary>Why the Groups pivot is empty by construction for this tenant, or null when groups are read normally.</summary>
     public string? GroupsUnavailableReason(TenantKey key)
     {
@@ -454,7 +460,8 @@ public sealed partial class AppModel : ObservableObject, IDisposable
             return null;
         }
 
-        if (!identity.SignInMethod.IsPreauthorisedForEntraActivation)
+        if (!identity.SignInMethod.IsPreauthorisedForEntraActivation
+            && SignInCapabilities.GetValueOrDefault(key)?.Groups != Capability.Available)
         {
             return $"The {identity.SignInMethod.DisplayName} supports Azure resource roles only; PIM for Groups needs your own or another app registration.";
         }
