@@ -117,29 +117,35 @@ public sealed class GroupProvider : IPimProvider
             _transport.GraphUrl(Base + "/assignmentScheduleRequests/filterByCurrentUser(on='principal')?$filter=status eq 'PendingApproval' or status eq 'ScheduleCreated' or status eq 'Provisioned'"),
             Scopes, ct).ConfigureAwait(false);
 
-        var result = new Dictionary<RoleKey, ActiveAssignment>();
+        // Every activated instance is kept: two of one entitlement (direct and through a group) are two rows.
+        var result = new List<ActiveAssignment>();
         foreach (var i in instances.Where(i => string.Equals(i.AssignmentType, "activated", StringComparison.OrdinalIgnoreCase)))
         {
             var key = new RoleKey(identity.Id, tenant.TenantId, new GroupScope(i.GroupId, Access(i.AccessId)));
             var originatingRequest = requests.FirstOrDefault(r =>
                 i.AssignmentScheduleId is not null && r.TargetScheduleId == i.AssignmentScheduleId
                     && r.Action == "selfActivate");
-            result[key] = new ActiveAssignment(
-                key, i.Id, i.StartDateTime ?? DateTimeOffset.UtcNow, i.EndDateTime, AssignmentStatus.Active, i.AssignmentScheduleId, originatingRequest?.Id);
+            result.Add(new ActiveAssignment(
+                key, i.Id, i.StartDateTime ?? DateTimeOffset.UtcNow, i.EndDateTime, AssignmentStatus.Active, i.AssignmentScheduleId, originatingRequest?.Id)
+            {
+                Source = AssignmentSource.FromMemberType(i.MemberType),
+                RoleName = i.Group?.DisplayName,
+                ScopeCaption = null,
+            });
         }
 
         foreach (var r in requests.Where(r => r.Status == "PendingApproval"))
         {
             var key = new RoleKey(identity.Id, tenant.TenantId, new GroupScope(r.GroupId, Access(r.AccessId)));
-            if (result.ContainsKey(key))
+            if (result.Exists(a => a.RoleKey == key))
             {
                 continue;
             }
 
-            result[key] = new ActiveAssignment(
+            result.Add(new ActiveAssignment(
                 key, r.Id,
                 r.ScheduleInfo?.StartDateTime ?? r.CreatedDateTime ?? DateTimeOffset.UtcNow,
-                null, AssignmentStatus.PendingApproval, r.TargetScheduleId, r.Id);
+                null, AssignmentStatus.PendingApproval, r.TargetScheduleId, r.Id));
         }
 
         foreach (var u in requests.Where(r => !ScheduleRules.IsSettledOrPending(r.Status)))
@@ -150,16 +156,16 @@ public sealed class GroupProvider : IPimProvider
             }
 
             var key = new RoleKey(identity.Id, tenant.TenantId, new GroupScope(u.GroupId, Access(u.AccessId)));
-            if (result.ContainsKey(key))
+            if (result.Exists(a => a.RoleKey == key))
             {
                 continue;
             }
 
             var end = ScheduleRules.End(u.ScheduleInfo?.Expiration?.EndDateTime, u.ScheduleInfo?.Expiration?.Duration, start);
-            result[key] = new ActiveAssignment(key, u.Id, start, end, AssignmentStatus.Scheduled, u.TargetScheduleId, u.Id);
+            result.Add(new ActiveAssignment(key, u.Id, start, end, AssignmentStatus.Scheduled, u.TargetScheduleId, u.Id));
         }
 
-        return [.. result.Values];
+        return result;
     }
 
     // MARK: Policy

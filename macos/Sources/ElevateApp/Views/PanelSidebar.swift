@@ -6,18 +6,22 @@ import ElevateCore
 struct PanelSidebar: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openWindow) private var openWindow
-    @State private var favoritesCollapsed = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Label("Elevate", systemImage: "sidebar.left")
-                .font(.title3.bold()).padding(.horizontal, 9).frame(height: 52)
+            HStack(spacing: 7) {
+                // The app's own mark (the menu bar icon's template), not a look-alike symbol.
+                Image("MenuBarIcon").renderingMode(.template).resizable().scaledToFit().frame(width: 18, height: 18)
+                    .foregroundStyle(Color.accentColor)
+                    .accessibilityHidden(true)
+                Text("Elevate").font(.title2.bold())
+            }
+            .padding(.horizontal, 9).frame(height: 52)
             if model.isConfigured && !model.identities.isEmpty {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 21) {
                         overview
-                        if !model.sidebarFavorites.isEmpty || !model.suggestedFavorites.isEmpty { favoritesSection }
-                        if !model.sidebarProfiles.isEmpty { ProfilesSection() }
+                        if !model.sidebarFavorites.isEmpty || !model.suggestedFavorites.isEmpty || !model.sidebarProfiles.isEmpty { quickAccess }
                         TenantsSection()
                     }
                 }
@@ -45,13 +49,11 @@ struct PanelSidebar: View {
         }
         .padding(.horizontal, 8)
         .frame(maxHeight: .infinity)
-        .background(Color.accentColor.opacity(0.055))
-        .overlay(alignment: .trailing) { Divider() }
+        .background(PanelTheme.sidebar)
     }
 
     private var overview: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("Overview").font(.caption.weight(.semibold)).foregroundStyle(.secondary).padding(.leading, 8)
             SidebarRowButton(selected: model.panelContent == .home,
                              accessibilityLabel: "Active access, \(model.totalActiveCount)", action: {
                 model.openActiveOverview()
@@ -59,7 +61,8 @@ struct PanelSidebar: View {
                 Image(systemName: "clock").frame(width: 14)
                 Text("Active access").lineLimit(1).minimumScaleFactor(0.85)
                 Spacer(minLength: 0)
-                Text("\(model.totalActiveCount)").monospacedDigit()
+                Text("\(model.totalActiveCount)").fontWeight(.semibold).monospacedDigit()
+                    .foregroundStyle(model.totalActiveCount > 0 ? AnyShapeStyle(PanelTheme.active) : AnyShapeStyle(.secondary))
             }
             SidebarRowButton(selected: model.panelContent == .roleList, accessibilityLabel: "All tenants", action: {
                 model.select(.allTenants)
@@ -71,38 +74,59 @@ struct PanelSidebar: View {
         }
     }
 
-    private var favoritesSection: some View {
+    /// Starred roles and pinned profiles in one place. A favourite is a profile underneath, and is
+    /// listed once: as the star.
+    private var quickAccess: some View {
+        @Bindable var model = model
         let favorites = model.sidebarFavorites
-        let suggestions = model.suggestedFavorites
+        let pinned = model.pinnedProfiles.filter { !$0.isSidebarFavorite }
+        let profiles = model.sidebarProfiles
+        let unpinnedSelected = profiles.contains { !$0.pinned && model.panelSelection == .profile($0.id) }
+        let collapsed = Binding(get: { model.settings.sidebarProfilesCollapsed }, set: { model.settings.sidebarProfilesCollapsed = $0 })
         return VStack(alignment: .leading, spacing: 3) {
-            SectionHeader(title: "Favorites", accessibilityName: "favorites",
-                          collapsedSummary: "\(favorites.count)", collapsed: $favoritesCollapsed) {
-                Text("\(favorites.count)").monospacedDigit()
+            HStack {
+                SectionHeader(title: "Quick access", accessibilityName: "quick access",
+                              collapsedSummary: "\(favorites.count + pinned.count)", collapsed: collapsed) {
+                    Text("\(favorites.count + pinned.count)").font(.caption).monospacedDigit()
+                }
+                if !collapsed.wrappedValue && !profiles.isEmpty {
+                    Button { model.allProfilesOpen.toggle() } label: {
+                        Text("All \(profiles.count)").font(.caption)
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .foregroundStyle(Color.secondary)
+                            .background(unpinnedSelected ? PanelTheme.selection : .clear, in: Capsule())
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .help("All profiles: search, run, pin and manage")
+                    .accessibilityLabel("All profiles, \(profiles.count)")
+                    .accessibilityAddTraits(unpinnedSelected ? .isSelected : [])
+                    .popover(isPresented: $model.allProfilesOpen, arrowEdge: .trailing) {
+                        AllProfilesPopover(dismiss: { model.allProfilesOpen = false })
+                    }
+                }
             }
             .padding(.horizontal, 8)
-            if !favoritesCollapsed {
+            if !collapsed.wrappedValue {
                 ForEach(favorites) { profile in
                     if let key = profile.entries.first?.roleKey {
                         let tenant = model.tenant(key.tenantKey)?.displayName ?? key.tenantId
                         let account = model.identity(key.identityId)?.upn ?? key.identityId
-                        let selected = model.panelSelection == .profile(profile.id)
-                        SidebarRowButton(selected: selected, height: 40,
-                                         accessibilityLabel: "\(profile.name), \(tenant), \(account)", action: {
+                        SidebarRowButton(selected: model.panelSelection == .profile(profile.id), height: 40,
+                                         accessibilityLabel: "Favorite: \(profile.name), \(tenant), \(account)", action: {
                             model.showProfile(profile.id)
                         }) {
-                            Image(systemName: "star.fill").font(.caption2).frame(width: 12)
-                                .foregroundStyle(selected ? Color.white : Color.orange)
+                            Image(systemName: "star.fill").font(.caption).frame(width: 16).foregroundStyle(Color.orange)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(profile.name).lineLimit(1).truncationMode(.middle)
-                                Text(tenant).font(.caption).lineLimit(1).truncationMode(.middle)
-                                    .foregroundStyle(selected ? Color.white.opacity(0.85) : Color.secondary)
+                                Text(tenant).font(.caption).lineLimit(1).truncationMode(.middle).foregroundStyle(Color.secondary)
                             }
                         }
-                        .help("\(profile.name)\n\(tenant) · \(account)")
                         .contextMenu { ProfileMenuItems(profile: profile) }
                     }
                 }
-                ForEach(suggestions) { suggestionRow($0) }
+                ForEach(pinned) { ProfileButton(profile: $0) }
+                ForEach(model.suggestedFavorites) { suggestionRow($0) }
             }
         }
     }
@@ -164,8 +188,8 @@ private struct SidebarRowButton<Label: View>: View {
                 .font(.callout)
                 .padding(.horizontal, 8)
                 .frame(maxWidth: .infinity, minHeight: height, maxHeight: grows ? nil : height, alignment: .leading)
-                .foregroundStyle(selected ? Color.white : (tint ?? Color.primary))
-                .background(selected ? Color.accentColor : (hovering ? Color.primary.opacity(0.07) : .clear),
+                .foregroundStyle(tint ?? Color.primary)
+                .background(selected ? PanelTheme.selection : (hovering ? Color.primary.opacity(0.07) : .clear),
                             in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                 .onHover { hovering = $0 }
                 .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
@@ -192,7 +216,7 @@ private struct SectionHeader<Badge: View>: View {
             HStack(spacing: 4) {
                 Image(systemName: "chevron.right").rotationEffect(.degrees(collapsed ? 0 : 90))
                     .font(.system(size: 8, weight: .semibold)).frame(width: 8)
-                Text(title).font(.caption.weight(.semibold))
+                Text(title).font(.caption.weight(.semibold)).textCase(.uppercase)
                 Spacer(minLength: 4)
                 if collapsed { badge() }
             }
@@ -207,47 +231,6 @@ private struct SectionHeader<Badge: View>: View {
 
 // MARK: Profiles
 
-private struct ProfilesSection: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        @Bindable var model = model
-        let selection = model.panelSelection
-        let profiles = model.sidebarProfiles
-        let pinned = model.pinnedProfiles.filter { !$0.isSidebarFavorite }
-        let unpinnedSelected = profiles.contains { !$0.pinned && selection == .profile($0.id) }
-        VStack(alignment: .leading, spacing: 2) {
-            HStack {
-                SectionHeader(title: "Profiles", accessibilityName: "profiles", collapsedSummary: "\(profiles.count)",
-                              collapsed: Binding(get: { model.settings.sidebarProfilesCollapsed }, set: { model.settings.sidebarProfilesCollapsed = $0 })) {
-                    Text("\(profiles.count)").font(.caption).monospacedDigit()
-                }
-                if !model.settings.sidebarProfilesCollapsed {
-                    Button { model.allProfilesOpen.toggle() } label: {
-                        Text("All \(profiles.count)").font(.caption)
-                            .padding(.horizontal, 6).padding(.vertical, 2)
-                            .foregroundStyle(unpinnedSelected ? Color.white : Color.secondary)
-                            .background(unpinnedSelected ? Color.accentColor : .clear, in: Capsule())
-                            .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .help("All profiles: search, run, pin and manage")
-                    .accessibilityLabel("All profiles, \(profiles.count)")
-                    .accessibilityAddTraits(unpinnedSelected ? .isSelected : [])
-                    .popover(isPresented: $model.allProfilesOpen, arrowEdge: .trailing) {
-                        AllProfilesPopover(dismiss: { model.allProfilesOpen = false })
-                    }
-                }
-            }
-            .padding(.horizontal, 8)
-            if !model.settings.sidebarProfilesCollapsed {
-                ForEach(pinned) { ProfileButton(profile: $0) }
-            }
-        }
-        .padding(.bottom, 8)
-    }
-}
-
 private struct ProfileButton: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openWindow) private var openWindow
@@ -260,15 +243,18 @@ private struct ProfileButton: View {
     }
 
     var body: some View {
-        SidebarRowButton(selected: model.panelSelection == .profile(profile.id), height: 28,
+        SidebarRowButton(selected: model.panelSelection == .profile(profile.id), height: 40,
                          accessibilityLabel: "\(profile.name), \(ProfileSummary.caption(entries: profile.entries))",
                          action: {
             ProfileActions.run(profile.id, model: model, openWindow: openWindow,
                                silentlyIfPossible: NSEvent.modifierFlags.contains(.option), inPanel: true)
         }) {
-            Image(systemName: profile.source == .managed ? "building.2" : "bolt.fill").font(.caption2)
-                .foregroundStyle(model.panelSelection == .profile(profile.id) ? Color.white : Color.secondary).frame(width: 12)
-            Text(profile.name).lineLimit(1).truncationMode(.tail)
+            Image(systemName: profile.source == .managed ? "building.2" : "bolt").font(.caption)
+                .foregroundStyle(.purple).frame(width: 16)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(profile.name).lineLimit(1).truncationMode(.tail)
+                Text("Profile · \(ProfileSummary.caption(entries: profile.entries))").font(.caption).lineLimit(1).foregroundStyle(Color.secondary)
+            }
         }
         .help(help)
         .contextMenu { ProfileMenuItems(profile: profile) }
@@ -284,7 +270,7 @@ private struct TenantsSection: View {
         @Bindable var model = model
         let total = model.totalActiveCount
         VStack(alignment: .leading, spacing: 2) {
-            SectionHeader(title: "Accounts", accessibilityName: "accounts",
+            SectionHeader(title: "Tenants", accessibilityName: "tenants",
                           collapsedSummary: ([total > 0 ? "\(total) active" : nil, model.sidebarNeedsAttention ? "needs attention" : nil].compactMap { $0 }).joined(separator: ", "),
                           collapsed: Binding(get: { model.settings.sidebarTenantsCollapsed }, set: { model.settings.sidebarTenantsCollapsed = $0 })) {
                 HStack(spacing: 4) {
@@ -391,12 +377,12 @@ private struct TenantButton: View {
         SidebarRowButton(selected: selected, height: 28,
                          accessibilityLabel: "\(tenant.displayName)\(markDescription(mark))",
                          action: { model.select(.tenant(tenant.id)) }) {
-            Image(systemName: "building.2").frame(width: 14)
+            TenantMonogram(name: tenant.displayName, tenantId: tenant.id.tenantId, size: 18)
             Text(tenant.displayName).lineLimit(1).truncationMode(.tail)
             Spacer(minLength: 0)
             switch mark {
-            case .active(let n): Text("\(n)").foregroundStyle(selected ? Color.white : Color.green).monospacedDigit()
-            case .error: Image(systemName: "exclamationmark.triangle").font(.caption).foregroundStyle(selected ? Color.white : Color.red)
+            case .active(let n): Text("\(n)").foregroundStyle(PanelTheme.active).monospacedDigit()
+            case .error: Image(systemName: "exclamationmark.triangle").font(.caption).foregroundStyle(Color.red)
             case .none: EmptyView()
             }
         }

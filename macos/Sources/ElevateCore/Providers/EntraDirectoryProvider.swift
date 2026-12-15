@@ -67,7 +67,8 @@ public struct EntraDirectoryProvider: PIMProvider {
         let activated = instances.filter { $0.assignmentType == "Activated" }
         let pending = all.filter { $0.status == "PendingApproval" }
 
-        var result: [RoleKey: ActiveAssignment] = [:]
+        // Every activated instance is kept: two of one entitlement (direct and through a group) are two rows.
+        var result: [ActiveAssignment] = []
         for s in activated {
             let key = RoleKey(identityId: identity.id, tenantId: tenant.tenantId,
                               scope: .entraDirectory(roleDefinitionId: s.roleDefinitionId, directoryScopeId: s.directoryScopeId ?? "/"))
@@ -75,28 +76,28 @@ public struct EntraDirectoryProvider: PIMProvider {
                 s.roleAssignmentScheduleId != nil && $0.targetScheduleId == s.roleAssignmentScheduleId
                     && $0.action == "selfActivate"
             }
-            result[key] = ActiveAssignment(roleKey: key, assignmentId: s.id, startDateTime: s.startDateTime ?? .now,
-                                           endDateTime: s.endDateTime, status: .active, scheduleId: s.roleAssignmentScheduleId, activationRequestId: originatingRequest?.id)
+            result.append(ActiveAssignment(roleKey: key, assignmentId: s.id, startDateTime: s.startDateTime ?? .now,
+                                           endDateTime: s.endDateTime, status: .active, scheduleId: s.roleAssignmentScheduleId, activationRequestId: originatingRequest?.id, source: AssignmentSource(memberType: s.memberType), roleName: s.roleDefinition?.displayName))
         }
         for p in pending {
             let key = RoleKey(identityId: identity.id, tenantId: tenant.tenantId,
                               scope: .entraDirectory(roleDefinitionId: p.roleDefinitionId, directoryScopeId: p.directoryScopeId ?? "/"))
-            guard result[key] == nil else { continue }
-            result[key] = ActiveAssignment(roleKey: key, assignmentId: p.id,
+            guard !result.contains(where: { $0.roleKey == key }) else { continue }
+            result.append(ActiveAssignment(roleKey: key, assignmentId: p.id,
                                            startDateTime: p.scheduleInfo?.startDateTime ?? p.createdDateTime ?? .now,
-                                           endDateTime: nil, status: .pendingApproval, scheduleId: p.targetScheduleId, activationRequestId: p.id)
+                                           endDateTime: nil, status: .pendingApproval, scheduleId: p.targetScheduleId, activationRequestId: p.id))
         }
         for u in all where !ScheduledStart.isSettledOrPending(u.status) {
             guard let start = u.scheduleInfo?.startDateTime, ScheduledStart.isFuture(start) else { continue }
             let key = RoleKey(identityId: identity.id, tenantId: tenant.tenantId,
                               scope: .entraDirectory(roleDefinitionId: u.roleDefinitionId, directoryScopeId: u.directoryScopeId ?? "/"))
-            guard result[key] == nil else { continue }
+            guard !result.contains(where: { $0.roleKey == key }) else { continue }
             let end = ScheduledStart.end(explicit: u.scheduleInfo?.expiration?.endDateTime,
                                          duration: u.scheduleInfo?.expiration?.duration, start: start, fallback: nil)
-            result[key] = ActiveAssignment(roleKey: key, assignmentId: u.id, startDateTime: start,
-                                           endDateTime: end, status: .scheduled, scheduleId: u.targetScheduleId, activationRequestId: u.id)
+            result.append(ActiveAssignment(roleKey: key, assignmentId: u.id, startDateTime: start,
+                                           endDateTime: end, status: .scheduled, scheduleId: u.targetScheduleId, activationRequestId: u.id))
         }
-        return Array(result.values)
+        return result
     }
 
     // MARK: Policy

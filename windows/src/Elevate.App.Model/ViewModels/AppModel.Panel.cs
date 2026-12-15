@@ -11,21 +11,51 @@ public sealed partial class AppModel
     // MARK: Tabs and collapse state
 
     /// <summary>The list the panel shows; the bulk selection survives switching so a selection can span pivots.</summary>
+    /// <remarks>Each tenant's own view remembers its kind; All tenants has a preference of its own.</remarks>
     public PanelTab PanelTab
     {
-        get => Settings.PanelTab;
+        get => ScopeTenant is { } tenant ? Settings.TenantTab(tenant) : Settings.PanelTab;
         set
         {
-            if (Settings.PanelTab != value)
+            if (PanelTab == value)
+            {
+                return;
+            }
+
+            if (ScopeTenant is { } tenant)
+            {
+                Settings.SetTenantTab(tenant, value);
+            }
+            else
             {
                 Settings.PanelTab = value;
-                OnPropertyChanged();
-                Touch();
             }
+
+            // The subscription picker exists on Azure only; a filter with no control must not linger.
+            if (value != PanelTab.Azure)
+            {
+                _subscriptionFilter = null;
+            }
+
+            OnPropertyChanged();
+            Touch();
         }
     }
 
     public bool CollapsedActive => Settings.CollapsedActive;
+
+    /// <summary>Tenants folded away in Active access; not kept between launches, as on macOS.</summary>
+    public HashSet<TenantKey> CollapsedActiveGroups { get; } = [];
+
+    public void ToggleActiveGroup(TenantKey key)
+    {
+        if (!CollapsedActiveGroups.Remove(key))
+        {
+            CollapsedActiveGroups.Add(key);
+        }
+
+        Touch();
+    }
 
     public void ToggleActive()
     {
@@ -174,24 +204,39 @@ public sealed partial class AppModel
     public static string ScopeNodeKey(TenantKey tenantKey, ScopeNode node)
     {
         ArgumentNullException.ThrowIfNull(node);
-        return $"{tenantKey.IdentityId}|{tenantKey.TenantId}|{node.Scope}";
+        return ScopeNodeKey(tenantKey, node.Scope);
     }
+
+    public static string ScopeNodeKey(TenantKey tenantKey, string scope) =>
+        $"{tenantKey.IdentityId}|{tenantKey.TenantId}|{(scope ?? string.Empty).ToLowerInvariant()}";
 
     /// <summary>
     /// While a search is running every match stays visible in its place in the tree, so a closed
     /// node does not hide a row the user is looking at.
     /// </summary>
-    public bool IsScopeCollapsed(TenantKey tenantKey, ScopeNode node) =>
-        !IsFiltering && CollapsedScopes.Contains(ScopeNodeKey(tenantKey, node));
+    /// <remarks>The user's own choice first, shared by All and Azure; otherwise the default for the tenant's size.</remarks>
+    public bool IsScopeCollapsed(TenantKey tenantKey, ScopeNode node)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        if (RevealsBranches)
+        {
+            return false;
+        }
+
+        var key = ScopeNodeKey(tenantKey, node);
+        return !(Settings.ScopeExpanded(key)
+            ?? (ScopeDefaults.TryGetValue(key, out var latched) ? latched : DefaultExpanded(tenantKey, node.Scope, node.Kind)));
+    }
 
     public void ToggleScope(TenantKey tenantKey, ScopeNode node)
     {
-        var key = ScopeNodeKey(tenantKey, node);
-        if (!CollapsedScopes.Remove(key))
+        // What a search or a picked subscription opened is temporary; it is not a choice to save.
+        if (RevealsBranches)
         {
-            CollapsedScopes.Add(key);
+            return;
         }
 
+        Settings.SetScopeExpanded(ScopeNodeKey(tenantKey, node), IsScopeCollapsed(tenantKey, node));
         Touch();
     }
 
@@ -208,7 +253,20 @@ public sealed partial class AppModel
 
         var tenantName = Tenant(role.Key.TenantKey)?.DisplayName ?? role.Key.TenantId;
         var upn = Identity(role.Key.IdentityId)?.Upn ?? string.Empty;
-        return PanelFilter.Matches(SearchQuery, role, tenantName, upn);
+        // Everything the row shows: the subscription a child scope sits in, and an assignment's source group.
+        List<string> extra = [];
+        if (SubscriptionName(role.Key) is { } subscription)
+        {
+            extra.Add(subscription);
+        }
+
+        foreach (var a in Active.Instances(role.Key))
+        {
+            if (a.Source?.GroupName is { } group) extra.Add(group);
+            if (a.ScopeCaption is { } caption) extra.Add(caption);
+        }
+
+        return PanelFilter.Matches(SearchQuery, role, tenantName, upn, extra);
     }
 
     // MARK: Visibility
@@ -216,7 +274,8 @@ public sealed partial class AppModel
     public IReadOnlyList<EligibleRole> RolesFor(TenantKey tenantKey, PanelTab tab)
     {
         var kinds = Kinds(tab);
-        return [.. RolesFor(tenantKey).Where(r => kinds.Contains(r.Key.Scope.Kind) && MatchesFilter(r))];
+        // Place, kind, status, subscription and query, all at once.
+        return [.. Catalogue(tenantKey).Where(r => kinds.Contains(r.Key.Scope.Kind) && MatchesStatus(r.Key) && MatchesSubscription(r.Key) && MatchesFilter(r))];
     }
 
     /// <summary>While filtering, only tenants with a matching row in the current pivot; otherwise all of them.</summary>
@@ -228,7 +287,7 @@ public sealed partial class AppModel
             all = [.. all.Where(t => t.Key == scope)];
         }
 
-        if (!IsFiltering)
+        if (!IsNarrowing)
         {
             return all;
         }
@@ -240,7 +299,7 @@ public sealed partial class AppModel
     {
         get
         {
-            if (!IsFiltering)
+            if (!IsNarrowing)
             {
                 return ScopeTenant is { } scope ? [.. Identities.Where(i => i.Id == scope.IdentityId)] : Identities;
             }
@@ -279,7 +338,7 @@ public sealed partial class AppModel
     public int ActiveCount(PanelTab tab)
     {
         var kinds = Kinds(tab);
-        return Active.Values.Count(a => a.Status.Kind == AssignmentStatusKind.Active && kinds.Contains(a.RoleKey.Scope.Kind));
+        return Active.All.Count(a => a.Status.Kind == AssignmentStatusKind.Active && kinds.Contains(a.RoleKey.Scope.Kind));
     }
 
     /// <summary>Active roles of one tenant in the current pivot, for the header's "N active".</summary>
@@ -369,6 +428,16 @@ public sealed partial class AppModel
             .Where(key => Assignment(key) is not { } assignment || assignment.Status.Kind == AssignmentStatusKind.Failed)
             .OrderBy(k => k.ToString(), StringComparer.Ordinal),
     ];
+
+    /// <summary>What the bulk bar counts: checked, checked but not listed under the search and filters, and what a bulk activation acts on.</summary>
+    public SelectionSummary SelectionSummary
+    {
+        get
+        {
+            var listed = ListTenants.SelectMany(t => RolesFor(t.Key, PanelTab)).Select(r => r.Key).ToHashSet();
+            return new SelectionSummary(Selection.Count, Selection.Count(k => !listed.Contains(k)), SelectionToActivate.Count);
+        }
+    }
 
     public SubtreeSelection SubtreeState(ScopeNode node)
     {

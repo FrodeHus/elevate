@@ -8,11 +8,15 @@ struct ProfilePanelView: View {
     let profileId: UUID
 
     var body: some View {
-        ScrollView {
-            ProfileRunContent(profileId: profileId, compact: true, onDone: nil)
-                .padding(12)
-                // A new identity per profile, so selecting another one re-runs onAppear and refocuses Reason.
-                .id(profileId)
+        VStack(spacing: 0) {
+            ScrollView {
+                ProfileRunContent(profileId: profileId, compact: true, onDone: nil)
+                    .padding(12)
+                    // A new identity per profile, so selecting another one re-runs onAppear and refocuses Reason.
+                    .id(profileId)
+            }
+            Divider()
+            ProfileRunFooter(profileId: profileId)
         }
     }
 }

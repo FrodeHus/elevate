@@ -67,7 +67,8 @@ public class AppModelProfileTests
         var original = Sample.Assignment(Sample.EntraKey) with { StartDateTime = now.AddMinutes(-2) };
         model.Active[Sample.EntraKey] = original;
         model.DeactivationRefusal(original, now).Should().Be("Can be deactivated in 180 s (minimum activation period)");
-        model.Active[Sample.EntraKey] = original with { AssignmentId = "replacement" };
+        // A refresh replaces what it read; a row with another id is otherwise a sibling instance.
+        model.Active.Replace(Sample.EntraKey, [original with { AssignmentId = "replacement" }]);
         model.DeactivationRefusal(original).Should().Be("Assignment replaced");
         (await model.DeactivateAssignmentAsync(original)).Should().Be("Offline");
         test.Http.Requests.Where(r => r.Method != "GET").Should().BeEmpty();

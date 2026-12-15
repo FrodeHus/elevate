@@ -36,6 +36,7 @@ struct ProfileRunContent: View {
             }
             if !session.finished {
                 startAtRow(session)
+                if compact { Text("Justification").font(.headline) }
                 TextField("Reason", text: $session.justification, axis: .vertical).lineLimit(2...4)
                     .focused($reasonFocused)
                     .onSubmit { Task { await model.submitRun(profileId) } }
@@ -77,10 +78,13 @@ struct ProfileRunContent: View {
                 } else if session.items.first?.role?.policy.requiresApproval == true && !session.finished {
                     Text("This role requires approval.").font(.caption).foregroundStyle(.secondary)
                 }
-                HStack {
-                    Spacer()
-                    if let onDone { doneOrCancel(session, onDone) }
-                    if !session.finished { activate.keyboardShortcut(.defaultAction) }
+                // The panel anchors the count and the button under the list: `ProfileRunFooter`.
+                if let onDone {
+                    HStack {
+                        Spacer()
+                        doneOrCancel(session, onDone)
+                        if !session.finished { activate.keyboardShortcut(.defaultAction) }
+                    }
                 }
             }
         } else {
@@ -140,7 +144,7 @@ struct ProfileRunContent: View {
                         if it.disposition == .activate && included { durationControl(item, session: session) }
                     }
                     HStack(spacing: 8) {
-                        if let detail = it.role?.detail {
+                        if let detail = caption(it) {
                             Text(detail).font(.caption2).foregroundStyle(.secondary).lineLimit(1).help(scopeTooltip(it.roleKey) ?? detail)
                                 .opacity(dimmed ? 0.6 : 1)
                         }
@@ -159,7 +163,7 @@ struct ProfileRunContent: View {
     private func nameBlock(_ it: ProfilePlanItem, dimmed: Bool) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             RoleNameLabel(it.role?.displayName ?? model.summaryName(for: it.roleKey), isPrivileged: model.isPrivileged(it.roleKey))
-            if let detail = it.role?.detail {
+            if let detail = caption(it) {
                 Text(detail).font(.caption2).foregroundStyle(.secondary).lineLimit(1).help(scopeTooltip(it.roleKey) ?? detail)
             }
         }
@@ -206,6 +210,12 @@ struct ProfileRunContent: View {
         }
     }
 
+    /// Where the entry applies and how it is held, as on the role rows: "Production · Subscription · Direct".
+    private func caption(_ it: ProfilePlanItem) -> String? {
+        guard let role = it.role else { return nil }
+        return RoleCaption.text(role: role, assignment: nil, parent: model.subscriptionName(for: it.roleKey))
+    }
+
     /// Azure captions are the scope's display name; the full ARM path is one hover away.
     private func scopeTooltip(_ key: RoleKey) -> String? {
         if case .azureResource(let scope, _) = key.scope { return scope }
@@ -220,6 +230,27 @@ struct ProfileRunContent: View {
                 Label(caption, systemImage: policy.requiresApproval ? "person.badge.clock" : "lock.shield")
                     .font(.caption).lineLimit(1).help(PolicyNotes.explanation(for: policy) ?? "")
             }
+        }
+    }
+}
+
+/// The panel's anchored footer for a profile: what is ticked, and the one button that runs it.
+struct ProfileRunFooter: View {
+    @Environment(AppModel.self) private var model
+    let profileId: UUID
+
+    var body: some View {
+        if let session = model.runSessions[profileId], !session.finished {
+            let n = session.toActivate.count
+            let noun = "role\(n == 1 ? "" : "s")"
+            HStack {
+                Text("\(n) \(noun) selected").font(.callout).foregroundStyle(.secondary)
+                Spacer()
+                Button("Activate \(n) \(noun)") { Task { await model.submitRun(profileId) } }
+                    .buttonStyle(.borderedProminent).controlSize(.large)
+                    .disabled(!session.canSubmit).keyboardShortcut(.defaultAction)
+            }
+            .padding(.horizontal, 12).padding(.vertical, 8)
         }
     }
 }

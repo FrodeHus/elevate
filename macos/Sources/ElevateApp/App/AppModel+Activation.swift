@@ -70,10 +70,17 @@ extension AppModel {
         for r in requests {
             guard let existing = active[r.roleKey], existing.status == .active,
                   let identity = self.identity(r.roleKey.identityId) else { continue }
+            if active.hasSeveralActive(r.roleKey) {
+                // Ending "the" assignment would pick one the user never named.
+                progress[r.roleKey] = .failed(.unexpected(status: 0, body: ActiveStore.extendNeedsOneAssignment))
+                logError("\(summaryName(for: r.roleKey)): \(ActiveStore.extendNeedsOneAssignment)")
+                skipped.insert(r.roleKey)
+                continue
+            }
             do {
                 try await coordinator.deactivate(existing, identity: identity)
                 guard generation == configGeneration else { return [] }
-                active[r.roleKey] = nil
+                active.remove(existing.id)
                 extended[r.roleKey] = existing
             } catch {
                 guard generation == configGeneration else { return [] }
@@ -111,7 +118,8 @@ extension AppModel {
                 // Activated some other way (quick activate, a profile run, the window): a draft for it is moot.
                 dropActivationSession(request.roleKey)
             case .failed(let error):
-                active[request.roleKey] = nil
+                // The failed request's own leftovers go; another instance that is still active stays.
+                active.removeAll { $0.roleKey == request.roleKey && $0.status != .active }
                 logError("\(summaryName(for: request.roleKey)): \(error.userMessage)")
                 if let old = extended[request.roleKey] {
                     // The role is off now, whatever a read begun before the deactivation says.
@@ -284,7 +292,7 @@ extension AppModel {
         do {
             try await coordinator.cancelPendingRequest(a, identity: identity)
             guard generation == configGeneration else { return }
-            active[key] = nil
+            active.remove(a.id)
             stopWatchingPropagation(key)
             await rescheduleNotifications()
         } catch {
@@ -295,19 +303,45 @@ extension AppModel {
         }
     }
 
+    /// Why this assignment's Deactivate is withheld: the service is told which schedule to end,
+    /// and without one it could end a sibling instead. Nil when the target is exact.
+    func deactivationUnavailableReason(_ a: ActiveAssignment) -> String? {
+        active.isAmbiguous(a) ? Self.ambiguousDeactivation : nil
+    }
+
+    static let ambiguousDeactivation = "This role has more than one active assignment here and the service does not say which is which. Deactivate it in the portal."
+
+    /// The entitlement's one assignment. With several instances the caller must name one.
     @discardableResult
     func deactivate(_ key: RoleKey) async -> DeactivationPhase {
+        let all = active.instances(for: key)
+        guard all.count <= 1 else {
+            deactivationTargets[key] = nil
+            deactivationProgress[key] = .blocked(Self.ambiguousDeactivation)
+            return .blocked(Self.ambiguousDeactivation)
+        }
+        return await deactivate(AssignmentID(roleKey: key, instance: all.first?.id.instance ?? ""))
+    }
+
+    /// Deactivates exactly this instance: account, tenant, scope and the provider's own identifier.
+    @discardableResult
+    func deactivate(_ id: AssignmentID) async -> DeactivationPhase {
+        let key = id.roleKey
         guard !inFlight.contains(key) else { return .blocked("A request is already in progress") }
         func blocked(_ message: String) -> DeactivationPhase {
             let result = DeactivationPhase.blocked(message)
+            deactivationTargets[key] = id
             deactivationProgress[key] = result
             return result
         }
         guard isOnline else { return blocked("Connect to the internet to deactivate this role") }
         guard canActivate(key) else { return blocked(entraViewOnlyReason(for: key.tenantKey) ?? "This role is view-only") }
-        guard let a = active[key], let identity = self.identity(key.identityId) else {
-            return blocked("This role is no longer active")
+        // Looked up again by identity: a refresh since the click may have replaced or removed it.
+        guard let a = active.instance(id), let identity = self.identity(key.identityId) else {
+            return blocked(active.instances(for: key).contains { $0.id == id } ? Self.ambiguousDeactivation : "This role is no longer active")
         }
+        guard !active.isAmbiguous(a) else { return blocked(Self.ambiguousDeactivation) }
+        deactivationTargets[key] = id
         guard a.status == .active || a.status == .scheduled else {
             return blocked("This assignment cannot be deactivated yet")
         }
@@ -332,9 +366,9 @@ extension AppModel {
                 try await coordinator.deactivate(a, identity: identity)
             }
             guard generation == configGeneration else { return .blocked("Configuration changed during deactivation") }
-            active[key] = nil
+            active.remove(a.id)
             deactivated[key] = (a, .now)
-            stopWatchingPropagation(key)
+            if active[key] == nil { stopWatchingPropagation(key) }
             deactivationProgress[key] = .succeeded
             retainDeactivatedRow(a)
             if key.scope.kind == .group { refreshRolesAfterGroupChange([key.tenantKey]) }

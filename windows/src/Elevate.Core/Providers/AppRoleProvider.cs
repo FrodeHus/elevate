@@ -143,7 +143,8 @@ public sealed class AppRoleProvider : IPimProvider
         RoleKey Key(string servicePrincipalId, string appRoleId) =>
             new(identity.Id, tenant.TenantId, new AppRoleScope(servicePrincipalId, appRoleId));
 
-        var result = new Dictionary<RoleKey, ActiveAssignment>();
+        // Every activated instance is kept: two of one entitlement (direct and through a group) are two rows.
+        var result = new List<ActiveAssignment>();
 
         // A standing ("assigned") app role is not ours to deactivate, so only activations are listed.
         foreach (var i in instances.Where(i => string.Equals(i.AssignmentType, "activated", StringComparison.OrdinalIgnoreCase)))
@@ -152,22 +153,27 @@ public sealed class AppRoleProvider : IPimProvider
             var originatingRequest = requests.FirstOrDefault(r =>
                 i.AssignmentScheduleId is not null && r.TargetScheduleId == i.AssignmentScheduleId
                     && r.Action == "selfActivate");
-            result[key] = new ActiveAssignment(
-                key, i.Id, i.StartDateTime ?? DateTimeOffset.UtcNow, i.EndDateTime, AssignmentStatus.Active, i.AssignmentScheduleId, originatingRequest?.Id);
+            result.Add(new ActiveAssignment(
+                key, i.Id, i.StartDateTime ?? DateTimeOffset.UtcNow, i.EndDateTime, AssignmentStatus.Active, i.AssignmentScheduleId, originatingRequest?.Id)
+            {
+                Source = AssignmentSource.FromMemberType(i.MemberType),
+                RoleName = i.AppRole?.DisplayName,
+                ScopeCaption = i.ServicePrincipal?.DisplayName,
+            });
         }
 
         foreach (var r in requests.Where(r => r.Status == "PendingApproval"))
         {
             var key = Key(r.ServicePrincipalId, r.AppRoleId);
-            if (result.ContainsKey(key))
+            if (result.Exists(a => a.RoleKey == key))
             {
                 continue;
             }
 
-            result[key] = new ActiveAssignment(
+            result.Add(new ActiveAssignment(
                 key, r.Id,
                 r.ScheduleInfo?.StartDateTime ?? r.CreatedDateTime ?? DateTimeOffset.UtcNow,
-                null, AssignmentStatus.PendingApproval, r.TargetScheduleId, r.Id);
+                null, AssignmentStatus.PendingApproval, r.TargetScheduleId, r.Id));
         }
 
         foreach (var u in requests.Where(r => !ScheduleRules.IsSettledOrPending(r.Status)))
@@ -178,16 +184,16 @@ public sealed class AppRoleProvider : IPimProvider
             }
 
             var key = Key(u.ServicePrincipalId, u.AppRoleId);
-            if (result.ContainsKey(key))
+            if (result.Exists(a => a.RoleKey == key))
             {
                 continue;
             }
 
             var end = ScheduleRules.End(u.ScheduleInfo?.Expiration?.EndDateTime, u.ScheduleInfo?.Expiration?.Duration, start);
-            result[key] = new ActiveAssignment(key, u.Id, start, end, AssignmentStatus.Scheduled, u.TargetScheduleId, u.Id);
+            result.Add(new ActiveAssignment(key, u.Id, start, end, AssignmentStatus.Scheduled, u.TargetScheduleId, u.Id));
         }
 
-        return [.. result.Values];
+        return result;
     }
 
     // MARK: Policy

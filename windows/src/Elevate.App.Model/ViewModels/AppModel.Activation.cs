@@ -114,6 +114,15 @@ public sealed partial class AppModel
                 continue;
             }
 
+            if (Active.HasSeveralActive(r.RoleKey))
+            {
+                // Ending "the" assignment would pick one the user never named.
+                Progress[r.RoleKey] = new ActivationResult.Failed(new PimException(PimErrorKind.Unexpected, ActiveStore.ExtendNeedsOneAssignment));
+                LogError($"{SummaryName(r.RoleKey)}: {ActiveStore.ExtendNeedsOneAssignment}");
+                skipped.Add(r.RoleKey);
+                continue;
+            }
+
             try
             {
                 await Coordinator.DeactivateAsync(existing, identity, ct);
@@ -122,7 +131,7 @@ public sealed partial class AppModel
                     return [];
                 }
 
-                Active.Remove(r.RoleKey);
+                Active.Remove(existing.Id);
                 extended[r.RoleKey] = existing;
             }
             catch (OperationCanceledException)
@@ -195,7 +204,8 @@ public sealed partial class AppModel
                     DropActivationSession(request.RoleKey);
                     break;
                 case ActivationResult.Failed { Error: var error }:
-                    Active.Remove(request.RoleKey);
+                    // The failed request's own leftovers go; another instance that is still active stays.
+                    Active.RemoveAll(x => x.RoleKey == request.RoleKey && x.Status.Kind != AssignmentStatusKind.Active);
                     LogError($"{SummaryName(request.RoleKey)}: {error.UserMessage}");
                     if (extended.TryGetValue(request.RoleKey, out var old))
                     {
@@ -538,8 +548,12 @@ public sealed partial class AppModel
                     return;
                 }
 
-                Active.Remove(key);
-                StopWatchingPropagation(key);
+                Active.Remove(a.Id);
+                if (!Active.ContainsKey(key))
+                {
+                    StopWatchingPropagation(key);
+                }
+
                 await RescheduleNotificationsAsync();
             }
             catch (OperationCanceledException)
@@ -565,15 +579,48 @@ public sealed partial class AppModel
         }
     }
 
-    public async Task DeactivateAsync(RoleKey key, CancellationToken ct = default)
+    public const string AmbiguousDeactivation =
+        "This role has more than one active assignment here and the service does not say which is which. Deactivate it in the portal.";
+
+    /// <summary>
+    /// Why this assignment's Deactivate is withheld: the service is told which schedule to end, and
+    /// without one it could end a sibling instead. Null when the target is exact.
+    /// </summary>
+    public string? DeactivationUnavailableReason(ActiveAssignment a) =>
+        Active.IsAmbiguous(a) ? AmbiguousDeactivation : null;
+
+    /// <summary>The entitlement's one assignment. With several instances the caller must name one.</summary>
+    public Task DeactivateAsync(RoleKey key, CancellationToken ct = default)
     {
+        var all = Active.Instances(key);
+        if (all.Count > 1)
+        {
+            LogError($"{SummaryName(key)}: {AmbiguousDeactivation}");
+            Touch();
+            return Task.CompletedTask;
+        }
+
+        return DeactivateAsync(new AssignmentId(key, all.Count == 1 ? all[0].Id.Instance : ""), ct);
+    }
+
+    /// <summary>Deactivates exactly this instance: account, tenant, scope and the provider's own identifier.</summary>
+    public async Task DeactivateAsync(AssignmentId id, CancellationToken ct = default)
+    {
+        var key = id.RoleKey;
         var generation = ConfigGeneration;
         InFlight.Add(key);
         Touch();
         try
         {
-            if (Active.GetValueOrDefault(key) is not { } a || Identity(key.IdentityId) is not { } identity)
+            // Looked up by identity at the moment of the write: a refresh since the click may have replaced or removed it.
+            if (Active.Instance(id) is not { } a || Identity(key.IdentityId) is not { } identity)
             {
+                return;
+            }
+
+            if (Active.IsAmbiguous(a))
+            {
+                LogError($"{SummaryName(key)}: {AmbiguousDeactivation}");
                 return;
             }
 
@@ -602,9 +649,12 @@ public sealed partial class AppModel
                     return;
                 }
 
-                Active.Remove(key);
+                Active.Remove(a.Id);
                 Deactivated[key] = (a, DateTimeOffset.UtcNow);
-                StopWatchingPropagation(key);
+                if (!Active.ContainsKey(key))
+                {
+                    StopWatchingPropagation(key);
+                }
                 if (key.Scope.Kind == RoleScopeKind.Group)
                 {
                     RefreshRolesAfterGroupChange([key.TenantKey]);

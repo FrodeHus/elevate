@@ -170,6 +170,54 @@ public class ManagedSettingsTests
                     "role":"Security Reader"}]}]}
         """;
 
+    /// <summary>
+    /// Three checked across two tenants, one of them already active; a search down to one match,
+    /// then a name the organization publishes, then a free one.
+    /// </summary>
+    [Fact]
+    public void ASelectionSurvivesSearchAndIsSavedOnceAfterARefusedName()
+    {
+        const string other = "22222222-2222-2222-2222-222222222222";
+        var state = new AppState
+        {
+            Identities = [Sample.Identity()],
+            Tenants = [Sample.Tenant(tenantId: AllowedTenant), Sample.Tenant(tenantId: other, name: "Fabrikam")],
+        };
+        using var test = new TestModel(state, managed: Managed((ManagedKey.ManagedProfiles, Document)));
+        var model = test.Model;
+        model.State = state;
+        var reader = Sample.Key(new EntraDirectoryScope("role-def", "/"), tenantId: AllowedTenant);
+        var owner = Sample.Key(new AzureResourceScope("/subscriptions/s1", "owner-def"), tenantId: AllowedTenant);
+        var userAdmin = Sample.Key(new EntraDirectoryScope("user-admin", "/"), tenantId: other);
+        model.Roles[new TenantKey(Sample.IdentityId, AllowedTenant)] = [Sample.Role(reader, "Global Reader"), Sample.Role(owner, "Owner")];
+        model.Roles[new TenantKey(Sample.IdentityId, other)] = [Sample.Role(userAdmin, "User Administrator")];
+        model.Active.Upsert(Sample.Assignment(owner));
+        model.Browsing = true;
+        model.SelectMode = true;
+        foreach (var key in new[] { reader, owner, userAdmin }) model.ToggleSelection(key);
+
+        model.SearchQuery = "global";
+        model.Selection.Should().BeEquivalentTo([reader, owner, userAdmin]);
+        model.SelectionSummary.Should().Be(new SelectionSummary(3, 2, 2));
+        model.SelectionSummary.Text.Should().Be("3 selected · 2 hidden · 2 ready");
+        model.SearchQuery = string.Empty;
+        model.SelectionSummary.Should().Be(new SelectionSummary(3, 0, 2));
+        model.SelectionToActivate.Should().BeEquivalentTo([reader, userAdmin]);
+
+        RoleKey[] keys = [.. model.Selection];
+        model.SaveSelectedProfile("ops", keys).Should().Be(AppModel.ManagedProfileRefusal("Ops"));
+        model.SelectMode.Should().BeTrue();
+        model.Selection.Should().HaveCount(3);
+        model.Notice.Should().BeNull();
+        model.State.Profiles.Should().BeEmpty();
+
+        model.SaveSelectedProfile("My ops", keys).Should().BeNull();
+        var saved = model.State.Profiles.Should().ContainSingle().Subject;
+        saved.Name.Should().Be("My ops");
+        saved.Entries.Select(e => e.RoleKey).Should().BeEquivalentTo([reader, owner, userAdmin]);
+        model.SelectMode.Should().BeFalse();
+    }
+
     [Fact]
     public async Task APublishedProfileIsListedButNeverChanged()
     {

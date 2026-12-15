@@ -88,9 +88,9 @@ public static class RoleCommands
         var now = DateTimeOffset.UtcNow;
         if (context.Output.Json)
         {
-            var rows = session.Active.Values
+            var rows = session.Active.All
                 .Select(a => session.Role(a.RoleKey) is { } role
-                    ? Views.Role(session, role, now)
+                    ? Views.Role(session, role, now) with { Assignment = Views.Assignment(a, now) }
                     : new Dto.Role(ShortId.For(a.RoleKey), session.RoleName(a.RoleKey), Views.KindName(a.RoleKey.Scope.Kind), null, null, session.IsPrivileged(a.RoleKey), "discovered",
                         a.RoleKey.TenantId, session.TenantName(a.RoleKey.TenantKey), a.RoleKey.IdentityId, session.AccountName(a.RoleKey.IdentityId),
                         Views.Policy(RolePolicy.ManualDefault), false, null, Views.Assignment(a, now), a.RoleKey))
@@ -105,7 +105,7 @@ public static class RoleCommands
         }
         else
         {
-            context.Output.Write(Views.ActiveTable(session, session.Active.Values, now));
+            context.Output.Write(Views.ActiveTable(session, session.Active.All, now));
         }
 
         var approvals = session.AllApprovals.Count();
@@ -172,7 +172,7 @@ public static class RoleCommands
         var rows = new Rows(
             session.Active.Count == 0
                 ? new Markup("[grey]Nothing is active.[/]")
-                : Views.ActiveTable(session, session.Active.Values, now),
+                : Views.ActiveTable(session, session.Active.All, now),
             new Markup($"[grey]Read {Markup.Escape(lastRead.ToLocalTime().ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture))} · Ctrl+C to stop[/]"));
         return rows;
     }

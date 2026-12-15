@@ -30,10 +30,18 @@ public sealed partial class ElevateSession
                 continue;
             }
 
+            if (Active.HasSeveralActive(r.RoleKey))
+            {
+                // Ending "the" assignment would pick one the user never named.
+                early.Add(new ActivationOutcome(r.RoleKey, new ActivationResult.Failed(
+                    new PimException(PimErrorKind.Unexpected, ActiveStore.ExtendNeedsOneAssignment))));
+                continue;
+            }
+
             try
             {
                 await Coordinator.DeactivateAsync(existing, identity, ct).ConfigureAwait(false);
-                Mutate(() => Active.Remove(r.RoleKey));
+                Mutate(() => Active.Remove(existing.Id));
                 deactivated.Add(r.RoleKey);
                 attempted.Add(r);
             }
@@ -75,7 +83,8 @@ public sealed partial class ElevateSession
                         State.Remember(a.RoleKey, request.Justification, rememberDuration ? request.Duration : State.MemoryFor(a.RoleKey)?.LastDuration);
                         break;
                     case ActivationResult.Failed { Error: var error }:
-                        Active.Remove(request.RoleKey);
+                        // The failed request leaves; an assignment that is still active stays.
+                        Active.RemoveAll(x => x.RoleKey == request.RoleKey && x.Status.Kind != AssignmentStatusKind.Active);
                         LogError($"{RoleName(request.RoleKey)}: {error.UserMessage}");
                         if (error.Kind == PimErrorKind.ConsentRequired)
                         {
@@ -127,18 +136,26 @@ public sealed partial class ElevateSession
 
     public async Task DeactivateAsync(RoleKey key, CancellationToken ct = default)
     {
+        // The CLI names a role, not one of its assignments: with several it refuses rather than pick one.
+        if (Active.Instances(key).Count > 1)
+        {
+            throw new PimException(PimErrorKind.Unexpected,
+                "That role has more than one active assignment (directly and through a group, for example). Deactivate the one you mean in the Elevate app or the portal.");
+        }
+
         var assignment = Active.GetValueOrDefault(key) ?? throw new PimException(PimErrorKind.Unexpected, "That role is not active");
         var identity = Identity(key.IdentityId) ?? throw new PimException(PimErrorKind.Unexpected, "Unknown account");
         await Coordinator.DeactivateAsync(assignment, identity, ct).ConfigureAwait(false);
-        Mutate(() => Active.Remove(key));
+        Mutate(() => Active.Remove(assignment.Id));
     }
 
     public async Task CancelPendingAsync(RoleKey key, CancellationToken ct = default)
     {
-        var assignment = Active.GetValueOrDefault(key) ?? throw new PimException(PimErrorKind.Unexpected, "That role has no pending request");
+        var assignment = Active.Instances(key).FirstOrDefault(a => a.Status.Kind != AssignmentStatusKind.Active) ?? Active.GetValueOrDefault(key)
+            ?? throw new PimException(PimErrorKind.Unexpected, "That role has no pending request");
         var identity = Identity(key.IdentityId) ?? throw new PimException(PimErrorKind.Unexpected, "Unknown account");
         await Coordinator.CancelPendingRequestAsync(assignment, identity, ct).ConfigureAwait(false);
-        Mutate(() => Active.Remove(key));
+        Mutate(() => Active.Remove(assignment.Id));
     }
 
     public static ActiveAssignment? AssignmentOf(ActivationResult result) => result switch

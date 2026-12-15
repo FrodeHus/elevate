@@ -25,6 +25,8 @@ final class AppSettings {
     static let panelTenantKey = "panelTenant"
     private static let collapsedCategoriesKey = "collapsedRoleCategories"
     private static let expandedRarelyUsedKey = "expandedRarelyUsed"
+    private static let tenantTabsKey = "panelTenantTabs"
+    private static let scopeExpansionKey = "panelScopeExpansion"
     static let collapsedActiveKey = "collapsedActive"
     static let sidebarProfilesCollapsedKey = "sidebarProfilesCollapsed"
     static let sidebarTenantsCollapsedKey = "sidebarTenantsCollapsed"
@@ -40,7 +42,7 @@ final class AppSettings {
     static let dismissedTokenHintAccountsKey = "dismissedTokenHintAccounts"
     static let managedProfilesFetchedAtKey = "managedProfilesFetchedAt"
 
-    private let defaults: UserDefaults
+    let defaults: UserDefaults   // internal for tests
 
     /// The settings an organization pushes through MDM. Read once at launch: managed preferences
     /// do not change under a running app in any way we need to follow live.
@@ -101,6 +103,17 @@ final class AppSettings {
                 defaults.set(data, forKey: Self.collapsedCategoriesKey)
             }
         }
+    }
+
+    /// The kind last shown in each tenant's own view; `panelTab` is the All tenants preference.
+    var tenantTabs: [TenantKey: PanelTab] {
+        didSet { if let data = try? JSONEncoder().encode(tenantTabs) { defaults.set(data, forKey: Self.tenantTabsKey) } }
+    }
+
+    /// Azure scopes the user opened (true) or closed (false) by hand, by `AppModel.scopeNodeKey`.
+    /// A scope with no entry follows the default for its tenant's size.
+    var scopeExpansion: [String: Bool] {
+        didSet { defaults.set(scopeExpansion, forKey: Self.scopeExpansionKey) }
     }
 
     /// Rarely used groups the user opened; collapsed is the default, so only the open ones are stored.
@@ -267,6 +280,9 @@ final class AppSettings {
             .flatMap { try? JSONDecoder().decode([TenantKey: Set<PanelTab>].self, from: $0) } ?? [:]
         expandedRarelyUsed = defaults.data(forKey: Self.expandedRarelyUsedKey)
             .flatMap { try? JSONDecoder().decode([TenantKey: Set<PanelTab>].self, from: $0) } ?? [:]
+        tenantTabs = defaults.data(forKey: Self.tenantTabsKey)
+            .flatMap { try? JSONDecoder().decode([TenantKey: PanelTab].self, from: $0) } ?? [:]
+        scopeExpansion = defaults.dictionary(forKey: Self.scopeExpansionKey) as? [String: Bool] ?? [:]
         collapsedActive = defaults.bool(forKey: Self.collapsedActiveKey)
         sidebarProfilesCollapsed = defaults.bool(forKey: Self.sidebarProfilesCollapsedKey)
         sidebarTenantsCollapsed = defaults.bool(forKey: Self.sidebarTenantsCollapsedKey)

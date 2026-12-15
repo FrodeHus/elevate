@@ -40,7 +40,9 @@ public class AppModelScopeTreeTests
         var model = test.Model;
         var rows = model.AzureRows(Sample.TenantKey).ToList();
         rows.Single(r => r.Entry.Role?.DisplayName == "Owner").Caption.Should().BeNull();
-        rows.Single(r => r.Entry.Node?.Scope == SubB).Caption.Should().Be("Bravo · subscription");
+        // A subscription with one role still gets its heading; the row beneath needs no caption of its own.
+        rows.Single(r => r.Entry.IsScope && r.Entry.Node?.Scope == SubB).Caption.Should().Be("Bravo");
+        rows.Single(r => !r.Entry.IsScope && r.Entry.Node?.Scope == SubB).Caption.Should().BeNull();
         rows.Single(r => r.Entry.Role?.DisplayName == "Reader").Caption.Should().Be("test-rg · resource group");
 
         model.Roles[Sample.TenantKey] =
@@ -51,8 +53,8 @@ public class AppModelScopeTreeTests
         ];
         // Both IDs end in eight zeroes, so the usual short suffix would be ambiguous.
         rows = model.AzureRows(Sample.TenantKey).ToList();
-        rows.Single(r => r.Entry.IsScope).Caption.Should().Contain("aaaaaaaa");
-        rows.Single(r => r.Entry.Role?.DisplayName == "Reader").Caption.Should().Contain("bbbbbbbb");
+        rows.Single(r => r.Entry.IsScope && r.Entry.Node?.Scope == SubA).Caption.Should().Contain("aaaaaaaa");
+        rows.Single(r => r.Entry.IsScope && r.Entry.Node?.Scope == SubB).Caption.Should().Contain("bbbbbbbb");
     }
 
     [Fact]
@@ -214,9 +216,9 @@ public class AppModelScopeTreeTests
         var model = test.Model;
         var tree = model.AzureTree(Sample.TenantKey);
 
-        ScopeTree.Flatten(tree, n => model.IsScopeCollapsed(Sample.TenantKey, n)).Should().HaveCount(5);
+        ScopeTree.Flatten(tree, n => model.IsScopeCollapsed(Sample.TenantKey, n)).Should().HaveCount(6);
         model.ToggleScope(Sample.TenantKey, tree[0]);
         ScopeTree.Flatten(tree, n => model.IsScopeCollapsed(Sample.TenantKey, n))
-            .Should().HaveCount(2, because: "Alpha's header stays, its three rows go, and Bravo's single role row remains");
+            .Should().HaveCount(3, because: "Alpha's header stays, its three rows go; Bravo keeps its heading and its single role row");
     }
 }

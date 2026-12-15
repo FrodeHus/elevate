@@ -76,6 +76,25 @@ public sealed partial class AppModel
     /// Saves a new profile, or returns null having set <see cref="Notice"/> when the organization
     /// publishes a profile by that name.
     /// </summary>
+    /// <summary>
+    /// Saves the bulk selection as a profile and leaves select mode. Returns null on success, else
+    /// why the name was refused, with the selection and select mode untouched for another try.
+    /// </summary>
+    public string? SaveSelectedProfile(string name, IReadOnlyList<RoleKey> keys)
+    {
+        var before = Notice;
+        if (SaveProfile(name, keys) is null)
+        {
+            // The dialog shows the refusal itself; the panel's notice stays as it was.
+            var refusal = Notice ?? "The profile could not be saved.";
+            Notice = before;
+            return refusal;
+        }
+
+        SelectMode = false;
+        return null;
+    }
+
     public ActivationProfile? SaveProfile(string name, IEnumerable<RoleKey> keys)
     {
         ArgumentNullException.ThrowIfNull(keys);
@@ -400,7 +419,7 @@ public sealed partial class AppModel
         foreach (var item in items.Where(i => i.Disposition == ProfilePlanDisposition.Activate
             && Active.TryGetValue(i.RoleKey, out var known) && known.HasLapsed(DateTimeOffset.Now)))
         {
-            Active.Remove(item.RoleKey);
+            Active.RemoveAll(a => a.RoleKey == item.RoleKey && a.HasLapsed(DateTimeOffset.Now));
             StopWatchingPropagation(item.RoleKey);
         }
 

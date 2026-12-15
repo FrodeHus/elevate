@@ -183,10 +183,10 @@ struct AppModelScopeTreeTests {
         let model = await seeded()
         let tree = model.azureTree(for: Sample.tenantKey)
 
-        #expect(ScopeTree.flatten(tree, isCollapsed: { model.isScopeCollapsed(Sample.tenantKey, $0) }).count == 5)
+        #expect(ScopeTree.flatten(tree, isCollapsed: { model.isScopeCollapsed(Sample.tenantKey, $0) }).count == 6)
         model.toggleScope(Sample.tenantKey, tree[0])
-        // Alpha's header stays, its three rows go, and Bravo's single role row remains.
-        #expect(ScopeTree.flatten(tree, isCollapsed: { model.isScopeCollapsed(Sample.tenantKey, $0) }).count == 2)
+        // Alpha's header stays, its three rows go; Bravo keeps its heading and its single role row.
+        #expect(ScopeTree.flatten(tree, isCollapsed: { model.isScopeCollapsed(Sample.tenantKey, $0) }).count == 3)
         cleanup(model)
     }
 }

@@ -305,8 +305,10 @@ extension AppModel {
             if state.roleUsage != before { persist() }
         }
         // Replace only the kinds we successfully re-read; keep the rest.
-        active = active.filter { !($0.key.tenantKey == key && kindsWithActive.contains($0.key.scope.kind)) }
-        for a in current where !Self.isStaleRead(a, deactivated: deactivated[a.roleKey]) { active[a.roleKey] = a }
+        active.removeAll { $0.roleKey.tenantKey == key && kindsWithActive.contains($0.roleKey.scope.kind) }
+        // Every instance is kept; a second representation of one instance replaces the first.
+        for a in current where !Self.isStaleRead(a, deactivated: deactivated[a.roleKey]) { active.upsert(a) }
+        if errors.isEmpty { latchScopeDefaults(key) }
         // Seen active, e.g. activated in the portal: it is in use even though we did not activate it.
         // A day's precision is ample against the 90-day window, and keeps a refresh from rewriting the state every time.
         let before = state.roleUsage

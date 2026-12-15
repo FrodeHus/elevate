@@ -16,7 +16,6 @@ public sealed partial class PanelSidebar : UserControl
 {
     private string _signature = string.Empty;
 
-    private bool _favoritesCollapsed;
 
     private readonly Dictionary<string, Button> _signInButtons = new(StringComparer.Ordinal);
     public event EventHandler? SignInVisibilityChanged;
@@ -56,13 +55,13 @@ public sealed partial class PanelSidebar : UserControl
         OverviewPanel.Children.Clear();
         FavoritesPanel.Children.Clear();
         OverviewPanel.Visibility = showAccounts ? Visibility.Visible : Visibility.Collapsed;
-        FavoritesPanel.Visibility = showAccounts && (model.SidebarFavorites.Count > 0 || model.SuggestedFavorites.Count > 0) ? Visibility.Visible : Visibility.Collapsed;
+        DrawProfiles(model, showAccounts);
         if (showAccounts)
         {
             DrawOverview(model);
-            DrawFavorites(model);
+            if (!model.ProfilesCollapsed) DrawFavorites(model);
         }
-        DrawProfiles(model, showAccounts);
+
         _signInButtons.Clear();
         TenantsPanel.Children.Clear();
         if (showAccounts)
@@ -129,7 +128,6 @@ public sealed partial class PanelSidebar : UserControl
 
     private void DrawOverview(AppModel model)
     {
-        OverviewPanel.Children.Add(Secondary("Overview"));
         var active = model.PanelContent is PanelContent.Home;
         var all = model.PanelContent is PanelContent.RoleList;
         var activeRow = Row(active, 32, $"Active access, {model.TotalActiveCount}", model.OpenActiveOverview);
@@ -146,17 +144,6 @@ public sealed partial class PanelSidebar : UserControl
     {
         var favorites = model.SidebarFavorites;
         var suggestions = model.SuggestedFavorites;
-        if (favorites.Count == 0 && suggestions.Count == 0) return;
-        // The count is of real favourites only; a suggestion is not one yet.
-        var count = favorites.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        FavoritesPanel.Children.Add(SectionHeader("Favorites", _favoritesCollapsed,
-            _favoritesCollapsed ? Secondary(count) : null, _favoritesCollapsed ? $"{count} favorites" : null, () =>
-        {
-            _favoritesCollapsed = !_favoritesCollapsed;
-            _signature = string.Empty;
-            Draw(model);
-        }));
-        if (_favoritesCollapsed) return;
         foreach (var profile in favorites)
         {
             var key = profile.Entries[0].RoleKey;
@@ -265,26 +252,30 @@ public sealed partial class PanelSidebar : UserControl
     private void DrawProfiles(AppModel model, bool showAccounts)
     {
         ProfilesPanel.Children.Clear();
+        QuickHeader.Children.Clear();
         var profiles = model.SidebarProfiles;
-        if (!showAccounts || profiles.Count == 0)
+        var starred = model.SidebarFavorites.Count;
+        if (!showAccounts || (profiles.Count == 0 && starred == 0 && model.SuggestedFavorites.Count == 0))
         {
-            ProfilesPanel.Visibility = Visibility.Collapsed;
+            QuickPanel.Visibility = Visibility.Collapsed;
             return;
         }
 
-        ProfilesPanel.Visibility = Visibility.Visible;
+        QuickPanel.Visibility = Visibility.Visible;
         var selection = model.PanelSelection;
-        var pinned = model.PinnedProfiles.Where(p => !AppModel.IsSidebarFavorite(p));
+        var pinned = model.PinnedProfiles.Where(p => !AppModel.IsSidebarFavorite(p)).ToList();
         var pinnedSelected = pinned.Any(p => selection is PanelSelection.Profile s && s.Id == p.Id);
         var allSelected = !pinnedSelected && selection is PanelSelection.Profile current && profiles.Any(p => p.Id == current.Id);
+        // What the section holds while collapsed: stars and pinned profiles; a suggestion is neither yet.
+        var shown = (starred + pinned.Count).ToString(System.Globalization.CultureInfo.InvariantCulture);
 
         var heading = new Grid();
         heading.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         heading.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var collapsed = model.ProfilesCollapsed;
-        heading.Children.Add(SectionHeader("Profiles", collapsed, collapsed ? Secondary(profiles.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)) : null,
-            collapsed ? $"{profiles.Count} profiles" : null, model.ToggleProfilesSection));
-        if (!collapsed)
+        heading.Children.Add(SectionHeader("Quick access", collapsed, collapsed ? Secondary(shown) : null,
+            collapsed ? $"{shown} items" : null, model.ToggleProfilesSection));
+        if (!collapsed && profiles.Count > 0)
         {
             var all = new Button
             {
@@ -297,7 +288,7 @@ public sealed partial class PanelSidebar : UserControl
             };
             if (allSelected)
             {
-                Fill(all, "AccentFillColorDefaultBrush", OnAccent);
+                Fill(all, SelectionTint(), Res(OnAccent));
             }
             else
             {
@@ -311,7 +302,7 @@ public sealed partial class PanelSidebar : UserControl
             heading.Children.Add(all);
         }
 
-        ProfilesPanel.Children.Add(heading);
+        QuickHeader.Children.Add(heading);
 
         if (!collapsed)
         {
@@ -321,7 +312,6 @@ public sealed partial class PanelSidebar : UserControl
             }
         }
 
-        ProfilesPanel.Children.Add(new Border { Height = 1, Margin = new Thickness(2, 6, 2, 0), Background = Res("DividerStrokeColorDefaultBrush") });
     }
 
     private Button ProfileRow(AppModel model, ActivationProfile profile, bool selected)
@@ -329,7 +319,7 @@ public sealed partial class PanelSidebar : UserControl
         var id = profile.Id;
         var caption = ProfileSummary.Caption(profile.Entries);
         var button = Row(selected, height: 30, $"{profile.Name}, {caption}", () => _ = ProfileActions.RunAsync(model, id, PanelView.IsControlDown(), inPanel: true));
-        var fg = selected ? "TextOnAccentFillColorPrimaryBrush" : "TextFillColorPrimaryBrush";
+        var fg = selected ? OnAccent : "TextFillColorPrimaryBrush";
         var icon = Icon(profile.Source == ProfileSource.Managed ? "\uE80F" : "\uE945", 12, selected ? fg : "TextFillColorSecondaryBrush");
         button.Content = Line(icon, Label(profile.Name, fg, semibold: true), null);
         var tip = $"{profile.Name} ({caption})";
@@ -371,7 +361,7 @@ public sealed partial class PanelSidebar : UserControl
             summary = marks;
         }
 
-        TenantsPanel.Children.Add(SectionHeader("Accounts", collapsed, summary,
+        TenantsPanel.Children.Add(SectionHeader("Tenants", collapsed, summary,
             collapsed ? $"{total} active{(model.TenantsNeedAttention ? ", needs attention" : string.Empty)}" : null, model.ToggleTenantsSection));
         if (collapsed)
         {
@@ -474,7 +464,7 @@ public sealed partial class PanelSidebar : UserControl
         var allowed = model.IsMethodAllowed(identity.SignInMethod);
         var signingIn = model.SignInInFlight.Contains(identity.Id);
         var button = Row(false, height: 28, $"Sign in, {identity.Upn}", () => PanelMenus.RetrySignIn(model, identity.Id));
-        Fill(button, "SystemFillColorCautionBackgroundBrush", "TextFillColorPrimaryBrush");
+        Fill(button, Res("SystemFillColorCautionBackgroundBrush"), Res("TextFillColorPrimaryBrush"));
         FrameworkElement icon = signingIn
             ? new ProgressRing { Width = 12, Height = 12, IsActive = true }
             : Icon("", 12, "ElevateWarningBrush");
@@ -532,7 +522,7 @@ public sealed partial class PanelSidebar : UserControl
             TenantMarkKind.Error => Icon("\uE7BA", 12, selected ? OnAccent : "SystemFillColorCriticalBrush"),
             _ => null,
         };
-        button.Content = Line(Icon("\uE80F", 12, selected ? OnAccent : "TextFillColorSecondaryBrush"), Label(tenant.DisplayName, selected ? OnAccent : "TextFillColorPrimaryBrush", semibold: false), trailing);
+        button.Content = Line(TenantMonogram.Create(tenant.DisplayName, tenant.TenantId, 16), Label(tenant.DisplayName, selected ? OnAccent : "TextFillColorPrimaryBrush", semibold: false), trailing);
         ToolTipService.SetToolTip(button, TenantTip(model, tenant));
         return button;
     }
@@ -605,13 +595,20 @@ public sealed partial class PanelSidebar : UserControl
         VerticalAlignment = VerticalAlignment.Center,
     };
 
-    private const string OnAccent = "TextOnAccentFillColorPrimaryBrush";
+    // Selection is a tint of the accent, not a solid fill: the text keeps its own colour.
+    private const string OnAccent = "TextFillColorPrimaryBrush";
+
+    private static SolidColorBrush SelectionTint()
+    {
+        var accent = (Windows.UI.Color)Application.Current.Resources["SystemAccentColor"];
+        return new SolidColorBrush(Windows.UI.Color.FromArgb(0x40, accent.R, accent.G, accent.B));
+    }
 
     private static TextBlock Count(int n, bool onAccent) => new()
     {
         Text = n.ToString(System.Globalization.CultureInfo.InvariantCulture),
         FontSize = 12,
-        Foreground = Res(onAccent ? OnAccent : "SystemFillColorSuccessBrush"),
+        Foreground = Res("SystemFillColorSuccessBrush"),
         VerticalAlignment = VerticalAlignment.Center,
     };
 
@@ -619,7 +616,7 @@ public sealed partial class PanelSidebar : UserControl
     private static Grid Line(FrameworkElement? icon, FrameworkElement label, FrameworkElement? trailing)
     {
         var grid = new Grid { ColumnSpacing = 6 };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = icon is null ? new GridLength(0) : new GridLength(12) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = icon is null ? new GridLength(0) : new GridLength(icon is Border ? 16 : 12) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         if (icon is not null)
@@ -654,7 +651,7 @@ public sealed partial class PanelSidebar : UserControl
         };
         if (selected)
         {
-            Fill(button, "AccentFillColorDefaultBrush", OnAccent);
+            Fill(button, SelectionTint(), Res(OnAccent));
         }
 
         AutomationProperties.SetName(button, selected ? automationName + ", selected" : automationName);
@@ -663,10 +660,8 @@ public sealed partial class PanelSidebar : UserControl
     }
 
     /// <summary>Pins a button's fill in every visual state, so hovering a selected row does not swap it for the hover grey.</summary>
-    private static void Fill(Button button, string background, string foreground)
+    private static void Fill(Button button, Brush fill, Brush text)
     {
-        var fill = Res(background);
-        var text = Res(foreground);
         // SubtleButtonStyle sets a transparent Background itself, which hides the resource override at rest.
         button.Background = fill;
         button.Foreground = text;

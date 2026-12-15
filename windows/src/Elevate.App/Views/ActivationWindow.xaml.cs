@@ -227,8 +227,8 @@ public sealed partial class ActivationWindow : Window
             grid.BorderThickness = new Thickness(0, 1, 0, 0);
         }
 
-        // The scope caption for Azure roles; otherwise the kind. The policy's demands live in the status column.
-        var caption = $"{item.Role.Detail ?? Kind(item.Role.Key)} · max {DurationPicker.Label(item.Role.Policy.MaximumDuration)}";
+        // Where the role applies, as the list says it. The policy's demands live in the status column.
+        var caption = $"{RoleCaption.Text(item.Role, null, _model.SubscriptionName(item.Role.Key))} · max {DurationPicker.Label(item.Role.Policy.MaximumDuration)}";
         grid.Children.Add(TenantGroupBox.NameCell(item.Role.DisplayName, caption, item.Role.Key, _model.IsPrivileged(item.Role.Key)));
         Grid.SetColumn(item.Duration, 1);
         item.Duration.VerticalAlignment = VerticalAlignment.Center;

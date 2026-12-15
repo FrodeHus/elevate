@@ -48,6 +48,20 @@ extension AppModel {
         return Self.managedProfileRefusal(published.name)
     }
 
+    /// Saves the bulk selection as a profile and leaves select mode. Returns nil on success, else
+    /// why the name was refused, with the selection and select mode untouched for another try.
+    func saveSelectedProfile(name: String, keys: [RoleKey]) -> String? {
+        let before = notice
+        guard saveProfile(name: name, keys: keys) != nil else {
+            // The dialog shows the refusal itself; the panel's notice stays as it was.
+            let refusal = notice ?? "The profile could not be saved."
+            notice = before
+            return refusal
+        }
+        selectMode = false
+        return nil
+    }
+
     /// Saves a new profile, or returns nil having set `notice` when the organization publishes a
     /// profile by that name.
     @discardableResult
@@ -223,7 +237,7 @@ extension AppModel {
         // unknown here — would otherwise load forever.
         let loadedTenants = Set(p.entries.map(\.roleKey.tenantKey)).subtracting(busy)
         // `active` keeps an ended activation for a grace period; a plan must not call it already active.
-        return ProfilePlanner.plan(p, roles: rolesByKey, active: active.filter { !$0.value.hasLapsed(at: .now) }, memory: memoryByKey,
+        return ProfilePlanner.plan(p, roles: rolesByKey, active: active.primaries { !$0.hasLapsed(at: .now) }, memory: memoryByKey,
                                    loadedTenants: loadedTenants)
     }
 
@@ -247,7 +261,7 @@ extension AppModel {
                     startDateTime: Date? = nil) async -> [ActivationOutcome] {
         // `active` keeps an ended activation for a grace period; it must not make this run skip the role.
         for item in items where item.disposition == .activate && active[item.roleKey]?.hasLapsed(at: .now) == true {
-            active[item.roleKey] = nil
+            active.removeAll { $0.roleKey == item.roleKey && $0.hasLapsed(at: .now) }
             stopWatchingPropagation(item.roleKey)
         }
         let requests = items.filter { item in
@@ -273,12 +287,13 @@ extension AppModel {
             do {
                 let assignments = try await provider.activeAssignments(identity: identity, tenant: tenant)
                 guard generation == configGeneration else { return [] }
-                if let existing = assignments.first(where: { a in
+                let existing = assignments.filter { a in
                     guard a.roleKey == key else { return false }
                     if case .failed = a.status { return false }
                     return a.endDateTime.map { $0 > Date.now } ?? true
-                }) {
-                    active[key] = existing
+                }
+                if !existing.isEmpty {
+                    active.replace(key, with: existing)
                     continue
                 }
                 guard !inFlight.contains(key) else { continue }

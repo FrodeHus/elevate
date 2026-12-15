@@ -32,7 +32,7 @@ struct PanelView: View {
             mainColumn.frame(width: panelWidth - sidebarWidth)
         }
         .frame(width: panelWidth, height: panelHeight)
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(PanelTheme.content)
         .background(PanelWindowReader(host: host))
         .overlay(alignment: .leading) { resizeGrip(.leading) }
         .overlay(alignment: .trailing) { resizeGrip(.trailing) }
@@ -170,9 +170,10 @@ struct PanelView: View {
                         }
                     }
                     .padding(.horizontal, 9).padding(.vertical, 6)
-                    .background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 8))
-                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.secondary.opacity(0.35)))
+                    .background(PanelTheme.field, in: RoundedRectangle(cornerRadius: 8))
+                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(PanelTheme.fieldBorder))
                     .padding(.horizontal, 12).padding(.bottom, 8)
+                    if model.panelContent != .home { PanelFilterBar() }
                 }
                 if let notice = model.panelNotice {
                     HStack(alignment: .top, spacing: 8) {
@@ -288,6 +289,11 @@ struct PanelView: View {
                             .disabled(toActivate.isEmpty)
                             .help(toActivate.count < model.selectionCount ? "Roles that are already active are skipped" : "")
                         }
+                        if model.selectionCount > 0 {
+                            // What is checked, how much of it the search or filters hide, and what Activate acts on.
+                            Text(model.selectionSummary.text).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                .help("Hidden roles stay selected. Roles that are already active are saved to a profile but not activated again.")
+                        }
                         if let hint = selectionHint {
                             Text(hint).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                         }
@@ -310,8 +316,8 @@ struct PanelView: View {
         if b.azure > 0 { parts.append("\(b.azure) Azure") }
         if b.groups > 0 { parts.append("\(b.groups) group\(b.groups == 1 ? "" : "s")") }
         if b.apps > 0 { parts.append("\(b.apps) app role\(b.apps == 1 ? "" : "s")") }
-        guard !parts.isEmpty else { return nil }
-        return "\(model.selectionCount) selected · \(parts.joined(separator: ", ")) — switch tabs to add more"
+        guard parts.count > 1 else { return nil }
+        return "\(parts.joined(separator: ", ")) — switch tabs to add more"
     }
 
     private func open(_ route: PanelRoute) {
@@ -347,21 +353,26 @@ struct PanelView: View {
     }
 
     private var filterPlaceholder: LocalizedStringKey {
-        if case .tenant(let key) = model.panelContent, let name = model.tenant(key)?.displayName { return "Search roles in \(name)" }
-        return "Search roles"
+        switch model.panelContent {
+        case .home: "Search active access"
+        case .tenant: "Search roles, subscriptions or resources"
+        default: "Search roles, accounts or subscriptions"
+        }
     }
 
     private var footer: some View {
         HStack {
-            if model.panelContent == .home {
-                Text("⌘F Search roles").font(.caption).foregroundStyle(.secondary)
-            } else if model.panelContent.isRoleView && !model.identities.isEmpty {
-                HStack(spacing: 14) {
-                    Text("↑↓ Navigate")
-                    Text("↩ Activate")
-                    Text("⌥ Click Quick activate")
+            if !model.identities.isEmpty {
+                // Re-read each half minute so "N min ago" keeps moving while the panel stays open.
+                TimelineView(.periodic(from: .now, by: 30)) { context in
+                    let status = model.syncStatus(now: context.date)
+                    HStack(spacing: 7) {
+                        Circle().fill(status.state == .synced ? PanelTheme.active : status.state == .syncing ? Color.secondary : Color.orange)
+                            .frame(width: 7, height: 7).accessibilityHidden(true)
+                        Text(status.text).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    .help("↑↓ Navigate · ↩ Activate · ⌥ Click Quick activate · ⌘F Search")
                 }
-                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
             Button("Quit") { NSApp.terminate(nil) }.keyboardShortcut("q")
@@ -369,21 +380,6 @@ struct PanelView: View {
         .buttonStyle(.borderless)
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-    }
-}
-
-/// A tenant's pinned header plus its role rows, as one `Section` so the header sticks while its rows scroll.
-struct TenantBlock: View {
-    @Environment(AppModel.self) private var model
-    let identity: Identity
-    let tenant: TenantContext
-
-    var body: some View {
-        Section {
-            if !model.collapsedTenants.contains(tenant.id) { TenantRoles(tenant: tenant) }
-        } header: {
-            TenantHeader(tenant: tenant, identity: identity)
-        }
     }
 }
 

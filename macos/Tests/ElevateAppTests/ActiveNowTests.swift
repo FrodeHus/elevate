@@ -44,9 +44,7 @@ struct ActiveNowTests {
     @Test func sectionRendersActiveRolesInsideThePanelsLazyStack() async {
         let model = await modelWithActiveRole()
         defer { cleanup(model) }
-        let panelLayout = ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) { ActiveSection() }
-        }.environment(model)
+        let panelLayout = HomeView().environment(model)
         let ink = await inkPixels(panelLayout)
         #expect(ink > 50, "Active now rendered nothing for an active role")
     }

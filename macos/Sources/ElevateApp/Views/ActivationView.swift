@@ -125,9 +125,8 @@ struct ActivationView: View {
                                 GridRow {
                                     VStack(alignment: .leading, spacing: 1) {
                                         Text(item.role.displayName).lineLimit(1)
-                                        if let detail = item.role.detail {
-                                            Text(detail).font(.caption2).foregroundStyle(.secondary).lineLimit(1).help(scopeTooltip(item.role.key) ?? detail)
-                                        }
+                                        let caption = RoleCaption.text(role: item.role, parent: model.subscriptionName(for: item.role.key))
+                                        Text(caption).font(.caption2).foregroundStyle(.secondary).lineLimit(1).help(scopeTooltip(item.role.key) ?? caption)
                                     }
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     DurationPicker(duration: $item.duration, maximum: item.role.policy.maximumDuration)

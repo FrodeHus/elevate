@@ -22,7 +22,7 @@ struct AppModelSelectionTests {
         return model
     }
 
-    @Test func selectionSurvivesATabChangeAndClearsOnASearchChange() async {
+    @Test func selectionSurvivesATabChangeAndASearchChange() async {
         let model = await selectedModel()
         #expect(model.selectionCount == 3)
 
@@ -30,7 +30,9 @@ struct AppModelSelectionTests {
         #expect(model.selectionCount == 3)   // a profile may span tabs
 
         model.searchQuery = "owner"
-        #expect(model.selection.isEmpty)
+        #expect(model.selectionCount == 3)   // a search only hides rows
+        model.searchQuery = ""
+        #expect(model.selectionCount == 3)
         cleanup(model)
     }
 

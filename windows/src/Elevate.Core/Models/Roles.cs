@@ -63,6 +63,27 @@ public sealed record AssignmentStatus
     public static AssignmentStatus Failed(string reason) => new(AssignmentStatusKind.Failed, reason);
 }
 
+/// <summary>How an assignment reaches the account, when the provider said so. Never guessed: null means unknown.</summary>
+public sealed record AssignmentSource(bool IsGroup, string? GroupName = null)
+{
+    public static readonly AssignmentSource Direct = new(false);
+
+    /// <summary>From a PIM <c>memberType</c>; anything but Direct or Group is left unknown.</summary>
+    public static AssignmentSource? FromMemberType(string? memberType, string? groupName = null) =>
+        memberType?.ToUpperInvariant() switch
+        {
+            "DIRECT" => Direct,
+            "GROUP" => new AssignmentSource(true, groupName),
+            _ => null,
+        };
+}
+
+/// <summary>
+/// One row's identity: the entitlement plus the provider's instance. Two activations of the same
+/// <see cref="RoleKey"/> (direct and through a group, say) are different rows.
+/// </summary>
+public readonly record struct AssignmentId(RoleKey RoleKey, string Instance);
+
 /// <summary>A role assignment that currently exists (active, pending, scheduled, or failed).</summary>
 public sealed record ActiveAssignment(
     RoleKey RoleKey,
@@ -90,6 +111,35 @@ public sealed record ActiveAssignment(
         string? activationRequestId = null)
         : this(roleKey, assignmentId, startDateTime, endDateTime, status, scheduleId, activationRequestId)
     {
+    }
+
+    /// <summary>Direct or through a group, as the provider reported it; null when it did not say.</summary>
+    [JsonIgnore]
+    public AssignmentSource? Source { get; init; }
+
+    /// <summary>The role's name as the provider gave it with the instance: an active-only row has no eligibility to name it.</summary>
+    [JsonIgnore]
+    public string? RoleName { get; init; }
+
+    /// <summary>The scope caption the provider gave with the instance, in the eligibility's form.</summary>
+    [JsonIgnore]
+    public string? ScopeCaption { get; init; }
+
+    /// <summary>
+    /// The request id first: it is the one identifier an activation's answer and the refreshed
+    /// instance both carry, so the row keeps its identity when the request becomes an instance.
+    /// </summary>
+    [JsonIgnore]
+    public AssignmentId Id => new(RoleKey, ActivationRequestId ?? ScheduleId ?? AssignmentId ?? "");
+
+    /// <summary>Whether <paramref name="other"/> is this same provider instance, by an identifier both carry. Never by label, position or time.</summary>
+    public bool IsSameInstance(ActiveAssignment other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        static bool Shared(string? a, string? b) => a is not null && a == b;
+        return RoleKey == other.RoleKey
+            && (Shared(ActivationRequestId, other.ActivationRequestId) || Shared(ScheduleId, other.ScheduleId)
+                || Shared(AssignmentId, other.AssignmentId));
     }
 
     /// <summary>

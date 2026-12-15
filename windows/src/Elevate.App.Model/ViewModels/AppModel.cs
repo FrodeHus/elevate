@@ -33,7 +33,7 @@ public sealed partial class AppModel : ObservableObject, IDisposable
 
     public Dictionary<TenantKey, List<EligibleRole>> Roles { get; } = [];
 
-    public Dictionary<RoleKey, ActiveAssignment> Active { get; } = [];
+    public ActiveStore Active { get; } = new();
 
     public HashSet<TenantKey> Busy { get; } = [];
 
@@ -87,7 +87,7 @@ public sealed partial class AppModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>Panel search. Not persisted; changing it drops the bulk selection since rows may disappear.</summary>
+    /// <summary>Panel search. Not persisted. It only hides rows: what is checked in select mode stays checked.</summary>
     public string SearchQuery
     {
         get => _searchQuery;
@@ -95,7 +95,6 @@ public sealed partial class AppModel : ObservableObject, IDisposable
         {
             if (SetProperty(ref _searchQuery, value ?? string.Empty))
             {
-                Selection.Clear();
                 Touch();
             }
         }
@@ -110,7 +109,8 @@ public sealed partial class AppModel : ObservableObject, IDisposable
     /// Scope nodes of the Azure pivot the user has closed, keyed by <c>ScopeNodeKey</c>. Scopes
     /// start open, like tenants do, so nothing an account is eligible for is hidden on first sight.
     /// </summary>
-    public HashSet<string> CollapsedScopes { get; } = [];
+    /// <summary>Subscription defaults fixed at first sight this session, so a later activation does not reshuffle the tree.</summary>
+    internal Dictionary<string, bool> ScopeDefaults { get; } = new(StringComparer.Ordinal);
 
     public HashSet<RoleKey> Selection { get; } = [];
 
@@ -416,7 +416,7 @@ public sealed partial class AppModel : ObservableObject, IDisposable
 
         SaveRolesCache();
 
-        RemoveWhere(Active, k => k.IdentityId == identityId);
+        Active.RemoveAll(a => a.RoleKey.IdentityId == identityId);
         RemoveWhere(Progress, k => k.IdentityId == identityId);
         RemoveWhere(TenantErrors, k => k.IdentityId == identityId);
         RemoveWhere(AccessPackageErrors, k => k.IdentityId == identityId);
@@ -667,16 +667,20 @@ public sealed partial class AppModel : ObservableObject, IDisposable
     internal async Task DropLapsedAssignmentsAsync(DateTimeOffset now)
     {
         var cutoff = now - LapseGrace;
-        var lapsed = Active.Values.Where(a => a.HasLapsed(cutoff)).Select(a => a.RoleKey).ToList();
+        var lapsed = Active.All.Where(a => a.HasLapsed(cutoff)).ToList();
         if (lapsed.Count == 0)
         {
             return;
         }
 
-        foreach (var key in lapsed)
+        foreach (var a in lapsed)
         {
-            Active.Remove(key);
-            StopWatchingPropagation(key);
+            Active.Remove(a.Id);
+            // A sibling instance still stands: the entitlement is still in effect.
+            if (!Active.ContainsKey(a.RoleKey))
+            {
+                StopWatchingPropagation(a.RoleKey);
+            }
         }
 
         Touch();

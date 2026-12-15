@@ -14,13 +14,15 @@ public enum PanelFilter {
         return text.range(of: q, options: [.caseInsensitive, .diacriticInsensitive]) != nil
     }
 
-    public static func matches(query: String, role: EligibleRole, tenantName: String, upn: String) -> Bool {
+    /// `extra` carries what the row shows beyond the role itself: its parent subscription's name, an
+    /// active instance's source group.
+    public static func matches(query: String, role: EligibleRole, tenantName: String, upn: String, extra: [String] = []) -> Bool {
         guard isActive(query) else { return true }
         // The whole ARM path too: a role row only shows the scope's caption, but "prod" should find
         // an eligibility whose subscription is named only in the path.
         let path: String
         if case .azureResource(let scope, _) = role.key.scope { path = scope } else { path = "" }
-        let fields = [role.displayName, role.detail ?? "", role.viaGroup ?? "", tenantName, upn, path]
+        let fields = [role.displayName, role.detail ?? "", role.viaGroup ?? "", tenantName, upn, path] + extra
         return fields.contains { matches(query: query, text: $0) }
     }
 }

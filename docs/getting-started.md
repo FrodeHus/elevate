@@ -145,63 +145,71 @@ the role list, with a **home** tag on the account's own tenant.
 The panel has two parts: a **sidebar** that is always there, and a **main view** that shows one
 thing at a time.
 
-![The panel on Home: the sidebar with profiles and tenants, an approval, an expiring role as a card, other active roles, and Browse all roles](images/tutorials/panel-home.png)
+![The panel on Active access: the sidebar with Quick access and tenants, an approval, active roles grouped by tenant with their time left, and requests below](images/tutorials/panel-home.png)
 
 **The sidebar** (left) holds what you move between:
 
-- **Profiles** are your pinned profiles, saved selections you run with one click, and **All N**
-  for the rest. Click one to open it in the main view. See
+- **Active access** shows everything in effect right now, with the number of active assignments
+  beside it.
+- **All tenants** is the list of every role you can activate.
+- **Quick access** holds your starred roles (favorites) and your pinned profiles, saved
+  selections you run with one click, with **All N** for the rest. See
   [Profiles and shortcuts](profiles-and-shortcuts.md).
-- **Tenants** starts with **All tenants** and the number of roles active across everything. Under
-  it come your accounts, each with its tenants. A tenant row shows how many roles are active in
-  it in green, or a red warning triangle when its roles could not be read; hover for the reason
-  and for pills such as **manual roles** or **Azure roles only**. An account that needs to sign
-  in again shows a **Sign in** button and its tenants are dimmed until it has.
+- **Tenants** lists your accounts, each with its tenants. A tenant has a two-letter mark in its
+  own colour and shows how many roles are active in it in green, or a red warning triangle when
+  its roles could not be read; hover for the reason and for pills such as **manual roles** or
+  **Azure roles only**. An account that needs to sign in again shows a **Sign in** button and its
+  tenants are dimmed until it has.
 - Click an account's address to collapse or expand its tenants, and use the **⋯** beside it for
   the account menu: sign in again, discover tenants, add a tenant, sign out and more.
-- Click **PROFILES** or **TENANTS** to collapse the whole section. Elevate remembers which you
-  left collapsed, and a collapsed header still shows the profile count, or the active count and
-  a warning when something needs you.
-- **Add account…** is at the bottom of the sidebar.
+- Click **QUICK ACCESS** or **TENANTS** to collapse the whole section. Elevate remembers which
+  you left collapsed.
+- **Add account…** and **Settings** stay at the bottom of the sidebar.
 
-One row in the sidebar is filled with the accent colour: the profile, tenant or **All tenants**
-the main view is showing. When the profile on screen is not pinned, the **All N** control is filled
-instead, and with **PROFILES** collapsed no control shows it.
+One row in the sidebar is tinted with the accent colour: the place the main view is showing. When
+the profile on screen is not pinned, the **All N** control is tinted instead.
 
-**The main view** (right) opens on **Home** when **All tenants** is selected, and on a tenant when
-that was the last thing you looked at:
+**The main view** (right) opens on **Active access**, or on a tenant when that was the last thing
+you looked at:
 
 - **Approvals** appears only when someone is waiting for your decision. See
   [Approving requests](approvals.md).
-- **Active now** lists everything currently active, pending or scheduled across all accounts,
-  with a countdown. When a role is in its last fifteen minutes, the first row becomes a card with
-  **Extend** as its main button: one click re-uses the last duration and reason, and **Change…**
-  opens the form.
-- **Browse all roles** opens the list of eligible roles. When nothing is active, Home shows a
-  **Nothing active** card with that list directly under it.
+- Active roles come next, grouped by tenant and account, each with its time left and
+  **Deactivate**. A role in its last fifteen minutes also offers **Extend**: one click re-uses
+  the last duration and reason. A role you hold through more than one assignment has a row for
+  each.
+- **Requests** lists what is awaiting approval or scheduled to start, apart from what is active
+  and not counted with it.
+- The search field here covers active access only. With nothing active you get a short note and
+  **Browse all roles**.
+- The line at the bottom of the panel says when the roles were last read, or what needs you: a
+  sign-in, or a tenant that could not be read.
 - A crown after a role's name marks a **privileged role**: a built-in Entra role that Microsoft
   classes as privileged, or the Azure Owner, Contributor, User Access Administrator and Role
   Based Access Control Administrator roles. Hover it for the label. Elevate marks them so you
   can ask for them on purpose; they activate like any other role.
 
-Select **All tenants** and **Browse all roles** (or just start typing in the filter field) for the
-role list, or select one tenant in the sidebar to see only that tenant:
+Select **All tenants** for the role list, or one tenant in the sidebar to see only that tenant:
 
-![The role list: the filter field, the Eligible bar with All, Entra, Azure, Groups and Apps, and roles grouped by account and tenant](images/tutorials/panel-entra.png)
+![The role list: the search field, the All, Entra, Azure, Groups and Apps control with Status beside it, and roles grouped by tenant](images/tutorials/panel-entra.png)
 
-- The header has two buttons: **select roles** (for activating several at once) and **refresh**.
+- The header has two buttons: **Select** (for activating several at once) and **refresh**.
   The filter field below it already has the keyboard focus when the panel opens (⌘F, or Ctrl+F on
   Windows, jumps back to it).
-- **All, Entra, Azure, Groups** sit in the **Eligible · N** bar. They narrow the eligible roles
-  and the tenant's **Active access** list to directory roles, Azure resource roles or PIM for
-  Groups memberships; **All** shows the three together. Approvals, and Active access on Home,
-  always show every kind. Elevate remembers the choice.
+- **All, Entra, Azure, Groups, Apps** sit under the search field. They narrow the list to
+  directory roles, Azure resource roles, PIM for Groups memberships or app roles; **All** shows
+  them together. Elevate remembers the choice for each tenant, and separately for **All
+  tenants**.
+- **Status** beside it narrows to **Eligible** or **Active**; **All** is the default. On
+  **Azure** a second menu picks one subscription. **Reset filters** appears when nothing matches.
+- Under each role is a line that reads "scope · type · source": where it applies, what kind of
+  scope that is, and whether you hold it directly or through a group.
 - In the list for all tenants, every account and tenant has its own header with a menu for
   actions such as sign in again, discover tenants, configure known roles, request access
   packages, and remove. The tenant menu's **Open…** submenu opens the Azure Portal, the Entra and
   Intune admin centers, and the Defender and Purview portals in that tenant; the browser decides
   which account, so a sign-in prompt may appear with the tenant already chosen.
-- On a tenant's own view the header shows its name, its account and an **Access packages…**
+- On a tenant's own view the header shows its name, its account and a **Packages**
   button when the tenant offers them, and the tenant menu is the **⋯** beside it; see
   [Requesting access packages](access-packages.md).
 
@@ -216,7 +224,7 @@ of the main view.
 
 Press **Escape** to step back one thing at a time: it closes the access package form, then the
 access packages, clears the filter, leaves a profile, leaves select mode and, with **All tenants** selected, leaves the
-role list for Home. It never changes the tenant you selected. With nothing left to close, Escape
+role list for Active access. It never changes the tenant you selected. With nothing left to close, Escape
 closes the panel.
 
 ## 6. Settings worth knowing

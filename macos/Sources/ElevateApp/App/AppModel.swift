@@ -16,13 +16,15 @@ final class AppModel {
     // Session. Setters internal: mutated by the feature extensions listed above.
     // Also kept on disk (`rolesCacheFile`) so a launch shows last session's rows before the first refresh.
     var roles: [TenantKey: [EligibleRole]] = [:] { didSet { saveRolesCache() } }
-    var active: [RoleKey: ActiveAssignment] = [:]
+    var active = ActiveStore()
     var busy: Set<TenantKey> = []
     var tenantErrors: [TenantKey: String] = [:]
     /// Tenants whose last app role eligibility read Graph refused; the Apps tab says so.
     var appRolesRefused: Set<TenantKey> = []
     var progress: [RoleKey: ActivationOutcome.Result] = [:] { didSet { mirrorProgressIntoRunSessions() } }
     var deactivationProgress: [RoleKey: DeactivationPhase] = [:]
+    /// Which instance a role's deactivation progress belongs to, so a sibling row stays quiet.
+    var deactivationTargets: [RoleKey: AssignmentID] = [:]
     /// Assignments deactivated moments ago, kept so their "Active now" row can confirm in place.
     var recentlyDeactivated: [RoleKey: ActiveAssignment] = [:]
     /// What was deactivated here and when, so a read that still lists it cannot bring it back.
@@ -70,16 +72,26 @@ final class AppModel {
     // MARK: Panel — AppModel+Panel
 
     var selectMode = false { didSet { if selectMode { collapseActivation() } else { selection.removeAll() } } }
-    /// Panel search. Not persisted; changing it drops the bulk selection since rows may disappear.
-    var searchQuery = "" { didSet { if searchQuery != oldValue { selection.removeAll(); highlightedRole = nil } } }
+    /// Panel search. Not persisted. It only hides rows: what is checked in select mode stays
+    /// checked, while the keyboard highlight goes, since its row may no longer be listed.
+    var searchQuery = "" { didSet { if searchQuery != oldValue { highlightedRole = nil } } }
     /// The row the arrow keys are on; nil while the keyboard is still in the filter field.
     var highlightedRole: RoleKey?
     /// Collapsed state lives here, not in view @State: rows inside the lazy panel list are recreated as they scroll.
     var collapsedTenants: Set<TenantKey> = []
     var collapsedIdentities: Set<String> = []
+    /// Account and tenant groups closed in Active access; separate from the browse list's.
+    var collapsedActiveGroups: Set<TenantKey> = []
     /// Collapsed Azure scope nodes, keyed by `scopeNodeKey(_:_:)`. In-memory like the other two,
     /// and scopes start open, so nothing is hidden on first sight.
     var collapsedScopes: Set<String> = []
+    /// Where each subscription heading stood by default when its tenant was last read, so an
+    /// assignment that ends later does not close the heading under the user. Never persisted.
+    var scopeDefaults: [String: Bool] = [:]
+    /// The Status dropdown. Never persisted: the panel opens on All.
+    var statusFilter = StatusFilter.all { didSet { if statusFilter != oldValue { highlightedRole = nil } } }
+    /// The Azure tab's subscription picker; nil is All subscriptions.
+    var subscriptionFilter: SubscriptionChoice? { didSet { if subscriptionFilter != oldValue { highlightedRole = nil } } }
     var selection: Set<RoleKey> = []
     /// The tenant whose access packages replace its role list in the main view, and the package whose
     /// request form replaces that list. Never persisted; `select` clears both.
@@ -507,7 +519,7 @@ final class AppModel {
     func dropRuntime(_ identityId: String) {
         for key in roles.keys where key.identityId == identityId { roles[key] = nil }
         pruneActivationSessions()
-        active = active.filter { $0.key.identityId != identityId }
+        active.removeAll { $0.roleKey.identityId == identityId }
         progress = progress.filter { $0.key.identityId != identityId }
         deactivationProgress = deactivationProgress.filter { $0.key.identityId != identityId }
         recentlyDeactivated = recentlyDeactivated.filter { $0.key.identityId != identityId }
@@ -695,13 +707,14 @@ final class AppModel {
     /// A refresh that cannot read a tenant (a sign-in it cannot renew silently, a failed request)
     /// keeps that tenant's known rows. The end times are known, though: once one has passed, the
     /// row is gone whatever the service would say, and must not linger with a Deactivate button.
-    private func dropLapsedAssignments() async {
+    func dropLapsedAssignments() async {   // internal for tests
         let cutoff = Date.now.addingTimeInterval(-Self.lapseGrace)
-        let lapsed = active.values.filter { $0.hasLapsed(at: cutoff) }.map(\.roleKey)
+        let lapsed = active.values.filter { $0.hasLapsed(at: cutoff) }
         guard !lapsed.isEmpty else { return }
-        for key in lapsed {
-            active[key] = nil
-            stopWatchingPropagation(key)
+        for a in lapsed {
+            active.remove(a.id)
+            // A sibling instance still stands: the entitlement is still in effect.
+            if active[a.roleKey] == nil { stopWatchingPropagation(a.roleKey) }
         }
         await rescheduleNotifications()
     }

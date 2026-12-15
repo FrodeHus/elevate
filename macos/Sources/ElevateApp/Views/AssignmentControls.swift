@@ -21,7 +21,7 @@ struct AssignmentControls: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            if let phase = model.deactivationProgress[key], phase != .succeeded || successVisible {
+            if let phase = deactivation, phase != .succeeded || successVisible {
                 DeactivationProgressLabel(phase: phase, showsIcon: false)
                 if phase != .working && phase != .succeeded { forStatus }
             } else if model.inFlight.contains(key) {
@@ -33,13 +33,19 @@ struct AssignmentControls: View {
                 forStatus
             }
         }
-        .task(id: model.deactivationProgress[key]) {
+        .task(id: deactivation) {
             successVisible = true
-            if model.deactivationProgress[key] == .succeeded {
+            if deactivation == .succeeded {
                 try? await Task.sleep(for: .seconds(3))
                 if !Task.isCancelled { successVisible = false }
             }
         }
+    }
+
+    /// This line's own deactivation: a sibling instance of the same role shows none of it.
+    private var deactivation: DeactivationPhase? {
+        if let assignment { return model.deactivationPhase(for: assignment) }
+        return model.active.instances(for: key).isEmpty ? model.deactivationProgress[key] : nil
     }
 
     /// What the request in flight is doing. A pending row can only withdraw (the chevrons point
@@ -69,13 +75,7 @@ struct AssignmentControls: View {
             TimelineView(.periodic(from: .now, by: 1)) { ctx in
                 let lockedFor = 300 - ctx.date.timeIntervalSince(start)
                 HStack(spacing: 8) {
-                    if !hero {
-                        Text(assignment?.endDateTime.flatMap { Countdown.remaining(until: $0, now: ctx.date) }.map(Countdown.label) ?? "")
-                            .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                            // Hugs its text: "46 min" and "7 h 58 min" differ too much for one fixed
-                            // column, and a wide one pushed Deactivate into truncation in select mode.
-                            .fixedSize().frame(minWidth: PanelMetrics.countdownWidth, alignment: .trailing)
-                    }
+                    if !hero, let assignment { RemainingTime(assignment: assignment) }
                     // PIM calls it active; only a probe can call it usable. The countdown stays —
                     // the clock started when PIM recorded the activation — but the row says which.
                     if let note = model.propagationNote(for: key) {
@@ -93,10 +93,16 @@ struct AssignmentControls: View {
                         if model.canExtendNow(key, now: ctx.date) {
                             extendButtons(key)
                         }
-                        Button("Deactivate") { Task { await model.deactivate(key) } }
-                            .controlSize(.small)
-                            .disabled(lockedFor > 0 || !model.isOnline)
-                            .help(lockedFor > 0 ? "Can be deactivated in \(Int(lockedFor.rounded(.up))) s (Entra enforces 5 minutes)" : "Deactivate this role now")
+                        if let reason = assignment.flatMap(model.deactivationUnavailableReason) {
+                            // Said on the row, not only on hover: the target cannot be named, so there is no button.
+                            Label("Use the portal", systemImage: "info.circle").font(.caption).foregroundStyle(.secondary)
+                                .help(reason).accessibilityLabel("Deactivate is unavailable. \(reason)")
+                        } else {
+                            Button("Deactivate") { Task { if let assignment { await model.deactivate(assignment.id) } } }
+                                .controlSize(.small)
+                                .disabled(lockedFor > 0 || !model.isOnline)
+                                .help(lockedFor > 0 ? "Can be deactivated in \(Int(lockedFor.rounded(.up))) s (Entra enforces 5 minutes)" : "Deactivate this role now")
+                        }
                     }
                 }
             }
@@ -105,7 +111,7 @@ struct AssignmentControls: View {
             TimelineView(.periodic(from: .now, by: 30)) { ctx in
                 HStack(spacing: 8) {
                     Text("starts in \(Countdown.until(start, now: ctx.date))").font(.caption).foregroundStyle(.secondary)
-                    Button("Cancel") { Task { await model.deactivate(key) } }.controlSize(.small).disabled(!model.isOnline)
+                    Button("Cancel") { Task { if let assignment { await model.deactivate(assignment.id) } } }.controlSize(.small).disabled(!model.isOnline)
                         .help("Cancel this scheduled activation")
                 }
             }

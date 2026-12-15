@@ -148,7 +148,10 @@ public class AppModelHomeTests
         model.SidebarMark(One).Kind.Should().Be(TenantMarkKind.Error);
 
         var a = EntraIn("id-1", "tenant-1");
+        // A request is not access yet: the mark counts what is in effect.
         model.Active[a] = Started(a, 100, AssignmentStatus.PendingApproval);
+        model.SidebarMark(One).Kind.Should().Be(TenantMarkKind.Error);
+        model.Active.Replace(a, [Started(a, 100, AssignmentStatus.Active)]);
         model.SidebarMark(One).Should().Be(new TenantMark(TenantMarkKind.Active, 1));
         model.SidebarMark(Two).Kind.Should().Be(TenantMarkKind.None);
     }

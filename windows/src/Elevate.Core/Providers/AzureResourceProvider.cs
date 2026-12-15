@@ -182,30 +182,36 @@ public sealed class AzureResourceProvider : IPimProvider
             ArmUrl("providers/Microsoft.Authorization/roleAssignmentScheduleRequests", query: AsTarget),
             ct).ConfigureAwait(false);
 
-        var result = new Dictionary<RoleKey, ActiveAssignment>();
+        // Every activated instance is kept: two of one entitlement (direct and through a group) are two rows.
+        var result = new List<ActiveAssignment>();
         foreach (var i in instances.Where(i => i.Properties.AssignmentType == "Activated"))
         {
             var key = Key(identity, tenant.TenantId, i.Properties);
             var originatingRequest = requests.FirstOrDefault(r =>
                 i.Properties.RoleAssignmentScheduleId is not null && r.Properties.TargetRoleAssignmentScheduleId == i.Properties.RoleAssignmentScheduleId
                     && r.Properties.RequestType == "SelfActivate");
-            result[key] = new ActiveAssignment(
+            result.Add(new ActiveAssignment(
                 key, i.Name, i.Properties.StartDateTime ?? DateTimeOffset.UtcNow,
-                i.Properties.EndDateTime, AssignmentStatus.Active, i.Properties.RoleAssignmentScheduleId, originatingRequest?.Name);
+                i.Properties.EndDateTime, AssignmentStatus.Active, i.Properties.RoleAssignmentScheduleId, originatingRequest?.Name)
+            {
+                Source = AssignmentSource.FromMemberType(i.Properties.MemberType, i.Properties.ExpandedProperties?.Principal?.DisplayName),
+                RoleName = i.Properties.ExpandedProperties?.RoleDefinition?.DisplayName,
+                ScopeCaption = Caption(i.Properties.ExpandedProperties),
+            });
         }
 
         foreach (var r in requests.Where(r => PendingStatuses.Contains(r.Properties.Status ?? "")))
         {
             var key = Key(identity, tenant.TenantId, r.Properties);
-            if (result.ContainsKey(key))
+            if (result.Exists(a => a.RoleKey == key))
             {
                 continue;
             }
 
-            result[key] = new ActiveAssignment(
+            result.Add(new ActiveAssignment(
                 key, r.Name,
                 r.Properties.ScheduleInfo?.StartDateTime ?? r.Properties.CreatedOn ?? DateTimeOffset.UtcNow,
-                null, AssignmentStatus.PendingApproval, r.Properties.TargetRoleAssignmentScheduleId, r.Name);
+                null, AssignmentStatus.PendingApproval, r.Properties.TargetRoleAssignmentScheduleId, r.Name));
         }
 
         // The requests list is unfiltered, so a booked-ahead request is already in hand.
@@ -217,7 +223,7 @@ public sealed class AzureResourceProvider : IPimProvider
             }
 
             var key = Key(identity, tenant.TenantId, u.Properties);
-            if (result.ContainsKey(key))
+            if (result.Exists(a => a.RoleKey == key))
             {
                 continue;
             }
@@ -226,10 +232,10 @@ public sealed class AzureResourceProvider : IPimProvider
                 u.Properties.ScheduleInfo?.Expiration?.EndDateTime,
                 u.Properties.ScheduleInfo?.Expiration?.Duration,
                 start);
-            result[key] = new ActiveAssignment(key, u.Name, start, end, AssignmentStatus.Scheduled, u.Properties.TargetRoleAssignmentScheduleId, u.Name);
+            result.Add(new ActiveAssignment(key, u.Name, start, end, AssignmentStatus.Scheduled, u.Properties.TargetRoleAssignmentScheduleId, u.Name));
         }
 
-        return [.. result.Values];
+        return result;
     }
 
     private static readonly IReadOnlyDictionary<string, string> AsTarget =

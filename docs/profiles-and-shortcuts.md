@@ -10,7 +10,7 @@ run, edit and trigger them.
 
 ## Save a profile
 
-1. Click the **select roles** button in the panel header.
+1. Click **Select** in the panel header.
 2. Tick the roles you want, in any tenant and on any of the All, Entra, Azure and Groups views.
    The footer counts what you have selected.
 3. Click **Save as profile…**.
@@ -22,16 +22,18 @@ remembers for each role, or the policy default, and which roles need approval.
 
 ![The Save as profile sheet with a name field and the three roles with their durations](images/tutorials/save-profile.png)
 
-Click **Save**. The reason you type on a run is remembered per role, so later runs are pre-filled
+Click **Save**. Every ticked role is saved, including ones that are active right now. If your
+organization publishes a profile with the name you chose, the sheet says so and stays open with
+your name and selection, so you can change the name and save again. The reason you type on a run is remembered per role, so later runs are pre-filled
 with it. You can also start from an empty profile in the Profiles window and add roles there.
 
 ## Pin the profiles you use most
 
-The sidebar's **Profiles** section has one button for each **pinned** profile, marked with a
-bolt, and **All N** for the rest. A favorite (a profile of one role) sits under **Favorites**
-above it, marked with a star.
+The sidebar's **Quick access** section has one button for each **pinned** profile, marked with a
+bolt, and **All N** for the rest. A favorite (a profile of one role) sits in the same section,
+marked with a star, and is listed once.
 
-![The sidebar with a favorite and a suggestion under Favorites, two pinned profiles and All 7 under Profiles, and the tenants below; the selected profile is filled](images/tutorials/profiles-row.png)
+![The sidebar with a favorite, two pinned profiles and a suggestion under Quick access, All 7 in its header, and the tenants below; the selected profile is tinted](images/tutorials/profiles-row.png)
 
 - Pin up to four profiles. The sidebar never grows past four, so the tenants below keep their
   room however many profiles you save; with more than four you would be reading a list anyway,
@@ -39,9 +41,9 @@ above it, marked with a star.
   role count and the global shortcut if one is bound.
 - Pin from the All list, from a profile's menu, from the star in a profile's header, or from the
   Profiles window. When four are already pinned, the star in a profile's header is disabled and the All list says why; unpin one first.
-- With profiles but nothing pinned, the section shows only **All N**. With no profiles at all,
-  the section is hidden.
-- Click **PROFILES** to collapse the section; the header then shows how many profiles you have.
+- With profiles but nothing pinned, the section shows only **All N**. With no profiles and no
+  favorites, the section is hidden.
+- Click **QUICK ACCESS** to collapse the section.
 
 ## Run a profile
 

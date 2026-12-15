@@ -1,35 +1,72 @@
 import SwiftUI
 import ElevateCore
 
+/// One line of a browse list: an eligibility with its Activate button, or one assignment instance
+/// in its place with the time left and Deactivate. Title, then scope name, scope type and source.
 struct RoleRow: View {
     @Environment(AppModel.self) private var model
-    let role: EligibleRole
-    var subscriptionHeader = false
+    let row: BrowseRow
+    /// The subscription's name for a scope beneath one, when no heading above the row says it.
+    var parent: String? = nil
+    /// The scope's own name is in the heading right above: the caption starts at its type.
+    var underHeading = false
+    /// Extra text for a subscription that shares its name with another.
     var subscriptionID: String? = nil
+    /// The first line of its role: it carries the scroll anchor and hosts the activation card.
+    var isFirst = true
+    @State private var hovering = false
 
-    private var assignment: ActiveAssignment? { model.assignment(for: role.key) }
+    init(row: BrowseRow, parent: String? = nil, underHeading: Bool = false, subscriptionID: String? = nil, isFirst: Bool = true) {
+        self.row = row
+        self.parent = parent
+        self.underHeading = underHeading
+        self.subscriptionID = subscriptionID
+        self.isFirst = isFirst
+    }
+
+    init(role: EligibleRole) { self.init(row: BrowseRow(role: role, assignment: nil)) }
+
+    private var role: EligibleRole { row.role }
+    private var assignment: ActiveAssignment? { row.assignment }
     private var viewOnlyReason: String? {
         role.key.scope.kind == .entraDirectory ? model.entraViewOnlyReason(for: role.key.tenantKey) : nil
     }
 
+    /// "Production · Subscription · Direct"; under its own heading, "Subscription · Direct".
+    private var caption: String {
+        var text = RoleCaption.text(role: role, assignment: assignment, parent: parent)
+        if underHeading, let cut = text.range(of: " · ") { text = String(text[cut.upperBound...]) }
+        if let subscriptionID { text += " · " + subscriptionID }
+        return text
+    }
+
+    /// Everything a reader needs without the headings around the row.
+    private var spokenContext: String {
+        let tenant = model.tenant(role.key.tenantKey)?.displayName ?? role.key.tenantId
+        let account = model.identity(role.key.identityId)?.upn ?? role.key.identityId
+        return "\(RoleCaption.text(role: role, assignment: assignment, parent: model.subscriptionName(for: role.key))), \(tenant), \(account)"
+    }
+
     var body: some View {
-        let policyNotes = assignment == nil ? PolicyNotes.caption(for: role.policy) : nil
-        let favorite = model.isFavorite(role.key)
-        let favoritesFull = !favorite && !model.canPinAnotherProfile
-        let actionTitle = favorite ? "Remove from favorites" : "Add to favorites"
+        let labels = assignment == nil ? PolicyNotes.labels(for: role.policy) : []
         HStack(spacing: 8) {
             if model.selectMode {
                 Toggle("", isOn: Binding(get: { model.selection.contains(role.key) }, set: { _ in model.toggleSelection(role.key) }))
                     .labelsHidden()
-                    .accessibilityLabel("Select \(role.displayName)")
+                    .accessibilityLabel("Select \(role.displayName), \(spokenContext)")
                     .disabled(viewOnlyReason != nil)
                     .help(viewOnlyReason ?? "")
             }
+            PrivilegeMark(isPrivileged: model.isPrivileged(role.key))
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 6) {
-                    RoleNameLabel(role.displayName, isPrivileged: model.isPrivileged(role.key)).font(.body)
-                        .help(scopeTooltip ?? role.displayName)
-                        .accessibilityHint(subscriptionHeader ? (role.detail ?? scopeTooltip ?? "") : "")
+                    Text(role.displayName).font(.body.weight(.medium)).lineLimit(1)
+                        .accessibilityLabel("\(role.displayName)\(model.isPrivileged(role.key) ? ", privileged role" : ""), \(spokenContext)")
+                    ForEach(labels, id: \.self) { label in
+                        PanelPill(text: label)
+                            .help(PolicyNotes.explanation(for: role.policy) ?? "")
+                            .accessibilityLabel("Requires \(label)")
+                    }
                     if model.isNewRole(role.key) {
                         Text("new").font(.caption2.weight(.medium))
                             .padding(.horizontal, 5).padding(.vertical, 1)
@@ -37,70 +74,61 @@ struct RoleRow: View {
                             .accessibilityLabel("New role")
                     }
                 }
-                if let subscriptionID {
-                    Text((role.detail ?? "Subscription") + " · " + subscriptionID).font(.caption2).foregroundStyle(.secondary)
-                        .lineLimit(1).truncationMode(.middle).help(scopeTooltip ?? role.detail ?? subscriptionID)
-                } else if !subscriptionHeader, let detail = role.detail {
-                    Text(detail).font(.caption2).foregroundStyle(.secondary).lineLimit(1).help(scopeTooltip ?? detail)
-                }
-                if let via = role.viaGroup {
-                    Text(via == "group" ? "via group" : "via \(via)").font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-                        .help("This eligibility is granted through a group; activating it activates the role for you")
-                }
-                if model.panelTab == .all, let caption = model.groupCaption(role.key) {
-                    Text(caption).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-                }
-                if role.source == .manual { Text("manual").font(.caption2).foregroundStyle(.secondary) }
-                if let notes = policyNotes {
-                    Label(notes, systemImage: "lock").font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-                        .help(PolicyNotes.explanation(for: role.policy) ?? "")
-                        .accessibilityLabel("Policy: \(notes)")
-                }
+                Text(caption).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                    .help(scopePath ?? caption)
+                    .accessibilityHidden(true)   // spoken with the title
             }
-            Spacer()
+            Spacer(minLength: 6)
             AssignmentControls(key: role.key, assignment: assignment, viewOnlyReason: viewOnlyReason, policy: role.policy, place: .roleList)
-            Button { toggleFavorite() } label: {
-                Image(systemName: favorite ? "star.fill" : "star")
-                    .foregroundStyle(favorite ? Color.orange : Color.secondary)
-                    .frame(width: 20, height: 22).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .disabled(favoritesFull)
-            .help(favoritesFull ? "The sidebar holds \(ProfilePins.limit) favorites and pinned profiles in total. Remove one first." : actionTitle)
-            .accessibilityLabel(actionTitle + ", " + role.displayName)
+            FavoriteStar(role: role, rowHovered: hovering)
         }
-        .frame(minHeight: 26)
-        .padding(.vertical, policyNotes == nil ? 2 : 5)
-        .padding(.leading, 16)
+        .frame(minHeight: 34)
+        .padding(.vertical, 2)
+        .padding(.leading, 18)
         .padding(.trailing, 8)
-        // In the gutter, not in the row: an active role's name starts where every other name does.
-        .overlay(alignment: .leading) {
-            if assignment != nil || model.deactivationProgress[role.key] != nil { statusDot.frame(width: 16) }
-        }
-        .background(Color.accentColor.opacity(expanded ? 0 : highlighted ? 0.25 : model.isNewRole(role.key) ? 0.08 : 0), in: RoundedRectangle(cornerRadius: 6))
+        // In the gutter: a waiting, failed or just-deactivated state. Active access shows its ring instead.
+        .overlay(alignment: .leading) { if showsStatus { statusDot.frame(width: 18) } }
+        .background(Color.accentColor.opacity(expanded ? 0 : highlighted ? 0.25 : hovering ? 0.06 : model.isNewRole(role.key) ? 0.08 : 0),
+                    in: RoundedRectangle(cornerRadius: 6))
         .padding(.horizontal, 4)
+        .overlay(alignment: .bottom) { Rectangle().fill(PanelTheme.separator).frame(height: 1).padding(.leading, 40) }
+        .onHover { hovering = $0 }
         .accessibilityAddTraits(highlighted ? .isSelected : [])
-        .id(role.key) // the arrow keys scroll the highlighted row into view
+        .modifier(RoleAnchor(key: role.key, isFirst: isFirst))
         .contentShape(Rectangle())
-        .activationCard(for: role.key, place: .roleList)
     }
 
-    private func toggleFavorite() {
-        let name = role.detail.map { "\(role.displayName) · \($0)" } ?? role.displayName
-        model.setFavorite(role.key, name: name, !model.isFavorite(role.key))
+    private var deactivation: DeactivationPhase? {
+        if let assignment { return model.deactivationPhase(for: assignment) }
+        // The eligibility's own line confirms a deactivation only when no other instance is left to speak for it.
+        return model.active.instances(for: role.key).isEmpty ? model.deactivationProgress[role.key] : nil
     }
 
-    private var highlighted: Bool { model.highlightedRole == role.key }
-    private var expanded: Bool { model.expandedActivation == ActivationCardHost(key: role.key, place: .roleList) }
+    private var showsStatus: Bool {
+        if deactivation != nil { return true }
+        guard let assignment else { return false }
+        return assignment.status != .active || model.isPropagating(role.key)
+    }
+
+    private var highlighted: Bool { isFirst && model.highlightedRole == role.key }
+    private var expanded: Bool { isFirst && model.expandedActivation == ActivationCardHost(key: role.key, place: .roleList) }
 
     private var statusDot: some View {
-        RoleStatusIndicator(status: assignment?.status, deactivation: model.deactivationProgress[role.key],
-                            propagating: model.isPropagating(role.key))
+        RoleStatusIndicator(status: assignment?.status, deactivation: deactivation, propagating: model.isPropagating(role.key))
     }
 
-    /// Azure captions are shortened to the scope's display name; the full ARM path is one hover away.
-    private var scopeTooltip: String? {
+    /// Azure captions name the scope; the full ARM path is in the tooltip and in search.
+    private var scopePath: String? {
         if case .azureResource(let scope, _) = role.key.scope { return scope }
         return nil
+    }
+}
+
+/// The arrow keys scroll to a role and its activation card opens under it: once per role, on its first line.
+private struct RoleAnchor: ViewModifier {
+    let key: RoleKey
+    let isFirst: Bool
+    func body(content: Content) -> some View {
+        if isFirst { content.id(key).activationCard(for: key, place: .roleList) } else { content }
     }
 }

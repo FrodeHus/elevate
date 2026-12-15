@@ -537,6 +537,10 @@ public sealed partial class AppModel
             TenantErrors[key] = message;
             LogError($"{tenant.DisplayName}: {message}");
         }
+        else
+        {
+            LatchScopeDefaults(key);
+        }
 
         // A user refresh that signed in, or a silent one that succeeded on its own, lifts the flag.
         if (awaitingSignIn)
@@ -759,7 +763,7 @@ public sealed partial class AppModel
             t => Identity(t.IdentityId) is { } identity ? $"{t.DisplayName} · {identity.Upn}" : t.DisplayName);
         try
         {
-            await Notifier.RescheduleAsync([.. Active.Values], names, tenantNames);
+            await Notifier.RescheduleAsync([.. Active.All], names, tenantNames);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {

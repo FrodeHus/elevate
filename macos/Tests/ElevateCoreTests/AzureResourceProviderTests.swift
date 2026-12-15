@@ -316,4 +316,25 @@ import Foundation
         #expect(active.first { $0.assignmentId == "inst-1" }?.activationRequestId == "fea7a502-9a96-4806-a26f-eee560e52045")
     }
 
+    @Test func twoActivatedInstancesOfOneEntitlementAreBothKept() async throws {
+        let (p, http, _) = makeProvider()
+        func instance(_ name: String, schedule: String, memberType: String, principal: String) -> [String: Any] {
+            ["name": name, "id": "/x/\(name)", "properties": [
+                "scope": "/subscriptions/sub-1", "roleDefinitionId": contributorId, "assignmentType": "Activated",
+                "roleAssignmentScheduleId": schedule, "memberType": memberType,
+                "startDateTime": "2026-09-04T08:00:00Z", "endDateTime": "2026-09-04T12:00:00Z",
+                "expandedProperties": ["principal": ["displayName": principal]]]]
+        }
+        let body = ["value": [instance("i-direct", schedule: "s-direct", memberType: "Direct", principal: "Alex"),
+                              instance("i-ops", schedule: "s-ops", memberType: "Group", principal: "Ops")]]
+        await http.on("GET", "roleAssignmentScheduleInstances", body: try JSONSerialization.data(withJSONObject: body))
+        await http.on("GET", "roleAssignmentScheduleRequests", body: Data(#"{"value":[]}"#.utf8))
+        let active = try await p.activeAssignments(identity: identity, tenant: tenant)
+        #expect(active.count == 2)
+        #expect(Set(active.map(\.roleKey)).count == 1)
+        #expect(Set(active.map(\.id)).count == 2)
+        #expect(active.first { $0.scheduleId == "s-direct" }?.source == .direct)
+        #expect(active.first { $0.scheduleId == "s-ops" }?.source == .group("Ops"))
+    }
+
 }

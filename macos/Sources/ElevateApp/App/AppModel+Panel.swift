@@ -6,10 +6,28 @@ extension AppModel {
     // MARK: Tabs and collapse state
 
     /// The list the panel shows; the bulk selection survives switching so a profile can span tabs.
+    /// Each tenant's own view remembers its kind; All tenants has a preference of its own.
     var panelTab: PanelTab {
-        get { settings.panelTab }
-        set { settings.panelTab = newValue }
+        get { scopeTenant.map { settings.tenantTabs[$0] ?? .all } ?? settings.panelTab }
+        set {
+            if let scopeTenant { settings.tenantTabs[scopeTenant] = newValue == .all ? nil : newValue } else { settings.panelTab = newValue }
+            // The subscription picker exists on Azure only; a filter with no control must not linger.
+            if newValue != .azure { subscriptionFilter = nil }
+            highlightedRole = nil
+        }
     }
+
+    /// Back to everything in the current place: both All values, all subscriptions, no query.
+    func resetFilters() {
+        panelTab = .all
+        statusFilter = .all
+        subscriptionFilter = nil
+        searchQuery = ""
+    }
+
+    /// Something other than place and kind is narrowing the list, so an empty tenant is hidden
+    /// and an empty list offers the reset.
+    var isNarrowing: Bool { isFiltering || statusFilter != .all || subscriptionFilter != nil }
 
     var collapsedActive: Bool { settings.collapsedActive }
     func toggleActive() { settings.collapsedActive.toggle() }
@@ -45,50 +63,212 @@ extension AppModel {
     }
 
     /// A scope node's collapsed state is per tenant: the same scope can be reached by two accounts.
-    static func scopeNodeKey(_ tenantKey: TenantKey, _ node: ScopeNode) -> String {
-        "\(tenantKey.identityId)|\(tenantKey.tenantId)|\(node.scope)"
+    static func scopeNodeKey(_ tenantKey: TenantKey, _ node: ScopeNode) -> String { scopeNodeKey(tenantKey, scope: node.scope) }
+    static func scopeNodeKey(_ tenantKey: TenantKey, scope: String) -> String {
+        "\(tenantKey.identityId)|\(tenantKey.tenantId)|\(scope.lowercased())"
     }
 
-    /// While a search is running every match stays visible in its place in the tree, so a closed
-    /// node does not hide a row the user is looking at.
+    /// A query or a chosen subscription shows every match in its place in the tree, without
+    /// touching what the user opened or closed by hand.
+    var revealsBranches: Bool { isFiltering || subscriptionFilter != nil }
+
+    /// The user's own choice first, shared by All and Azure; otherwise the default for the tenant's size.
     func isScopeCollapsed(_ tenantKey: TenantKey, _ node: ScopeNode) -> Bool {
-        !isFiltering && collapsedScopes.contains(Self.scopeNodeKey(tenantKey, node))
+        guard !revealsBranches else { return false }
+        let key = Self.scopeNodeKey(tenantKey, node)
+        if let chosen = settings.scopeExpansion[key] { return !chosen }
+        if let latched = scopeDefaults[key] { return !latched }
+        return !defaultExpanded(tenantKey, scope: node.scope, kind: node.kind)
     }
 
     func toggleScope(_ tenantKey: TenantKey, _ node: ScopeNode) {
-        let key = Self.scopeNodeKey(tenantKey, node)
-        if collapsedScopes.contains(key) { collapsedScopes.remove(key) } else { collapsedScopes.insert(key) }
+        // What a search or a picked subscription opened is temporary; it is not a choice to save.
+        guard !revealsBranches else { return }
+        settings.scopeExpansion[Self.scopeNodeKey(tenantKey, node)] = isScopeCollapsed(tenantKey, node)
+    }
+
+    /// First sight of a tenant: up to three subscriptions are all open; with more, only those that
+    /// hold an active assignment. Counted over the whole inventory, whatever is filtered.
+    func defaultExpanded(_ tenantKey: TenantKey, scope: String, kind: ArmScopeKind) -> Bool {
+        guard kind == .subscription else { return true }
+        guard subscriptions(for: tenantKey).count > 3 else { return true }
+        return active.values.contains { a in
+            guard a.status == .active, a.roleKey.tenantKey == tenantKey, case .azureResource(let held, _) = a.roleKey.scope else { return false }
+            return ArmScope.isAtOrUnder(held, ancestor: scope)
+        }
+    }
+
+    /// Fixes the defaults for subscriptions seen for the first time, once the tenant has been read.
+    func latchScopeDefaults(_ tenantKey: TenantKey) {
+        for s in subscriptions(for: tenantKey) {
+            let key = Self.scopeNodeKey(tenantKey, scope: s.choice.scope)
+            if scopeDefaults[key] == nil { scopeDefaults[key] = defaultExpanded(tenantKey, scope: s.choice.scope, kind: .subscription) }
+        }
+    }
+
+    // MARK: Subscriptions
+
+    /// The tenant's subscriptions, from every Azure eligibility and assignment whatever the
+    /// filters say: the picker's choices and the measure for the expansion defaults.
+    func subscriptions(for tenantKey: TenantKey) -> [SubscriptionInfo] {
+        var found: [String: SubscriptionInfo] = [:]
+        for role in catalogue(for: tenantKey) {
+            guard case .azureResource(let scope, _) = role.key.scope,
+                  let segment = ArmScope.segments(scope).first(where: { $0.kind == .subscription }) else { continue }
+            let id = segment.scope.lowercased()
+            // A caption names the role's own scope, so only a role on the subscription itself knows its name.
+            let name = scope.lowercased() == id ? ArmScope.displayName(detail: role.detail) : nil
+            if found[id] == nil || (found[id]?.name == nil && name != nil) {
+                found[id] = SubscriptionInfo(choice: SubscriptionChoice(tenant: tenantKey, scope: id), subscriptionId: segment.name, name: name)
+            }
+        }
+        return found.values.sorted { ($0.title.lowercased(), $0.subscriptionId) < ($1.title.lowercased(), $1.subscriptionId) }
+    }
+
+    /// The picker's choices for the current place: one tenant's, or every visible tenant's in list order.
+    var subscriptionChoices: [(tenant: TenantContext, subscriptions: [SubscriptionInfo])] {
+        let tenants = scopeTenant.flatMap { tenant($0) }.map { [$0] } ?? identities.flatMap { self.tenants(for: $0.id) }
+        return tenants.map { ($0, subscriptions(for: $0.id)) }.filter { !$0.1.isEmpty }
+    }
+
+    /// What tells two subscriptions with one name apart: the end of the id, or all of it when the ends match too.
+    static func subscriptionLabels(_ subscriptions: [SubscriptionInfo]) -> [SubscriptionChoice: String] {
+        var labels: [SubscriptionChoice: String] = [:]
+        for same in Dictionary(grouping: subscriptions, by: { $0.title.lowercased() }).values {
+            let ends = Dictionary(grouping: same, by: { $0.subscriptionId.suffix(8).lowercased() })
+            for s in same {
+                guard same.count > 1, s.name != nil else { labels[s.choice] = s.title; continue }
+                let short = ends[s.subscriptionId.suffix(8).lowercased()]?.count == 1
+                labels[s.choice] = "\(s.title) · \(short ? String(s.subscriptionId.suffix(8)) : s.subscriptionId)"
+            }
+        }
+        return labels
+    }
+
+    /// The name of the subscription a role's scope sits in, when some row told us one.
+    func subscriptionName(for key: RoleKey) -> String? {
+        guard case .azureResource(let scope, _) = key.scope,
+              let segment = ArmScope.segments(scope).first(where: { $0.kind == .subscription }) else { return nil }
+        return subscriptions(for: key.tenantKey).first { $0.choice.scope == segment.scope.lowercased() }?.name
     }
 
     // MARK: Search
 
     var isFiltering: Bool { PanelFilter.isActive(searchQuery) }
 
-    private func matchesFilter(_ role: EligibleRole) -> Bool {
+    /// The query against everything the row shows: the role, its account and tenant, the whole
+    /// scope path, the subscription a child scope sits in, and an assignment's source group.
+    private func matchesFilter(_ role: EligibleRole, subscriptionNames: [String: String]) -> Bool {
         guard isFiltering else { return true }
         let tenantName = tenant(role.key.tenantKey)?.displayName ?? role.key.tenantId
         let upn = identity(role.key.identityId)?.upn ?? ""
-        return PanelFilter.matches(query: searchQuery, role: role, tenantName: tenantName, upn: upn)
+        var extra: [String] = []
+        if case .azureResource(let scope, _) = role.key.scope,
+           let segment = ArmScope.segments(scope).first(where: { $0.kind == .subscription }),
+           let name = subscriptionNames[segment.scope.lowercased()] { extra.append(name) }
+        for a in active.instances(for: role.key) {
+            if case .group(let group?) = a.source { extra.append(group) }
+            if let caption = a.scopeCaption { extra.append(caption) }
+        }
+        return PanelFilter.matches(query: searchQuery, role: role, tenantName: tenantName, upn: upn, extra: extra)
+    }
+
+    private func subscriptionNames(for tenantKey: TenantKey) -> [String: String] {
+        guard isFiltering else { return [:] }
+        return Dictionary(subscriptions(for: tenantKey).compactMap { s in s.name.map { (s.choice.scope, $0) } }, uniquingKeysWith: { a, _ in a })
+    }
+
+    // MARK: Rows
+
+    /// The tenant's eligibilities, then a stand-in for each entitlement known only from an
+    /// assignment: active through another path, or active while the catalogue is empty.
+    func catalogue(for tenantKey: TenantKey) -> [EligibleRole] {
+        let eligible = roles(for: tenantKey)
+        var known = Set(eligible.map(\.key))
+        let activeOnly = ActiveSummary.order(active.values.filter { $0.roleKey.tenantKey == tenantKey })
+            .filter { known.insert($0.roleKey).inserted }
+            .map { standIn(for: $0) }
+        return eligible + activeOnly.sorted { $0.displayName < $1.displayName }
+    }
+
+    /// A role row for an assignment with no eligibility loaded, from what the assignment itself says.
+    func standIn(for a: ActiveAssignment) -> EligibleRole {
+        EligibleRole(key: a.roleKey, displayName: summaryName(for: a.roleKey), detail: a.scopeCaption, source: .discovered,
+                     policy: .manualDefault, isPrivileged: PrivilegedRoles.isKnownPrivileged(a.roleKey.scope))
+    }
+
+    /// The assignment instances a role's row gives way to under the current Status: all of them,
+    /// or only the active ones.
+    func rowAssignments(_ key: RoleKey) -> [ActiveAssignment] {
+        let all = active.instances(for: key)
+        let ordered = ActiveSummary.order(all)
+        // A failed attempt is not in the summary order; it still has its row.
+        let shown = ordered + all.filter { a in !ordered.contains { $0.id == a.id } }
+        return statusFilter == .active ? shown.filter { $0.status == .active } : shown
+    }
+
+    /// One line per instance in the eligibility's place, or the eligibility itself.
+    func rows(for role: EligibleRole) -> [BrowseRow] {
+        let instances = rowAssignments(role.key)
+        return instances.isEmpty ? [BrowseRow(role: role, assignment: nil)] : instances.map { BrowseRow(role: role, assignment: $0) }
+    }
+
+    func browseRows(for tenantKey: TenantKey, tab: PanelTab) -> [BrowseRow] { roles(for: tenantKey, tab: tab).flatMap(rows(for:)) }
+
+    /// Lines and active lines among `roles`, counted before anything is collapsed.
+    func rowCounts(_ roles: [EligibleRole]) -> (rows: Int, active: Int) {
+        roles.reduce(into: (0, 0)) { total, role in
+            let instances = rowAssignments(role.key)
+            total.0 += max(instances.count, 1)
+            total.1 += instances.count { $0.status == .active }
+        }
+    }
+
+    private func matchesStatus(_ key: RoleKey) -> Bool {
+        switch statusFilter {
+        case .all: return true
+        case .active: return active.instances(for: key).contains { $0.status == .active }
+        // Nothing current and nothing on its way; a failed attempt leaves the role eligible.
+        case .eligible:
+            return !inFlight.contains(key) && active.instances(for: key).allSatisfy { if case .failed = $0.status { true } else { false } }
+        }
+    }
+
+    private func matchesSubscription(_ key: RoleKey) -> Bool {
+        guard let chosen = subscriptionFilter else { return true }
+        // A management group assignment is not in any subscription, whatever it reaches.
+        guard key.tenantKey == chosen.tenant, case .azureResource(let scope, _) = key.scope else { return false }
+        return ArmScope.isAtOrUnder(scope, ancestor: chosen.scope)
     }
 
     // MARK: Visibility
 
+    /// Place, kind, status, subscription and query, all at once.
     func roles(for tenantKey: TenantKey, tab: PanelTab) -> [EligibleRole] {
         let kinds = Self.kinds(for: tab)
-        return roles(for: tenantKey).filter { kinds.contains($0.key.scope.kind) && matchesFilter($0) }
+        let names = subscriptionNames(for: tenantKey)
+        return catalogue(for: tenantKey).filter {
+            kinds.contains($0.key.scope.kind) && matchesStatus($0.key) && matchesSubscription($0.key) && matchesFilter($0, subscriptionNames: names)
+        }
     }
 
-    /// While filtering, only tenants with a matching row in the current tab; otherwise all of them.
+    /// While something narrows the list, only tenants with a matching row in the current tab; otherwise all of them.
     func visibleTenants(for identityId: String) -> [TenantContext] {
         let all = tenants(for: identityId).filter { scopeTenant == nil || $0.id == scopeTenant }
-        guard isFiltering else { return all }
+        guard isNarrowing else { return all }
         return all.filter { !roles(for: $0.id, tab: panelTab).isEmpty }
     }
 
     var visibleIdentities: [Identity] {
-        guard isFiltering || scopeTenant != nil else { return identities }
+        guard isNarrowing || scopeTenant != nil else { return identities }
         return identities.filter { !visibleTenants(for: $0.id).isEmpty }
     }
+
+    /// Every tenant the list draws, in order: one combined account and tenant heading each.
+    var listTenants: [TenantContext] { visibleIdentities.flatMap { visibleTenants(for: $0.id) } }
+
+    /// Lines in the current place under the current filters.
+    var browseRowCount: Int { listTenants.reduce(0) { $0 + rowCounts(roles(for: $1.id, tab: panelTab)).rows } }
 
     // MARK: Keyboard navigation
 
@@ -100,13 +280,7 @@ extension AppModel {
         case .roleList, .tenant: break
         default: return []
         }
-        return visibleIdentities.filter { scopeTenant != nil || !collapsedIdentities.contains($0.id) }.flatMap { identity -> [RoleKey] in
-            let tenants = visibleTenants(for: identity.id)
-            // A sole tenant is folded into the account row and has no collapse state of its own.
-            return tenants.filter { tenants.count == 1 || !collapsedTenants.contains($0.id) }.flatMap { tenant -> [RoleKey] in
-                listRows(for: tenant.id)
-            }
-        }
+        return listTenants.filter { scopeTenant != nil || isNarrowing || !collapsedTenants.contains($0.id) }.flatMap { listRows(for: $0.id) }
     }
 
     /// Search reveals every match without changing the saved disclosure choices.
@@ -168,11 +342,19 @@ extension AppModel {
         return isFiltering ? keys.first(where: offersActivate) : nil
     }
 
+    /// The deactivation progress that belongs to this instance's row; a sibling of the same role shows none.
+    func deactivationPhase(for a: ActiveAssignment) -> DeactivationPhase? {
+        guard let phase = deactivationProgress[a.roleKey] else { return nil }
+        if let target = deactivationTargets[a.roleKey], target != a.id { return nil }
+        return phase
+    }
+
     // MARK: Summary
 
     /// Name for the summary row; before the eligible list has loaded only the key is known.
     func summaryName(for key: RoleKey) -> String {
         if let r = role(for: key) { return r.displayName }
+        if let name = active.instances(for: key).lazy.compactMap(\.roleName).first { return name }
         switch key.scope {
         case .entraDirectory(let id, _): return id
         case .azureResource(let scope, let id): return "\(id.components(separatedBy: "/").last ?? id) @ \(scope)"
@@ -204,7 +386,7 @@ extension AppModel {
         let items = activeAssignments(in: tenant)
         // An Extend deactivates first: its row stays while the form under it is still running.
         let extending = activationSessions.values.compactMap { $0.running ? $0.extending : nil }
-        let lingering = (Array(recentlyDeactivated.values) + extending).filter { a in !items.contains { $0.roleKey == a.roleKey } }
+        let lingering = (Array(recentlyDeactivated.values) + extending).filter { a in !items.contains { $0.id == a.id } }
         return items + summaryOrdered(lingering, in: tenant)
     }
 
@@ -231,7 +413,40 @@ extension AppModel {
     nonisolated static func isStaleRead(_ a: ActiveAssignment, deactivated: (assignment: ActiveAssignment, at: Date)?, now: Date = .now) -> Bool {
         guard let deactivated, now.timeIntervalSince(deactivated.at) < 300 else { return false }
         if let id = a.scheduleId, id == deactivated.assignment.scheduleId { return true }
+        // A different schedule is a sibling instance, not the one that was ended.
+        if a.scheduleId != nil, deactivated.assignment.scheduleId != nil { return false }
         return a.startDateTime <= deactivated.at
+    }
+
+    /// Whether an assignment's row survives the search: the same fields a browse row is matched on.
+    func matchesQuery(_ a: ActiveAssignment) -> Bool {
+        guard isFiltering else { return true }
+        return matchesFilter(role(for: a.roleKey) ?? standIn(for: a), subscriptionNames: subscriptionNames(for: a.roleKey.tenantKey))
+    }
+
+    /// Active access: the instances in effect now, by account and tenant in list order, soonest
+    /// to end first. A row deactivated a moment ago stays long enough to say so.
+    var activeAccessGroups: [(tenant: TenantKey, rows: [ActiveAssignment])] {
+        let current = active.values.filter { $0.status == .active }
+        let extending = activationSessions.values.compactMap { $0.running ? $0.extending : nil }
+        let lingering = (Array(recentlyDeactivated.values) + extending).filter { a in !current.contains { $0.id == a.id } }
+        let rows = (ActiveSummary.order(current) + ActiveSummary.order(lingering)).filter(matchesQuery)
+        let order = identities.flatMap { tenants(for: $0.id).map(\.id) }
+        let grouped = Dictionary(grouping: rows, by: \.roleKey.tenantKey)
+        let known = order.compactMap { key in grouped[key].map { (tenant: key, rows: $0) } }
+        // A tenant no longer tracked still shows what is active in it.
+        let unknown = grouped.keys.filter { !order.contains($0) }.sorted { "\($0)" < "\($1)" }.map { (tenant: $0, rows: grouped[$0]!) }
+        return known + unknown
+    }
+
+    /// Requests on their way: scheduled, awaiting approval, provisioning. Listed apart from what is active.
+    var requestRows: [ActiveAssignment] {
+        ActiveSummary.order(active.values.filter { $0.status != .active }).filter(matchesQuery)
+    }
+
+    /// Instances in effect now; requests, schedules and failures are not access.
+    func activeNowCount(in tenant: TenantKey? = nil) -> Int {
+        active.values.count { $0.status == .active && !$0.hasLapsed(at: .now) && (tenant == nil || $0.roleKey.tenantKey == tenant) }
     }
 
     private func summaryOrdered(_ assignments: some Sequence<ActiveAssignment>, in tenant: TenantKey?) -> [ActiveAssignment] {
@@ -239,11 +454,7 @@ extension AppModel {
         let ordered = ActiveSummary.order(assignments.filter {
             (tenant == nil || $0.roleKey.tenantKey == tenant) && kinds.contains($0.roleKey.scope.kind)
         })
-        guard isFiltering else { return ordered }
-        return ordered.filter { a in
-            if let r = role(for: a.roleKey) { return matchesFilter(r) }
-            return PanelFilter.matches(query: searchQuery, text: summaryName(for: a.roleKey))
-        }
+        return ordered.filter(matchesQuery)
     }
 
     // MARK: Selection
@@ -298,6 +509,13 @@ extension AppModel {
             if case .failed = assignment.status { return true }
             return false
         }.sorted { "\($0)" < "\($1)" }
+    }
+
+    /// What the bulk bar counts: checked, checked but not listed under the search and filters, and
+    /// what a bulk activation acts on.
+    var selectionSummary: SelectionSummary {
+        let listed = Set(listTenants.flatMap { roles(for: $0.id, tab: panelTab) }.map(\.key))
+        return SelectionSummary(selected: selection.count, hidden: selection.count { !listed.contains($0) }, ready: selectionToActivate.count)
     }
 
     func subtreeState(_ node: ScopeNode) -> SubtreeSelection {

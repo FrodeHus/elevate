@@ -26,7 +26,7 @@ so for such accounts the access package controls simply do not appear.
 
 Open the Elevate panel from the menu bar (on Windows, click the tray icon or
 press the global shortcut) and select the tenant in the sidebar. A tenant that
-supports access packages shows an **Access packages…** button in its header,
+supports access packages shows a **Packages** button in its header,
 beside the tenant menu (the **⋯** button). In the role list for all tenants,
 the same tenants show a small box icon next to their name, and **Access
 packages…** is also at the top of the tenant menu.
@@ -164,7 +164,7 @@ The marker is a tinted row and a **new** badge on the role in the role list.
 
 ## When the controls do not appear
 
-If a tenant shows no **Access packages…** button, no box icon and no **Access packages…** menu item:
+If a tenant shows no **Packages** button, no box icon and no **Access packages…** menu item:
 
 - **The account uses Azure CLI or Azure PowerShell sign-in.** Those methods
   never get the permission. Add the account again with the Elevate app

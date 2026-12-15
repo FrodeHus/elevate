@@ -144,7 +144,8 @@ public static class ScopeTree
     public static bool IsRendered(ScopeNode node)
     {
         ArgumentNullException.ThrowIfNull(node);
-        return node.Children.Count > 0 || node.Roles.Count > 1;
+        // A subscription always gets its heading: it is the context every row beneath it is read in.
+        return node.Kind == ArmScopeKind.Subscription || node.Children.Count > 0 || node.Roles.Count > 1;
     }
 
     private static void Walk(IEnumerable<ScopeNode> nodes, int depth, Func<ScopeNode, bool> isCollapsed, List<ScopeTreeEntry> rows)
@@ -201,7 +202,7 @@ public static class ScopeTree
         // scopes reached, because the chain is a straight line.
         var ancestors = new List<string>();
         var deepest = builder;
-        while (deepest.Roles.Count == 0 && deepest.Children.Count == 1)
+        while (deepest.Roles.Count == 0 && deepest.Children.Count == 1 && deepest.Kind != ArmScopeKind.Subscription)
         {
             ancestors.Add(Title(deepest));
             deepest = deepest.Children[0];

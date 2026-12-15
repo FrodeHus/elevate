@@ -11,8 +11,8 @@ turning it off. It assumes you have added an account; see
 
 ![The Entra roles of the list for all tenants: an eligible role, one awaiting approval, and two active roles with countdowns](images/tutorials/panel-entra.png)
 
-Every eligible role is one row under its tenant, in the role list: choose **Browse all roles** on
-Home, type in the filter field, or select a tenant in the sidebar. A crown after a role's name
+Every eligible role is one row under its tenant, in the role list: select **All tenants** or a
+tenant in the sidebar. A crown after a role's name
 marks a **privileged role**; see [Privileged roles](#privileged-roles). The dot at the left tells
 you its state:
 
@@ -37,7 +37,7 @@ A small crown in the warning colour after a role's name means the role is privil
 a built-in Entra role when Microsoft classes it as privileged, and the Azure **Owner**,
 **Contributor**, **User Access Administrator** and **Role Based Access Control Administrator**
 roles. Groups and access packages are never marked. The crown shows wherever a role's name is a
-row: the role list, Active now, a profile, the run window and select mode. Hover it to read
+row: the role list, Active access, a profile, the run window and select mode. Hover it to read
 "Privileged role". It changes nothing about activating: it is there so a broad role is a choice
 you notice. The classification comes from Microsoft, so a role it does not class as privileged
 shows no crown.
@@ -105,14 +105,17 @@ the role requires approval or a ticket number, or when there is no remembered re
 
 ## Activate several at once
 
-Click the **select roles** button in the header (the list-with-ticks icon), tick roles in any
-tenant, on any of the All, Entra, Azure, Groups and Apps views, then click **Activate N roles**. Switching
-tenant or view keeps what you ticked, and the line under the buttons says what is picked:
+Click **Select** in the header, tick roles in any tenant, on any of the All, Entra, Azure, Groups
+and Apps views, then click **Activate N roles**. Switching tenant or view keeps what you ticked,
+and so does searching: a search only hides rows. The line by the buttons counts what is
+**selected**, how much of that the search or filters currently **hide**, and how much is
+**ready**, which is what **Activate** will act on:
 
 ![Select mode with three roles ticked across Entra and Azure, and the Activate 3 roles button](images/tutorials/panel-select.png)
 
 A role that is already active can be ticked too, so it can go into a profile; **Activate** skips
-it and counts only the rest.
+it and counts only the rest. The window that opens lists every role it will ask for under its
+tenant and account, with where the role applies, before anything is sent.
 
 The sheet groups the roles by account and tenant, with a duration per role and one reason for
 all of them. Progress shows next to each row as Elevate works through them, one tenant at a time.
@@ -135,20 +138,33 @@ If you activate the same set regularly, save it as a profile instead. See
 - **Cancel** withdraws a request that is awaiting approval, or a scheduled activation that has not
   started.
 
-The **Active now** section on Home collects every active, pending and scheduled role across
-all accounts, with the same controls. A tenant's own view shows that tenant's. When the first
-active role is inside its last fifteen minutes, Home draws it as a card with the time left in
-larger type, what Extend will re-use, and **Extend** as its main button.
+**Active access** in the sidebar collects every active role across all accounts, grouped by
+tenant, with the same controls; requests that are pending or scheduled sit in their own
+**Requests** section below. In a tenant's own view an active role keeps its place in the list. A
+role inside its last fifteen minutes shows **Extend** on its row.
+
+A role you hold through more than one assignment, directly and through a group say, has one row
+per assignment, each with its own time left and its own **Deactivate**. Where the service gives
+no way to tell two assignments apart, the row says to deactivate in the portal instead of
+guessing.
 
 ## All, Entra, Azure, Groups and Apps
 
-The control in the **Eligible · N** bar narrows the role list. **All**, the default, shows every
-kind together under each tenant: Entra roles first, then the Azure scope tree, then groups, then app roles.
+The control under the search field narrows the role list. **All**, the default, shows every kind
+together under each tenant: Entra roles first, then Azure resources by subscription, then groups,
+then app roles. Each section shows how many roles it has and how many are active.
 
 ![The All view: Entra roles, an Azure subscription with its roles, a group and an app role, per tenant](images/tutorials/panel-all.png)
 
-**Entra**, **Azure**, **Groups** and **Apps** show one kind each. The control narrows the eligible roles
-only; Approvals and Active now keep showing everything.
+**Entra**, **Azure**, **Groups** and **Apps** show one kind each. **Status** beside the control
+narrows the list to **Eligible** or **Active**, and the search and Status stay as you move
+between kinds.
+
+On **Azure**, a second menu picks one subscription; it clears when you leave Azure or change
+tenant. Each subscription is a heading with its own count that you can collapse. With up to three
+subscriptions all are open; with more, only those where something is active. A search or a
+subscription choice opens what it matches without changing what you had collapsed. Roles on a
+management group stay under the management group.
 
 ![The Azure view with resource roles and their scopes](images/tutorials/panel-azure.png)
 
@@ -196,7 +212,7 @@ Down and Up move through the role rows, and Return (Enter) activates the one you
 nothing picked, Return activates the top match of what you typed.
 
 To keep a single role one click away, right-click it and choose **Add to favorites**. It is listed
-in the sidebar's **Favorites** section, shown with a star.
+in the sidebar's **Quick access** section, shown with a star.
 
 On the Azure view the search narrows the tree itself rather than sitting beside it, and it reaches
 the whole ARM path — so a subscription id finds its roles even when no caption on the row shows it.
@@ -207,17 +223,17 @@ Matches stay in place, including under a header you had closed.
 Elevate keeps a small record of your own use of each role, and uses it for two things. It never
 hides a role from you.
 
-![The role list for all tenants: a suggested favorite at the end of the sidebar's Favorites section, and a collapsed Rarely used row under Contoso's Entra roles](images/tutorials/panel-entra.png)
+![The role list for all tenants: a suggested favorite under Quick access in the sidebar, and a collapsed Rarely used row under Contoso's Entra roles](images/tutorials/panel-entra.png)
 
 **Suggested favorites (macOS and Windows).** A role you activate directly three times within 30
-days, and that is not a favorite yet, appears at the end of the sidebar's **Favorites** section
+days, and that is not a favorite yet, appears in the sidebar's **Quick access** section, after your pinned profiles,
 as "Suggested · tenant". Directly means from its role row, the inline card, the activation
 window or quick activate; running a favorite or a profile, or the global shortcut, does not count.
 The row has an add button, which makes the role a favorite, and a dismiss button. Dismissing is
 permanent for that role, and removing a favorite, by its star or from the sidebar, counts as
 dismissing it. At most two
-suggestions show at once, none while the sidebar's pinned places are full, and the **Favorites**
-section appears even with no favorites when there is a suggestion. Clicking the row selects **All
+suggestions show at once, none while the sidebar's pinned places are full, and **Quick access**
+appears even with nothing in it when there is a suggestion. Clicking the row selects **All
 tenants**, switches to the **All** tab if the current one does not list the role, and opens that
 role's activation.
 

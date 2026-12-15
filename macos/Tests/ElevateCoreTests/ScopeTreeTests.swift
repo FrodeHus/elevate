@@ -67,18 +67,19 @@ struct ScopeTreeTests {
         #expect(tree.map(\.title) == ["Platform", "Alpha", "Zulu"])
     }
 
-    @Test func flattenElidesAScopeThatLeadsToOneRoleAndBranchesNowhere() {
-        // The motivating case: many subscriptions, one eligibility each. A header per subscription
-        // would double the rows and show nothing the role row does not already say.
+    @Test func aSubscriptionAlwaysGetsAHeadingAndALoneChildScopeStaysInline() {
+        // The heading is the context its rows are read in, and what collapses when there are many.
         let tree = ScopeTree.build([
             role("Contributor", subA, detail: "Alpha · subscription"),
-            role("Contributor", subB, detail: "Zulu · subscription"),
+            role("Reader", subB + "/resourceGroups/net", detail: "net · resource group"),
         ])
         let rows = ScopeTree.flatten(tree)
 
-        #expect(rows.count == 2)
-        #expect(rows.allSatisfy { !$0.isScope })
-        #expect(rows.allSatisfy { $0.depth == 0 })
+        #expect(rows.map(\.isScope) == [true, false, true, false])
+        #expect(rows.map(\.depth) == [0, 1, 0, 1])
+        #expect(rows[2].node.kind == .subscription)
+        // The resource group has one role and branches nowhere: its row stands in for it.
+        #expect(rows[3].node.kind == .resourceGroup)
     }
 
     @Test func flattenDrawsAHeaderAsSoonAsAScopeHasSomethingToBranchInto() {
@@ -123,25 +124,29 @@ struct ScopeTreeTests {
         ])
         let rows = ScopeTree.flatten(tree)
 
-        // The subscription is folded away — it holds no role of its own and leads to a single child.
-        #expect(rows.map(\.depth) == [0, 1, 1, 1])
-        #expect(rows.map(\.isScope) == [true, false, false, false])
-        #expect(rows[0].node.kind == .resourceGroup)
+        // The subscription keeps its heading even though it only leads to one child.
+        #expect(rows.map(\.depth) == [0, 1, 2, 2, 2])
+        #expect(rows.map(\.isScope) == [true, true, false, false, false])
+        #expect(rows[0].node.kind == .subscription)
+        #expect(rows[1].node.kind == .resourceGroup)
     }
 
     @Test func buildFoldsAPassThroughScopeIntoTheNodeBelowIt() {
-        let rg = subA + "/resourceGroups/prod"
+        let vm = subA + "/resourceGroups/prod/providers/Microsoft.Compute/virtualMachines/web01"
         let tree = ScopeTree.build([
-            role("Owner", rg, detail: "prod · resource group"),
-            role("Reader", rg, detail: "prod · resource group"),
+            role("Owner", vm, detail: "web01 · virtualmachines"),
+            role("Reader", vm, detail: "web01 · virtualmachines"),
         ])
 
+        // A subscription is never folded; the resource group that only passes through is.
         #expect(tree.count == 1)
-        #expect(tree[0].kind == .resourceGroup)
-        #expect(tree[0].ancestors == ["aaaaaaaa-0000-0000-0000-000000000000"])
-        #expect(tree[0].path == "aaaaaaaa-0000-0000-0000-000000000000 / prod")
+        #expect(tree[0].kind == .subscription)
+        let folded = tree[0].children[0]
+        #expect(folded.kind == .resource)
+        #expect(folded.ancestors == ["prod"])
+        #expect(folded.path == "prod / web01")
         // Selecting the folded node must still reach the same subtree.
-        #expect(tree[0].scope == rg)
+        #expect(folded.scope == vm)
     }
 
     @Test func buildDoesNotFoldAScopeThatHoldsARoleOfItsOwn() {

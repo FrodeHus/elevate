@@ -9,6 +9,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- macOS, Windows: the panel is redesigned. **Active access** lists what is in effect by account
+  and tenant, with requests apart; the browse list takes a kind (All, Entra, Azure, Groups, Apps),
+  a **Status** (All, Eligible, Active) and, on Azure, a subscription. Subscriptions are headings
+  with their own counts, rows read "scope · type · source", the sidebar has one **Quick access**
+  section for starred roles and pinned profiles, tenants carry a two-letter mark, and the footer
+  says when the roles were last read. The role list no longer repeats the **Nothing active**
+  card. A profile's **Activate** button stays in view with the
+  number of roles selected.
+- macOS, Windows: a role held through more than one assignment (directly and through a group,
+  say) is one row per assignment, each with its own time left and its own **Deactivate**. Where
+  the service gives no way to tell two apart, the row says so instead of guessing. **Extend** is
+  not offered for such a role, since it would have to end one of the assignments first.
+- macOS, Windows: in select mode, searching no longer clears what you ticked. The bar counts what
+  is selected, what the search or filters hide, and what is ready to activate; the activation
+  window and **Save as profile** list every role with where it applies.
+- macOS, Windows: **Save as profile** stays open with your name and selection when the name is
+  one your organization publishes, and says why, instead of closing without saving.
+- macOS, Windows: the header's **Select** and **Packages** buttons carry their names, and move to
+  a line of their own before a tenant or account name is cut.
+- CLI: `elevate active` lists every assignment of such a role, and `elevate deactivate` and
+  `elevate extend` refuse a role with more than one instead of ending whichever came first.
+
 - macOS: the Mac App Store version offers the **Azure CLI app** and **Azure PowerShell app**
   sign-in methods again, like the Homebrew, pkg and DMG installs. They sign in through the
   browser with Microsoft's public client IDs and need no Azure tool installed.

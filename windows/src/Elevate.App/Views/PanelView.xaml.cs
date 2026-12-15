@@ -41,6 +41,7 @@ public sealed partial class PanelView : UserControl
         // The comma has no VirtualKey member, and a KeyboardAccelerator refuses a raw key code (the
         // 1.2.8 startup crash), so Ctrl+, is read off the key event instead.
         PreviewKeyDown += OnPreviewKeyDown;
+        BuildFilterMenus();
         // A closed InfoBar still lays out its Margin (8 px each, five of them: the empty band under the
         // filter), so a closed bar is collapsed outright.
         foreach (var bar in new[] { StartupErrorBar, OfflineBar, NoticeBar, UpdateBar, TokenHintBar })
@@ -158,9 +159,90 @@ public sealed partial class PanelView : UserControl
         EligibleBar.Visibility = eligible is null ? Visibility.Collapsed : Visibility.Visible;
         EligibleCount.Text = eligible?.Title ?? string.Empty;
         if (eligible is not null && Pivots.Selected != _model.PanelTab) Pivots.Selected = _model.PanelTab;
-        FooterHint.Text = List.Visibility == Visibility.Visible
+        var status = "Status: " + _model.StatusFilter;
+        StatusButton.Content = status;
+        AutomationProperties.SetName(StatusButton, status);
+        // Only Azure roles sit in subscriptions; the choice is dropped by the model on leaving the tab.
+        var chosen = _model.SubscriptionFilter;
+        var subscription = chosen is { } c
+            ? _model.Subscriptions(c.Tenant).FirstOrDefault(i => i.Choice == c)?.Title ?? "One subscription"
+            : "All subscriptions";
+        SubscriptionButton.Content = subscription;
+        AutomationProperties.SetName(SubscriptionButton, "Subscription: " + subscription);
+        SubscriptionButton.Visibility = _model.PanelTab == PanelTab.Azure && _model.SubscriptionChoices.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ToolTipService.SetToolTip(FooterHint, List.Visibility == Visibility.Visible
             ? "Ctrl+F  Search    Enter  Activate    Ctrl+click  Quick activate"
-            : "Ctrl+,  Settings";
+            : "Ctrl+,  Settings");
+        DrawSync(_model);
+    }
+
+    /// <summary>The footer says what the last refresh did; its own clock keeps "N min ago" current.</summary>
+    private void DrawSync(AppModel model)
+    {
+        var (state, text) = model.SyncStatus(DateTimeOffset.UtcNow);
+        if (FooterHint.Text != text) FooterHint.Text = text;
+        SyncDot.Fill = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources[state switch
+        {
+            SyncState.Synced => "SystemFillColorSuccessBrush",
+            SyncState.Attention => "SystemFillColorCautionBrush",
+            SyncState.Offline => "TextFillColorTertiaryBrush",
+            _ => "TextFillColorSecondaryBrush",
+        }];
+    }
+
+    /// <summary>Status and Subscription menus, filled when opened so they always show the model's current choices.</summary>
+    private void BuildFilterMenus()
+    {
+        var status = new MenuFlyout();
+        status.Opening += (_, _) =>
+        {
+            status.Items.Clear();
+            foreach (var value in Enum.GetValues<StatusFilter>())
+            {
+                var item = new RadioMenuFlyoutItem { Text = value.ToString(), GroupName = "status", IsChecked = _model?.StatusFilter == value };
+                item.Click += (_, _) =>
+                {
+                    if (_model is not null) _model.StatusFilter = value;
+                };
+                status.Items.Add(item);
+            }
+        };
+        StatusButton.Flyout = status;
+
+        // shortcut: a plain menu, no search field as on macOS; add one when tenants with dozens of subscriptions complain.
+        var subscriptions = new MenuFlyout();
+        subscriptions.Opening += (_, _) =>
+        {
+            subscriptions.Items.Clear();
+            if (_model is not { } model)
+            {
+                return;
+            }
+
+            var all = new RadioMenuFlyoutItem { Text = "All subscriptions", GroupName = "subscription", IsChecked = model.SubscriptionFilter is null };
+            all.Click += (_, _) => model.SubscriptionFilter = null;
+            subscriptions.Items.Add(all);
+            var choices = model.SubscriptionChoices;
+            foreach (var (tenant, list) in choices)
+            {
+                subscriptions.Items.Add(new MenuFlyoutSeparator());
+                if (choices.Count > 1)
+                {
+                    // The same name under another account or tenant is another subscription.
+                    subscriptions.Items.Add(new MenuFlyoutItem { Text = $"{tenant.DisplayName} · {model.Identity(tenant.IdentityId)?.Upn ?? tenant.IdentityId}", IsEnabled = false });
+                }
+
+                var labels = AppModel.SubscriptionLabels(list);
+                foreach (var info in list)
+                {
+                    var choice = info.Choice;
+                    var item = new RadioMenuFlyoutItem { Text = labels[choice], GroupName = "subscription", IsChecked = model.SubscriptionFilter == choice };
+                    item.Click += (_, _) => model.SubscriptionFilter = choice;
+                    subscriptions.Items.Add(item);
+                }
+            }
+        };
+        SubscriptionButton.Flyout = subscriptions;
     }
 
     private void Draw(AppModel model)
@@ -255,6 +337,7 @@ public sealed partial class PanelView : UserControl
 
         Sidebar.Draw(model);
         DrawNotice(model);
+        LayoutHeader();
 
         BulkBar.Visibility = model.SelectMode && profileId is null && !inPackages && !inSettings ? Visibility.Visible : Visibility.Collapsed;
         if (model.SelectMode)
@@ -262,9 +345,12 @@ public sealed partial class PanelView : UserControl
             var count = model.SelectionCount;
             var noun = model.SelectionNoun;
             var tenants = model.Selection.Select(k => k.TenantKey).Distinct().Count();
+            // What is checked, how much of it the search or filters hide, and what Activate acts on.
             BulkCaption.Text = count == 0
                 ? "Pick the roles to activate together"
-                : $"{count} {noun}{(count == 1 ? "" : "s")} selected · {tenants} tenant{(tenants == 1 ? "" : "s")}";
+                : $"{model.SelectionSummary.Text} · {tenants} tenant{(tenants == 1 ? "" : "s")}";
+            ToolTipService.SetToolTip(BulkCaption, count == 0 ? null
+                : "Hidden roles stay selected. Roles that are already active are saved to a profile but not activated again.");
             // Already active (or scheduled, or pending) roles stay selectable for a profile; activation skips them.
             var toActivate = model.SelectionToActivate.Count;
             BulkActivate.Content = count == 0 ? "Activate" : $"Activate {toActivate} {noun}{(toActivate == 1 ? "" : "s")}";
@@ -311,7 +397,7 @@ public sealed partial class PanelView : UserControl
         if (profileId is { } id)
         {
             ProfileRun.Bind(model, id, compact: true);
-            ProfileView.ChangeView(0, 0, null, disableAnimation: true);
+            ProfileRun.ScrollToTop();
             // Reason takes focus once the view is laid out, so a draft reopens ready to type into.
             DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, ProfileRun.FocusReason);
         }
@@ -397,10 +483,16 @@ public sealed partial class PanelView : UserControl
 
         AutomationProperties.SetName(TenantMenuButton, "Tenant menu");
         HomeTag.Visibility = tenant?.Source == TenantSource.Home ? Visibility.Visible : Visibility.Collapsed;
-        var caption = tenant is null ? model.HeaderCaption : identity?.Upn;
+        // Active access says how much is held; an organization's caption stays first when there is one.
+        var active = model.TotalActiveCount;
+        var across = model.ActiveAccessGroups.Count;
+        var held = model.PanelContent is PanelContent.Home && model.Identities.Count > 0 && active > 0
+            ? $"{active} active {(active == 1 ? "assignment" : "assignments")} across {across} {(across == 1 ? "tenant" : "tenants")}"
+            : null;
+        var caption = tenant is not null ? identity?.Upn
+            : model.HeaderCaption is { } organization && held is not null ? $"{organization} · {held}" : model.HeaderCaption ?? held;
         OrganizationCaption.Text = caption ?? string.Empty;
-        OrganizationCaption.Visibility = tenant is null ? (model.HasHeaderCaption ? Visibility.Visible : Visibility.Collapsed)
-            : string.IsNullOrEmpty(caption) ? Visibility.Collapsed : Visibility.Visible;
+        OrganizationCaption.Visibility = string.IsNullOrEmpty(caption) ? Visibility.Collapsed : Visibility.Visible;
         OfflinePill.Visibility = tenant is null && !model.IsOnline ? Visibility.Visible : Visibility.Collapsed;
         AccessPackagesButton.Visibility = tenant?.AccessPackagesAvailable == true && !inPackages ? Visibility.Visible : Visibility.Collapsed;
         TenantMenuButton.Visibility = tenant is null ? Visibility.Collapsed : Visibility.Visible;
@@ -486,6 +578,10 @@ public sealed partial class PanelView : UserControl
             case PanelAction.SelectRoles:
                 _model.SelectMode = true;
                 break;
+            case PanelAction.ResetFilters:
+                _model.ResetFilters();
+                ResetSearch();
+                break;
             default:
                 break;
         }
@@ -494,31 +590,24 @@ public sealed partial class PanelView : UserControl
     /// <summary>Once a second while the flyout is open: countdowns, the deactivation lock, Extend.</summary>
     private void Tick()
     {
-        if (_model is null || _groups.Count == 0)
+        if (_model is null)
         {
             return;
         }
 
+        DrawSync(_model);
         var now = DateTimeOffset.UtcNow;
-        // The extend card comes and goes with the clock, not only with the next model change.
-        if (_model.PanelContent is PanelContent.Home && !_model.CollapsedActive
-            && _model.HeroAssignment(now)?.RoleKey != _groups.SelectMany(g => g).OfType<HeroRow>().FirstOrDefault()?.Role.RoleKey)
-        {
-            Draw(_model);
-            return;
-        }
-
         foreach (var group in _groups)
         {
             foreach (var item in group)
             {
-                var row = item as RoleRow ?? (item as HeroRow)?.Role;
-                if (row is null || row.Status is RowStatus.None or RowStatus.Failed)
+                if (item is not RoleRow row || row.Status is RowStatus.None or RowStatus.Failed)
                 {
                     continue;
                 }
 
-                var assignment = _model.Assignment(row.RoleKey);
+                // The row's own assignment: a sibling of the same role keeps its own clock.
+                var assignment = row.Instance is { } id ? _model.Active.Instance(id) : _model.Assignment(row.RoleKey);
                 PanelListBuilder.Fill(_model, row, assignment, row.ViewOnlyReason, now, allowActivate: !row.IsSummary);
             }
         }
@@ -559,6 +648,43 @@ public sealed partial class PanelView : UserControl
         {
             FocusSearch();
         }
+    }
+
+    private void OnHeaderSizeChanged(object sender, SizeChangedEventArgs e) => LayoutHeader();
+
+    /// <summary>The controls take a line of their own before the tenant's or the account's name is cut.</summary>
+    private void LayoutHeader()
+    {
+        var unbounded = new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity);
+        FrameworkElement[] tools = [OfflinePill, AccessPackagesButton, PinButton, TenantMenuButton, HeaderTools];
+        var toolsWidth = 0.0;
+        foreach (var tool in tools)
+        {
+            if (tool.Visibility == Visibility.Visible)
+            {
+                tool.Measure(unbounded);
+                toolsWidth += tool.DesiredSize.Width + HeaderGrid.ColumnSpacing;
+            }
+        }
+
+        HeaderIdentity.Measure(unbounded);
+        var needed = HeaderIdentity.DesiredSize.Width;
+        if (OrganizationCaption.Visibility == Visibility.Visible)
+        {
+            OrganizationCaption.Measure(unbounded);
+            needed = Math.Max(needed, OrganizationCaption.DesiredSize.Width);
+        }
+
+        var available = HeaderGrid.ActualWidth - HeaderGrid.Padding.Left - HeaderGrid.Padding.Right;
+        var wrap = available > 0 && needed + toolsWidth > available;
+        foreach (var tool in tools)
+        {
+            Grid.SetRow(tool, wrap ? 2 : 0);
+            Grid.SetRowSpan(tool, wrap ? 1 : 2);
+        }
+
+        Grid.SetColumnSpan(HeaderIdentity, wrap ? 5 : 1);
+        Grid.SetColumnSpan(OrganizationCaption, wrap ? 5 : 4);
     }
 
     private void OnSearchChanged(object sender, TextChangedEventArgs e)
@@ -805,10 +931,13 @@ public sealed partial class PanelView : UserControl
     {
         if (Row(sender) is { } row && _model is not null)
         {
-            if (_model.Active.GetValueOrDefault(row.RoleKey) is { Status.Kind: Elevate.Core.Models.AssignmentStatusKind.Active } assignment)
+            // Exactly the assignment on this row, looked up again now: never whichever comes first for the role.
+            if (row.Instance is not { } id)
+                _ = _model.DeactivateAsync(row.RoleKey);
+            else if (_model.Active.Instance(id) is { Status.Kind: Elevate.Core.Models.AssignmentStatusKind.Active } assignment)
                 _ = DeactivateRowAsync(assignment);
             else
-                _ = _model.DeactivateAsync(row.RoleKey);
+                _ = _model.DeactivateAsync(id);
         }
     }
 
@@ -891,6 +1020,9 @@ public sealed partial class PanelView : UserControl
         {
             case GroupKind.Approvals:
                 _model.ToggleApprovals();
+                break;
+            case GroupKind.ActiveNow when group.TenantKey is { } tenant:
+                _model.ToggleActiveGroup(tenant);
                 break;
             case GroupKind.ActiveNow:
                 _model.ToggleActive();

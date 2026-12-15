@@ -98,7 +98,7 @@ public sealed partial class ActivationForm : UserControl
 
     private void SyncWithRow()
     {
-        var row = DataContext as RoleRow ?? (DataContext as HeroRow)?.Role;
+        var row = DataContext as RoleRow;
         if (row is null)
         {
             // A recycled container has no row: it must not keep listening to the model.

@@ -34,7 +34,7 @@ public class AppModelPanelBlocksTests
     private static PanelBlockKind[] Kinds(TestModel test) => [.. test.Model.PanelBlocks(Now).Select(b => b.Kind)];
 
     [Fact]
-    public async Task HomeListsApprovalsActiveNowWithTheHeroAndBrowseAll()
+    public async Task HomeListsApprovalsActiveAccessAndBrowseAll()
     {
         using var test = await TwoTenantsAsync();
         var model = test.Model;
@@ -48,18 +48,41 @@ public class AppModelPanelBlocksTests
         var blocks = model.PanelBlocks(Now);
 
         blocks.Select(b => b.Kind).Should().Equal(PanelBlockKind.Approvals, PanelBlockKind.ActiveNow, PanelBlockKind.BrowseAll);
-        blocks[1].Hero.Should().Be(soon);
+        blocks[1].Count.Should().Be(1);
         blocks[2].Should().Be(new PanelBlock(PanelBlockKind.BrowseAll, 2, 2));
     }
 
     [Fact]
-    public async Task HomeHasNoHeroOutsideTheExtendWindow()
+    public async Task ASearchWithNoActiveMatchLeavesTheCardInPlaceOfTheRows()
     {
         using var test = await TwoTenantsAsync();
         var key = KeyOf(test, One);
         test.Model.Active[key] = Started(key, 120);
+        test.Model.OpenActiveOverview();
+        test.Model.SearchQuery = "zzz";
 
-        test.Model.PanelBlocks(Now).Single(b => b.Kind == PanelBlockKind.ActiveNow).Hero.Should().BeNull();
+        Kinds(test).Should().Equal(PanelBlockKind.EmptyCard, PanelBlockKind.BrowseAll);
+    }
+
+    [Fact]
+    public async Task TheFooterNeverSaysSyncedOverAFailedRead()
+    {
+        using var offline = await TwoTenantsAsync();
+        offline.Model.SyncStatus(Now).State.Should().Be(SyncState.Offline);
+
+        var state = new AppState { Identities = [Sample.Identity("id-1")], Tenants = [Sample.Tenant("id-1", "tenant-1")] };
+        using var test = await TestModel.BootstrappedAsync(state, online: true);
+        var model = test.Model;
+        model.Busy.Clear();
+        model.LastRefresh = Now.AddMinutes(-3);
+        model.TenantErrors.Clear();
+        model.SyncStatus(Now).Should().Be((SyncState.Synced, "Synced 3 min ago"));
+
+        model.TenantErrors[One] = "throttled";
+        model.SyncStatus(Now).Should().Be((SyncState.Attention, "1 tenant could not be read · showing what was last read"));
+
+        model.Busy.Add(One);
+        model.SyncStatus(Now).State.Should().Be(SyncState.Syncing);
     }
 
     [Fact]
@@ -72,15 +95,15 @@ public class AppModelPanelBlocksTests
     }
 
     [Fact]
-    public async Task NothingActiveShowsTheCardThenTheListThenTheSelectRolesHint()
+    public async Task NothingActiveShowsTheListThenTheSelectRolesHintAndNoCard()
     {
         using var test = await TwoTenantsAsync();
 
-        Kinds(test).Should().Equal(PanelBlockKind.EmptyCard, PanelBlockKind.Eligible, PanelBlockKind.SelectRoles);
-        test.Model.PanelBlocks(Now)[1].Count.Should().Be(2);
+        Kinds(test).Should().Equal(PanelBlockKind.Eligible, PanelBlockKind.SelectRoles);
+        test.Model.PanelBlocks(Now)[0].Count.Should().Be(2);
 
         test.Model.SaveProfile("Ops", [KeyOf(test, One)]);
-        Kinds(test).Should().Equal(PanelBlockKind.EmptyCard, PanelBlockKind.Eligible);
+        Kinds(test).Should().Equal(PanelBlockKind.Eligible);
     }
 
     [Fact]
@@ -107,7 +130,7 @@ public class AppModelPanelBlocksTests
     }
 
     [Fact]
-    public async Task ATenantViewHoldsItsOwnApprovalsActiveRowsAndEligibleCount()
+    public async Task ATenantViewHoldsItsOwnApprovalsAndCountsActiveRowsInTheList()
     {
         using var test = await TwoTenantsAsync();
         var model = test.Model;
@@ -115,15 +138,12 @@ public class AppModelPanelBlocksTests
         model.Active[other] = Started(other, 10);
         model.Select(new PanelSelection.Tenant(One));
 
-        // The other tenant's active role stays out, and the soonest row is never a card here.
         Kinds(test).Should().Equal(PanelBlockKind.Eligible);
 
+        // An active role is a line of the list, not a block above it.
         var mine = KeyOf(test, One);
         model.Active[mine] = Started(mine, 10);
-        var blocks = model.PanelBlocks(Now);
-        blocks.Select(b => b.Kind).Should().Equal(PanelBlockKind.ActiveNow, PanelBlockKind.Eligible);
-        blocks[0].Should().Be(new PanelBlock(PanelBlockKind.ActiveNow, 1));
-        blocks[1].Count.Should().Be(1);
+        model.PanelBlocks(Now).Should().Equal(new PanelBlock(PanelBlockKind.Eligible, 1));
     }
 
     [Fact]

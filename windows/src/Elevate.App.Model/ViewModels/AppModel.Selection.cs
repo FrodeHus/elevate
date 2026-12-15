@@ -52,6 +52,12 @@ public sealed partial class AppModel
         get => Settings.PanelTenant is { } key && Tenant(key) is not null && !NeedsSignIn(key.IdentityId) ? key : null;
         set
         {
+            // A subscription belongs to one tenant: the choice does not follow to another place.
+            if (Settings.PanelTenant != value)
+            {
+                _subscriptionFilter = null;
+            }
+
             Settings.PanelTenant = value;
             // Any change of tenant, however it comes about, leaves that tenant's access packages.
             CloseAccessPackages();
@@ -173,7 +179,8 @@ public sealed partial class AppModel
         PanelSelection.Profile p => new PanelContent.Profile(p.Id),
         PanelSelection.Tenant t => new PanelContent.Tenant(t.Key),
         PanelSelection.Settings => new PanelContent.Settings(),
-        _ => Browsing || IsFiltering || SelectMode || (HomeIsEmpty && !_activeOverview) ? new PanelContent.RoleList() : new PanelContent.Home(),
+        // A search stays where it was typed: Active access filters its own rows.
+        _ => Browsing || SelectMode || (HomeIsEmpty && !_activeOverview) ? new PanelContent.RoleList() : new PanelContent.Home(),
     };
 
     /// <summary>Roles matching the filter in every tracked tenant but the scoped one, so the list can offer to widen the search.</summary>

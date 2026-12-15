@@ -11,7 +11,12 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <TextBlock Grid.Row="0" Text="Save as profile" FontSize="18" FontWeight="SemiBold" />
-        <TextBox Grid.Row="1" x:Name="NameBox" PlaceholderText="Profile name" TextChanged="OnNameChanged" />
+        <StackPanel Grid.Row="1" Spacing="4">
+            <TextBox x:Name="NameBox" PlaceholderText="Profile name" TextChanged="OnNameChanged" />
+            <!-- Why the last Save was refused; cleared when the name is edited. -->
+            <TextBlock x:Name="Refusal" Visibility="Collapsed" FontSize="12" TextWrapping="Wrap"
+                       Foreground="{ThemeResource SystemFillColorCriticalBrush}" AutomationProperties.LiveSetting="Assertive" />
+        </StackPanel>
         <Border Grid.Row="2" CornerRadius="4" Padding="10,6" Background="{ThemeResource LayerOnMicaBaseAltFillColorDefaultBrush}"
                 BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="1">
             <ScrollViewer MaxHeight="320" VerticalScrollBarVisibility="Auto">

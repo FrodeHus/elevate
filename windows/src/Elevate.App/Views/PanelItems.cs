@@ -73,11 +73,13 @@ public sealed class NoteRow(string key, string text) : PanelItem
 /// <summary>One eligible role (or one active assignment in the summary), with everything its row shows.</summary>
 public sealed class RoleRow : PanelItem
 {
-    public RoleRow(RoleKey roleKey, bool isSummary)
+    public RoleRow(RoleKey roleKey, bool isSummary, AssignmentId? instance = null)
     {
         RoleKey = roleKey;
         IsSummary = isSummary;
-        Key = (isSummary ? "active:" : "role:") + roleKey;
+        Instance = instance;
+        // One role can hold several assignments at once: each is a row of its own.
+        Key = (isSummary ? "active:" : "role:") + roleKey + (instance is { Instance.Length: > 0 } i ? "#" + i.Instance : string.Empty);
         Place = isSummary ? ActivationCardPlace.ActiveNow : ActivationCardPlace.RoleList;
     }
 
@@ -96,6 +98,9 @@ public sealed class RoleRow : PanelItem
     public override string Key { get; }
 
     public RoleKey RoleKey { get; }
+
+    /// <summary>The assignment this row stands for; null for an eligibility with nothing active or requested.</summary>
+    public AssignmentId? Instance { get; }
 
     /// <summary>Rows in the pinned "Active now" group never offer Activate and carry a tenant · account caption.</summary>
     public bool IsSummary { get; }
@@ -119,8 +124,6 @@ public sealed class RoleRow : PanelItem
     private string _name = string.Empty;
     private string? _detail;
     private string? _detailTooltip;
-    private string? _via;
-    private bool _isManual;
     private RowStatus _status;
     private string _countdown = string.Empty;
     private bool _countdownSoon;
@@ -154,10 +157,6 @@ public sealed class RoleRow : PanelItem
     public string? Detail { get => _detail; set => SetProperty(ref _detail, value); }
 
     public string? DetailTooltip { get => _detailTooltip; set => SetProperty(ref _detailTooltip, value); }
-
-    public string? Via { get => _via; set => SetProperty(ref _via, value); }
-
-    public bool IsManual { get => _isManual; set => SetProperty(ref _isManual, value); }
 
     public RowStatus Status { get => _status; set => SetProperty(ref _status, value); }
 
@@ -267,10 +266,6 @@ public sealed class RoleRow : PanelItem
         ? "Request activation; an approver must accept it first. Ctrl-click to request with the last reason and duration"
         : "Activate this role. Ctrl-click to activate with the last reason and duration";
 
-    public Visibility ViaVisibility => string.IsNullOrEmpty(Via) ? Visibility.Collapsed : Visibility.Visible;
-
-    public Visibility ManualVisibility => IsManual ? Visibility.Visible : Visibility.Collapsed;
-
     /// <summary>
     /// The countdown shows while the role is propagating too: the clock started when PIM recorded
     /// the activation, whatever the access is doing, and hiding it would understate how little is left.
@@ -349,8 +344,6 @@ public sealed class RoleRow : PanelItem
         Name = other.Name;
         Detail = other.Detail;
         DetailTooltip = other.DetailTooltip;
-        Via = other.Via;
-        IsManual = other.IsManual;
         Status = other.Status;
         Countdown = other.Countdown;
         CountdownSoon = other.CountdownSoon;
@@ -562,7 +555,7 @@ public sealed class ApprovalRow(string requestId) : PanelItem
 }
 
 /// <summary>What an <see cref="ActionRow"/> does when pressed.</summary>
-public enum PanelAction { BrowseAll, SearchAllTenants, SelectRoles }
+public enum PanelAction { BrowseAll, SearchAllTenants, SelectRoles, ResetFilters }
 
 /// <summary>A row that is a button: Browse all roles on Home, "N more in other tenants", the Select roles hint.</summary>
 public sealed class ActionRow(PanelAction action, string text, string? caption) : PanelItem
@@ -585,7 +578,7 @@ public sealed class ActionRow(PanelAction action, string text, string? caption) 
 
     public Visibility BrowseVisibility => Action == PanelAction.BrowseAll ? Visibility.Visible : Visibility.Collapsed;
 
-    public Visibility LinkVisibility => Action == PanelAction.SearchAllTenants ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility LinkVisibility => Action is PanelAction.SearchAllTenants or PanelAction.ResetFilters ? Visibility.Visible : Visibility.Collapsed;
 
     public Visibility HintVisibility => Action == PanelAction.SelectRoles ? Visibility.Visible : Visibility.Collapsed;
 
@@ -600,22 +593,12 @@ public sealed class ActionRow(PanelAction action, string text, string? caption) 
 /// <summary>The "Nothing active" card above the role list.</summary>
 public sealed class EmptyCardRow(string title, string body) : PanelItem
 {
-    public override string Key => "empty-card";
+    // The text is bound once, so another text is another row.
+    public override string Key => "empty-card:" + Title;
 
     public string Title { get; } = title;
 
     public string Body { get; } = body;
-}
-
-/// <summary>
-/// The first Active now row when it can be extended, drawn as a card. It wraps the plain row so the
-/// card's Extend and Deactivate buttons share the row handlers (the card's data context is the row).
-/// </summary>
-public sealed class HeroRow(RoleRow role) : PanelItem
-{
-    public override string Key { get; } = "hero:" + role.RoleKey;
-
-    public RoleRow Role { get; } = role;
 }
 
 public enum GroupKind
@@ -761,6 +744,13 @@ public sealed class PanelGroup : ObservableCollection<PanelItem>
 
     public Visibility AvatarVisibility => Kind == GroupKind.Identity ? Visibility.Visible : Visibility.Collapsed;
 
+    /// <summary>A tenant heading carries the tenant's mark, in the list and in Active access.</summary>
+    public Visibility MonogramVisibility => Kind != GroupKind.Identity && TenantKey is not null ? Visibility.Visible : Visibility.Collapsed;
+
+    public string Monogram => Elevate.Core.Support.Monogram.Initials(Title);
+
+    public Brush MonogramBrush => TenantMonogram.Brush(TenantKey?.TenantId ?? string.Empty);
+
     public Visibility MenuVisibility => Kind is GroupKind.ActiveNow or GroupKind.Approvals ? Visibility.Collapsed : Visibility.Visible;
 
     public Visibility HomeVisibility => IsHome && Kind == GroupKind.Tenant ? Visibility.Visible : Visibility.Collapsed;
@@ -830,6 +820,7 @@ public sealed class CategoryRow(TenantKey tenant, PanelTab tab) : PanelItem
     public TenantKey Tenant { get; } = tenant;
     public PanelTab Tab { get; } = tab;
     public int Count { get; set; }
+    public int Active { get; set; }
     public bool Expanded { get; set; }
     public bool CanToggle { get; set; }
     public string Chevron => Expanded ? "\uE70D" : "\uE76C";
@@ -840,12 +831,13 @@ public sealed class CategoryRow(TenantKey tenant, PanelTab tab) : PanelItem
         PanelTab.Groups => "Groups",
         _ => "Applications",
     };
-    public string Caption => $"{Title}  ·  {Count}";
+    public string Caption => Active > 0 ? $"{Title}  ·  {Count}  ·  {Active} active" : $"{Title}  ·  {Count}";
     public string Label => !CanToggle ? Caption : (Expanded ? "Collapse " : "Expand ") + Caption;
 
     public void CopyFrom(CategoryRow other)
     {
         Count = other.Count;
+        Active = other.Active;
         Expanded = other.Expanded;
         CanToggle = other.CanToggle;
         OnPropertyChanged(string.Empty);
@@ -887,8 +879,6 @@ public sealed partial class PanelItemTemplateSelector : DataTemplateSelector
 
     public DataTemplate? RarelyUsed { get; set; }
 
-    public DataTemplate? Hero { get; set; }
-
     public DataTemplate? Action { get; set; }
 
     public DataTemplate? EmptyCard { get; set; }
@@ -896,7 +886,6 @@ public sealed partial class PanelItemTemplateSelector : DataTemplateSelector
     protected override DataTemplate? SelectTemplateCore(object item) => item switch
     {
         RoleRow => Role,
-        HeroRow => Hero,
         ActionRow => Action,
         EmptyCardRow => EmptyCard,
         ApprovalRow => Approval,
@@ -928,17 +917,20 @@ public static class PanelListBuilder
                     groups.Add(ApprovalsGroup(model, scope, now));
                     break;
                 case PanelBlockKind.ActiveNow:
-                    groups.Add(ActiveGroup(model, scope, block.Hero, now));
+                    AddActiveAccess(groups, model, now);
                     break;
                 case PanelBlockKind.EmptyCard:
-                    groups.Add(Plain("empty-card", new EmptyCardRow("Nothing active", "You hold no elevated access right now.")));
+                    // A search filters Active access where it is; with nothing left it says so and offers the whole list.
+                    groups.Add(Plain("empty-card", model.IsFiltering && !model.HomeIsEmpty
+                        ? new EmptyCardRow("No matches in Active access", "Nothing you hold right now matches the search.")
+                        : new EmptyCardRow("Nothing active", "You hold no elevated access right now.")));
                     break;
                 case PanelBlockKind.Eligible:
                     AddEligible(groups, model, scope, block, now);
                     break;
                 case PanelBlockKind.BrowseAll:
                     groups.Add(Plain("browse-all", new ActionRow(
-                        PanelAction.BrowseAll, "Browse all roles", $"{block.Count} in {block.Other} {(block.Other == 1 ? "tenant" : "tenants")}")));
+                        PanelAction.BrowseAll, model.IsFiltering ? "Search all roles" : "Browse all roles", $"{block.Count} in {block.Other} {(block.Other == 1 ? "tenant" : "tenants")}")));
                     break;
                 case PanelBlockKind.SelectRoles:
                     groups.Add(Plain("select-roles", new ActionRow(
@@ -982,25 +974,52 @@ public static class PanelListBuilder
         return group;
     }
 
-    private static PanelGroup ActiveGroup(AppModel model, TenantKey? scope, RoleKey? hero, DateTimeOffset now)
+    /// <summary>Active access: one group per account and tenant, soonest to end first, then the requests on their way.</summary>
+    private static void AddActiveAccess(List<PanelGroup> groups, AppModel model, DateTimeOffset now)
     {
-        var active = model.ActiveAssignments(scope);
-        var group = new PanelGroup("active-now", GroupKind.ActiveNow)
+        foreach (var (tenantKey, rows) in model.ActiveAccessGroups)
         {
-            Title = "Active access",
-            ActiveCount = active.Count,
+            var group = new PanelGroup("active:" + tenantKey.IdentityId + ":" + tenantKey.TenantId, GroupKind.ActiveNow)
+            {
+                TenantKey = tenantKey,
+                Title = model.Tenant(tenantKey)?.DisplayName ?? tenantKey.TenantId,
+                Caption = model.Identity(tenantKey.IdentityId)?.Upn ?? tenantKey.IdentityId,
+                ActiveCount = rows.Count,
+                Expanded = !model.CollapsedActiveGroups.Contains(tenantKey),
+            };
+            if (group.Expanded)
+            {
+                foreach (var assignment in rows)
+                {
+                    group.Add(SummaryRow(model, assignment, now, withTenant: false));
+                }
+            }
+
+            groups.Add(group);
+        }
+
+        var requests = model.RequestRows;
+        if (requests.Count == 0)
+        {
+            return;
+        }
+
+        // Not access yet: listed apart and outside the active counts.
+        var pending = new PanelGroup("requests", GroupKind.ActiveNow)
+        {
+            Title = "Requests",
+            PendingCount = requests.Count,
             Expanded = !model.CollapsedActive,
         };
-        if (group.Expanded)
+        if (pending.Expanded)
         {
-            foreach (var assignment in model.ActiveRows(scope))
+            foreach (var assignment in requests)
             {
-                var row = SummaryRow(model, assignment, now);
-                group.Add(hero is { } h && h == assignment.RoleKey ? new HeroRow(row) : row);
+                pending.Add(SummaryRow(model, assignment, now, withTenant: true));
             }
         }
 
-        return group;
+        groups.Add(pending);
     }
 
     /// <summary>
@@ -1009,13 +1028,14 @@ public static class PanelListBuilder
     /// </summary>
     private static void AddEligible(List<PanelGroup> groups, AppModel model, TenantKey? scope, PanelBlock block, DateTimeOffset now)
     {
-        var bar = new PanelGroup("eligible", GroupKind.Eligible) { Title = $"Eligible · {block.Count}" };
+        var bar = new PanelGroup("eligible", GroupKind.Eligible) { Title = block.Count == 1 ? "1 role" : $"{block.Count} roles" };
         groups.Add(bar);
         if (scope is { } key)
         {
             if (block.NoMatches)
             {
                 bar.Add(new NoteRow("no-matches", "No matches"));
+                bar.Add(new ActionRow(PanelAction.ResetFilters, "Reset filters", null));
             }
             else if (model.Tenant(key) is { } tenant)
             {
@@ -1027,7 +1047,9 @@ public static class PanelListBuilder
 
         if (block.NoMatches)
         {
-            groups.Add(Plain("no-matches", new NoteRow("no-matches", "No matches")));
+            var none = Plain("no-matches", new NoteRow("no-matches", "No matches"));
+            none.Add(new ActionRow(PanelAction.ResetFilters, "Reset filters", null));
+            groups.Add(none);
             return;
         }
 
@@ -1238,9 +1260,11 @@ public static class PanelListBuilder
                 var items = model.RolesFor(tenant.Key, tab);
                 if (items.Count == 0) continue;
                 var collapsed = model.IsCategoryCollapsed(tenant.Key, tab);
+                // Lines, counted before anything is collapsed: an assignment instance is a line of its own.
+                var (lines, active) = model.RowCounts(items);
                 group.Add(new CategoryRow(tenant.Key, tab)
                 {
-                    Count = items.Count, Expanded = !collapsed, CanToggle = !model.IsFiltering,
+                    Count = lines, Active = active, Expanded = !collapsed, CanToggle = !model.IsFiltering,
                 });
                 if (collapsed) continue;
                 AddKindRows(model, group, tenant, tab, now);
@@ -1271,7 +1295,11 @@ public static class PanelListBuilder
             return;
         }
 
-        foreach (var role in roles) group.Add(RoleRowFor(model, role, now));
+        foreach (var line in roles.SelectMany(model.Rows))
+        {
+            // Outside the tree no heading names the subscription, so the caption does.
+            group.Add(RoleRowFor(model, line.Role, line.Assignment, model.SubscriptionName(line.Role.Key), now));
+        }
     }
 
     /// <summary>The Azure pivot's rows: a header for each scope that branches, its roles beneath it.</summary>
@@ -1281,10 +1309,12 @@ public static class PanelListBuilder
         {
             if (entry.Role is { } role)
             {
-                var row = RoleRowFor(model, role, now);
-                row.Depth = entry.Depth;
-                row.Detail = caption;
-                group.Add(row);
+                foreach (var line in model.Rows(role))
+                {
+                    var row = RoleRowFor(model, role, line.Assignment, parent: null, now);
+                    row.Depth = entry.Depth;
+                    group.Add(row);
+                }
             }
             else if (entry.Node is { } node)
             {
@@ -1331,22 +1361,18 @@ public static class PanelListBuilder
             : "No eligible Entra roles.",
     };
 
-    private static RoleRow RoleRowFor(AppModel model, EligibleRole role, DateTimeOffset now)
+    private static RoleRow RoleRowFor(AppModel model, EligibleRole role, ActiveAssignment? assignment, string? parent, DateTimeOffset now)
     {
-        var row = new RoleRow(role.Key, isSummary: false)
+        var row = new RoleRow(role.Key, isSummary: false, assignment?.Id)
         {
             Name = role.DisplayName,
-            Via = role.ViaGroup is { } via ? (via == "group" ? "via group" : $"via {via}") : null,
-            IsManual = role.Source == RoleSource.Manual,
             IsNew = model.IsRoleNew(role.Key),
             IsPrivileged = PrivilegedRoles.IsPrivileged(role),
         };
         row.LoadFavorite(model, role);
-        // The All tab mixes kinds, so a group row names its access in its detail line.
-        var caption = model.PanelTab == PanelTab.All ? model.GroupCaption(role.Key) : null;
-        row.Detail = caption is null ? role.Detail : string.IsNullOrEmpty(role.Detail) ? caption : $"{caption} · {role.Detail}";
+        // Scope, type and how it is held: "Production · Subscription · via Ops".
+        row.Detail = RoleCaption.Text(role, assignment, parent);
         row.DetailTooltip = role.Key.Scope is AzureResourceScope azure ? azure.Scope : role.Detail;
-        var assignment = model.Assignment(role.Key);
         // The policy notes matter before pressing anything; once something is active or pending the row's status says it.
         row.PolicyNotes = assignment is null ? PolicyNotes.Caption(role.Policy) : null;
         row.PolicyTooltip = assignment is null ? PolicyNotes.Explanation(role.Policy) : null;
@@ -1407,14 +1433,17 @@ public static class PanelListBuilder
         return days == 1 ? "yesterday" : $"{days} days ago";
     }
 
-    private static RoleRow SummaryRow(AppModel model, ActiveAssignment assignment, DateTimeOffset now)
+    private static RoleRow SummaryRow(AppModel model, ActiveAssignment assignment, DateTimeOffset now, bool withTenant)
     {
         var key = assignment.RoleKey;
-        var row = new RoleRow(key, isSummary: true)
+        var caption = RoleCaption.Text(model.Role(key) ?? model.StandIn(assignment), assignment, model.SubscriptionName(key));
+        var row = new RoleRow(key, isSummary: true, assignment.Id)
         {
             Name = model.SummaryName(key),
             IsPrivileged = model.IsPrivileged(key),
-            Detail = $"{model.Tenant(key.TenantKey)?.DisplayName ?? key.TenantId} · {model.Identity(key.IdentityId)?.Upn ?? key.IdentityId}",
+            // Under a tenant heading the caption is the scope; a request has no such heading.
+            Detail = withTenant ? $"{caption} · {model.Tenant(key.TenantKey)?.DisplayName ?? key.TenantId}" : caption,
+            DetailTooltip = key.Scope is AzureResourceScope azure ? azure.Scope : null,
         };
         Fill(model, row, assignment, null, now, allowActivate: false);
         return row;
@@ -1462,8 +1491,16 @@ public static class PanelListBuilder
                 row.DeactivateEnabled = lockedFor <= TimeSpan.Zero && model.IsOnline;
                 row.DeactivateTooltip = lockedFor > TimeSpan.Zero
                     ? $"Can be deactivated in {Math.Ceiling(lockedFor.TotalSeconds).ToString(CultureInfo.InvariantCulture)} s (Entra enforces 5 minutes)"
-                    : "Deactivate this role now";
-                row.ShowExtend = model.CanExtendNow(key, now);
+                    : "Deactivate this assignment now";
+                // Two assignments the service does not tell apart: ending one could end the other.
+                if (model.DeactivationUnavailableReason(assignment) is { } withheld)
+                {
+                    row.DeactivateEnabled = false;
+                    row.DeactivateTooltip = withheld;
+                }
+
+                // Extend re-activates the role; it is offered once, on the assignment that speaks for it.
+                row.ShowExtend = model.Assignment(key)?.Id == assignment.Id && model.CanExtendNow(key, now);
                 row.ExtendSummary = row.ShowExtend ? model.ExtendSummary(key) : null;
                 row.SelectEnabled = viewOnlyReason is null;
 
@@ -1552,9 +1589,6 @@ public static class PanelListBuilder
                         break;
                     case ScopeRow scope when f is ScopeRow freshScope:
                         scope.CopyFrom(freshScope);
-                        break;
-                    case HeroRow hero when f is HeroRow freshHero:
-                        hero.Role.CopyFrom(freshHero.Role);
                         break;
                     case ActionRow action when f is ActionRow freshAction:
                         action.CopyFrom(freshAction);

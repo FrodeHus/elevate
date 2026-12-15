@@ -105,35 +105,36 @@ public struct AzureResourceProvider: PIMProvider {
                                           url: try Self.armURL("providers/Microsoft.Authorization/roleAssignmentScheduleInstances", query: ["$filter": "asTarget()"]))
         let requests = try await listAll(Instance.self, identity: identity, tenantId: tenant.tenantId,
                                          url: try Self.armURL("providers/Microsoft.Authorization/roleAssignmentScheduleRequests", query: ["$filter": "asTarget()"]))
-        var result: [RoleKey: ActiveAssignment] = [:]
+        // Every activated instance is kept: two of one entitlement (direct and through a group) are two rows.
+        var result: [ActiveAssignment] = []
         for i in instances where i.properties.assignmentType == "Activated" {
             let key = RoleKey(identityId: identity.id, tenantId: tenant.tenantId, scope: .azureResource(scope: i.properties.scope, roleDefinitionId: i.properties.roleDefinitionId))
             let originatingRequest = requests.first {
                 i.properties.roleAssignmentScheduleId != nil && $0.properties.targetRoleAssignmentScheduleId == i.properties.roleAssignmentScheduleId
                     && $0.properties.requestType == "SelfActivate"
             }
-            result[key] = ActiveAssignment(roleKey: key, assignmentId: i.name, startDateTime: i.properties.startDateTime ?? .now,
-                                           endDateTime: i.properties.endDateTime, status: .active, scheduleId: i.properties.roleAssignmentScheduleId, activationRequestId: originatingRequest?.name)
+            result.append(ActiveAssignment(roleKey: key, assignmentId: i.name, startDateTime: i.properties.startDateTime ?? .now,
+                                           endDateTime: i.properties.endDateTime, status: .active, scheduleId: i.properties.roleAssignmentScheduleId, activationRequestId: originatingRequest?.name, source: AssignmentSource(memberType: i.properties.memberType, groupName: i.properties.expandedProperties?.principal?.displayName), roleName: i.properties.expandedProperties?.roleDefinition?.displayName, scopeCaption: Self.caption(i.properties.expandedProperties)))
         }
         for r in requests where Self.pendingStatuses.contains(r.properties.status ?? "") {
             let key = RoleKey(identityId: identity.id, tenantId: tenant.tenantId, scope: .azureResource(scope: r.properties.scope, roleDefinitionId: r.properties.roleDefinitionId))
-            guard result[key] == nil else { continue }
-            result[key] = ActiveAssignment(roleKey: key, assignmentId: r.name,
+            guard !result.contains(where: { $0.roleKey == key }) else { continue }
+            result.append(ActiveAssignment(roleKey: key, assignmentId: r.name,
                                            startDateTime: r.properties.scheduleInfo?.startDateTime ?? r.properties.createdOn ?? .now,
-                                           endDateTime: nil, status: .pendingApproval, scheduleId: r.properties.targetRoleAssignmentScheduleId, activationRequestId: r.name)
+                                           endDateTime: nil, status: .pendingApproval, scheduleId: r.properties.targetRoleAssignmentScheduleId, activationRequestId: r.name))
         }
         // The requests list is unfiltered, so a booked-ahead request is already in hand.
         for u in requests where !ScheduledStart.isSettledOrPending(u.properties.status) {
             let props = u.properties
             guard let start = props.scheduleInfo?.startDateTime, ScheduledStart.isFuture(start) else { continue }
             let key = RoleKey(identityId: identity.id, tenantId: tenant.tenantId, scope: .azureResource(scope: props.scope, roleDefinitionId: props.roleDefinitionId))
-            guard result[key] == nil else { continue }
+            guard !result.contains(where: { $0.roleKey == key }) else { continue }
             let end = ScheduledStart.end(explicit: props.scheduleInfo?.expiration?.endDateTime,
                                          duration: props.scheduleInfo?.expiration?.duration, start: start, fallback: nil)
-            result[key] = ActiveAssignment(roleKey: key, assignmentId: u.name, startDateTime: start,
-                                           endDateTime: end, status: .scheduled, scheduleId: u.properties.targetRoleAssignmentScheduleId, activationRequestId: u.name)
+            result.append(ActiveAssignment(roleKey: key, assignmentId: u.name, startDateTime: start,
+                                           endDateTime: end, status: .scheduled, scheduleId: u.properties.targetRoleAssignmentScheduleId, activationRequestId: u.name))
         }
-        return Array(result.values)
+        return result
     }
 
     // MARK: Policy
