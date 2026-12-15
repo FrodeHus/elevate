@@ -160,7 +160,7 @@ struct SelectionBar: View {
                     .font(.caption).foregroundStyle(PanelTheme.attention).fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: 8) {
-                Button { open(.saveProfile(model.selectionToSave)) } label: {
+                Button { model.openSelectionStep(.saveProfile) } label: {
                     Label("Save as profile…", systemImage: "bolt").frame(maxWidth: .infinity)
                 }
                 .modifier(Prominence(on: saveLeads))

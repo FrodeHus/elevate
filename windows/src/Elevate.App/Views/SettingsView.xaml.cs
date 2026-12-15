@@ -32,6 +32,8 @@ public sealed partial class SettingsView : UserControl
     private SettingsSection? _shown;
     private string? _shownDiscover;
     private bool _shownSharedApp;
+    private string? _shownAddTenant;
+    private bool _addingTenant;
     private string _accountsSignature = string.Empty;
 
     // The accounts the review box listed; a change is applied only while they still hold.
@@ -112,14 +114,22 @@ public sealed partial class SettingsView : UserControl
     {
         var section = _model.SettingsSection;
         var discover = section == SettingsSection.Accounts ? _model.SettingsDiscover : null;
+        var addTenant = section == SettingsSection.Accounts && _model.AccountPage is AccountPage.AddTenant a ? a.IdentityId : null;
         var sharedApp = section == SettingsSection.Registration && _model.ReviewingSharedApp;
-        if (section != _shown || discover != _shownDiscover || sharedApp != _shownSharedApp)
+        if (section != _shown || discover != _shownDiscover || addTenant != _shownAddTenant || sharedApp != _shownSharedApp)
         {
             _shown = section;
             _shownDiscover = discover;
             _shownSharedApp = sharedApp;
+            if (addTenant != _shownAddTenant)
+            {
+                _shownAddTenant = addTenant;
+                ShowAddTenant(addTenant);
+            }
+
             GeneralPage.Visibility = Vis(section == SettingsSection.General);
-            AccountsPage.Visibility = Vis(section == SettingsSection.Accounts && discover is null);
+            AccountsPage.Visibility = Vis(section == SettingsSection.Accounts && discover is null && addTenant is null);
+            AddTenantPage.Visibility = AddTenantFooter.Visibility = Vis(addTenant is not null);
             DiscoverPage.Visibility = DiscoverFooter.Visibility = Vis(discover is not null);
             RegistrationPage.Visibility = Vis(section == SettingsSection.Registration && !sharedApp);
             SharedAppPage.Visibility = SharedAppFooter.Visibility = Vis(sharedApp);
@@ -391,9 +401,9 @@ public sealed partial class SettingsView : UserControl
 
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         var discover = new Button { Content = "Discover tenants…", IsEnabled = !needsSignIn };
-        discover.Click += (_, _) => _model.SettingsDiscover = id;
+        discover.Click += (_, _) => _model.AccountPage = new AccountPage.Discover(id);
         var add = new Button { Content = "Add tenant…", IsEnabled = !needsSignIn };
-        add.Click += (_, _) => App.Current.OpenAddTenant(id);
+        add.Click += (_, _) => _model.AccountPage = new AccountPage.AddTenant(id);
         actions.Children.Add(discover);
         actions.Children.Add(add);
         card.Children.Add(actions);
@@ -509,7 +519,7 @@ public sealed partial class SettingsView : UserControl
         }
     }
 
-    private void OnDiscoverCancel(object sender, RoutedEventArgs e) => _model.CloseDiscovery();
+    private void OnDiscoverCancel(object sender, RoutedEventArgs e) => _model.CloseAccountPage();
 
     private void OnDiscoverSearchChanged(object sender, TextChangedEventArgs e) => DrawDiscover(force: true);
 
@@ -667,11 +677,85 @@ public sealed partial class SettingsView : UserControl
         _chosen.UnionWith(failures.Keys);
         if (failures.Count == 0)
         {
-            _model.SettingsDiscover = null;
+            _model.CloseAccountPage();
             return;
         }
 
         DrawDiscover(force: true);
+    }
+
+    // MARK: Add tenant
+
+    /// <summary>A fresh page for each account it is opened for.</summary>
+    private void ShowAddTenant(string? identityId)
+    {
+        if (identityId is null)
+        {
+            return;
+        }
+
+        AddTenantAccount.Text = _model.Identity(identityId)?.Upn ?? identityId;
+        AddTenantInput.Text = string.Empty;
+        AddTenantError.Visibility = Visibility.Collapsed;
+        UpdateAddTenant();
+        DispatcherQueue.TryEnqueue(() => AddTenantInput.Focus(FocusState.Programmatic));
+    }
+
+    private void UpdateAddTenant()
+    {
+        AddTenantButton.IsEnabled = !_addingTenant && AddTenantInput.Text.Trim().Length > 0;
+        AddTenantCancel.IsEnabled = AddTenantInput.IsEnabled = !_addingTenant;
+        AddingTenant.IsActive = _addingTenant;
+        AddingTenant.Visibility = Vis(_addingTenant);
+    }
+
+    private void OnAddTenantChanged(object sender, TextChangedEventArgs e)
+    {
+        AddTenantError.Visibility = Visibility.Collapsed;
+        UpdateAddTenant();
+    }
+
+    private void OnAddTenantKeyDown(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
+    {
+        if (e.Key == Windows.System.VirtualKey.Enter)
+        {
+            e.Handled = true;
+            OnAddTenant(sender, e);
+        }
+    }
+
+    private void OnAddTenantCancel(object sender, RoutedEventArgs e) => _model.CloseAccountPage();
+
+    private async void OnAddTenant(object sender, RoutedEventArgs e)
+    {
+        var input = AddTenantInput.Text.Trim();
+        if (_addingTenant || input.Length == 0 || _model.AccountPage is not AccountPage.AddTenant page)
+        {
+            return;
+        }
+
+        _addingTenant = true;
+        AddTenantError.Visibility = Visibility.Collapsed;
+        UpdateAddTenant();
+        try
+        {
+            await _model.AddTenantAsync(page.IdentityId, input);
+            // Only if this page is still the one on screen: never back out of something opened meanwhile.
+            if (_model.AccountPage == page)
+            {
+                _model.CloseAccountPage();
+            }
+        }
+        catch (Exception ex)
+        {
+            AddTenantError.Text = AppModel.Describe(ex);
+            AddTenantError.Visibility = Visibility.Visible;
+        }
+        finally
+        {
+            _addingTenant = false;
+            UpdateAddTenant();
+        }
     }
 
     // MARK: App registration

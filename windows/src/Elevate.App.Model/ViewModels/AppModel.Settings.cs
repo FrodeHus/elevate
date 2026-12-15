@@ -15,14 +15,24 @@ public enum SettingsSection
     About,
 }
 
+/// <summary>A page of Settings → Accounts for one account. Port of the macOS <c>AccountPage</c>.</summary>
+public abstract record AccountPage(string IdentityId)
+{
+    public sealed record Discover(string IdentityId) : AccountPage(IdentityId);
+
+    public sealed record AddTenant(string IdentityId) : AccountPage(IdentityId);
+
+    public string Title => this is Discover ? "Discover tenants" : "Add tenant";
+}
+
 /// <summary>Settings: its pages, the accounts list, the reviewed default-registration change and scoped tenant tracking. Port of <c>AppModel+Settings.swift</c>.</summary>
 public sealed partial class AppModel
 {
     public const string OfflineDiscoveryMessage = "You are offline. Connect to the internet and try again.";
 
     private SettingsSection _settingsSection;
-    private string? _settingsDiscover;
-    private bool _discoveryReturnsToCaller;
+    private AccountPage? _accountPage;
+    private bool _accountPageReturnsToCaller;
     private bool _reviewingSharedApp;
 
     public static string Title(SettingsSection section) => section switch
@@ -39,16 +49,19 @@ public sealed partial class AppModel
     /// <summary>The page on screen: Organization falls back to General once the policy is gone.</summary>
     public SettingsSection SettingsSection => SettingsSections.Contains(_settingsSection) ? _settingsSection : SettingsSection.General;
 
-    /// <summary>The account whose tenants are being discovered on the Accounts page; null when the page shows the accounts.</summary>
-    public string? SettingsDiscover
+    /// <summary>The page of Settings → Accounts on top of the account list; null once its account is gone.</summary>
+    public AccountPage? AccountPage
     {
-        get => _settingsDiscover is { } id && Identity(id) is not null ? id : null;
+        get => _accountPage is { } page && Identity(page.IdentityId) is not null ? page : null;
         set
         {
-            _settingsDiscover = value;
+            _accountPage = value;
             Touch();
         }
     }
+
+    /// <summary>The account whose tenants are being discovered; null when another page is shown.</summary>
+    public string? SettingsDiscover => AccountPage is AccountPage.Discover d ? d.IdentityId : null;
 
     /// <summary>Settings → App registration shows the shared app's disclosure in place of its form.</summary>
     public bool ReviewingSharedApp
@@ -63,15 +76,15 @@ public sealed partial class AppModel
 
     /// <summary>The heading over Settings: its page, or the subpage on top of it.</summary>
     public string SettingsTitle =>
-        SettingsDiscover is not null ? "Discover tenants" : _reviewingSharedApp ? SharedAppTitle : Title(SettingsSection);
+        AccountPage?.Title ?? (_reviewingSharedApp ? SharedAppTitle : Title(SettingsSection));
 
     public const string SharedAppTitle = "Use the shared Elevate app?";
 
     public void OpenSettings(SettingsSection section)
     {
         _settingsSection = section;
-        _settingsDiscover = null;
-        _discoveryReturnsToCaller = false;
+        _accountPage = null;
+        _accountPageReturnsToCaller = false;
         _reviewingSharedApp = false;
         _showingSettings = true;
         Touch();
@@ -79,40 +92,40 @@ public sealed partial class AppModel
 
     public void CloseSettings()
     {
-        if (!_showingSettings && _settingsDiscover is null && !_reviewingSharedApp)
+        if (!_showingSettings && _accountPage is null && !_reviewingSharedApp)
         {
             return;
         }
 
         _showingSettings = false;
-        _settingsDiscover = null;
-        _discoveryReturnsToCaller = false;
+        _accountPage = null;
+        _accountPageReturnsToCaller = false;
         _reviewingSharedApp = false;
         Touch();
     }
 
     /// <summary>
-    /// Settings → Accounts → Discover tenants for one account, from anywhere in the panel. Opened from
-    /// outside Settings, backing out returns to that caller rather than to the account list.
+    /// A page of Settings → Accounts for one account, from anywhere in the panel. Opened from outside
+    /// Settings, backing out returns to that caller rather than to the account list.
     /// </summary>
-    public void OpenDiscovery(string identityId)
+    public void OpenAccountPage(AccountPage page)
     {
         var fromOutside = !_showingSettings;
         OpenSettings(SettingsSection.Accounts);
-        _discoveryReturnsToCaller = fromOutside;
-        SettingsDiscover = identityId;
+        _accountPageReturnsToCaller = fromOutside;
+        AccountPage = page;
     }
 
-    /// <summary>One Back step out of discovery.</summary>
-    public void CloseDiscovery()
+    /// <summary>One Back step out of an account page.</summary>
+    public void CloseAccountPage()
     {
-        if (_discoveryReturnsToCaller)
+        if (_accountPageReturnsToCaller)
         {
             CloseSettings();
         }
         else
         {
-            SettingsDiscover = null;
+            AccountPage = null;
         }
     }
 

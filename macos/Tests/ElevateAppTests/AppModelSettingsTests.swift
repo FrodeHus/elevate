@@ -31,9 +31,9 @@ struct AppModelSettingsTests {
         #expect(model.rolesContent == .tenant(Sample.tenantKey))
         // Escape has nothing transient to dismiss here, and must not eat the hidden search.
         #expect(!model.handleEscape())
-        model.settingsDiscover = "id-1"
+        model.accountPage = .discover("id-1")
         #expect(model.handleEscape())
-        #expect(model.settingsDiscover == nil)
+        #expect(model.accountPage == nil)
         #expect(model.panelContent == .settings)
 
         model.closeSettings()
@@ -42,27 +42,28 @@ struct AppModelSettingsTests {
         #expect(model.selectMode)
     }
 
-    @Test func discoveryFromOutsideSettingsBacksOutToTheCaller() async {
+    @Test func accountPageFromOutsideSettingsBacksOutToTheCaller() async {
         let model = await makeModel(state: twoAccounts())
         defer { cleanup(model) }
         model.select(.tenant(Sample.tenantKey))
 
         // Identity menu or "No roles" card: one Back step returns to the tenant.
-        model.openDiscovery(for: "id-2")
+        model.openAccountPage(.discover("id-2"))
         #expect(model.panelContent == .settings)
         #expect(model.settingsSection == .accounts)
-        #expect(model.settingsDiscover == "id-2")
+        #expect(model.accountPage == .discover("id-2"))
         #expect(model.handleEscape())
         #expect(model.panelContent == .tenant(Sample.tenantKey))
-        #expect(model.settingsDiscover == nil)
+        #expect(model.accountPage == nil)
 
         // From within Settings, Back returns to the account list.
         model.openSettings(.general)
-        model.openDiscovery(for: "id-1")
-        model.closeDiscovery()
+        model.openAccountPage(.addTenant("id-1"))
+        #expect(model.settingsTitle == "Add tenant")
+        model.closeAccountPage()
         #expect(model.panelContent == .settings)
         #expect(model.settingsSection == .accounts)
-        #expect(model.settingsDiscover == nil)
+        #expect(model.accountPage == nil)
     }
 
     @Test func sharedAppDisclosureIsOneBackStepInsideSettings() async {

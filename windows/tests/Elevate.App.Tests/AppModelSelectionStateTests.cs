@@ -268,7 +268,20 @@ public class AppModelSelectionStateTests
         model.SelectionToSave.Should().BeEquivalentTo([ProdOwner, ProdContributor, SecAdmin]);
         model.SelectionToActivate.Should().BeEquivalentTo([ProdContributor, SecAdmin]);
 
+        // Save as profile from the review page: Back returns to the review page, checks kept.
+        model.OpenSelectionStep(SelectionStep.SaveProfile);
+        model.PanelContent.Should().Be(new PanelContent.ReviewSelection());
+        model.HandleEscape().Should().BeTrue();
+        model.SelectionStep.Should().BeNull();
+        model.PanelContent.Should().Be(new PanelContent.ReviewSelection());
+
         // Back restores the list with the selection as it was.
+        model.HandleEscape().Should().BeTrue();
+        model.PanelContent.Should().Be(new PanelContent.Tenant(Lab));
+        model.Selection.Should().HaveCount(3);
+
+        // From the list, Back returns to the list in one step.
+        model.OpenSelectionStep(SelectionStep.SaveProfile);
         model.HandleEscape().Should().BeTrue();
         model.PanelContent.Should().Be(new PanelContent.Tenant(Lab));
         model.Selection.Should().HaveCount(3);
@@ -284,6 +297,8 @@ public class AppModelSelectionStateTests
         saved.Entries.Select(e => e.RoleKey).Should().BeEquivalentTo([ProdOwner, ProdContributor, SecAdmin]);
         model.InFlight.Should().BeEmpty();   // saving never starts an activation
         model.Assignment(ProdOwner)!.Status.Kind.Should().Be(AssignmentStatusKind.Active);
+        model.SelectMode.Should().BeFalse();
+        model.SelectionStep.Should().BeNull();
     }
 
     [Fact]

@@ -55,10 +55,10 @@ struct SettingsView: View {
             switch model.shownSettingsSection {
             case .general: GeneralSettings()
             case .accounts:
-                if let id = model.settingsDiscover, model.identity(id) != nil {
-                    DiscoverTenantsView(identityId: id) { model.closeDiscovery() }.id(id)
-                } else {
-                    AccountSettings(query: $accountQuery)
+                switch model.shownAccountPage {
+                case .discover(let id): DiscoverTenantsView(identityId: id) { model.closeAccountPage() }.id(id)
+                case .addTenant(let id): AddTenantView(identityId: id) { model.closeAccountPage() }.id(id)
+                case nil: AccountSettings(query: $accountQuery)
                 }
             case .registration: RegistrationSettings()
             case .shortcut: ShortcutSettings()
@@ -323,8 +323,8 @@ private struct AccountCard: View {
             }
             Divider()
             HStack(spacing: 8) {
-                Button("Discover tenants…") { model.settingsDiscover = identity.id }
-                Button("Add tenant…") { open(.addTenant(identity.id)) }
+                Button("Discover tenants…") { model.accountPage = .discover(identity.id) }
+                Button("Add tenant…") { model.accountPage = .addTenant(identity.id) }
             }
             .padding(12)
             .disabled(needsSignIn)

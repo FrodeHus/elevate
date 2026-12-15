@@ -398,12 +398,14 @@ public partial class App : Application
     public void OpenChangeRegistration(string identityId) =>
         Open("registration:" + identityId, () => new ChangeRegistrationWindow(Model!, identityId));
 
-    public void OpenAddTenant(string identityId) => Open("add-tenant:" + identityId, () => new TenantWindow(Model!, identityId));
+    /// <summary>Add tenant and discovery are pages of Settings' Accounts, scoped to the one account.</summary>
+    public void OpenAddTenant(string identityId) => OpenAccountPage(new AccountPage.AddTenant(identityId));
 
-    /// <summary>Discovery is a page of Settings' Accounts, scoped to the one account.</summary>
-    public void OpenDiscoverTenants(string identityId)
+    public void OpenDiscoverTenants(string identityId) => OpenAccountPage(new AccountPage.Discover(identityId));
+
+    private void OpenAccountPage(AccountPage page)
     {
-        Model!.OpenDiscovery(identityId);
+        Model!.OpenAccountPage(page);
         if (_flyout is { IsOpen: false })
         {
             _flyout.Show(_tray?.IconRect);
@@ -418,7 +420,16 @@ public partial class App : Application
             return;
         }
 
-        Open("save-profile", () => new SaveProfileWindow(Model!, keys));
+        // A step on the review page: the keys become the selection it saves.
+        var model = Model!;
+        model.SelectMode = true;
+        model.Selection.Clear();
+        model.Selection.UnionWith(keys);
+        model.OpenSelectionStep(SelectionStep.SaveProfile);
+        if (_flyout is { IsOpen: false })
+        {
+            _flyout.Show(_tray?.IconRect);
+        }
     }
 
     /// <summary>The Profiles window, opened on <paramref name="profileId"/> when given; an open window selects it instead.</summary>

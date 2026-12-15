@@ -214,7 +214,7 @@ internal sealed class DeactivationWindow : Window
         // Already ended or replaced: verified and marked handled in the same pass, never written to.
         var ended = _run is { } current ? _model.ProfileRunEnded(current, Excluded).Count : 0;
         _submit.Content = targets.Count == 0 && ended > 0 ? "Clear ended roles"
-            : $"{(_attempted ? "Retry" : "Deactivate")} {SaveProfileWindow.Plural(targets.Count, "role")}";
+            : $"{(_attempted ? "Retry" : "Deactivate")} {SaveProfileContent.Plural(targets.Count, "role")}";
         // Nothing to submit offline, or while every checked role is blocked or already handled.
         _submit.IsEnabled = _model.IsOnline && (targets.Count > 0 || ended > 0);
     }

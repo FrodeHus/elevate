@@ -99,11 +99,15 @@ final class AppModel {
 
     var selectMode = false {
         didSet {
-            if selectMode { collapseActivation() } else { selection.removeAll(); reviewingSelection = false; confirmingDiscardSelection = false }
+            if selectMode { collapseActivation() } else { selection.removeAll(); reviewingSelection = false; selectionStep = nil; confirmingDiscardSelection = false }
         }
     }
     /// The review page of the bulk selection is showing instead of the role list.
-    var reviewingSelection = false
+    var reviewingSelection = false { didSet { if !reviewingSelection { selectionStep = nil } } }
+    /// A step that acts on the selection, drawn in place of the review page.
+    var selectionStep: SelectionStep?
+    /// The step was opened from the role list, so Back returns there rather than to the review page.
+    var selectionStepReturnsToList = false
     /// Done or Escape was pressed with roles checked: the header asks before letting them go.
     var confirmingDiscardSelection = false
     /// The access packages search; held here so Escape can clear it before stepping back.
@@ -169,9 +173,10 @@ final class AppModel {
     var showingSettings = false
     /// The settings page on screen, and the account whose tenants are being discovered on it.
     var settingsSection: SettingsSection = .general
-    var settingsDiscover: String?
-    /// Discovery was opened from outside Settings, so Back leaves Settings too.
-    var discoveryReturnsToCaller = false
+    /// A page of Settings → Accounts for one account, on top of the account list.
+    var accountPage: AccountPage?
+    /// The account page was opened from outside Settings, so Back leaves Settings too.
+    var accountPageReturnsToCaller = false
     /// Settings → App registration shows the shared app's disclosure in place of its form.
     var reviewingSharedApp = false
     var startupError: String?

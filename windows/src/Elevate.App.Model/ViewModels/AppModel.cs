@@ -90,6 +90,7 @@ public sealed partial class AppModel : ObservableObject, IDisposable
                 {
                     Selection.Clear();
                     _reviewingSelection = false;
+                    _selectionStep = null;
                     _confirmingDiscardSelection = false;
                 }
             }
@@ -109,6 +110,11 @@ public sealed partial class AppModel : ObservableObject, IDisposable
         set
         {
             _reviewingSelection = value;
+            if (!value)
+            {
+                _selectionStep = null;
+            }
+
             Touch();
         }
     }

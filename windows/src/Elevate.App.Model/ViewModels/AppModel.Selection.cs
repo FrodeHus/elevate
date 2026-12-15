@@ -103,7 +103,9 @@ public sealed partial class AppModel
         }
 
         _showingSettings = false;
-        _settingsDiscover = null;
+        _accountPage = null;
+        _accountPageReturnsToCaller = false;
+        _reviewingSharedApp = false;
         _activeOverview = false;
         CloseAccessPackages();
         _reviewingSelection = false;
@@ -231,14 +233,14 @@ public sealed partial class AppModel
         var content = PanelContent;
         if (content is PanelContent.Settings)
         {
-            // Only the discovery and shared-app pages are transient here; the views underneath keep their state.
+            // Only account pages and the shared-app page are transient here; the views underneath keep their state.
             if (ReviewingSharedApp)
             {
                 ReviewingSharedApp = false;
             }
-            else if (SettingsDiscover is not null)
+            else if (AccountPage is not null)
             {
-                CloseDiscovery();
+                CloseAccountPage();
             }
             else
             {
@@ -251,8 +253,15 @@ public sealed partial class AppModel
         }
         else if (content is PanelContent.ReviewSelection)
         {
-            // Back to the list, selection as it was.
-            ReviewingSelection = false;
+            if (SelectionStep is not null)
+            {
+                CloseSelectionStep();
+            }
+            else
+            {
+                // Back to the list, selection as it was.
+                ReviewingSelection = false;
+            }
         }
         else if (content is PanelContent.AccessPackages)
         {

@@ -25,6 +25,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - macOS, Windows: **Quick start with the shared Elevate app…** in Settings → App registration
   shows the shared app's full terms as a page in the panel instead of a dialog. **Use shared app**
   fills the field for the usual review; Cancel or Back leaves the draft as it was.
+- macOS, Windows: **Add tenant…** opens Settings → Accounts → Add tenant in the panel instead of a
+  window, with the account above the field and any error beside it. Back or Cancel returns to where
+  you were.
+- macOS, Windows: **Save as profile…** in select mode opens a page in the panel instead of a
+  window. Back or Cancel returns to the list or review page with every role still checked; a
+  refused name keeps the page and what you entered.
 
 - macOS, Windows: an "expires in 5 minutes" alert opened after that activation ended says the
   alert is out of date instead of opening a form, and one for a role not loaded yet says so instead

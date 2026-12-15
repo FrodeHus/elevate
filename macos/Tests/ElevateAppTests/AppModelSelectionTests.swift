@@ -120,15 +120,33 @@ struct AppModelSelectionTests {
         #expect(Set(model.selectionToSave) == [Fx.prodOwner, Fx.prodContributor, Fx.secAdmin])
         #expect(Set(model.selectionToActivate) == [Fx.prodContributor, Fx.secAdmin])
 
+        // Save as profile from the review page: Back returns to the review page, checks kept.
+        model.openSelectionStep(.saveProfile)
+        #expect(model.panelContent == .reviewSelection)
+        #expect(model.handleEscape())
+        #expect(model.selectionStep == nil)
+        #expect(model.panelContent == .reviewSelection)
+
         // Back restores the list with the selection as it was.
         #expect(model.handleEscape())
         #expect(model.panelContent == .tenant(Fx.lab))
         #expect(model.selection.count == 3)
 
+        // From the list, Back returns to the list in one step.
+        model.openSelectionStep(.saveProfile)
+        #expect(model.selectionStep == .saveProfile)
+        #expect(model.handleEscape())
+        #expect(model.panelContent == .tenant(Fx.lab))
+        #expect(model.selection.count == 3)
+        // Saving from the step leaves select mode and the step with it.
+        model.openSelectionStep(.saveProfile)
+
         #expect(model.saveSelectedProfile(name: "Fixture", keys: model.selectionToSave) == nil)
         let saved = model.profiles.first { $0.name == "Fixture" }
         #expect(Set(saved?.entries.map(\.roleKey) ?? []) == [Fx.prodOwner, Fx.prodContributor, Fx.secAdmin])
         #expect(model.inFlight.isEmpty)   // saving never starts an activation
+        #expect(!model.selectMode)
+        #expect(model.selectionStep == nil)
     }
 
     @Test func onlyActiveRolesCanBeSavedButNotActivated() async {

@@ -407,8 +407,19 @@ public sealed partial class PanelView : UserControl
         DrawTenantStatus(model, tenantKey, rolesState, tenantBody);
         List.Visibility = bodyHidden || profileId is not null || inPackages || review || tenantBody is not null ? Visibility.Collapsed : Visibility.Visible;
         List.IsItemClickEnabled = model.SelectMode;
-        ReviewList.Visibility = review ? Visibility.Visible : Visibility.Collapsed;
-        if (review)
+        var step = review ? model.SelectionStep : null;
+        StepHost.Visibility = step is null ? Visibility.Collapsed : Visibility.Visible;
+        if (step is null)
+        {
+            StepHost.Content = null;
+        }
+        else if (StepHost.Content is null)
+        {
+            StepHost.Content = new SaveProfileContent(model, [.. model.SelectionToSave]);
+        }
+
+        ReviewList.Visibility = review && step is null ? Visibility.Visible : Visibility.Collapsed;
+        if (review && step is null)
         {
             // The role list is left as it was underneath: Back finds its rows and position unchanged.
             DrawReview(model);
@@ -425,7 +436,7 @@ public sealed partial class PanelView : UserControl
         DrawNotice(model);
         LayoutHeader();
 
-        BulkBar.Visibility = model.SelectMode && profileId is null && !inPackages && !inSettings ? Visibility.Visible : Visibility.Collapsed;
+        BulkBar.Visibility = model.SelectMode && step is null && profileId is null && !inPackages && !inSettings ? Visibility.Visible : Visibility.Collapsed;
         if (model.SelectMode)
         {
             var summary = model.SelectionSummary;
@@ -578,7 +589,7 @@ public sealed partial class PanelView : UserControl
         var inSettings = model.PanelContent is PanelContent.Settings;
         // Select mode on the role list: the tenant's actions give way to the count, Clear and Done.
         var selecting = model.SelectMode && profile is null && !inPackages && !inSettings && !review;
-        HeaderTitle.Text = review ? "Review selection" : packageList ? "Access packages"
+        HeaderTitle.Text = review ? (model.SelectionStep is { } step ? AppModel.Title(step) : "Review selection") : packageList ? "Access packages"
             : profile?.Name ?? tenant?.DisplayName ?? (inSettings ? model.SettingsTitle : model.Identities.Count == 0 ? "Elevate"
             : model.PanelContent is PanelContent.Home ? "Active access" : "All tenants");
         ProfileIcon.Visibility = profile is null ? Visibility.Collapsed : Visibility.Visible;
@@ -998,7 +1009,7 @@ public sealed partial class PanelView : UserControl
             return;
         }
 
-        App.Current.OpenSaveProfile((RoleKey[])[.. _model.SelectionToSave]);
+        _model.OpenSelectionStep(SelectionStep.SaveProfile);
     }
 
     private void OnReviewSelection(object sender, RoutedEventArgs e)

@@ -158,7 +158,9 @@ public sealed partial class AppModel
     {
         PanelIsOpen = false;
         _showingSettings = false;
-        _settingsDiscover = null;
+        _accountPage = null;
+        _accountPageReturnsToCaller = false;
+        _reviewingSharedApp = false;
         Touch();
     }
 

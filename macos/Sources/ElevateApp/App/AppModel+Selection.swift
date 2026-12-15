@@ -130,14 +130,15 @@ extension AppModel {
         // Branch on what is on screen: leftover fields of a view that is not shown must not swallow a press.
         let content = panelContent
         if content == .settings {
-            // Only the discovery and shared-app pages are transient here; the views underneath keep their state.
+            // Only account pages and the shared-app page are transient here; the views underneath keep their state.
             if reviewingSharedApp { reviewingSharedApp = false }
-            else if settingsDiscover != nil { closeDiscovery() }
+            else if accountPage != nil { closeAccountPage() }
             else { return false }
         } else if case .requestPackage = content {
             endPackageRequest()
         } else if case .reviewSelection = content {
-            reviewingSelection = false   // back to the list, selection as it was
+            if selectionStep != nil { closeSelectionStep() }
+            else { reviewingSelection = false }   // back to the list, selection as it was
         } else if case .accessPackages = content {
             // The query first, then the page.
             if accessPackagesQuery.isEmpty { closeAccessPackages() } else { accessPackagesQuery = "" }
@@ -155,5 +156,30 @@ extension AppModel {
             return false
         }
         return true
+    }
+}
+
+/// A step that acts on the bulk selection, on the review page.
+enum SelectionStep: Hashable {
+    case saveProfile
+
+    var title: String {
+        switch self { case .saveProfile: "Save as profile" }
+    }
+}
+
+@MainActor
+extension AppModel {
+    /// Opens a step on the review page, from the role list or the review page itself.
+    func openSelectionStep(_ step: SelectionStep) {
+        selectionStepReturnsToList = !reviewingSelection
+        reviewingSelection = true
+        selectionStep = step
+    }
+
+    /// One Back step: to the review page, or to the list the step was opened from. Checks stay as they were.
+    func closeSelectionStep() {
+        selectionStep = nil
+        if selectionStepReturnsToList { reviewingSelection = false }
     }
 }

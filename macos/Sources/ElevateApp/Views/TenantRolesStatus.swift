@@ -83,7 +83,7 @@ struct TenantRolesBody: View {
                 Text("\(upn) has no eligible or active roles here. Check another tenant or ask your administrator about eligible assignments for this account.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 HStack {
-                    Button("Discover tenants…") { model.openDiscovery(for: tenant.identityId) }
+                    Button("Discover tenants…") { model.openAccountPage(.discover(tenant.identityId)) }
                     checkAgain
                 }
             }

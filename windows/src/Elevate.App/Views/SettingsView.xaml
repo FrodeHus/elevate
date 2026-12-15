@@ -181,6 +181,19 @@
                     </StackPanel>
                 </StackPanel>
 
+                <!-- Add tenant, by id or verified domain, for the one account it was opened from. -->
+                <StackPanel x:Name="AddTenantPage" Spacing="10" Visibility="Collapsed">
+                    <TextBlock x:Name="AddTenantAccount" Style="{StaticResource Caption}" IsTextSelectionEnabled="True" />
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Tenant ID or verified domain" FontSize="13" />
+                        <TextBox x:Name="AddTenantInput" PlaceholderText="fabrikam.com" TextChanged="OnAddTenantChanged" KeyDown="OnAddTenantKeyDown"
+                                 AutomationProperties.Name="Tenant ID or verified domain" />
+                        <!-- Beside the input it is about, and kept until the input changes. -->
+                        <TextBlock x:Name="AddTenantError" FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True"
+                                   Foreground="{ThemeResource ElevateDangerBrush}" Visibility="Collapsed" />
+                    </StackPanel>
+                </StackPanel>
+
                 <!-- The shared app's full disclosure; accepting only fills the registration draft. -->
                 <StackPanel x:Name="SharedAppPage" Spacing="10" Visibility="Collapsed">
                     <StackPanel Style="{StaticResource Card}">
@@ -329,6 +342,14 @@
             <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
                 <Button Content="Cancel" Click="OnSharedAppCancel" MinWidth="80" />
                 <Button x:Name="UseSharedApp" Style="{StaticResource AccentButtonStyle}" Click="OnUseSharedApp" MinWidth="120" />
+            </StackPanel>
+        </Border>
+
+        <Border Grid.Row="1" x:Name="AddTenantFooter" Padding="12,8" BorderThickness="0,1,0,0" BorderBrush="{ThemeResource ElevateDividerBrush}" Visibility="Collapsed">
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                <ProgressRing x:Name="AddingTenant" Width="18" Height="18" IsActive="False" Visibility="Collapsed" VerticalAlignment="Center" />
+                <Button x:Name="AddTenantCancel" Content="Cancel" Click="OnAddTenantCancel" MinWidth="80" />
+                <Button x:Name="AddTenantButton" Content="Add tenant" Style="{StaticResource AccentButtonStyle}" Click="OnAddTenant" MinWidth="120" />
             </StackPanel>
         </Border>
 

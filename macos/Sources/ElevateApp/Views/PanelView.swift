@@ -243,7 +243,7 @@ struct PanelView: View {
                 if model.showingSettings { SettingsView() }
             }
             VStack(spacing: 0) {
-                if model.selectMode && (model.panelContent.isRoleView || model.panelContent == .reviewSelection) {
+                if model.selectMode && model.selectionStep == nil && (model.panelContent.isRoleView || model.panelContent == .reviewSelection) {
                     Divider()
                     SelectionBar(open: open)
                 }
@@ -274,7 +274,11 @@ struct PanelView: View {
             case .home: HomeView()
             case .profile(let id): ProfilePanelView(profileId: id)
             case .roleList: RoleListView(tenant: nil)
-            case .reviewSelection: ReviewSelectionView()
+            case .reviewSelection:
+                switch model.selectionStep {
+                case .saveProfile: SaveProfileView(keys: model.selectionToSave) { model.closeSelectionStep() }
+                case nil: ReviewSelectionView()
+                }
             case .accessPackages, .requestPackage, .settings: EmptyView()   // drawn above
             }
         }

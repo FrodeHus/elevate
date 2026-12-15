@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Elevate.App.Views.SaveProfileContent"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- A step on the review page: one scrolling body, the actions pinned under it. -->
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Padding="14,12,14,12" Spacing="12">
+                <!-- "3 roles · 2 tenants · 2 accounts" -->
+                <TextBlock x:Name="Summary" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <StackPanel Spacing="4">
+                    <TextBox x:Name="NameBox" Header="Profile name" TextChanged="OnNameChanged" KeyDown="OnNameKeyDown" />
+                    <!-- Why the last Save was refused; cleared when the name is edited. -->
+                    <TextBlock x:Name="Refusal" Visibility="Collapsed" FontSize="12" TextWrapping="Wrap"
+                               Foreground="{ThemeResource ElevateDangerBrush}" AutomationProperties.LiveSetting="Assertive" />
+                </StackPanel>
+                <StackPanel Spacing="4">
+                    <!-- Each row keeps what is true now (its status) apart from what the next run asks for. -->
+                    <TextBlock Text="Next run" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Right" Margin="0,0,12,0" />
+                    <StackPanel x:Name="Entries" Spacing="8" />
+                </StackPanel>
+                <TextBlock x:Name="Info" FontSize="13" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <StackPanel Spacing="2">
+                    <CheckBox x:Name="PinCheck" Content="Pin to Quick access" />
+                    <TextBlock x:Name="PinFull" Visibility="Collapsed" FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+        <Border Grid.Row="1" Padding="12,8" BorderThickness="0,1,0,0" BorderBrush="{ThemeResource ElevateDividerBrush}">
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                <Button Content="Cancel" Click="OnCancel" MinWidth="80" />
+                <Button x:Name="SaveButton" Content="Save profile" Style="{StaticResource AccentButtonStyle}" Click="OnSave" MinWidth="110" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

@@ -179,7 +179,7 @@ internal sealed partial class AddRolesDialog : ContentDialog
         grid.Children.Add(check);
 
         // An active role is still a fine thing to add: the profile is a selection, not access.
-        var status = already ? null : SaveProfileWindow.Status(_model.Active.GetValueOrDefault(key));
+        var status = already ? null : SaveProfileContent.Status(_model.Active.GetValueOrDefault(key));
         var trailing = new TextBlock
         {
             Text = already ? "Already included" : status?.Text ?? PolicyNotes.Caption(role.Policy) ?? string.Empty,
@@ -195,7 +195,7 @@ internal sealed partial class AddRolesDialog : ContentDialog
     private void UpdateButton()
     {
         _count.Text = $"{_picked.Count} selected";
-        PrimaryButtonText = _picked.Count == 0 ? "Add roles" : $"Add {SaveProfileWindow.Plural(_picked.Count, "role")}";
+        PrimaryButtonText = _picked.Count == 0 ? "Add roles" : $"Add {SaveProfileContent.Plural(_picked.Count, "role")}";
         IsPrimaryButtonEnabled = _picked.Count > 0;
     }
 }

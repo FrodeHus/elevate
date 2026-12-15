@@ -32,7 +32,7 @@ struct PanelHeader: View {
         if model.panelContent == .reviewSelection {
             backButton
             VStack(alignment: .leading, spacing: 0) {
-                Text("Review selection").font(.title3.bold())
+                Text(model.selectionStep?.title ?? "Review selection").font(.title3.bold())
                 Text(reviewCaption).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
         } else if showsAccessPackages {

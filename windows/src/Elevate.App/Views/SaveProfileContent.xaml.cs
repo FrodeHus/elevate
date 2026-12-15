@@ -1,4 +1,3 @@
-using Elevate.App.Shell;
 using Elevate.App.ViewModels;
 using Elevate.Core.Models;
 using Elevate.Core.Support;
@@ -8,21 +7,22 @@ using Microsoft.UI.Xaml.Media;
 
 namespace Elevate.App.Views;
 
-/// <summary>Names the current selection and saves it as a profile. Port of the macOS <c>SaveProfileView</c>.</summary>
-public sealed partial class SaveProfileWindow : Window
+/// <summary>
+/// Names the current selection and saves it as a profile: a step on the review page. Port of the
+/// macOS <c>SaveProfileView</c>.
+/// </summary>
+public sealed partial class SaveProfileContent : UserControl
 {
     private readonly AppModel _model;
     private readonly IReadOnlyList<RoleKey> _keys;
     /// <summary>Durations changed in this form only; untouched rows keep the default resolution.</summary>
     private readonly Dictionary<RoleKey, TimeSpan> _durations = [];
 
-    public SaveProfileWindow(AppModel model, IReadOnlyList<RoleKey> keys)
+    public SaveProfileContent(AppModel model, IReadOnlyList<RoleKey> keys)
     {
         InitializeComponent();
         _model = model;
         _keys = keys;
-        DialogWindows.Configure(this, "Save as profile", 520, 440, Root, autoHeight: true);
-        DialogWindows.DefaultButton(Root, SaveButton);
         Summary.Text = string.Join(" · ", Plural(keys.Count, "role"), Plural(keys.Select(k => k.TenantKey).Distinct().Count(), "tenant"),
             Plural(keys.Select(k => k.IdentityId).Distinct().Count(), "account"));
         Info.Text = $"Saving includes all {Plural(keys.Count, "role")} and does not change current access.";
@@ -36,10 +36,8 @@ public sealed partial class SaveProfileWindow : Window
 
         Fill();
         SaveButton.IsEnabled = false;
-        NameBox.Focus(FocusState.Programmatic);
+        Loaded += (_, _) => NameBox.Focus(FocusState.Programmatic);
     }
-
-    public IReadOnlyList<RoleKey> Keys => _keys;
 
     /// <summary>"3 roles", "1 role": the counts the profile forms spell out.</summary>
     internal static string Plural(int count, string noun) => $"{count} {noun}{(count == 1 ? string.Empty : "s")}";
@@ -121,7 +119,17 @@ public sealed partial class SaveProfileWindow : Window
         Refusal.Visibility = Visibility.Collapsed;
     }
 
-    private void OnCancel(object sender, RoutedEventArgs e) => Close();
+    private void OnNameKeyDown(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
+    {
+        if (e.Key == Windows.System.VirtualKey.Enter)
+        {
+            e.Handled = true;
+            OnSave(sender, e);
+        }
+    }
+
+    /// <summary>Back to where the step was opened from, checks as they were.</summary>
+    private void OnCancel(object sender, RoutedEventArgs e) => _model.CloseSelectionStep();
 
     private void OnSave(object sender, RoutedEventArgs e)
     {
@@ -130,17 +138,14 @@ public sealed partial class SaveProfileWindow : Window
             return;
         }
 
-        // Closes, and leaves select mode, only once the profile exists.
-        // A refusal keeps the window, the name, the durations and the pin choice for another try.
+        // Leaves select mode, and this step with it, only once the profile exists.
+        // A refusal keeps the page, the name, the durations and the pin choice for another try.
         if (_model.SaveSelectedProfile(NameBox.Text, _keys, _durations, PinCheck.IsChecked == true && _model.CanPinAnotherProfile) is { } refusal)
         {
             Refusal.Text = refusal;
             Refusal.Visibility = Visibility.Visible;
             NameBox.Focus(FocusState.Programmatic);
             NameBox.SelectAll();
-            return;
         }
-
-        Close();
     }
 }

@@ -1,6 +1,20 @@
 import Foundation
 import ElevateCore
 
+/// A page of Settings → Accounts for one account.
+enum AccountPage: Hashable {
+    case discover(String)   // identity id
+    case addTenant(String)  // identity id
+
+    var identityId: String {
+        switch self { case .discover(let id), .addTenant(let id): id }
+    }
+
+    var title: String {
+        switch self { case .discover: "Discover tenants"; case .addTenant: "Add tenant" }
+    }
+}
+
 /// The pages of Settings, in sidebar order.
 enum SettingsSection: String, CaseIterable, Identifiable {
     case general = "General"
@@ -33,35 +47,40 @@ extension AppModel {
 
     func openSettings(_ section: SettingsSection) {
         settingsSection = section
-        settingsDiscover = nil
-        discoveryReturnsToCaller = false
+        accountPage = nil
+        accountPageReturnsToCaller = false
         reviewingSharedApp = false
         showingSettings = true
     }
 
     func closeSettings() {
         showingSettings = false
-        settingsDiscover = nil
-        discoveryReturnsToCaller = false
+        accountPage = nil
+        accountPageReturnsToCaller = false
         reviewingSharedApp = false
     }
 
     var settingsTitle: String {
-        settingsDiscover != nil ? "Discover tenants" : reviewingSharedApp ? SharedAppConsent.title : settingsSection.rawValue
+        shownAccountPage?.title ?? (reviewingSharedApp ? SharedAppConsent.title : settingsSection.rawValue)
     }
 
-    /// Settings → Accounts → Discover tenants for one account, from anywhere in the panel. Opened
-    /// from outside Settings, backing out returns to that caller rather than to the account list.
-    func openDiscovery(for identityId: String) {
+    /// The account page to draw; none once its account is gone.
+    var shownAccountPage: AccountPage? {
+        accountPage.flatMap { identity($0.identityId) == nil ? nil : $0 }
+    }
+
+    /// A page of Settings → Accounts for one account, from anywhere in the panel. Opened from
+    /// outside Settings, backing out returns to that caller rather than to the account list.
+    func openAccountPage(_ page: AccountPage) {
         let fromOutside = !showingSettings
         openSettings(.accounts)
-        settingsDiscover = identityId
-        discoveryReturnsToCaller = fromOutside
+        accountPage = page
+        accountPageReturnsToCaller = fromOutside
     }
 
-    /// One Back step out of discovery.
-    func closeDiscovery() {
-        if discoveryReturnsToCaller { closeSettings() } else { settingsDiscover = nil }
+    /// One Back step out of an account page.
+    func closeAccountPage() {
+        if accountPageReturnsToCaller { closeSettings() } else { accountPage = nil }
     }
 
     // MARK: Accounts
