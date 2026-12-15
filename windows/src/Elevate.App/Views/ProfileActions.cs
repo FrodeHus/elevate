@@ -50,11 +50,10 @@ internal static class ProfileActions
         var last = Item("Run with last reason", () => { beforeRun?.Invoke(); _ = RunAsync(model, id, silentlyIfPossible: true, inPanel); });
         last.IsEnabled = profile.LastJustification is not null;
         menu.Items.Add(last);
-        foreach (var run in model.ProfileRuns(id))
+        // One entry; the window picks the run. Ending a run's roles is not running or deleting the profile.
+        if (model.ProfileRuns(id).Count > 0)
         {
-            var captured = run;
-            menu.Items.Add(Item($"Deactivate run {run.StartedAt.ToLocalTime():g} ({run.Entries.Count(e => !e.Completed)})…",
-                () => new DeactivationWindow(model, captured).Activate()));
+            menu.Items.Add(Item("Deactivate roles from run…", () => OpenDeactivation(model, id)));
         }
         var managed = profile.Source == ProfileSource.Managed;
         menu.Items.Add(new MenuFlyoutSeparator());
@@ -84,6 +83,8 @@ internal static class ProfileActions
         return menu;
     }
 
+    public static void OpenDeactivation(AppModel model, Guid profileId) => new DeactivationWindow(model, profileId).Activate();
+
     /// <summary>Deleting has no undo: the dialog names the profile and what it holds, and says the assignments stay.</summary>
     public static async Task ConfirmDeleteAsync(AppModel model, Guid id, XamlRoot root)
     {
@@ -96,7 +97,7 @@ internal static class ProfileActions
         var ok = await DialogWindows.ConfirmAsync(
             root,
             $"Delete \"{profile.Name}\"?",
-            $"The profile and its {ProfileSummary.Caption(profile.Entries)} are removed. Active assignments are not changed.",
+            model.ProfileDeleteMessage(profile),
             "Delete");
         if (ok && model.Profile(id) is not null)
         {

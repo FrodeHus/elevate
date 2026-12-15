@@ -54,7 +54,10 @@ public sealed partial class AppModel
     public ProfileRun.Disposition DeactivationDisposition(ActiveAssignment expected, DateTimeOffset? at = null)
     {
         var entry = new ProfileRun.Entry(expected, SummaryName(expected.RoleKey), ProfileAssignmentCompleted(expected));
-        var disposition = entry.Disposition(Active.GetValueOrDefault(expected.RoleKey), at ?? DateTimeOffset.UtcNow);
+        // The run's own instance when the entitlement has several, as the write picks it.
+        var current = Active.Instances(expected.RoleKey).FirstOrDefault(a => ProfileRun.Matches(expected, a))
+            ?? Active.GetValueOrDefault(expected.RoleKey);
+        var disposition = entry.Disposition(current, at ?? DateTimeOffset.UtcNow);
         if (disposition.Kind != ProfileRun.DispositionKind.Ready) return disposition;
         if (Identity(expected.RoleKey.IdentityId) is null) return ProfileRun.Disposition.Blocked("Account unavailable");
         if (InFlight.Contains(expected.RoleKey)) return ProfileRun.Disposition.Blocked("Operation in progress");
@@ -75,6 +78,45 @@ public sealed partial class AppModel
     /// </summary>
     public bool CanDeactivateAny(IEnumerable<ActiveAssignment> remaining, DateTimeOffset? at = null) =>
         IsOnline && remaining.Any(a => DeactivationDisposition(a, at).Kind is not (ProfileRun.DispositionKind.Blocked or ProfileRun.DispositionKind.Completed));
+
+    /// <summary>
+    /// Names here describe shared access, not ownership: another profile listing the role does not
+    /// make its run the owner of this assignment.
+    /// </summary>
+    public IReadOnlyList<string> SharedProfileNames(RoleKey key, Guid excludingProfileId) =>
+        [.. Profiles.Where(p => p.Id != excludingProfileId && p.Entries.Any(e => e.RoleKey == key)).Select(p => p.Name).Distinct()];
+
+    /// <summary>Entries another profile also lists start unchecked: ending one can interrupt other work.</summary>
+    public IReadOnlySet<RoleKey> ProfileRunSharedEntries(ProfileRun run)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        return run.Entries.Select(e => e.Assignment.RoleKey).Where(k => SharedProfileNames(k, run.ProfileId).Count > 0).ToHashSet();
+    }
+
+    /// <summary>The entries of a run a pass may target: checked, not handled, and ready by the preview's rules.</summary>
+    public IReadOnlySet<RoleKey> ProfileRunTargets(ProfileRun run, IReadOnlySet<RoleKey> excluded, DateTimeOffset? at = null)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        ArgumentNullException.ThrowIfNull(excluded);
+        return run.Entries
+            .Where(e => !e.Completed && !excluded.Contains(e.Assignment.RoleKey)
+                && DeactivationDisposition(e.Assignment, at).Kind == ProfileRun.DispositionKind.Ready)
+            .Select(e => e.Assignment.RoleKey).ToHashSet();
+    }
+
+    /// <summary>
+    /// Checked entries the preview says have already ended or been replaced. A pass verifies them
+    /// with the provider and marks them handled, so a run does not linger on them; nothing is written.
+    /// </summary>
+    public IReadOnlySet<RoleKey> ProfileRunEnded(ProfileRun run, IReadOnlySet<RoleKey> excluded, DateTimeOffset? at = null)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        ArgumentNullException.ThrowIfNull(excluded);
+        return run.Entries
+            .Where(e => !e.Completed && !excluded.Contains(e.Assignment.RoleKey)
+                && DeactivationDisposition(e.Assignment, at).Kind == ProfileRun.DispositionKind.Skipped)
+            .Select(e => e.Assignment.RoleKey).ToHashSet();
+    }
 
     /// <summary>
     /// Only confirmed provider success completes an entry; retries leave successful entries alone.

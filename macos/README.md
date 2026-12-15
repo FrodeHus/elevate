@@ -255,17 +255,19 @@ UI design canvas: [docs/design/elevate-macos-canvas.html](../docs/design/elevate
 
 ### Deactivating a profile run
 
-Choose **Deactivate roles…** from a profile's menu and select the run by date and time.
+Choose **Deactivate roles from run…** from a profile's menu, or from **⋯** in the Profiles
+window, and select the run by the name it had, its date and its local time and zone.
 The review lists only assignments that run created, including roles since removed from the
 profile. Roles already active when the run started are excluded. The saved run survives an
 app restart; each assignment is verified with the provider before deactivation, so an expired
-or replaced activation is skipped. A role still within its minimum activation period stays
-available to retry while other roles proceed. Completed roles are not retried. When an approval or provisioning response does not identify
-the original activation interval, the review directs you to deactivate the role individually.
-If another
-profile uses the same access, the review names it so the impact is clear. Every role is
-checked by default; uncheck one to keep that access for this pass. It stays in the run and is
-offered again the next time you open the review.
+or replaced activation is skipped. A role still within its minimum activation period says when
+it can be ended, is left out of the count, and stays available to retry while other roles
+proceed. Completed roles are not retried. When an approval or provisioning response does not
+identify the original activation interval, the review directs you to deactivate the role
+individually. If another profile uses the same access, the review names it and leaves that role
+unchecked, because ending it can interrupt other work; check it to include it. An unchecked
+role stays in the run and is offered again the next time you open the review. The button
+counts only the checked roles that can be ended, and is unavailable offline.
 
 Downward chevrons indicate deactivation in progress, both in role rows and in the profile
 review. A green check appears only after the provider confirms deactivation. Reduced-motion

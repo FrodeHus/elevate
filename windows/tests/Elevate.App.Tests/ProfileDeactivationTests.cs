@@ -37,6 +37,41 @@ public class ProfileDeactivationTests
     }
 
     [Fact]
+    public async Task APassTargetsOnlyCheckedReadyEntriesAndLeavesSharedOnesUnchecked()
+    {
+        var contributor = Assignment("contributor", "c1");
+        var secAdmin = Assignment("sec-admin", "s1");
+        var owner = Assignment("owner", "o1");
+        using var test = await ModelAsync(contributor, secAdmin, owner);
+        var model = test.Model;
+        var profile = model.SaveProfile("Incident response", [contributor.RoleKey, secAdmin.RoleKey, owner.RoleKey])!;
+        model.SaveProfile("SOC baseline", [secAdmin.RoleKey]);
+        // Owner was already active when the run started, so the run never recorded it.
+        var run = new ProfileRun(Guid.NewGuid(), profile.Id, profile.Name, DateTimeOffset.UtcNow,
+            [new(contributor, "Contributor"), new(secAdmin, "Security Administrator")]);
+        model.State.ProfileRuns.Add(run);
+        foreach (var a in (ActiveAssignment[])[contributor, secAdmin, owner]) model.Active.Upsert(a);
+
+        var shared = model.ProfileRunSharedEntries(run);
+        shared.Should().BeEquivalentTo([secAdmin.RoleKey]);
+        model.SharedProfileNames(secAdmin.RoleKey, profile.Id).Should().Equal("SOC baseline");
+        model.ProfileRunTargets(run, shared).Should().BeEquivalentTo([contributor.RoleKey]);
+        // Editing today's profile does not change what the run owns.
+        model.UpdateProfile(profile.Id, [owner.RoleKey]);
+        model.ProfileRunTargets(run, shared).Should().BeEquivalentTo([contributor.RoleKey]);
+
+        // A sibling instance of the same role does not hide the run's own one.
+        model.Active.Upsert(contributor with { AssignmentId = "later", ScheduleId = "c2", StartDateTime = DateTimeOffset.UtcNow.AddMinutes(-7), EndDateTime = DateTimeOffset.UtcNow.AddHours(4) });
+        model.ProfileRunTargets(run, shared).Should().BeEquivalentTo([contributor.RoleKey]);
+
+        // A later activation that replaced it is not this run's assignment, and is not counted.
+        model.Active.Replace(contributor.RoleKey, [contributor with { AssignmentId = "later", ScheduleId = "c2", StartDateTime = DateTimeOffset.UtcNow.AddMinutes(-7) }]);
+        model.DeactivationRefusal(contributor).Should().Be("Assignment replaced");
+        model.ProfileRunTargets(run, shared).Should().BeEmpty();
+        model.ProfileRunTargets(run, new HashSet<RoleKey>()).Should().BeEquivalentTo([secAdmin.RoleKey]);
+    }
+
+    [Fact]
     public async Task ReplacedRunEntryIsTerminalWithoutSuccessOrWrite()
     {
         var original = Assignment();

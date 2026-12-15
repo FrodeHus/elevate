@@ -204,9 +204,13 @@ struct AppModelManagedProfilesTests {
 
         let mine = model.saveProfile(name: "Ops", keys: [Self.entraKey])!
         model.notice = nil
-        model.renameProfile(id: mine.id, name: "PROD INCIDENT")
+        // A rename hands the reason to the editor, which shows it next to the name and stays open.
+        #expect(model.renameProfile(id: mine.id, name: "PROD INCIDENT") == "'Prod incident' is published by your organization and cannot be changed.")
         #expect(model.profile(id: mine.id)?.name == "Ops")
-        #expect(model.notice == "'Prod incident' is published by your organization and cannot be changed.")
+        #expect(model.notice == nil)
+        #expect(model.profileNameRefusal("prod Incident") != nil)
+        #expect(model.renameProfile(id: mine.id, name: " Ops 2 ") == nil)
+        #expect(model.profile(id: mine.id)?.name == "Ops 2")
     }
 
     @Test func pinnedManagedProfilesDoNotUseUpTheUsersPinSlots() async {

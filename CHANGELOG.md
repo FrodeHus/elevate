@@ -9,6 +9,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- macOS, Windows: **Save as profile** shows the account, tenant and scope of every role, keeps
+  what a role is doing now (**Active now**, **Pending approval**, **Scheduled**) apart from the
+  **Next run** duration, and saves a duration changed in the form with the profile. **Pin to
+  Quick access** is offered while saving; when every pin is in use the profile is saved without
+  one and Elevate says so. Saving never changes current access.
+- macOS, Windows: the Profiles window lists **My profiles** and **Organization** separately,
+  **Run…** is its one emphasized button, and **Move up**, **Move down**, **Deactivate roles from
+  run…** and **Delete profile…** are under **⋯**. **New profile** asks for a name and stores
+  nothing until it is created. A rename to a name your organization publishes is refused next
+  to the field and the old name stays. Giving a profile the global shortcut while another has
+  it names that profile and asks first. Deleting says whether the profile leaves Quick access
+  or the shortcut, and that current access is not changed. A published profile lists what could
+  not be matched instead of showing nothing.
+- macOS, Windows: **Add roles** searches tenants and subscriptions as well as roles, shows each
+  role's scope, marks roles the profile has as **Already included**, and adds new roles after
+  the existing ones instead of re-sorting the profile.
+- macOS, Windows: **Deactivate roles from run…** (was **Deactivate roles…**) names the run by
+  its date, local time and zone, groups its roles by tenant, and leaves a role that another
+  profile also uses unchecked with a warning. The red **Deactivate N roles** button counts only
+  the checked roles that can be ended now; a blocked role says why and when.
 - macOS, Windows: activating never ends access. A role that is already active, awaiting
   approval, being provisioned or scheduled is left out of every activation, from a row, Option-
   or Ctrl-click, the search field, a notification, a selection or a profile. Previously,
@@ -120,6 +140,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- CLI: `profiles rename` refuses a name your organization publishes, in any letter case, as
+  saving a profile already did. Previously a profile could be renamed onto a published name.
 - macOS, Windows: the **Refresh** button asks a tenant for PIM for Groups again after the group
   permissions were refused once. Before, consent granted afterwards went unnoticed until
   **Retry discovery**, and the tenant kept saying an admin had not consented.
