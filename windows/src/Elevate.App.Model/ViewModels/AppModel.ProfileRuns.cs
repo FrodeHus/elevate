@@ -169,6 +169,8 @@ public sealed partial class AppModel
             if (assignment.EndDateTime <= now) { CompleteSkippedAssignment(expected); return "Expired · skipped"; }
             var remaining = assignment.StartDateTime.AddMinutes(5) - now;
             if (remaining > TimeSpan.Zero) return $"Available in {Math.Ceiling(remaining.TotalSeconds)} s (5-minute minimum)";
+            // The re-read may have shown a sibling that the button on the row never saw.
+            if (Active.IsAmbiguous(assignment)) return AmbiguousDeactivation;
             await Coordinator.DeactivateAsync(assignment, identity, ct);
             if (generation != ConfigGeneration) return "Account configuration changed";
 

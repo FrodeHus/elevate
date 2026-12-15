@@ -70,6 +70,13 @@ extension AppModel {
         for r in requests {
             guard let existing = active[r.roleKey], existing.status == .active,
                   let identity = self.identity(r.roleKey.identityId) else { continue }
+            if active.hasSeveralActive(r.roleKey) {
+                // Ending "the" assignment would pick one the user never named.
+                progress[r.roleKey] = .failed(.unexpected(status: 0, body: ActiveStore.extendNeedsOneAssignment))
+                logError("\(summaryName(for: r.roleKey)): \(ActiveStore.extendNeedsOneAssignment)")
+                skipped.insert(r.roleKey)
+                continue
+            }
             do {
                 try await coordinator.deactivate(existing, identity: identity)
                 guard generation == configGeneration else { return [] }

@@ -38,6 +38,12 @@ public sealed class ActiveStore : IReadOnlyDictionary<RoleKey, ActiveAssignment>
     /// A deactivation names its target by schedule. Without one, a sibling on the same entitlement
     /// could be the one the service ends, so the action is withheld.
     /// </summary>
+    public const string ExtendNeedsOneAssignment =
+        "This role is active through more than one assignment. Deactivate the one you mean, then activate it again.";
+
+    /// <summary>Extend ends the role's assignment before asking again; with several it cannot say which.</summary>
+    public bool HasSeveralActive(RoleKey key) => Instances(key).Count(a => a.Status.Kind == AssignmentStatusKind.Active) > 1;
+
     public bool IsAmbiguous(ActiveAssignment a)
     {
         ArgumentNullException.ThrowIfNull(a);

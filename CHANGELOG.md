@@ -19,9 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   number of roles selected.
 - macOS, Windows: a role held through more than one assignment (directly and through a group,
   say) is one row per assignment, each with its own time left and its own **Deactivate**. Where
-  the service gives no way to tell two apart, the row says so instead of guessing.
-- CLI: every assignment of such a role is kept and counted, and `elevate deactivate` refuses a
-  role with more than one instead of ending whichever came first.
+  the service gives no way to tell two apart, the row says so instead of guessing. **Extend** is
+  not offered for such a role, since it would have to end one of the assignments first.
+- CLI: `elevate active` lists every assignment of such a role, and `elevate deactivate` and
+  `elevate extend` refuse a role with more than one instead of ending whichever came first.
 
 - macOS: the Mac App Store version offers the **Azure CLI app** and **Azure PowerShell app**
   sign-in methods again, like the Homebrew, pkg and DMG installs. They sign in through the

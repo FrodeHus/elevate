@@ -65,6 +65,16 @@ struct AppModelInstanceTests {
         #expect(model.active.instances(for: Sample.entraKey).map(\.scheduleId) == ["s-ops"])
     }
 
+    @Test func extendingARoleWithTwoAssignmentsEndsNeither() async throws {
+        let http = StubHTTPClient()
+        let model = try await setup(http)
+        defer { cleanup(model) }
+        await model.activate([ActivationRequest(roleKey: Sample.entraKey, duration: .seconds(3600), justification: "again")])
+        #expect(await http.requests.filter { $0.method == "POST" }.isEmpty)
+        #expect(model.active.instances(for: Sample.entraKey).count == 2)
+        guard case .failed = model.progress[Sample.entraKey] else { Issue.record("expected a refusal"); return }
+    }
+
     @Test func aRoleLevelDeactivationRefusesToChooseBetweenInstances() async throws {
         let http = StubHTTPClient()
         let model = try await setup(http)

@@ -114,6 +114,15 @@ public sealed partial class AppModel
                 continue;
             }
 
+            if (Active.HasSeveralActive(r.RoleKey))
+            {
+                // Ending "the" assignment would pick one the user never named.
+                Progress[r.RoleKey] = new ActivationResult.Failed(new PimException(PimErrorKind.Unexpected, ActiveStore.ExtendNeedsOneAssignment));
+                LogError($"{SummaryName(r.RoleKey)}: {ActiveStore.ExtendNeedsOneAssignment}");
+                skipped.Add(r.RoleKey);
+                continue;
+            }
+
             try
             {
                 await Coordinator.DeactivateAsync(existing, identity, ct);

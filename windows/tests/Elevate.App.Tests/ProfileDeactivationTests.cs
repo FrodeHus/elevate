@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Elevate.App.Tests.Support;
 using Elevate.App.ViewModels;
+using Elevate.Core.Coordination;
 using Elevate.Core.Models;
 using Elevate.Core.Storage;
 using Elevate.Core.Tests.Support;
@@ -48,6 +49,36 @@ public class ProfileDeactivationTests
         (await test.Model.DeactivateProfileRunAsync(run.Id)).Should().BeEmpty();
         test.Http.Requests.Where(r => r.Method == "POST").Should().BeEmpty();
         test.Model.DeactivationPhases.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ExtendingARoleWithTwoAssignmentsEndsNeither()
+    {
+        var soon = DateTimeOffset.UtcNow.AddMinutes(5);
+        var a = Assignment() with { EndDateTime = soon };
+        using var test = await ModelAsync(a, Assignment(schedule: "s2") with { EndDateTime = soon });
+        var model = test.Model;
+        await model.RefreshAsync(Sample.TenantKey, interactive: false);
+        model.Active.Instances(a.RoleKey).Should().HaveCount(2);
+
+        model.CanExtendNow(a.RoleKey, DateTimeOffset.UtcNow).Should().BeFalse(because: "Extend cannot say which assignment it means");
+        await model.ActivateAsync([new ActivationRequest(a.RoleKey, TimeSpan.FromHours(1), "again")]);
+
+        test.Http.Requests.Where(r => r.Method == "POST").Should().BeEmpty();
+        model.Active.Instances(a.RoleKey).Should().HaveCount(2);
+        model.Progress[a.RoleKey].Should().BeOfType<ActivationResult.Failed>();
+    }
+
+    [Fact]
+    public async Task ARowDeactivateIsWithheldWhenTheReReadShowsASiblingItCannotBeToldFrom()
+    {
+        var target = Assignment() with { ScheduleId = null };
+        using var test = await ModelAsync(target, Assignment(schedule: "s2"));
+
+        var result = await test.Model.DeactivateAssignmentAsync(target);
+
+        result.Should().Be(AppModel.AmbiguousDeactivation);
+        test.Http.Requests.Where(r => r.Method == "POST").Should().BeEmpty();
     }
 
     [Fact]

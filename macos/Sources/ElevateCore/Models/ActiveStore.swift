@@ -23,6 +23,12 @@ public struct ActiveStore: Sendable, Equatable {
 
     /// A deactivation names its target by schedule. Without one, a sibling on the same entitlement
     /// could be the one the service ends, so the action is withheld.
+    public static let extendNeedsOneAssignment =
+        "This role is active through more than one assignment. Deactivate the one you mean, then activate it again."
+
+    /// Extend ends the role's assignment before asking again; with several it cannot say which.
+    public func hasSeveralActive(_ key: RoleKey) -> Bool { instances(for: key).count { $0.status == .active } > 1 }
+
     public func isAmbiguous(_ a: ActiveAssignment) -> Bool {
         let siblings = instances(for: a.roleKey)
         return siblings.count > 1 && (a.scheduleId == nil || siblings.count { $0.id == a.id } > 1)

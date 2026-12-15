@@ -61,6 +61,7 @@ public sealed partial class AppModel
     /// <summary>The condition under which a row offers Extend: past the deactivation lock, inside the extend window, no approval needed.</summary>
     public bool CanExtendNow(RoleKey key, DateTimeOffset now) =>
         Assignment(key) is { } a
+        && !Active.HasSeveralActive(key)
         && DeactivationLock - (now - a.StartDateTime) <= TimeSpan.Zero
         && ExtendWindow.CanExtend(a, Role(key)?.Policy ?? RolePolicy.ManualDefault, now);
 

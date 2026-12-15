@@ -104,6 +104,41 @@ public class SessionTests
     }
 
     [Fact]
+    public async Task ExtendingARoleWithTwoAssignmentsEndsNeither()
+    {
+        using var t = new TestSession();
+        t.Entra.Eligible.Add(TestSession.Role("r1", "Global Reader"));
+        var now = DateTimeOffset.UtcNow;
+        t.Entra.Assignments.Add(new ActiveAssignment(TestSession.EntraKey("r1"), "a", now, now.AddMinutes(5), AssignmentStatus.Active, "s1"));
+        t.Entra.Assignments.Add(new ActiveAssignment(TestSession.EntraKey("r1"), "b", now, now.AddMinutes(9), AssignmentStatus.Active, "s2"));
+        await t.Session.RefreshAllAsync();
+
+        var outcomes = await t.Session.ActivateAsync([new ActivationRequest(TestSession.EntraKey("r1"), TimeSpan.FromHours(1), "again")], deactivateFirst: true);
+
+        t.Entra.Deactivated.Should().BeEmpty();
+        t.Entra.Activated.Should().BeEmpty();
+        outcomes.Single().Result.Should().BeOfType<ActivationResult.Failed>().Which.Error.UserMessage.Should().Contain("more than one");
+        t.Session.Active.Instances(TestSession.EntraKey("r1")).Should().HaveCount(2);
+    }
+
+    [Fact]
+    public async Task AFailedActivationLeavesTheActiveAssignmentsOfThatRole()
+    {
+        using var t = new TestSession();
+        t.Entra.Eligible.Add(TestSession.Role("r1", "Global Reader"));
+        var now = DateTimeOffset.UtcNow;
+        t.Entra.Assignments.Add(new ActiveAssignment(TestSession.EntraKey("r1"), "a", now, now.AddMinutes(5), AssignmentStatus.Active, "s1"));
+        t.Entra.Assignments.Add(new ActiveAssignment(TestSession.EntraKey("r1"), "b", now, now.AddMinutes(9), AssignmentStatus.Active, "s2"));
+        await t.Session.RefreshAllAsync();
+        t.Entra.Failures.Enqueue(new PimException(PimErrorKind.Network, "boom"));
+
+        await t.Session.ActivateAsync([new ActivationRequest(TestSession.EntraKey("r1"), TimeSpan.FromHours(1), "again")], deactivateFirst: false);
+
+        t.Session.Active.Instances(TestSession.EntraKey("r1")).Should().HaveCount(2);
+        Views.ActiveTable(t.Session, t.Session.Active.All, now).Rows.Count.Should().Be(2);
+    }
+
+    [Fact]
     public async Task FailedReactivationAfterDeactivationIsReportedAsSuch()
     {
         using var t = new TestSession();
