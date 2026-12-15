@@ -48,4 +48,14 @@ struct AppModelProfilesPageTests {
         model.select(.allTenants)
         #expect(model.profilesPage == nil)
     }
+
+    @Test func leavingByTheSidebarStoresATypedName() async {
+        let model = await model()
+        defer { cleanup(model) }
+        let a = try! #require(model.saveProfile(name: "A", keys: []))
+        model.openProfiles(editing: a.id)
+        model.profileNameDraft = "Typed"
+        model.select(.allTenants)
+        #expect(model.profile(id: a.id)?.name == "Typed")
+    }
 }

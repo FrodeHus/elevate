@@ -174,7 +174,8 @@ public sealed partial class SettingsView : UserControl
     private void SyncSetup(SettingsSection section)
     {
         var accounts = section == SettingsSection.Accounts;
-        if (accounts && _model.AddAccountDraft is { } add)
+        // An account's page opened meanwhile sits over Add account; backing out of it returns there.
+        if (accounts && _model.AccountPage is null && _model.AddAccountDraft is { } add)
         {
             if ((SetupHost.Content as AddAccountContent)?.Draft != add)
             {

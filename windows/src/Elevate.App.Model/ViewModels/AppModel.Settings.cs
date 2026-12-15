@@ -84,7 +84,7 @@ public sealed partial class AppModel
 
     /// <summary>The heading over Settings: its page, or the subpage on top of it.</summary>
     public string SettingsTitle =>
-        (AddAccountDraft is not null && SettingsSection == SettingsSection.Accounts ? "Add account" : null) ?? AccountPage?.Title ?? (_reviewingSharedApp ? SharedAppTitle : Title(SettingsSection));
+        AccountPage?.Title ?? (AddAccountDraft is not null && SettingsSection == SettingsSection.Accounts ? "Add account" : null) ?? (_reviewingSharedApp ? SharedAppTitle : Title(SettingsSection));
 
     public const string SharedAppTitle = "Use the shared Elevate app?";
 

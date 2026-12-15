@@ -173,12 +173,13 @@ public sealed partial class AppModel
     {
         PanelIsOpen = false;
         // Account setup hands off to the sign-in picker or browser, which hides the flyout: it comes back on that page.
-        if (AddAccountDraft is null && RegistrationDraft is null)
+        if (!AccountSetupOnScreen)
         {
             _showingSettings = false;
             _accountPage = null;
             _accountPageReturnsToCaller = false;
             _reviewingSharedApp = false;
+            ClearAccountDrafts();
         }
 
         Touch();

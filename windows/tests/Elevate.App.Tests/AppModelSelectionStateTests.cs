@@ -328,6 +328,11 @@ public class AppModelSelectionStateTests
         // Back waits while the step is sending.
         model.HandleEscape().Should().BeTrue();
         model.SelectionStep.Should().Be(SelectionStep.Activate);
+        // So do the sidebar and opening the step again: nothing is sent twice.
+        model.Select(new PanelSelection.Tenant(Lab));
+        model.PanelContent.Should().Be(new PanelContent.ReviewSelection());
+        model.OpenSelectionStep(SelectionStep.Activate);
+        model.SelectionStepBusy.Should().BeTrue();
         model.SelectionStepBusy = false;
         model.HandleEscape().Should().BeTrue();
         model.SelectMode.Should().BeFalse();

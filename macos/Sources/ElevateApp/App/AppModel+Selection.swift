@@ -36,10 +36,13 @@ extension AppModel {
         if selection == .settings { showingSettings = true; return }
         closeSettings()
         closeAccessPackages()
-        reviewingSelection = false
+        // A step that is sending keeps the page, as Escape does: its rows show how each role went.
+        if !selectionStepBusy { reviewingSelection = false }
         closeRequestReview()
         deactivatingProfile = nil
         knownRolesDraft = nil
+        // A name typed in the editor is stored on the way out, as Back does; a refused one stays as it was.
+        commitProfileName()
         closeProfilesPages()
         showActiveOverview = false
         switch selection {
@@ -140,8 +143,8 @@ extension AppModel {
         if content == .settings {
             // Only account pages and the shared-app page are transient here; the views underneath keep their state.
             if reviewingSharedApp { reviewingSharedApp = false }
-            else if addAccountDraft != nil, shownSettingsSection == .accounts { addAccountBack() }
             else if accountPage != nil { closeAccountPage() }
+            else if addAccountDraft != nil, shownSettingsSection == .accounts { addAccountBack() }
             else { return false }
         } else if case .requestPackage = content {
             endPackageRequest()
@@ -180,6 +183,33 @@ extension AppModel {
     }
 }
 
+/// The Activate step's form and outcomes, held by the model so a panel that closes mid-run reopens on them.
+struct BulkActivationRun {
+    struct Item: Identifiable {
+        let role: EligibleRole
+        var duration: Duration
+        var id: RoleKey { role.key }
+    }
+
+    var loaded = false
+    var items: [Item] = []
+    var justification = ""
+    var ticketNumber = ""
+    var ticketSystem = ""
+    var running = false
+    /// True while the run is holding for the first propagation probe.
+    var checking = false
+    var rowResults: [RoleKey: ActivationOutcome.Result] = [:]
+    var scheduleStart = false
+    var startAt = Date.now.addingTimeInterval(3600)
+    /// Every role this run has sent. Their rows show an outcome; only a failed one can be sent again.
+    var submitted: Set<RoleKey> = []
+    /// The set the user last saw on the button. A set that moved since is confirmed before it is sent.
+    var reviewed: Set<RoleKey> = []
+    /// Roles unchecked for this run only; the selection itself is left as it is.
+    var excluded: Set<RoleKey> = []
+}
+
 /// A step that acts on the bulk selection, on the review page.
 enum SelectionStep: Hashable {
     case saveProfile
@@ -194,8 +224,10 @@ enum SelectionStep: Hashable {
 extension AppModel {
     /// Opens a step on the review page, from the role list or the review page itself.
     func openSelectionStep(_ step: SelectionStep) {
-        selectionStepBusy = false
+        // A step still sending stays as it is: nothing is sent twice.
+        guard !selectionStepBusy else { reviewingSelection = true; return }
         selectionStepFinished = false
+        bulkRun = BulkActivationRun()
         selectionStepReturnsToList = !reviewingSelection
         reviewingSelection = true
         selectionStep = step

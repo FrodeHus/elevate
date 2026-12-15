@@ -31,10 +31,13 @@ extension AppModel {
     // MARK: Add account
 
     /// Settings → Accounts → Add account. Opened from outside Settings, backing out returns there.
+    /// A sign-in already in flight keeps its page: opening again shows it rather than starting over.
     func openAddAccount() {
         let fromOutside = !showingSettings
         openSettings(.accounts)
-        addAccountDraft = AddAccountDraft(customClientId: rememberedCustomClientId, pinnedClientId: rememberedPinnedClientId)
+        if addAccountDraft?.working != true {
+            addAccountDraft = AddAccountDraft(customClientId: rememberedCustomClientId, pinnedClientId: rememberedPinnedClientId)
+        }
         accountPageReturnsToCaller = fromOutside
     }
 
@@ -81,13 +84,29 @@ extension AppModel {
         }
     }
 
+    /// Whether Add account or an account's App registration is what Settings shows: only then does
+    /// a closing panel keep Settings for the sign-in to come back to.
+    var accountSetupOnScreen: Bool {
+        guard showingSettings, shownSettingsSection == .accounts else { return false }
+        if let page = shownAccountPage {
+            if case .registration(let id) = page { return registrationDraft?.identityId == id }
+            return false
+        }
+        return addAccountDraft != nil
+    }
+
     // MARK: App registration
 
+    /// A switch already in flight keeps its page: opening any account's registration shows that one.
     func openRegistrationChange(_ identityId: String) {
+        if let busy = registrationDraft, busy.working {
+            openAccountPage(.registration(busy.identityId))
+            return
+        }
         var draft = RegistrationDraft(identityId: identityId)
         if case .pinnedApp(let id) = identity(identityId)?.signInMethod { draft.clientId = id } else { draft.clientId = rememberedPinnedClientId }
+        openAccountPage(.registration(identityId))   // first: opening Settings clears a draft that is not signing in
         registrationDraft = draft
-        openAccountPage(.registration(identityId))
     }
 
     /// Signs the account in with the chosen registration and saves the switch only if the same
@@ -102,7 +121,7 @@ extension AppModel {
         guard registrationDraft?.identityId == identity.id else { return }
         registrationDraft?.working = false
         if changed {
-            if case .registration(identity.id) = accountPage { closeAccountPage() }
+            if case .registration(identity.id) = accountPage { closeAccountPage() } else { registrationDraft = nil }
         } else {
             registrationDraft?.error = notice
             notice = previousNotice

@@ -31,7 +31,14 @@ public sealed partial class AppModel
     /// <summary>Opens a step on the review page, from the role list or the review page itself.</summary>
     public void OpenSelectionStep(SelectionStep step)
     {
-        SelectionStepBusy = false;
+        // A step still sending stays as it is: nothing is sent twice.
+        if (SelectionStepBusy)
+        {
+            _reviewingSelection = true;
+            Touch();
+            return;
+        }
+
         SelectionStepFinished = false;
         _selectionStepReturnsToList = !_reviewingSelection;
         _reviewingSelection = true;

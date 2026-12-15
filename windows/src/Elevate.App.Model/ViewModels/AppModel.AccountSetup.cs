@@ -53,6 +53,14 @@ public sealed partial class AppModel
     {
         var fromOutside = !_showingSettings;
         OpenSettings(SettingsSection.Accounts);
+        if (AddAccountDraft is { Working: true })
+        {
+            // A sign-in already in flight keeps its page: opening again shows it rather than starting over.
+            _accountPageReturnsToCaller = fromOutside;
+            Touch();
+            return;
+        }
+
         var draft = new AddAccountDraft
         {
             Screen = AddAccountRoutes.Initial(preselected),
@@ -124,7 +132,8 @@ public sealed partial class AppModel
     /// </summary>
     public async Task SubmitAddAccountAsync(SignInMethod method)
     {
-        if (AddAccountDraft is not { Working: false } draft || !IsAvailable(method))
+        // Availability is AddAccountAsync's to check: it says why on the page.
+        if (AddAccountDraft is not { Working: false } draft)
         {
             return;
         }
@@ -172,9 +181,25 @@ public sealed partial class AppModel
         Touch();
     }
 
+    /// <summary>
+    /// Whether Add account or an account's App registration is what Settings shows: only then does a
+    /// hiding flyout keep Settings for the sign-in to come back to.
+    /// </summary>
+    public bool AccountSetupOnScreen =>
+        _showingSettings && SettingsSection == SettingsSection.Accounts
+        && (_accountPage is null ? AddAccountDraft is not null
+            : _accountPage is AccountPage.Registration r && RegistrationDraft?.IdentityId == r.IdentityId);
+
     /// <summary>Opens an account's App registration page.</summary>
     public void OpenRegistrationChange(string identityId)
     {
+        if (RegistrationDraft is { Working: true } busy)
+        {
+            // A switch already in flight keeps its page: opening any account's registration shows that one.
+            OpenAccountPage(new AccountPage.Registration(busy.IdentityId));
+            return;
+        }
+
         var identity = Identity(identityId);
         OpenAccountPage(new AccountPage.Registration(identityId));   // first: opening Settings clears drafts
         RegistrationDraft = new RegistrationDraft(identityId)
@@ -221,9 +246,13 @@ public sealed partial class AppModel
 
         if (changed)
         {
-            if (AccountPage is AccountPage.Registration)
+            if (AccountPage is AccountPage.Registration r && r.IdentityId == identity.Id)
             {
                 CloseAccountPage();
+            }
+            else
+            {
+                RegistrationDraft = null;
             }
         }
         else

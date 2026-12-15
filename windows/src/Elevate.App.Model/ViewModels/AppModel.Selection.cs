@@ -106,12 +106,21 @@ public sealed partial class AppModel
         _accountPage = null;
         _accountPageReturnsToCaller = false;
         _reviewingSharedApp = false;
+        ClearAccountDrafts();
         _activeOverview = false;
         CloseAccessPackages();
-        _reviewingSelection = false;
+        // A step that is sending keeps the page, as Escape does: its rows show how each role went.
+        if (!SelectionStepBusy)
+        {
+            _reviewingSelection = false;
+            _selectionStep = null;
+        }
+
         ClearRequestReview();
         DeactivatingProfile = null;
         KnownRolesDraft = null;
+        // A name typed in the editor is stored on the way out, as Back does; a refused one stays as it was.
+        CommitProfileName();
         ClearProfilesPages();
         switch (selection)
         {
@@ -245,13 +254,13 @@ public sealed partial class AppModel
             {
                 ReviewingSharedApp = false;
             }
-            else if (AddAccountDraft is not null && SettingsSection == SettingsSection.Accounts)
-            {
-                AddAccountBack();
-            }
             else if (AccountPage is not null)
             {
                 CloseAccountPage();
+            }
+            else if (AddAccountDraft is not null && SettingsSection == SettingsSection.Accounts)
+            {
+                AddAccountBack();
             }
             else
             {

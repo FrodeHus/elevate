@@ -52,6 +52,7 @@ extension AppModel {
         accountPageReturnsToCaller = false
         reviewingSharedApp = false
         if addAccountDraft?.working != true { addAccountDraft = nil }
+        if registrationDraft?.working != true { registrationDraft = nil }
         showingSettings = true
     }
 
@@ -66,7 +67,7 @@ extension AppModel {
     }
 
     var settingsTitle: String {
-        (addAccountDraft != nil && shownSettingsSection == .accounts ? "Add account" : nil) ?? shownAccountPage?.title ?? (reviewingSharedApp ? SharedAppConsent.title : settingsSection.rawValue)
+        shownAccountPage?.title ?? (addAccountDraft != nil && shownSettingsSection == .accounts ? "Add account" : nil) ?? (reviewingSharedApp ? SharedAppConsent.title : settingsSection.rawValue)
     }
 
     /// The account page to draw; none once its account is gone.

@@ -58,4 +58,16 @@ public class AppModelProfilesPageTests
         model.Select(new PanelSelection.AllTenants());
         model.ProfilesPage.Should().BeNull();
     }
+
+    [Fact]
+    public async Task LeavingByTheSidebarStoresATypedName()
+    {
+        using var test = await TestModel.BootstrappedAsync(State());
+        var model = test.Model;
+        var a = model.SaveProfile("A", [])!;
+        model.OpenProfiles(a.Id);
+        model.ProfileNameDraft = "Typed";
+        model.Select(new PanelSelection.AllTenants());
+        model.Profile(a.Id)!.Name.Should().Be("Typed");
+    }
 }

@@ -122,6 +122,7 @@ final class AppModel {
     var selectionStepBusy = false
     /// The step has sent something: Back leaves select mode rather than returning to the checks.
     var selectionStepFinished = false
+    var bulkRun = BulkActivationRun()
     /// Done or Escape was pressed with roles checked: the header asks before letting them go.
     var confirmingDiscardSelection = false
     /// The access packages search; held here so Escape can clear it before stepping back.

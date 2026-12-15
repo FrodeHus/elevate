@@ -193,6 +193,8 @@ struct DecisionView: View {
         let draft = model.requestDraft
         Task {
             let outcome = await model.decide(reviewed, approve: approve, justification: approve ? draft.approveReason : draft.denyReason)
+            // The reviewer may have left and opened another request meanwhile: its draft is not this one's.
+            guard model.reviewingRequest == key else { return }
             switch outcome {
             case .submitted: finish(approve ? "Approval submitted" : "Denial submitted")
             case .noLongerPending: finish(AppModel.noLongerPending)

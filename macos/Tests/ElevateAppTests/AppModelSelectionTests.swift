@@ -174,6 +174,12 @@ struct AppModelSelectionTests {
         // Back waits while the step is sending.
         #expect(model.handleEscape())
         #expect(model.selectionStep == .activate)
+        // So do the sidebar and opening the step again: nothing is sent twice.
+        model.select(.tenant(Fx.lab))
+        #expect(model.panelContent == .reviewSelection && model.selectionStep == .activate)
+        model.bulkRun.submitted = [Fx.prodContributor]
+        model.openSelectionStep(.activate)
+        #expect(model.selectionStepBusy && model.bulkRun.submitted == [Fx.prodContributor])
         model.selectionStepBusy = false
         #expect(model.handleEscape())
         #expect(!model.selectMode)

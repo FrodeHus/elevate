@@ -54,7 +54,8 @@ struct SettingsView: View {
         Group {
             switch model.shownSettingsSection {
             case .general: GeneralSettings()
-            case .accounts where model.addAccountDraft != nil: AddAccountView()
+            // An account's page opened meanwhile sits over Add account; backing out of it returns there.
+            case .accounts where model.addAccountDraft != nil && model.shownAccountPage == nil: AddAccountView()
             case .accounts:
                 switch model.shownAccountPage {
                 case .discover(let id): DiscoverTenantsView(identityId: id) { model.closeAccountPage() }.id(id)

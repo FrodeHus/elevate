@@ -298,6 +298,12 @@ public sealed partial class DecisionContent : UserControl
         var task = _model.DecideAsync(reviewed, approve, Draft);
         Fill();
         var outcome = await task;
+        // The reviewer may have left and opened another request meanwhile: its draft is not this one's.
+        if (_model.ReviewingRequest != _key)
+        {
+            return;
+        }
+
         switch (outcome)
         {
             case DecisionOutcome.Submitted:
