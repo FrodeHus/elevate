@@ -26,10 +26,11 @@ extension AppModel {
         activeAssignments(in: nil).first.flatMap { canExtendNow($0.roleKey) ? $0 : nil }
     }
 
-    var homeIsEmpty: Bool { approvals(in: nil).isEmpty && activeRows(in: nil).isEmpty }
+    /// Whatever the search says: an overview that only looks empty because of a query is not empty.
+    var homeIsEmpty: Bool { approvals(in: nil).isEmpty && active.values.isEmpty && recentlyDeactivated.isEmpty }
 
     /// The sidebar's counts: what "Active now" would list, whatever the filter says.
-    var totalActiveCount: Int { ActiveSummary.order(Array(active.values)).count }
+    var totalActiveCount: Int { activeNowCount() }
 
     private func hasError(_ key: TenantKey) -> Bool { (tenantErrors[key] ?? tenant(key)?.lastDiscoveryError) != nil }
 
@@ -39,7 +40,7 @@ extension AppModel {
     }
 
     func sidebarMark(for key: TenantKey) -> TenantMark {
-        let n = ActiveSummary.order(Array(active.values)).count { $0.roleKey.tenantKey == key }
+        let n = activeNowCount(in: key)
         return n > 0 ? .active(n) : hasError(key) ? .error : .none
     }
 }

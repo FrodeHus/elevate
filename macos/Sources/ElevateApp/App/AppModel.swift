@@ -82,6 +82,13 @@ final class AppModel {
     /// Collapsed Azure scope nodes, keyed by `scopeNodeKey(_:_:)`. In-memory like the other two,
     /// and scopes start open, so nothing is hidden on first sight.
     var collapsedScopes: Set<String> = []
+    /// Where each subscription heading stood by default when its tenant was last read, so an
+    /// assignment that ends later does not close the heading under the user. Never persisted.
+    var scopeDefaults: [String: Bool] = [:]
+    /// The Status dropdown. Never persisted: the panel opens on All.
+    var statusFilter = StatusFilter.all { didSet { if statusFilter != oldValue { highlightedRole = nil } } }
+    /// The Azure tab's subscription picker; nil is All subscriptions.
+    var subscriptionFilter: SubscriptionChoice? { didSet { if subscriptionFilter != oldValue { highlightedRole = nil } } }
     var selection: Set<RoleKey> = []
     /// The tenant whose access packages replace its role list in the main view, and the package whose
     /// request form replaces that list. Never persisted; `select` clears both.

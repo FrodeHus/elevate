@@ -101,7 +101,7 @@ public struct AppRoleProvider: PIMProvider {
                 i.assignmentScheduleId != nil && $0.targetScheduleId == i.assignmentScheduleId && $0.action == "selfActivate"
             }
             result.append(ActiveAssignment(roleKey: key, assignmentId: i.id, startDateTime: i.startDateTime ?? .now,
-                                           endDateTime: i.endDateTime, status: .active, scheduleId: i.assignmentScheduleId, activationRequestId: originatingRequest?.id, source: AssignmentSource(memberType: i.memberType)))
+                                           endDateTime: i.endDateTime, status: .active, scheduleId: i.assignmentScheduleId, activationRequestId: originatingRequest?.id, source: AssignmentSource(memberType: i.memberType), roleName: i.appRole?.displayName, scopeCaption: i.servicePrincipal?.displayName))
         }
         for r in requests where r.status == "PendingApproval" {
             let key = key(r.servicePrincipalId, r.appRoleId)

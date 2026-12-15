@@ -76,7 +76,7 @@ public struct GroupProvider: PIMProvider {
                     && $0.action == "selfActivate"
             }
             result.append(ActiveAssignment(roleKey: key, assignmentId: i.id, startDateTime: i.startDateTime ?? .now,
-                                           endDateTime: i.endDateTime, status: .active, scheduleId: i.assignmentScheduleId, activationRequestId: originatingRequest?.id, source: AssignmentSource(memberType: i.memberType)))
+                                           endDateTime: i.endDateTime, status: .active, scheduleId: i.assignmentScheduleId, activationRequestId: originatingRequest?.id, source: AssignmentSource(memberType: i.memberType), roleName: i.group?.displayName))
         }
         for r in requests where r.status == "PendingApproval" {
             let key = RoleKey(identityId: identity.id, tenantId: tenant.tenantId, scope: .group(groupId: r.groupId, accessId: Self.access(r.accessId)))

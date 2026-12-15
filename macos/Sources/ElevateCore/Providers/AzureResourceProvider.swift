@@ -114,7 +114,7 @@ public struct AzureResourceProvider: PIMProvider {
                     && $0.properties.requestType == "SelfActivate"
             }
             result.append(ActiveAssignment(roleKey: key, assignmentId: i.name, startDateTime: i.properties.startDateTime ?? .now,
-                                           endDateTime: i.properties.endDateTime, status: .active, scheduleId: i.properties.roleAssignmentScheduleId, activationRequestId: originatingRequest?.name, source: AssignmentSource(memberType: i.properties.memberType, groupName: i.properties.expandedProperties?.principal?.displayName)))
+                                           endDateTime: i.properties.endDateTime, status: .active, scheduleId: i.properties.roleAssignmentScheduleId, activationRequestId: originatingRequest?.name, source: AssignmentSource(memberType: i.properties.memberType, groupName: i.properties.expandedProperties?.principal?.displayName), roleName: i.properties.expandedProperties?.roleDefinition?.displayName, scopeCaption: Self.caption(i.properties.expandedProperties)))
         }
         for r in requests where Self.pendingStatuses.contains(r.properties.status ?? "") {
             let key = RoleKey(identityId: identity.id, tenantId: tenant.tenantId, scope: .azureResource(scope: r.properties.scope, roleDefinitionId: r.properties.roleDefinitionId))

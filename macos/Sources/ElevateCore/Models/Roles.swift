@@ -104,6 +104,10 @@ public struct ActiveAssignment: Codable, Hashable, Sendable, Identifiable {
     public var status: Status
     /// Direct or through a group, as the provider reported it; nil when it did not say.
     public var source: AssignmentSource?
+    /// The role's name and its scope's caption as the provider's own answer gave them, so an
+    /// assignment with no eligibility behind it (a row from another path, an empty catalogue) still reads.
+    public var roleName: String?
+    public var scopeCaption: String?
     /// The request id first: it is the one identifier an activation's answer and the refreshed
     /// instance both carry, so the row keeps its identity when the request becomes an instance.
     public var id: AssignmentID { AssignmentID(roleKey: roleKey, instance: activationRequestId ?? scheduleId ?? assignmentId ?? "") }
@@ -117,8 +121,11 @@ public struct ActiveAssignment: Codable, Hashable, Sendable, Identifiable {
             || shared(assignmentId, other.assignmentId)
     }
 
-    public init(roleKey: RoleKey, assignmentId: String?, startDateTime: Date, endDateTime: Date?, status: Status, scheduleId: String? = nil, activationRequestId: String? = nil, source: AssignmentSource? = nil) {
+    public init(roleKey: RoleKey, assignmentId: String?, startDateTime: Date, endDateTime: Date?, status: Status, scheduleId: String? = nil, activationRequestId: String? = nil, source: AssignmentSource? = nil,
+                roleName: String? = nil, scopeCaption: String? = nil) {
         self.source = source
+        self.roleName = roleName
+        self.scopeCaption = scopeCaption
         self.roleKey = roleKey
         self.assignmentId = assignmentId
         self.scheduleId = scheduleId

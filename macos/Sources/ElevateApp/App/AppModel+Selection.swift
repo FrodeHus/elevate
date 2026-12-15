@@ -12,6 +12,8 @@ extension AppModel {
         }
         // Any change of tenant, however it comes about, leaves that tenant's access packages.
         set {
+            // A subscription belongs to one account and tenant: it never carries over to another.
+            if newValue != settings.panelTenant { subscriptionFilter = nil }
             settings.panelTenant = newValue
             closeAccessPackages()
         }
@@ -87,7 +89,8 @@ extension AppModel {
         case .profile(let id): return .profile(id)
         case .tenant(let key): return .tenant(key)
         case .settings: return .settings
-        case .allTenants: return browsing || isFiltering || selectMode || (homeIsEmpty && !showActiveOverview) ? .roleList : .home
+        // Active access is searched in place; only browsing or selecting leaves it.
+        case .allTenants: return browsing || selectMode || (homeIsEmpty && !showActiveOverview) ? .roleList : .home
         }
     }
 

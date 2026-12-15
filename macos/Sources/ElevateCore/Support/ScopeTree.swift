@@ -115,8 +115,9 @@ public enum ScopeTree {
     }
 
     /// Whether the tree would draw a header for `node` at all.
+    /// A subscription always gets its heading: it is the context every row beneath it is read in.
     public static func isRendered(_ node: ScopeNode) -> Bool {
-        !node.children.isEmpty || node.roles.count > 1
+        node.kind == .subscription || !node.children.isEmpty || node.roles.count > 1
     }
 
     private static func walk(_ nodes: [ScopeNode], depth: Int, isCollapsed: (ScopeNode) -> Bool, into rows: inout [ScopeTreeEntry]) {
@@ -164,7 +165,7 @@ public enum ScopeTree {
         // reached, because the chain is a straight line.
         var ancestors: [String] = []
         var deepest = builder
-        while deepest.roles.isEmpty, deepest.children.count == 1 {
+        while deepest.roles.isEmpty, deepest.children.count == 1, deepest.kind != .subscription {
             ancestors.append(deepest.title)
             deepest = deepest.children[0]
         }

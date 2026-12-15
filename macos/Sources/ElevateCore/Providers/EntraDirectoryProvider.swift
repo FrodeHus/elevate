@@ -77,7 +77,7 @@ public struct EntraDirectoryProvider: PIMProvider {
                     && $0.action == "selfActivate"
             }
             result.append(ActiveAssignment(roleKey: key, assignmentId: s.id, startDateTime: s.startDateTime ?? .now,
-                                           endDateTime: s.endDateTime, status: .active, scheduleId: s.roleAssignmentScheduleId, activationRequestId: originatingRequest?.id, source: AssignmentSource(memberType: s.memberType)))
+                                           endDateTime: s.endDateTime, status: .active, scheduleId: s.roleAssignmentScheduleId, activationRequestId: originatingRequest?.id, source: AssignmentSource(memberType: s.memberType), roleName: s.roleDefinition?.displayName))
         }
         for p in pending {
             let key = RoleKey(identityId: identity.id, tenantId: tenant.tenantId,
