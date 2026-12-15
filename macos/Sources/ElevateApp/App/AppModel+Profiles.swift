@@ -42,6 +42,12 @@ extension AppModel {
     /// Refuses a name a published profile already carries, so a user profile cannot shadow one —
     /// the CLI refuses the same name, and a state the app allowed must not error there.
     /// Returns the notice to show, or nil when the name is free.
+    /// Why a new or renamed profile cannot carry `name`; nil when it can. Shown next to the name.
+    func profileNameRefusal(_ name: String) -> String? {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? "Enter a name for the profile." : managedNameRefusal(trimmed)
+    }
+
     private func managedNameRefusal(_ name: String) -> String? {
         guard let published = managedProfiles.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame })
         else { return nil }
@@ -50,23 +56,31 @@ extension AppModel {
 
     /// Saves the bulk selection as a profile and leaves select mode. Returns nil on success, else
     /// why the name was refused, with the selection and select mode untouched for another try.
-    func saveSelectedProfile(name: String, keys: [RoleKey]) -> String? {
+    /// Saving never activates anything. A pin that does not fit leaves the profile saved and says so.
+    func saveSelectedProfile(name: String, keys: [RoleKey], durations: [RoleKey: Duration] = [:], pin: Bool = false) -> String? {
         let before = notice
-        guard saveProfile(name: name, keys: keys) != nil else {
+        guard let saved = saveProfile(name: name, keys: keys, durations: durations) else {
             // The dialog shows the refusal itself; the panel's notice stays as it was.
             let refusal = notice ?? "The profile could not be saved."
             notice = before
             return refusal
+        }
+        if pin, !setPinned(id: saved.id, true) {
+            notice = "\"\(saved.name)\" was saved but not pinned: Quick access holds \(ProfilePins.limit) pinned profiles."
         }
         selectMode = false
         return nil
     }
 
     /// Saves a new profile, or returns nil having set `notice` when the organization publishes a
-    /// profile by that name.
+    /// profile by that name. `durations` are the ones chosen in the form, capped at today's policy
+    /// maximum; a role without one keeps the remembered duration, as before.
     @discardableResult
-    func saveProfile(name: String, keys: [RoleKey]) -> ActivationProfile? {
-        let entries = orderedKeys(keys).map { ActivationProfile.Entry(roleKey: $0, lastDuration: remembered(for: $0)?.lastDuration) }
+    func saveProfile(name: String, keys: [RoleKey], durations: [RoleKey: Duration] = [:]) -> ActivationProfile? {
+        let entries = orderedKeys(keys).map { key in
+            let chosen = durations[key].map { min($0, (role(for: key)?.policy ?? .manualDefault).maximumDuration) }
+            return ActivationProfile.Entry(roleKey: key, lastDuration: chosen ?? remembered(for: key)?.lastDuration)
+        }
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let final = trimmed.isEmpty ? "Untitled profile" : trimmed
         if let refusal = managedNameRefusal(final) {
@@ -85,15 +99,14 @@ extension AppModel {
         state.upsertProfile(p); persist()
     }
 
-    func renameProfile(id: UUID, name: String) {
-        guard !isManagedProfile(id), var p = state.profile(id: id) else { return }
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        if let refusal = managedNameRefusal(trimmed) {
-            notice = refusal
-            return
-        }
-        p.name = trimmed; state.upsertProfile(p); persist()
+    /// Renames a profile. Returns why the name was refused, with the profile unchanged, else nil;
+    /// the editor shows the reason next to the name.
+    @discardableResult
+    func renameProfile(id: UUID, name: String) -> String? {
+        guard !isManagedProfile(id), var p = state.profile(id: id) else { return nil }
+        if let refusal = profileNameRefusal(name) { return refusal }
+        p.name = name.trimmingCharacters(in: .whitespacesAndNewlines); state.upsertProfile(p); persist()
+        return nil
     }
 
     func deleteProfile(id: UUID) {
@@ -108,6 +121,14 @@ extension AppModel {
             settings.hotKeyProfileId = nil
             applyHotKey()
         }
+    }
+
+    /// What deleting `profile` takes with it, and that it ends no access.
+    func profileDeleteMessage(_ profile: ActivationProfile) -> String {
+        var text = "The profile and its \(ProfileSummary.caption(entries: profile.entries)) are removed."
+        if profile.pinned { text += " It also leaves Quick access." }
+        if settings.hotKeyProfileId == profile.id { text += " The global shortcut will no longer run a profile." }
+        return text + " Current access is not changed."
     }
 
     /// Cancels a pending delete whose confirmation card can no longer be seen.
@@ -128,6 +149,12 @@ extension AppModel {
         let count = state.profiles.count
         guard fromOffsets.allSatisfy({ $0 < count }), toOffset <= count else { return }
         state.moveProfile(fromOffsets: fromOffsets, toOffset: toOffset); persist()
+    }
+
+    /// The keyboard's way to reorder: one step up or down among the user's own profiles.
+    func moveProfile(id: UUID, up: Bool) {
+        guard let i = state.profiles.firstIndex(where: { $0.id == id }), up ? i > 0 : i < state.profiles.count - 1 else { return }
+        moveProfile(fromOffsets: [i], toOffset: up ? i - 1 : i + 2)
     }
 
     /// Profiles shown as chips in the panel, in list order. Pinned managed profiles come first and
@@ -191,22 +218,15 @@ extension AppModel {
 
     // MARK: In-place editing (the Profiles window)
 
-    /// An empty profile to fill in the Profiles window; the caller selects it there.
-    @discardableResult
-    func newProfile() -> ActivationProfile {
-        let p = ActivationProfile(name: "New profile", entries: [])
-        state.upsertProfile(p); persist()
-        return p
-    }
-
-    /// Adds roles to a profile, keeping the entries it already has (and their durations) and the
-    /// stable order `saveProfile` uses. Keys already present are ignored.
+    /// Adds roles to a profile after the entries it already has, whose order and durations stay
+    /// as they are. Keys already present are ignored.
     func addProfileEntries(id: UUID, keys: [RoleKey]) {
-        guard !isManagedProfile(id), let p = state.profile(id: id) else { return }
-        let existing = Set(p.entries.map(\.roleKey))
-        let added = keys.filter { !existing.contains($0) }
+        guard !isManagedProfile(id), var p = state.profile(id: id) else { return }
+        var seen = Set(p.entries.map(\.roleKey))
+        let added = orderedKeys(keys.filter { seen.insert($0).inserted })
         guard !added.isEmpty else { return }
-        updateProfile(id: id, keys: p.entries.map(\.roleKey) + added)
+        p.entries += added.map { ActivationProfile.Entry(roleKey: $0, lastDuration: remembered(for: $0)?.lastDuration) }
+        state.upsertProfile(p); persist()
     }
 
     func removeProfileEntry(id: UUID, key: RoleKey) {

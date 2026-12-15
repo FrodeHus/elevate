@@ -27,7 +27,8 @@ struct AddRolesPicker: View {
             for tenant in model.tenants(for: identity.id) {
                 let roles = model.roles(for: tenant.id)
                     .filter { kind == nil || $0.key.scope.kind == kind }
-                    .filter { PanelFilter.matches(query: query, role: $0, tenantName: tenant.displayName, upn: identity.upn) }
+                    .filter { PanelFilter.matches(query: query, role: $0, tenantName: tenant.displayName, upn: identity.upn,
+                                                  extra: [model.subscriptionName(for: $0.key) ?? ""]) }
                     .sorted { ($0.key.scope.kind.rawValue, $0.displayName) < ($1.key.scope.kind.rawValue, $1.displayName) }
                 if !roles.isEmpty || model.busy.contains(tenant.id) { out.append(Group(tenant: tenant, roles: roles)) }
             }
@@ -37,10 +38,14 @@ struct AddRolesPicker: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            VStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Add roles").font(.headline)
+                    Text(profile.name).font(.subheadline).foregroundStyle(.secondary)
+                }
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                    TextField("Search roles", text: $query).textFieldStyle(.plain).focused($searchFocused)
+                    TextField("Search roles, tenants or subscriptions", text: $query).textFieldStyle(.plain).focused($searchFocused)
                 }
                 Picker("", selection: $kind) {
                     Text("All").tag(RoleScopeKind?.none)
@@ -74,16 +79,17 @@ struct AddRolesPicker: View {
             .frame(height: 300)
             Divider()
             HStack {
-                Text("Eligible roles across all accounts.").font(.caption2).foregroundStyle(.secondary)
+                // Checked roles stay checked while a search hides them, so the count covers them all.
+                Text("\(picked.count) selected").font(.caption).foregroundStyle(.secondary)
                 Spacer()
                 Button("Cancel") { onAdd([]) }.keyboardShortcut(.cancelAction)
-                Button("Add \(picked.count)") { onAdd(Array(picked)) }
+                Button(picked.isEmpty ? "Add roles" : "Add \(Plural.count(picked.count, "role"))") { onAdd(Array(picked)) }
                     .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
                     .disabled(picked.isEmpty)
             }
             .padding(10)
         }
-        .frame(width: 400)
+        .frame(width: 440)
         .onAppear { searchFocused = true }
     }
 
@@ -96,20 +102,21 @@ struct AddRolesPicker: View {
                                  set: { on in if on { picked.insert(key) } else { picked.remove(key) } })) {
                 VStack(alignment: .leading, spacing: 1) {
                     RoleNameLabel(role.displayName, isPrivileged: model.isPrivileged(role.key))
-                    if let detail = role.detail { Text(detail).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
+                    Text(RoleCaption.text(role: role, parent: model.subscriptionName(for: key)))
+                        .font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 }
             }
             .disabled(already || viewOnly != nil)
             .help(viewOnly ?? "")
             Spacer()
-            Text(already ? "in profile" : trailing(role)).font(.caption2).foregroundStyle(.secondary)
+            // An active role is still a fine thing to add: the profile is a selection, not access.
+            if already {
+                Text("Already included").font(.caption).foregroundStyle(.secondary)
+            } else if let status = ProfileRowStatus.text(model.active[key]) {
+                Text(status.text).font(.caption.weight(.medium)).foregroundStyle(status.color)
+            } else if let notes = PolicyNotes.caption(for: role.policy) {
+                Text(notes).font(.caption2).foregroundStyle(.secondary)
+            }
         }
-        .opacity(already ? 0.6 : 1)
-    }
-
-    private func trailing(_ role: EligibleRole) -> String {
-        let kindName: String = switch role.key.scope.kind { case .entraDirectory: "Entra"; case .azureResource: "Azure"; case .group: "Group"; case .appRole: "App" }
-        if let notes = PolicyNotes.caption(for: role.policy) { return "\(kindName) · \(notes)" }
-        return kindName
     }
 }

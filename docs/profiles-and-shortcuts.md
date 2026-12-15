@@ -18,15 +18,20 @@ run, edit and trigger them.
 
 ![Select mode with three roles ticked and the Save as profile button](images/tutorials/panel-select.png)
 
-Name the profile. The sheet lists what running it will ask for today: the duration Elevate
-remembers for each role, or the policy default, and which roles need approval.
+Name the profile. The sheet groups the roles by tenant and account and shows each one's scope.
+What a role is doing now (**Active now**, **Pending approval**, **Scheduled**) is shown apart
+from **Next run**, the duration the profile will propose: the one Elevate remembers for the
+role, or the policy default, never the time an active role has left. Change a duration here and
+it is saved with the profile. Tick **Pin to Quick access** to put the profile in the sidebar;
+when all pins are in use the sheet says so and you can save without pinning.
 
-![The Save as profile sheet with a name field and the three roles with their durations](images/tutorials/save-profile.png)
+![The Save as profile sheet: three roles in two tenants, two of them active now, each with a Next run duration, and a Pin to Quick access tick box](images/tutorials/save-profile.png)
 
-Click **Save**. Every ticked role is saved, including ones that are active right now. If your
+Click **Save profile**. Saving never changes current access. Every ticked role is saved, including ones that are active right now. If your
 organization publishes a profile with the name you chose, the sheet says so and stays open with
 your name and selection, so you can change the name and save again. The reason you type on a run is remembered per role, so later runs are pre-filled
-with it. You can also start from an empty profile in the Profiles window and add roles there.
+with it. You can also start from an empty profile in the Profiles window and add roles there:
+**New profile** asks for a name first and stores nothing until you choose **Create profile**.
 
 ## Pin the profiles you use most
 
@@ -94,7 +99,7 @@ Right-click a profile in the sidebar for the rest:
 
 ![A profile's menu: Deactivate roles, Run, Run with last reason, Edit, Unpin from panel, Manage profiles, Delete](images/tutorials/profile-menu.png)
 
-**Deactivate roles…** appears while some of the profile's roles are active. **Run with last
+**Deactivate roles from run…** appears while some of the profile's roles are active. **Run with last
 reason** is the same as Option-clicking, and is greyed out until the profile has a remembered
 reason. A profile that your organization publishes shows **Show…** instead of **Edit…** and has no
 pin or **Delete…**.
@@ -119,28 +124,61 @@ on that profile.
 
 ![The Profiles window: every profile on the left, the selected one edited on the right with its name, pin switch, shortcut, roles with durations and remove buttons](images/tutorials/manage-profiles.png)
 
-The list on the left holds every profile; the one you select is edited on the right, and every
-change is saved as you make it. **Done** only closes the window.
+The list on the left holds **My profiles** and, below them, the ones your **Organization**
+publishes; the one you select is edited on the right, and every change is saved as you make it.
+Nothing in this window changes current access. **Done** only closes the window.
 
-- Rename in the name field. **Pinned in panel** puts the profile in the sidebar; the shortcut
-  switch makes it the profile the global shortcut runs.
-- The roles are grouped by account and tenant. Each shows the duration the next run will propose,
-  which you can change here, and the **−** button removes it.
-- **Add roles…** opens a picker over every account and tenant, with search and an
-  All / Entra / Azure / Groups filter. Roles already in the profile are listed but greyed, so a
-  search that finds nothing new tells you why. Tenants still loading are marked.
+- Rename in the name field. A name your organization already publishes is refused, with the
+  reason under the field, and the old name stays until you pick another.
+- **Pin to Quick access** puts the profile in the sidebar. **Use global shortcut** makes it the
+  profile the shortcut runs; if another profile has the shortcut, Elevate names it and asks
+  before moving it.
+- The roles are grouped by account and tenant, each with its scope. **Next run** is the duration
+  the next run will propose, which you can change here, and the **−** button removes the role
+  from the profile only.
+- **Add roles** opens a picker over every account and tenant, with search across roles, tenants
+  and subscriptions and an All / Entra / Azure / Groups / Apps filter. Roles already in the
+  profile say **Already included**; a role that is active now can still be added. Ticked roles
+  stay ticked while you search, new roles go after the ones already there, and the button counts
+  what will be added.
 
-  ![The Add roles picker listing a tenant's roles with a tick box each; the two already in the profile are ticked and greyed](images/tutorials/add-roles.png)
+  ![The Add roles picker: roles with their scopes and a tick box each; two say Already included and others show Active now, Scheduled or Pending approval](images/tutorials/add-roles.png)
 
-- **Run…** opens the run window. **Delete…** asks first; active roles are never touched.
-- **+** under the list starts an empty profile. Drag rows to reorder; pinned profiles appear in
-  the sidebar in that order.
+- **Run…** opens the run window. The **⋯** menu holds **Move up** and **Move down**,
+  **Deactivate roles from run…** and **Delete profile…**. Deleting asks first, says whether the
+  profile leaves Quick access or the global shortcut, and never touches current access.
+- **New profile** under the list starts a named, empty profile. Drag your own profiles to
+  reorder them, or use Move up and Move down; pinned profiles appear in the sidebar in that order.
+- A published profile is read-only: it shows who publishes it and its roles, and anything the
+  organization named that could not be matched here is listed rather than replaced by a role
+  with a similar name. You can still run it and give it the global shortcut.
+
+  ![A published profile in the Profiles window: Published by your organization, a read-only role list, and no pin, delete or reorder controls](images/tutorials/manage-profiles-published.png)
+
+## End the roles a run activated
+
+Running a profile records which assignments that run created. **Deactivate roles from run…**, in
+a profile's menu or under **⋯** in the Profiles window, ends those and nothing else. It is not
+the same as deleting the profile, which never changes access.
+
+![Deactivate roles: a run picked by name, date and time, one role shared with another profile left unchecked as Keep active, one checked, and a Deactivate 1 role button](images/tutorials/deactivate-run.png)
+
+- Pick the run by the name it had, its date, and its local time and zone. The list is that
+  run's record, not the profile as it is today, so editing the profile later changes nothing here.
+- Roles that were already active when the run started were never the run's own and are not offered.
+- A role another profile also uses starts unchecked and names that profile: ending it can
+  interrupt other work. Check it if you do want it ended.
+- A role that cannot be ended yet says why and when, for example inside the five-minute minimum
+  activation period, and is not counted.
+- **Deactivate N roles** counts only the checked roles that can be ended. It is unavailable
+  offline. Each role shows its own result; a retry covers only what is still checked and did
+  not finish.
 
 ## On Windows
 
 The flyout and the Profiles window follow the same design with Fluent controls: the sidebar and
 the profile view are the same, **Ctrl-click** a profile in the sidebar to run it silently,
-**Enter** in the All list runs the first match, and **Add roles…** opens a dialog. Confirmations,
+**Enter** in the All list runs the first match, and **Add roles** opens a dialog. Confirmations,
 such as deleting a profile, are dialogs rather than cards inside the panel.
 
 ![The Windows sidebar with three pinned profiles, All 3, and the tenants below](images/tutorials/windows-profiles-row.png)
@@ -156,7 +194,7 @@ panel. In **Settings** under **Global shortcut**:
 
 1. Click **Record shortcut** and press a combination that includes ⌘, ⌃ or ⌥ (Ctrl, Alt or Win on
    Windows).
-2. Choose the profile under **Runs profile**, or flip **Runs with the global shortcut** in the
+2. Choose the profile under **Runs profile**, or flip **Use global shortcut** in the
    Profiles window.
 
 The shortcut behaves like Option-clicking the profile: it runs silently when it can and opens the

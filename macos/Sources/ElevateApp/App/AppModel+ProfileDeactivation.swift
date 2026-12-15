@@ -33,6 +33,40 @@ extension AppModel {
             .map(\.name).joined(separator: ", ")
     }
 
+    /// What the panel's last read says about a run's entry, picking the instance as the write does.
+    /// Nil when that read holds nothing to judge by; the write verifies with the provider first.
+    func profileRunReadiness(_ entry: ProfileRun.Entry, now: Date = .now) -> ProfileRun.Disposition? {
+        if entry.completed { return .completed }
+        let candidates = active.instances(for: entry.assignment.roleKey)
+        guard let current = candidates.first(where: { entry.matches($0) }) ?? (candidates.count == 1 ? candidates[0] : nil)
+        else { return nil }
+        return entry.disposition(current: current, now: now)
+    }
+
+    /// The entries of a run a pass may target: checked, not handled, and not known to be blocked.
+    func profileRunTargets(_ run: ProfileRun, excluding excluded: Set<RoleKey>, now: Date = .now) -> Set<RoleKey> {
+        Set(run.entries.filter { entry in
+            guard !entry.completed, !excluded.contains(entry.assignment.roleKey) else { return false }
+            let readiness = profileRunReadiness(entry, now: now)
+            return readiness == nil || readiness == .ready
+        }.map(\.assignment.roleKey))
+    }
+
+    /// Checked entries the last read says have already ended or been replaced. A pass verifies
+    /// them with the provider and marks them handled, so a run does not linger on them; nothing is written.
+    func profileRunEnded(_ run: ProfileRun, excluding excluded: Set<RoleKey>, now: Date = .now) -> Set<RoleKey> {
+        Set(run.entries.filter { entry in
+            guard !entry.completed, !excluded.contains(entry.assignment.roleKey) else { return false }
+            if case .skipped? = profileRunReadiness(entry, now: now) { return true }
+            return false
+        }.map(\.assignment.roleKey))
+    }
+
+    /// Entries another profile also lists start unchecked: ending one can interrupt other work.
+    func profileRunSharedEntries(_ run: ProfileRun) -> Set<RoleKey> {
+        Set(run.entries.map(\.assignment.roleKey).filter { !sharedProfileNames(for: $0, excluding: run.profileId).isEmpty })
+    }
+
     /// Re-read the provider immediately before each write. A stale panel must never make a later
     /// activation the target of an old run. Read failures remain retryable, never look like expiry.
     /// `only` restricts one pass to the roles the user kept selected; entries left out are

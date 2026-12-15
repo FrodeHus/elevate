@@ -145,6 +145,12 @@ public class ManagedProfilesCommandTests
 
         var rename = () => t.Session.RenameProfile(managed, "Other");
         rename.Should().Throw<CliException>().Which.ExitCode.Should().Be(ExitCodes.Usage);
+        // A profile of the user's own cannot be renamed onto the published name either, whatever the case.
+        var mine = t.Session.SaveProfile("Mine", [TestSession.EntraKey("role-1")]);
+        var shadow = () => t.Session.RenameProfile(mine, "PROD INCIDENT");
+        shadow.Should().Throw<CliException>().Which.ExitCode.Should().Be(ExitCodes.Usage);
+        mine.Name.Should().Be("Mine");
+        t.Session.DeleteProfile(mine.Id);
         var update = () => t.Session.UpdateProfile(managed, [TestSession.EntraKey("role-1")]);
         update.Should().Throw<CliException>();
         var delete = () => t.Session.DeleteProfile(managed.Id);

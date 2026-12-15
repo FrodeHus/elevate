@@ -80,23 +80,25 @@ struct AppModelProfileTests {
         entries = model.profile(id: p.id)?.entries ?? []
         #expect(entries.first { $0.roleKey == Sample.groupKey }?.lastDuration == .seconds(7200))
 
-        // Adding more keeps the duration already chosen. Kinds sort by their raw name here, so
-        // Azure lands before Entra.
+        // Adding more goes after what is there: the existing order and the duration chosen stay.
         model.addProfileEntries(id: p.id, keys: [Sample.azureKey])
         entries = model.profile(id: p.id)?.entries ?? []
-        #expect(entries.map(\.roleKey) == [Sample.azureKey, Sample.entraKey, Sample.groupKey])
-        #expect(entries.last?.lastDuration == .seconds(7200))
+        #expect(entries.map(\.roleKey) == [Sample.entraKey, Sample.groupKey, Sample.azureKey])
+        #expect(entries[1].lastDuration == .seconds(7200))
 
         model.removeProfileEntry(id: p.id, key: Sample.entraKey)
-        #expect(model.profile(id: p.id)?.entries.map(\.roleKey) == [Sample.azureKey, Sample.groupKey])
+        #expect(model.profile(id: p.id)?.entries.map(\.roleKey) == [Sample.groupKey, Sample.azureKey])
         cleanup(model)
     }
 
     @Test func newProfileIsEmptyAndTheShortcutBindsToOneProfile() async {
         let model = await loadedModel()
-        let fresh = model.newProfile()
+        // A draft needs a name before anything is stored.
+        #expect(model.profileNameRefusal("   ") != nil)
+        #expect(model.profiles.isEmpty)
+        #expect(model.profileNameRefusal("Fresh") == nil)
+        let fresh = model.saveProfile(name: "Fresh", keys: [])!
         #expect(model.profile(id: fresh.id)?.entries.isEmpty == true)
-        #expect(fresh.name == "New profile")
 
         model.setHotKeyProfile(fresh.id)
         #expect(model.settings.hotKeyProfileId == fresh.id)
@@ -112,6 +114,70 @@ struct AppModelProfileTests {
 
     /// The "All profiles" popover renders the delete confirmation inside the row it belongs to, so a
     /// query that filters that row away would hide the card while leaving the delete pending.
+    @Test func savingKeepsEveryTargetTheChosenDurationsAndChangesNoAccess() async {
+        let model = await loadedModel()
+        let active = Sample.assignment(Sample.azureKey, ends: .now.addingTimeInterval(42 * 60))
+        model.active[Sample.azureKey] = active
+        model.selectMode = true
+        let keys = [Sample.entraKey, Sample.azureKey, Sample.groupKey]
+
+        // One duration is changed in the form, one asks for more than the policy allows.
+        #expect(model.saveSelectedProfile(name: "Incident response", keys: keys,
+                                          durations: [Sample.entraKey: .seconds(7200), Sample.groupKey: .seconds(24 * 3600)], pin: true) == nil)
+        let saved = model.profiles[0]
+        #expect(Set(saved.entries.map(\.roleKey)) == Set(keys))
+        #expect(saved.pinned)
+        #expect(saved.entries.first { $0.roleKey == Sample.entraKey }?.lastDuration == .seconds(7200))
+        #expect(saved.entries.first { $0.roleKey == Sample.groupKey }?.lastDuration == RolePolicy.manualDefault.maximumDuration)
+        // Untouched: nothing stored, so the run resolves memory, then the policy, never time remaining.
+        #expect(saved.entries.first { $0.roleKey == Sample.azureKey }?.lastDuration == nil)
+        #expect(model.active[Sample.azureKey] == active)
+        #expect(model.state.profileRuns.isEmpty)
+        #expect(model.inFlight.isEmpty)
+        cleanup(model)
+    }
+
+    @Test func aPinThatDoesNotFitLeavesTheProfileSavedAndSaysSo() async {
+        let model = await loadedModel()
+        for i in 0..<ProfilePins.limit { #expect(model.setPinned(id: model.saveProfile(name: "P\(i)", keys: [Sample.entraKey, Sample.azureKey])!.id, true)) }
+        #expect(model.saveSelectedProfile(name: "Extra", keys: [Sample.groupKey, Sample.entraKey], pin: true) == nil)
+        let extra = model.profiles.first { $0.name == "Extra" }
+        #expect(extra?.pinned == false)
+        #expect(model.notice?.contains("saved but not pinned") == true)
+        cleanup(model)
+    }
+
+    @Test func keyboardReorderMovesOneStepAndStopsAtTheEnds() async {
+        let model = await loadedModel()
+        let ids = ["A", "B", "C"].map { model.saveProfile(name: $0, keys: [Sample.entraKey])!.id }
+        model.moveProfile(id: ids[0], up: true)
+        #expect(model.state.profiles.map(\.name) == ["A", "B", "C"])
+        model.moveProfile(id: ids[0], up: false)
+        #expect(model.state.profiles.map(\.name) == ["B", "A", "C"])
+        model.moveProfile(id: ids[2], up: true)
+        #expect(model.state.profiles.map(\.name) == ["B", "C", "A"])
+        model.moveProfile(id: ids[0], up: false)
+        #expect(model.state.profiles.map(\.name) == ["B", "C", "A"])
+        cleanup(model)
+    }
+
+    @Test func deletingSaysWhatGoesWithTheProfileAndThatAccessStays() async {
+        let model = await loadedModel()
+        let p = model.saveProfile(name: "Ops", keys: [Sample.entraKey, Sample.azureKey])!
+        #expect(model.setPinned(id: p.id, true))
+        model.setHotKeyProfile(p.id)
+        let other = model.saveProfile(name: "Other", keys: [Sample.entraKey])!
+        let message = model.profileDeleteMessage(model.profile(id: p.id)!)
+        #expect(message.contains("Quick access") && message.contains("global shortcut") && message.hasSuffix("Current access is not changed."))
+        model.active[Sample.entraKey] = Sample.assignment(Sample.entraKey)
+        model.deleteProfile(id: p.id)
+        // The shortcut is not handed to another profile, and nothing is deactivated.
+        #expect(model.settings.hotKeyProfileId == nil)
+        #expect(model.profile(id: other.id) != nil)
+        #expect(model.active[Sample.entraKey] != nil)
+        cleanup(model)
+    }
+
     @Test func pendingDeleteIsCancelledWhenTheListStopsShowingItsProfile() async {
         let model = await loadedModel()
         let ops = model.saveProfile(name: "Ops", keys: [Sample.entraKey])!

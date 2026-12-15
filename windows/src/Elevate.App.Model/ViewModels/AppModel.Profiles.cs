@@ -72,18 +72,23 @@ public sealed partial class AppModel
             ? ManagedProfileRefusal(published.Name)
             : null;
 
-    /// <summary>
-    /// Saves a new profile, or returns null having set <see cref="Notice"/> when the organization
-    /// publishes a profile by that name.
-    /// </summary>
+    /// <summary>Why a new or renamed profile cannot carry <paramref name="name"/>; null when it can. Shown next to the name.</summary>
+    public string? ProfileNameRefusal(string? name)
+    {
+        var trimmed = (name ?? string.Empty).Trim();
+        return trimmed.Length == 0 ? "Enter a name for the profile." : ManagedNameRefusal(trimmed);
+    }
+
     /// <summary>
     /// Saves the bulk selection as a profile and leaves select mode. Returns null on success, else
     /// why the name was refused, with the selection and select mode untouched for another try.
+    /// Saving never activates anything. A pin that does not fit leaves the profile saved and says so.
     /// </summary>
-    public string? SaveSelectedProfile(string name, IReadOnlyList<RoleKey> keys)
+    public string? SaveSelectedProfile(string name, IReadOnlyList<RoleKey> keys,
+        IReadOnlyDictionary<RoleKey, TimeSpan>? durations = null, bool pin = false)
     {
         var before = Notice;
-        if (SaveProfile(name, keys) is null)
+        if (SaveProfile(name, keys, durations) is not { } saved)
         {
             // The dialog shows the refusal itself; the panel's notice stays as it was.
             var refusal = Notice ?? "The profile could not be saved.";
@@ -91,14 +96,33 @@ public sealed partial class AppModel
             return refusal;
         }
 
+        if (pin && !SetPinned(saved.Id, true))
+        {
+            Notice = $"\"{saved.Name}\" was saved but not pinned: Quick access holds {ProfilePins.Limit} pinned profiles.";
+        }
+
         SelectMode = false;
         return null;
     }
 
-    public ActivationProfile? SaveProfile(string name, IEnumerable<RoleKey> keys)
+    /// <summary>
+    /// Saves a new profile, or returns null having set <see cref="Notice"/> when the organization
+    /// publishes a profile by that name. <paramref name="durations"/> are the ones chosen in the
+    /// form, capped at today's policy maximum; a role without one keeps the remembered duration.
+    /// </summary>
+    public ActivationProfile? SaveProfile(string name, IEnumerable<RoleKey> keys, IReadOnlyDictionary<RoleKey, TimeSpan>? durations = null)
     {
         ArgumentNullException.ThrowIfNull(keys);
-        var entries = OrderedKeys(keys).Select(NewEntry);
+        var entries = OrderedKeys(keys).Select(key =>
+        {
+            if (durations is null || !durations.TryGetValue(key, out var chosen))
+            {
+                return NewEntry(key);
+            }
+
+            var maximum = (Role(key)?.Policy ?? RolePolicy.ManualDefault).MaximumDuration;
+            return new ActivationProfile.Entry(key, chosen < maximum ? chosen : maximum);
+        });
         var trimmed = (name ?? string.Empty).Trim();
         var final = trimmed.Length == 0 ? "Untitled profile" : trimmed;
         if (ManagedNameRefusal(final) is { } refusal)
@@ -132,23 +156,44 @@ public sealed partial class AppModel
         Persist();
     }
 
-    public void RenameProfile(Guid id, string name)
+    /// <summary>
+    /// Renames a profile. Returns why the name was refused, with the profile unchanged, else null;
+    /// the editor shows the reason next to the name.
+    /// </summary>
+    public string? RenameProfile(Guid id, string name)
     {
-        var trimmed = (name ?? string.Empty).Trim();
-        if (trimmed.Length == 0 || IsManagedProfile(id) || State.Profile(id) is not { } p)
+        if (IsManagedProfile(id) || State.Profile(id) is not { } p)
         {
-            return;
+            return null;
         }
 
-        if (ManagedNameRefusal(trimmed) is { } refusal)
+        if (ProfileNameRefusal(name) is { } refusal)
         {
-            Notice = refusal;
-            return;
+            return refusal;
         }
 
-        p.Name = trimmed;
+        p.Name = name.Trim();
         State.UpsertProfile(p);
         Persist();
+        return null;
+    }
+
+    /// <summary>What deleting <paramref name="profile"/> takes with it, and that it ends no access.</summary>
+    public string ProfileDeleteMessage(ActivationProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        var text = $"The profile and its {ProfileSummary.Caption(profile.Entries)} are removed.";
+        if (profile.Pinned)
+        {
+            text += " It also leaves Quick access.";
+        }
+
+        if (Settings.HotKeyProfileId == profile.Id)
+        {
+            text += " The global shortcut will no longer run a profile.";
+        }
+
+        return text + " Current access is not changed.";
     }
 
     public void DeleteProfile(Guid id)
@@ -277,21 +322,24 @@ public sealed partial class AppModel
         Persist();
     }
 
-    // MARK: In-place editing (the Profiles window)
-
-    /// <summary>An empty profile to fill in the Profiles window; the caller selects it there.</summary>
-    public ActivationProfile NewProfile()
+    /// <summary>The keyboard's way to reorder: one step up or down among the user's own profiles.</summary>
+    public void MoveProfile(Guid id, bool up)
     {
-        var profile = new ActivationProfile("New profile", []);
-        State.UpsertProfile(profile);
-        Persist();
+        var i = State.Profiles.FindIndex(p => p.Id == id);
+        if (i < 0 || (up ? i == 0 : i == State.Profiles.Count - 1))
+        {
+            return;
+        }
+
+        MoveProfiles([i], up ? i - 1 : i + 2);
         Touch();
-        return profile;
     }
 
+    // MARK: In-place editing (the Profiles window)
+
     /// <summary>
-    /// Adds roles to a profile, keeping the entries it already has (and their durations) and the
-    /// stable order <see cref="SaveProfile"/> uses. Keys already present are ignored.
+    /// Adds roles to a profile after the entries it already has, whose order and durations stay
+    /// as they are. Keys already present are ignored.
     /// </summary>
     public void AddProfileEntries(Guid id, IEnumerable<RoleKey> keys)
     {
@@ -302,13 +350,15 @@ public sealed partial class AppModel
         }
 
         var existing = p.Entries.Select(e => e.RoleKey).ToHashSet();
-        var added = keys.Where(k => !existing.Contains(k)).Distinct().ToList();
+        var added = OrderedKeys(keys.Where(k => !existing.Contains(k)).Distinct());
         if (added.Count == 0)
         {
             return;
         }
 
-        UpdateProfile(id, [.. p.Entries.Select(e => e.RoleKey), .. added]);
+        p.Entries.AddRange(added.Select(NewEntry));
+        State.UpsertProfile(p);
+        Persist();
         Touch();
     }
 

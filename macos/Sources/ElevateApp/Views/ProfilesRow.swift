@@ -150,7 +150,7 @@ struct ProfileMenuItems: View {
 
     var body: some View {
         if !model.profileRuns(for: profile.id).isEmpty {
-            Button("Deactivate roles…") { ProfileActions.open(.deactivateProfile(profile.id), openWindow: openWindow) }
+            Button("Deactivate roles from run…") { ProfileActions.open(.deactivateProfile(profile.id), openWindow: openWindow) }
         }
         Button("Run…") { ProfileActions.run(profile.id, model: model, openWindow: openWindow, silentlyIfPossible: false, inPanel: true) }
         Button("Run with last reason") { ProfileActions.run(profile.id, model: model, openWindow: openWindow, silentlyIfPossible: true, inPanel: true) }
@@ -237,7 +237,7 @@ private struct ProfileDeleteConfirmation: ViewModifier {
             Button("Delete", role: .destructive) { model.deleteProfile(id: profile.id) }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("The profile and its \(ProfileSummary.caption(entries: profile.entries)) are removed. Active assignments are not changed.")
+            Text(model.profileDeleteMessage(profile))
         }
     }
 }
@@ -263,7 +263,7 @@ private struct InlineProfileDeleteConfirmation: ViewModifier {
     func body(content: Content) -> some View {
         content.inlineConfirmation(
             "Delete \"\(profile.name)\"?",
-            message: "The profile and its \(ProfileSummary.caption(entries: profile.entries)) are removed. Active assignments are not changed.",
+            message: model.profileDeleteMessage(profile),
             confirmTitle: "Delete",
             isPresented: Binding(get: { model.profileToDelete == profile.id },
                                   set: { if !$0, model.profileToDelete == profile.id { model.profileToDelete = nil } })

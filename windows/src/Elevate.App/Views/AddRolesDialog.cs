@@ -18,7 +18,8 @@ internal sealed partial class AddRolesDialog : ContentDialog
     private readonly AppModel _model;
     private readonly HashSet<RoleKey> _inProfile;
     private readonly HashSet<RoleKey> _picked = [];
-    private readonly TextBox _search = new() { PlaceholderText = "Search roles" };
+    private readonly TextBox _search = new() { PlaceholderText = "Search roles, tenants or subscriptions" };
+    private readonly TextBlock _count = new() { FontSize = 12 };
     private readonly StackPanel _groups = new() { Spacing = 8 };
     private readonly SelectorBar _kinds = new();
     private RoleScopeKind? _kind;
@@ -28,8 +29,12 @@ internal sealed partial class AddRolesDialog : ContentDialog
         ArgumentNullException.ThrowIfNull(profile);
         _model = model;
         _inProfile = profile.Entries.Select(e => e.RoleKey).ToHashSet();
-        Title = "Add roles";
-        PrimaryButtonText = "Add";
+        // The profile the roles go to, under the title.
+        var title = new StackPanel { Spacing = 1 };
+        title.Children.Add(new TextBlock { Text = "Add roles" });
+        title.Children.Add(new TextBlock { Text = profile.Name, FontSize = 13, FontWeight = Microsoft.UI.Text.FontWeights.Normal, Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"] });
+        Title = title;
+        PrimaryButtonText = "Add roles";
         CloseButtonText = "Cancel";
         IsPrimaryButtonEnabled = false;
         DefaultButton = ContentDialogButton.Primary;
@@ -50,12 +55,9 @@ internal sealed partial class AddRolesDialog : ContentDialog
         };
         content.Children.Add(_kinds);
         content.Children.Add(new ScrollViewer { MaxHeight = 320, Content = _groups, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
-        content.Children.Add(new TextBlock
-        {
-            Text = "Eligible roles across all accounts; tenants still loading are marked.",
-            FontSize = 11,
-            Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
-        });
+        // Checked roles stay checked while a search hides them, so the count covers them all.
+        _count.Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
+        content.Children.Add(_count);
         Content = content;
         Fill();
     }
@@ -76,7 +78,7 @@ internal sealed partial class AddRolesDialog : ContentDialog
             {
                 var roles = _model.RolesFor(tenant.Key)
                     .Where(r => _kind is null || r.Key.Scope.Kind == _kind)
-                    .Where(r => PanelFilter.Matches(_search.Text, r, tenant.DisplayName, identity.Upn))
+                    .Where(r => PanelFilter.Matches(_search.Text, r, tenant.DisplayName, identity.Upn, new[] { _model.SubscriptionName(r.Key) ?? string.Empty }))
                     .OrderBy(r => r.Key.Scope.Kind)
                     .ThenBy(r => r.DisplayName, StringComparer.CurrentCultureIgnoreCase)
                     .ToList();
@@ -135,22 +137,20 @@ internal sealed partial class AddRolesDialog : ContentDialog
         var key = role.Key;
         var already = _inProfile.Contains(key);
         var viewOnly = key.Scope.Kind == RoleScopeKind.EntraDirectory ? _model.EntraViewOnlyReason(key.TenantKey) : null;
-        var grid = new Grid { Padding = new Thickness(10, 4, 10, 4), ColumnSpacing = 10, MinHeight = 36, Opacity = already ? 0.6 : 1 };
+        var grid = new Grid { Padding = new Thickness(10, 4, 10, 4), ColumnSpacing = 10, MinHeight = 40 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         var label = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
         label.Children.Add(TenantGroupBox.RoleName(role.DisplayName, PrivilegedRoles.IsPrivileged(role)));
-        if (role.Detail is { } detail)
+        // The typed scope, with the parent subscription for anything nested under one.
+        label.Children.Add(new TextBlock
         {
-            label.Children.Add(new TextBlock
-            {
-                Text = detail,
-                FontSize = 12,
-                Foreground = (Brush)resources["TextFillColorSecondaryBrush"],
-                TextTrimming = TextTrimming.CharacterEllipsis,
-            });
-        }
+            Text = RoleCaption.Text(role, null, _model.SubscriptionName(key)),
+            FontSize = 12,
+            Foreground = (Brush)resources["TextFillColorSecondaryBrush"],
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        });
 
         var check = new CheckBox
         {
@@ -178,11 +178,13 @@ internal sealed partial class AddRolesDialog : ContentDialog
         };
         grid.Children.Add(check);
 
+        // An active role is still a fine thing to add: the profile is a selection, not access.
+        var status = already ? null : SaveProfileWindow.Status(_model.Active.GetValueOrDefault(key));
         var trailing = new TextBlock
         {
-            Text = already ? "in profile" : Trailing(role),
-            FontSize = 11,
-            Foreground = (Brush)resources["TextFillColorSecondaryBrush"],
+            Text = already ? "Already included" : status?.Text ?? PolicyNotes.Caption(role.Policy) ?? string.Empty,
+            FontSize = 12,
+            Foreground = (Brush)resources[status?.Brush ?? "TextFillColorSecondaryBrush"],
             VerticalAlignment = VerticalAlignment.Center,
         };
         Grid.SetColumn(trailing, 1);
@@ -190,21 +192,10 @@ internal sealed partial class AddRolesDialog : ContentDialog
         return grid;
     }
 
-    private static string Trailing(EligibleRole role)
-    {
-        var kind = role.Key.Scope.Kind switch
-        {
-            RoleScopeKind.EntraDirectory => "Entra",
-            RoleScopeKind.AzureResource => "Azure",
-            RoleScopeKind.Group => "Group",
-            _ => "App",
-        };
-        return PolicyNotes.Caption(role.Policy) is { } notes ? $"{kind} · {notes}" : kind;
-    }
-
     private void UpdateButton()
     {
-        PrimaryButtonText = $"Add {_picked.Count}";
+        _count.Text = $"{_picked.Count} selected";
+        PrimaryButtonText = _picked.Count == 0 ? "Add roles" : $"Add {SaveProfileWindow.Plural(_picked.Count, "role")}";
         IsPrimaryButtonEnabled = _picked.Count > 0;
     }
 }

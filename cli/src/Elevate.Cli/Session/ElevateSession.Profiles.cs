@@ -106,6 +106,8 @@ public sealed partial class ElevateSession
             return;
         }
 
+        // As on save: a profile of the user's own cannot take a name the organization publishes.
+        RefuseIfManagedName(trimmed);
         profile.Name = trimmed;
         Mutate(() => State.UpsertProfile(profile));
         Persist();

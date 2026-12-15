@@ -165,10 +165,19 @@ public class AppModelProfileTests
         var a = model.SaveProfile("A", [Sample.EntraKey])!;
         var b = model.SaveProfile("B", [Sample.AzureKey])!;
 
-        model.RenameProfile(a.Id, "  ");
+        model.RenameProfile(a.Id, "  ").Should().NotBeNull();
         model.Profile(a.Id)!.Name.Should().Be("A");
-        model.RenameProfile(a.Id, "Alpha");
+        model.RenameProfile(a.Id, " Alpha ").Should().BeNull();
         model.Profile(a.Id)!.Name.Should().Be("Alpha");
+
+        // The keyboard's reorder moves one step and stops at the ends.
+        model.MoveProfile(a.Id, up: true);
+        model.Profiles.Select(p => p.Id).Should().Equal(a.Id, b.Id);
+        model.MoveProfile(a.Id, up: false);
+        model.Profiles.Select(p => p.Id).Should().Equal(b.Id, a.Id);
+        model.MoveProfile(a.Id, up: false);
+        model.Profiles.Select(p => p.Id).Should().Equal(b.Id, a.Id);
+        model.MoveProfile(a.Id, up: true);
 
         model.MoveProfiles([1], 0);
         model.Profiles.Select(p => p.Id).Should().Equal(b.Id, a.Id);
@@ -177,12 +186,65 @@ public class AppModelProfileTests
         test.Settings.HotKeyProfileId = a.Id;
         model.ApplyHotKey();
         test.HotKeys.Registered.Should().NotBeNull();
+        model.SetPinned(a.Id, true).Should().BeTrue();
+        var message = model.ProfileDeleteMessage(model.Profile(a.Id)!);
+        message.Should().Contain("Quick access").And.Contain("global shortcut").And.EndWith("Current access is not changed.");
+        model.Active[Sample.EntraKey] = Sample.Assignment(Sample.EntraKey);
 
         model.DeleteProfile(a.Id);
+
+        // Nothing is deactivated, and the shortcut is not handed to another profile.
+        model.Active.ContainsKey(Sample.EntraKey).Should().BeTrue();
 
         model.Profiles.Select(p => p.Id).Should().Equal(b.Id);
         test.Settings.HotKeyProfileId.Should().BeNull();
         test.HotKeys.Registered.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task SavingKeepsEveryTargetTheChosenDurationsAndChangesNoAccess()
+    {
+        using var test = await ModelAsync();
+        var model = test.Model;
+        var active = Sample.Assignment(Sample.AzureKey, DateTimeOffset.UtcNow.AddMinutes(42));
+        model.Active[Sample.AzureKey] = active;
+        model.SelectMode = true;
+        RoleKey[] keys = [Sample.EntraKey, Sample.AzureKey, Sample.GroupKey];
+
+        // One duration is changed in the form, one asks for more than the policy allows.
+        model.SaveSelectedProfile("Incident response", keys, new Dictionary<RoleKey, TimeSpan>
+        {
+            [Sample.EntraKey] = TimeSpan.FromHours(2),
+            [Sample.GroupKey] = TimeSpan.FromHours(24),
+        }, pin: true).Should().BeNull();
+
+        var saved = model.Profiles.Single();
+        saved.Entries.Select(e => e.RoleKey).Should().BeEquivalentTo(keys);
+        saved.Pinned.Should().BeTrue();
+        saved.Entries.Single(e => e.RoleKey == Sample.EntraKey).LastDuration.Should().Be(TimeSpan.FromHours(2));
+        saved.Entries.Single(e => e.RoleKey == Sample.GroupKey).LastDuration.Should().Be(RolePolicy.ManualDefault.MaximumDuration);
+        // Untouched: nothing stored, so the run resolves memory, then the policy, never time remaining.
+        saved.Entries.Single(e => e.RoleKey == Sample.AzureKey).LastDuration.Should().BeNull();
+        model.Active[Sample.AzureKey].Should().Be(active);
+        model.State.ProfileRuns.Should().BeEmpty();
+        test.Http.Requests.Where(r => r.Method != "GET").Should().BeEmpty();
+        model.SelectMode.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task APinThatDoesNotFitLeavesTheProfileSavedAndSaysSo()
+    {
+        using var test = await ModelAsync();
+        var model = test.Model;
+        for (var i = 0; i < ProfilePins.Limit; i++)
+        {
+            model.SetPinned(model.SaveProfile($"P{i}", [Sample.EntraKey, Sample.AzureKey])!.Id, true).Should().BeTrue();
+        }
+
+        model.SaveSelectedProfile("Extra", [Sample.GroupKey, Sample.EntraKey], pin: true).Should().BeNull();
+
+        model.Profiles.Single(p => p.Name == "Extra").Pinned.Should().BeFalse();
+        model.Notice.Should().Contain("saved but not pinned");
     }
 
     [Fact]
@@ -219,14 +281,14 @@ public class AppModelProfileTests
         model.SetProfileEntryDuration(profile.Id, Sample.GroupKey, TimeSpan.FromHours(2));
         model.Profile(profile.Id)!.Entries.Single(e => e.RoleKey == Sample.GroupKey).LastDuration.Should().Be(TimeSpan.FromHours(2));
 
-        // Adding more keeps the duration already chosen.
+        // Adding more goes after what is there: the existing order and the duration chosen stay.
         model.AddProfileEntries(profile.Id, [Sample.AzureKey]);
         var entries = model.Profile(profile.Id)!.Entries;
-        entries.Select(e => e.RoleKey).Should().Equal(Sample.EntraKey, Sample.AzureKey, Sample.GroupKey);
-        entries[2].LastDuration.Should().Be(TimeSpan.FromHours(2));
+        entries.Select(e => e.RoleKey).Should().Equal(Sample.EntraKey, Sample.GroupKey, Sample.AzureKey);
+        entries[1].LastDuration.Should().Be(TimeSpan.FromHours(2));
 
         model.RemoveProfileEntry(profile.Id, Sample.EntraKey);
-        model.Profile(profile.Id)!.Entries.Select(e => e.RoleKey).Should().Equal(Sample.AzureKey, Sample.GroupKey);
+        model.Profile(profile.Id)!.Entries.Select(e => e.RoleKey).Should().Equal(Sample.GroupKey, Sample.AzureKey);
     }
 
     [Fact]
@@ -234,9 +296,11 @@ public class AppModelProfileTests
     {
         using var test = await ModelAsync();
         var model = test.Model;
-        var fresh = model.NewProfile();
-
-        fresh.Name.Should().Be("New profile");
+        // A draft needs a name before anything is stored.
+        model.ProfileNameRefusal("   ").Should().NotBeNull();
+        model.Profiles.Should().BeEmpty();
+        model.ProfileNameRefusal("Fresh").Should().BeNull();
+        var fresh = model.SaveProfile("Fresh", [])!;
         model.Profile(fresh.Id)!.Entries.Should().BeEmpty();
 
         model.SetHotKeyProfile(fresh.Id);

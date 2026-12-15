@@ -272,10 +272,12 @@ public class ManagedSettingsTests
 
         var mine = model.SaveProfile("Mine", [Sample.EntraKey])!;
         model.Notice = null;
-        model.RenameProfile(mine.Id, "OPS");
+        // A rename hands the reason to the editor, which shows it next to the name and stays open.
+        model.RenameProfile(mine.Id, "OPS").Should().Be("'Ops' is published by your organization and cannot be changed.");
 
         model.Profile(mine.Id)!.Name.Should().Be("Mine");
-        model.Notice.Should().Be("'Ops' is published by your organization and cannot be changed.");
+        model.Notice.Should().BeNull();
+        model.ProfileNameRefusal("oPs").Should().NotBeNull();
     }
 
     [Fact]

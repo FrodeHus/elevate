@@ -31,6 +31,46 @@ struct ProfileDeactivationTests {
         #expect(model.state.profileRuns[0].entries[0].displayName == "Reader")
     }
 
+    @Test func aPassTargetsOnlyCheckedEntriesThatMayEndAndLeavesSharedOnesUnchecked() async {
+        let model = await setup(StubHTTPClient())
+        defer { cleanup(model) }
+        let profile = model.saveProfile(name: "Incident response", keys: [Sample.entraKey, Sample.groupKey, Sample.azureKey])!
+        _ = model.saveProfile(name: "SOC baseline", keys: [Sample.groupKey])
+        let start = Date.now.addingTimeInterval(-600), end = Date.now.addingTimeInterval(3000)
+        func owned(_ key: RoleKey, _ id: String, start: Date = start) -> ActiveAssignment {
+            ActiveAssignment(roleKey: key, assignmentId: id, startDateTime: start, endDateTime: end, status: .active, scheduleId: id)
+        }
+        // Azure was already active when the run started, so the run never recorded it.
+        let run = ProfileRun(profileId: profile.id, profileName: profile.name, entries: [
+            .init(assignment: owned(Sample.entraKey, "contributor"), displayName: "Contributor"),
+            .init(assignment: owned(Sample.groupKey, "secadmin"), displayName: "Security Administrator"),
+        ])
+        model.state.profileRuns = [run]
+        model.active = ActiveStore([owned(Sample.entraKey, "contributor"), owned(Sample.groupKey, "secadmin"), owned(Sample.azureKey, "owner")])
+
+        let shared = model.profileRunSharedEntries(run)
+        #expect(shared == [Sample.groupKey])
+        #expect(model.profileRunTargets(run, excluding: shared) == [Sample.entraKey])
+        // Editing today's profile does not change what the run owns.
+        model.updateProfile(id: profile.id, keys: [Sample.azureKey])
+        #expect(model.profileRunTargets(run, excluding: shared) == [Sample.entraKey])
+
+        // A later activation of the same role is not this run's assignment.
+        model.active.replace(Sample.entraKey, with: [owned(Sample.entraKey, "later", start: .now.addingTimeInterval(-400))])
+        #expect(model.profileRunReadiness(run.entries[0]) == .skipped("Assignment replaced"))
+        #expect(model.profileRunTargets(run, excluding: shared).isEmpty)
+        // It is offered for clearing instead, so the run does not linger on it.
+        #expect(model.profileRunEnded(run, excluding: shared) == [Sample.entraKey])
+
+        // Inside the minimum period it is blocked, with the reason, and not counted.
+        var fresh = run
+        fresh.entries[0].assignment = owned(Sample.entraKey, "fresh", start: .now.addingTimeInterval(-10))
+        model.active.replace(Sample.entraKey, with: [fresh.entries[0].assignment])
+        if case .blocked(let reason)? = model.profileRunReadiness(fresh.entries[0]) { #expect(reason.contains("minimum activation period")) }
+        else { Issue.record("expected a blocked entry") }
+        #expect(model.profileRunTargets(fresh, excluding: []) == [Sample.groupKey])
+    }
+
     @Test func completedRunsStayInHistoryButDoNotOfferAnotherAction() async {
         let model = await setup(StubHTTPClient())
         defer { cleanup(model) }
