@@ -96,33 +96,38 @@ are in [entra-app-registration.md](entra-app-registration.md).
 
 ## 3. Add an account
 
-Click **Add account…** at the bottom of the sidebar. Pick the sign-in method for this account:
+Click **Add account…** at the bottom of the sidebar. The dialog opens on the registration
+configured in Settings:
 
-![The Add account dialog with the four sign-in methods and a note about what each supports](images/tutorials/add-account.png)
+![The Add account dialog leading with the registration from Settings](images/tutorials/add-account.png)
 
-- **Entra app registration** uses the client ID from
-  Settings — your own, your company's, or the shared Elevate app. Each tenant needs an
-  administrator to consent once; the tenant menu offers **Open admin consent link…** for every
-  account signed in this way, so consent can be granted or renewed before anything fails.
-  On macOS a signed build signs in through Microsoft's sign-in window and an unsigned one through
-  your browser; the setup text under **Use a different registration** names the redirect URI the
-  registration needs for this build (`http://localhost` on an unsigned one). On Windows the
-  Windows account picker opens, with the browser as fallback.
-- **Azure CLI app** and **Azure PowerShell app** are Microsoft's own apps. No consent, Azure
-  resource roles only. Use the PowerShell one when your tenant blocks the Azure CLI.
-- **Other app (browser sign-in)** is for any existing public-client registration that lists
-  `http://localhost`, such as a company-wide PIM app. Type its ID; what it can do depends on its
-  permissions, which Elevate reads after sign-in. For a second copy of the Elevate registration,
-  use **Use a different registration** below instead.
-- Choosing **Entra app registration** also offers **Use a different registration**, which pins
-  that one account to a client ID of its own instead of the one in Settings. See
-  [Using a second registration for some accounts](entra-app-registration.md#8-using-a-second-registration-for-some-accounts).
-  It is hidden when your organization manages the client ID.
+- **Sign in with Microsoft** uses the client ID from Settings — your own, your company's, or the
+  shared Elevate app; the card names which. It supports Entra directory roles, Azure resource
+  roles and group memberships. Each tenant needs an administrator to consent once; the tenant
+  menu offers **Open admin consent link…** for every account signed in this way, so consent can
+  be granted or renewed before anything fails. On macOS a signed build signs in through
+  Microsoft's sign-in window and an unsigned one through your browser. On Windows the Windows
+  account picker opens, with the browser as fallback.
+- **Other sign-in options** lists the other methods your organization permits, each on its own
+  page of the same window. **Back** returns without losing what you typed.
+  - **Azure CLI** and **Azure PowerShell** are Microsoft's own apps. No consent; with these,
+    Elevate currently supports Azure resource roles only, and says so before you sign in. Use the
+    PowerShell one when your tenant blocks the Azure CLI.
+  - **Custom Elevate registration** pins this one account to a client ID of its own instead of
+    the one in Settings; **View setup requirements** names the redirect URI the registration
+    needs for this build (`http://localhost` on an unsigned macOS one). See
+    [Using a second registration for some accounts](entra-app-registration.md#8-using-a-second-registration-for-some-accounts).
+    It is not offered when your organization manages the client ID.
+  - **Other application** is for any existing public-client registration that lists
+    `http://localhost`, such as a company-wide PIM app. Type its ID; what it can do depends on
+    its permissions, which Elevate reads after sign-in.
+- With no client ID in Settings the dialog opens on the list instead, and when only one method
+  is permitted it opens straight on that method.
 - An account added with the Azure CLI app, the Azure PowerShell app or an other app registration
   can be upgraded to an Entra app registration later, from its account menu (**Upgrade to Entra
   app registration…**), without losing its tenants or roles.
 
-Click **Continue**. Microsoft sign-in opens and returns you to Elevate. The account appears in
+Microsoft sign-in opens and returns you to Elevate. The account appears in
 the sidebar with its home tenant and, after a moment, the roles you are eligible for. The same
 account cannot be added twice with different methods; sign it out first.
 

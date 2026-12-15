@@ -56,6 +56,18 @@ public sealed partial class AppModel
         return toSettings || CanPin;
     }
 
+    /// <summary>
+    /// Which Add account screens policy and configuration permit right now. Read live, so a
+    /// policy change while the dialog is open shows on the next update and at submit.
+    /// </summary>
+    public AddAccountRoutes AddAccountRoutes => new(
+        defaultUsable: IsAvailable(SignInMethod.OwnApp),
+        canPin: CanPin,
+        azureCli: IsAvailable(SignInMethod.AzureCLI),
+        azurePowerShell: IsAvailable(SignInMethod.AzurePowerShell),
+        custom: IsCustomMethodAllowed,
+        settingsCanHelp: IsMethodAllowed(SignInMethod.OwnApp) && !Settings.IsClientIdManaged);
+
     /// <summary>How Add account and the Change app registration dialog name the Settings registration.</summary>
     public string SettingsRegistrationLabel
     {

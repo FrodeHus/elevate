@@ -36,6 +36,15 @@ extension AppModel {
         return toSettings || canPin
     }
 
+    /// Which Add account screens policy and configuration permit right now. Read live, so a
+    /// policy change while the dialog is open shows on the next render and at submit.
+    var addAccountRoutes: AddAccountRoutes {
+        AddAccountRoutes(defaultUsable: isAvailable(.ownApp), canPin: canPin,
+                         azureCLI: isAvailable(.azureCLI), azurePowerShell: isAvailable(.azurePowerShell),
+                         custom: isCustomMethodAllowed,
+                         settingsCanHelp: isMethodAllowed(.ownApp) && !settings.isClientIdManaged)
+    }
+
     /// How Add account and the Change app registration sheet name the Settings registration.
     var settingsRegistrationLabel: String {
         if settings.isClientIdManaged { return "managed by your organization" }

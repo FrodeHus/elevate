@@ -3,73 +3,124 @@
     x:Class="Elevate.App.Views.AddAccountWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <Grid x:Name="Root" Padding="22,6,22,22" RowSpacing="12">
+    <!-- One footprint for every page: the content scrolls at large text sizes and the footer stays put. -->
+    <Grid x:Name="Root" Padding="24,6,24,16" RowSpacing="12">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <TextBlock Grid.Row="0" Text="Add account" FontSize="18" FontWeight="SemiBold" />
+        <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Spacing="16">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Image x:Name="Logo" Width="28" Height="28" AutomationProperties.AccessibilityView="Raw" />
+                    <TextBlock Text="Elevate" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Spacing="4">
+                    <TextBlock x:Name="ScreenTitle" FontSize="24" FontWeight="Bold" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level1" />
+                    <TextBlock x:Name="ScreenSubtitle" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                </StackPanel>
 
-        <StackPanel Grid.Row="1" x:Name="Choices" Spacing="8">
-            <RadioButton x:Name="OwnAppChoice" GroupName="method" Checked="OnChoiceChanged">
-                <StackPanel>
-                    <TextBlock Text="Entra app registration" FontWeight="SemiBold" />
-                    <TextBlock x:Name="OwnAppCaption" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                <!-- Default: the registration configured in Settings. -->
+                <StackPanel x:Name="DefaultPage" Spacing="12" Visibility="Collapsed">
+                    <Border Background="{ThemeResource ElevateRaisedBrush}" BorderBrush="{ThemeResource ElevateBorderBrush}"
+                            BorderThickness="1" CornerRadius="8" Padding="16">
+                        <StackPanel Spacing="8">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock x:Name="RegistrationName" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                <Border x:Name="Recommended" Background="{ThemeResource ElevateSelectedBrush}" CornerRadius="6" Padding="8,2" VerticalAlignment="Center">
+                                    <TextBlock Text="Recommended" FontSize="12" Foreground="{ThemeResource ElevateOnSelectedBrush}" />
+                                </Border>
+                            </StackPanel>
+                            <!-- What this kind of registration supports, not what the tenant has granted. -->
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE73E;" FontSize="14" Foreground="{ThemeResource ElevateAccentBrush}" AutomationProperties.AccessibilityView="Raw" />
+                                <TextBlock Text="Entra directory roles" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE73E;" FontSize="14" Foreground="{ThemeResource ElevateAccentBrush}" AutomationProperties.AccessibilityView="Raw" />
+                                <TextBlock Text="Azure resource roles" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE73E;" FontSize="14" Foreground="{ThemeResource ElevateAccentBrush}" AutomationProperties.AccessibilityView="Raw" />
+                                <TextBlock Text="Group memberships" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock x:Name="ConsentNote" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                    <Button x:Name="MicrosoftButton" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch" MinHeight="40"
+                            Click="OnSignIn" AutomationProperties.Name="Sign in with Microsoft">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Grid Width="15" Height="15" RowSpacing="1" ColumnSpacing="1" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition />
+                                    <RowDefinition />
+                                </Grid.RowDefinitions>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition />
+                                    <ColumnDefinition />
+                                </Grid.ColumnDefinitions>
+                                <Rectangle Grid.Row="0" Grid.Column="0" Fill="#F25022" />
+                                <Rectangle Grid.Row="0" Grid.Column="1" Fill="#7FBA00" />
+                                <Rectangle Grid.Row="1" Grid.Column="0" Fill="#00A4EF" />
+                                <Rectangle Grid.Row="1" Grid.Column="1" Fill="#FFB900" />
+                            </Grid>
+                            <TextBlock Text="Sign in with Microsoft" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="OptionsLink" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" MinHeight="32"
+                            Background="Transparent" BorderThickness="0" Click="OnOptions" AutomationProperties.Name="Other sign-in options">
+                        <Grid>
+                            <TextBlock Text="Other sign-in options" />
+                            <FontIcon Glyph="&#xE76C;" FontSize="12" HorizontalAlignment="Right" AutomationProperties.AccessibilityView="Raw" />
+                        </Grid>
+                    </Button>
                 </StackPanel>
-            </RadioButton>
-            <StackPanel x:Name="RegistrationRow" Margin="28,0,0,0" Spacing="6" Visibility="Collapsed">
-                <RadioButton x:Name="SettingsRegistration" GroupName="registration" Checked="OnChoiceChanged" />
-                <RadioButton x:Name="PinnedRegistration" GroupName="registration" Content="Use a different registration" Checked="OnChoiceChanged" />
-                <StackPanel x:Name="PinnedRow" Margin="28,0,0,0" Spacing="4" Visibility="Collapsed">
-                    <TextBox x:Name="PinnedClientId" PlaceholderText="Application (client) ID" FontFamily="Cascadia Mono, Consolas" TextChanged="OnCustomChanged" />
-                    <TextBlock x:Name="PinnedHint" Text="Enter the application (client) ID as a GUID" FontSize="12"
-                               Foreground="{ThemeResource SystemFillColorCautionBrush}" TextWrapping="Wrap" Visibility="Collapsed" />
-                    <TextBlock x:Name="PinnedMatchHint" Text="Matches the registration in Settings; this account keeps this ID even if Settings changes."
-                               FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Visibility="Collapsed" />
-                    <TextBlock Text="Needs the same setup as the Elevate app: ms-appx-web://microsoft.aad.brokerplugin/{client id} and http://localhost under Mobile and desktop applications, the Graph PIM scopes, and admin consent."
-                               FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+
+                <!-- Options: one whole-row button per permitted alternative, built in code. -->
+                <Border x:Name="OptionsPage" Background="{ThemeResource ElevateRaisedBrush}" BorderBrush="{ThemeResource ElevateBorderBrush}"
+                        BorderThickness="1" CornerRadius="8" Visibility="Collapsed">
+                    <StackPanel x:Name="OptionRows" />
+                </Border>
+
+                <!-- Azure CLI / Azure PowerShell: what Elevate supports with the tool's client, before sign-in. -->
+                <Border x:Name="ToolPage" Background="{ThemeResource ElevateRaisedBrush}" BorderBrush="{ThemeResource ElevateBorderBrush}"
+                        BorderThickness="1" CornerRadius="8" Padding="12" Visibility="Collapsed">
+                    <TextBlock x:Name="ToolLimit" TextWrapping="Wrap" />
+                </Border>
+
+                <!-- Custom Elevate registration / Other application: each keeps its own client id box. -->
+                <StackPanel x:Name="ClientIdPage" Spacing="12" Visibility="Collapsed">
+                    <TextBox x:Name="PinnedClientId" Header="Application (client) ID" FontFamily="Cascadia Mono, Consolas" TextChanged="OnClientIdChanged" />
+                    <TextBox x:Name="CustomClientId" Header="Application (client) ID" FontFamily="Cascadia Mono, Consolas" TextChanged="OnClientIdChanged" />
+                    <TextBlock x:Name="GuidHint" Text="Enter the application (client) ID as a GUID" FontSize="12"
+                               Foreground="{ThemeResource ElevateAttentionBrush}" TextWrapping="Wrap" Visibility="Collapsed" />
+                    <TextBlock x:Name="KeepNote" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                    <Expander x:Name="Setup" Header="View setup requirements" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                        <TextBlock x:Name="SetupText" TextWrapping="Wrap" IsTextSelectionEnabled="True" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </Expander>
+                    <TextBlock x:Name="PinnedConsent" Text="Admin consent is required in each tenant."
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
                 </StackPanel>
+
+                <TextBlock x:Name="BlockedNotice" TextWrapping="Wrap" Visibility="Collapsed" />
+                <StackPanel x:Name="SettingsHint" Spacing="8" Visibility="Collapsed">
+                    <TextBlock Text="No Elevate app registration is configured. Set a client ID in Settings to sign in with it."
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                    <Button Content="Open Settings" Click="OnOpenSettings" />
+                </StackPanel>
+
+                <InfoBar x:Name="Error" IsOpen="False" IsClosable="False" Severity="Error" />
             </StackPanel>
-            <RadioButton x:Name="CustomChoice" GroupName="method" Checked="OnChoiceChanged">
-                <StackPanel>
-                    <TextBlock Text="Other app (browser sign-in)" FontWeight="SemiBold" />
-                    <TextBlock Text="Any registration that lists http://localhost, such as an existing company PIM app. What it can do depends on its permissions."
-                               FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
-                </StackPanel>
-            </RadioButton>
-            <StackPanel x:Name="CustomRow" Margin="28,0,0,0" Spacing="4" Visibility="Collapsed">
-                <TextBox x:Name="CustomClientId" PlaceholderText="Application (client) ID" FontFamily="Cascadia Mono, Consolas" TextChanged="OnCustomChanged" />
-                <TextBlock x:Name="CustomHint" Text="Enter the application (client) ID as a GUID" FontSize="12"
-                           Foreground="{ThemeResource SystemFillColorCautionBrush}" Visibility="Collapsed" />
+        </ScrollViewer>
+
+        <Grid Grid.Row="1">
+            <Button x:Name="BackButton" Content="Back" Click="OnBack" MinWidth="90" HorizontalAlignment="Left" />
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                <ProgressRing x:Name="Working" Width="20" Height="20" IsActive="False" Visibility="Collapsed" VerticalAlignment="Center"
+                              AutomationProperties.Name="Signing in" />
+                <Button x:Name="CancelButton" Content="Cancel" Click="OnCancel" MinWidth="90" />
+                <Button x:Name="SignInButton" Content="Sign in" Style="{StaticResource AccentButtonStyle}" Click="OnSignIn" MinWidth="110" />
             </StackPanel>
-            <RadioButton x:Name="CliChoice" GroupName="method" Checked="OnChoiceChanged">
-                <StackPanel>
-                    <TextBlock Text="Azure CLI app" FontWeight="SemiBold" />
-                    <TextBlock Text="Microsoft's Azure CLI app; no consent needed. Supports activation of Azure resource roles only."
-                               FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
-                </StackPanel>
-            </RadioButton>
-            <RadioButton x:Name="PowerShellChoice" GroupName="method" Checked="OnChoiceChanged">
-                <StackPanel>
-                    <TextBlock Text="Azure PowerShell app" FontWeight="SemiBold" />
-                    <TextBlock Text="For tenants that block the Azure CLI app. Supports activation of Azure resource roles only."
-                               FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
-                </StackPanel>
-            </RadioButton>
-        </StackPanel>
-
-        <InfoBar Grid.Row="2" x:Name="Limits" IsOpen="True" IsClosable="False" Severity="Informational" />
-
-        <InfoBar Grid.Row="3" x:Name="Error" IsOpen="False" IsClosable="False" Severity="Error" />
-
-        <StackPanel Grid.Row="5" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-            <ProgressRing x:Name="Working" Width="20" Height="20" IsActive="False" Visibility="Collapsed" VerticalAlignment="Center" />
-            <Button x:Name="CancelButton" Content="Cancel" Click="OnCancel" MinWidth="90" />
-            <Button x:Name="ContinueButton" Content="Continue" Style="{StaticResource AccentButtonStyle}" Click="OnContinue" MinWidth="110" />
-        </StackPanel>
+        </Grid>
     </Grid>
 </Window>

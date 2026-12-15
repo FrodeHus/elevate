@@ -58,7 +58,7 @@ public class SignInMethodTests
         custom.LimitationSummary.Should().BeNull();
         SignInMethod.AzureCLI.IsPreauthorisedForEntraActivation.Should().BeFalse();
         SignInMethod.AzureCLI.LimitationSummary.Should()
-            .Be("Supports Azure resource roles only. Entra roles are neither read nor activated.");
+            .Contain("supports Azure resource roles only");
         SignInMethod.AzureCLI.EntraViewOnlyReason.Should().StartWith("This account was added with the Azure CLI app");
         SignInMethod.OwnApp.EntraViewOnlyReason.Should().BeNull();
     }

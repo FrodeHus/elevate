@@ -3,177 +3,255 @@ using Elevate.App.Shell;
 using Elevate.App.ViewModels;
 using Elevate.Core.Models;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
 
 namespace Elevate.App.Views;
 
 /// <summary>
-/// Picks the sign-in method for a new account. The own-app row needs a client id in Settings; the
-/// first-party rows work out of the box through the system browser. Port of the macOS <c>AddAccountView</c>.
+/// Signs a new account in. Leads with the registration configured in Settings; the permitted
+/// alternatives sit behind "Other sign-in options" as further pages of the same window. Which
+/// pages exist and where the dialog opens is <see cref="AddAccountRoutes"/>, read live from the
+/// model. Port of the macOS <c>AddAccountView</c>.
 /// </summary>
 public sealed partial class AddAccountWindow : Window
 {
     private readonly AppModel _model;
+    private readonly Dictionary<AddAccountScreen, Button> _rows = [];
+    private AddAccountScreen _screen;
     private bool _working;
 
     public AddAccountWindow(AppModel model, SignInMethod? preselected)
     {
         InitializeComponent();
         _model = model;
-        DialogWindows.Configure(this, "Add account", 460, 560, Root, autoHeight: true);
-        DialogWindows.DefaultButton(Root, ContinueButton);
+        // A fixed height: the window keeps one size across pages instead of following the content.
+        DialogWindows.Configure(this, "Add account", 460, 540, Root);
+        var icon = Path.Combine(AppContext.BaseDirectory, "Assets", "Elevate.ico");
+        if (File.Exists(icon))
+        {
+            Logo.Source = new BitmapImage(new Uri(icon));
+        }
+
+        // Kept in separate boxes so an id typed for one kind of registration never reaches the other.
         CustomClientId.Text = model.RememberedCustomClientId;
         PinnedClientId.Text = model.RememberedPinnedClientId;
-        var ownAppAvailable = model.IsAvailable(SignInMethod.OwnApp);
-        // The Entra row is usable through either registration, so it stays enabled when only a
-        // registration of the account's own is reachable.
-        OwnAppChoice.IsEnabled = ownAppAvailable || model.CanPin;
-        SettingsRegistration.Content = $"Use the registration in Settings ({model.SettingsRegistrationLabel})";
-        SettingsRegistration.IsEnabled = ownAppAvailable;
-        // Hidden entirely when the organization manages the client id: there is nothing to choose.
-        PinnedRegistration.Visibility = model.CanPin ? Visibility.Visible : Visibility.Collapsed;
-        if (ownAppAvailable || !model.CanPin)
+        _screen = model.AddAccountRoutes.Initial(preselected);
+        if (_screen == AddAccountScreen.Pinned && preselected?.PinnedClientId is { } pin)
         {
-            SettingsRegistration.IsChecked = true;
-        }
-        else
-        {
-            PinnedRegistration.IsChecked = true;
+            PinnedClientId.Text = pin;
         }
 
-        OwnAppCaption.Text = !ownAppAvailable && !model.CanPin
-            ? "Unavailable — configure a client ID in Settings."
-            : model.UsesSharedApp
-                ? "Signs in with Windows (WAM) using the shared Elevate app (no SLA) configured in Settings; an administrator must grant consent once per tenant. Supports Entra roles, Azure roles and PIM for Groups."
-                : "Signs in with Windows (WAM) using the client ID from Settings; needs admin consent in each tenant. Supports Entra roles, Azure roles and PIM for Groups.";
-        // A method the organization does not permit is not offered at all: its row goes, and so
-        // does the client-id box under "Other app (browser sign-in)" when custom registrations are withheld.
-        var offered = model.AvailableMethods;
-        OwnAppChoice.Visibility = Offered(offered, SignInMethodKind.OwnApp);
-        CliChoice.Visibility = Offered(offered, SignInMethodKind.AzureCLI);
-        PowerShellChoice.Visibility = Offered(offered, SignInMethodKind.AzurePowerShell);
-        CustomChoice.Visibility = model.IsCustomMethodAllowed ? Visibility.Visible : Visibility.Collapsed;
-        var initial = preselected ?? (ownAppAvailable || model.CanPin ? SignInMethod.OwnApp : SignInMethod.AzureCLI);
-        if (initial.PinnedClientId is { } preselectedPin && model.CanPin)
+        // Enter signs in from a client id box; on a button (an options row included) Enter is
+        // that button's own, so a row only navigates.
+        Root.KeyDown += (_, e) =>
         {
-            PinnedClientId.Text = preselectedPin;
-            PinnedRegistration.IsChecked = true;
-        }
-
-        var choice = Row(initial.Kind);
-        if (choice.Visibility != Visibility.Visible)
-        {
-            // Every fixed method may be withheld, leaving "Other app (browser sign-in)" as all
-            // there is — and it may be withheld too, in which case the dialog has nothing to offer.
-            choice = new[] { OwnAppChoice, CliChoice, PowerShellChoice, CustomChoice }
-                .FirstOrDefault(r => r.Visibility == Visibility.Visible) ?? OwnAppChoice;
-        }
-
-        if (choice.Visibility == Visibility.Visible)
-        {
-            choice.IsChecked = true;
-        }
-        else
-        {
-            Error.Message = AppModel.DisallowedMethodNotice;
-            Error.IsOpen = true;
-        }
-
+            if (e.Key == Windows.System.VirtualKey.Enter && e.OriginalSource is TextBox)
+            {
+                e.Handled = true;
+                Submit();
+            }
+        };
         Update();
+        Root.Loaded += (_, _) => FocusPage(null);
     }
 
-    private static Visibility Offered(IReadOnlyList<SignInMethod> methods, SignInMethodKind kind) =>
-        methods.Any(m => m.Kind == kind) ? Visibility.Visible : Visibility.Collapsed;
-
-    private RadioButton Row(SignInMethodKind kind) => kind switch
+    /// <summary>The method the current page signs in with, or null on a page that only navigates.</summary>
+    private SignInMethod? Method => _screen switch
     {
-        SignInMethodKind.OwnApp => OwnAppChoice,
-        SignInMethodKind.AzurePowerShell => PowerShellChoice,
-        SignInMethodKind.Custom => CustomChoice,
-        _ => CliChoice,
+        AddAccountScreen.DefaultSignIn => SignInMethod.OwnApp,
+        AddAccountScreen.AzureCLI => SignInMethod.AzureCLI,
+        AddAccountScreen.AzurePowerShell => SignInMethod.AzurePowerShell,
+        // A placeholder id keeps the method's kind while the box is empty; it is never a valid GUID.
+        AddAccountScreen.Pinned => SignInMethod.PinnedApp(Typed(PinnedClientId) is { Length: > 0 } id ? id : "-"),
+        AddAccountScreen.Custom => SignInMethod.Custom(Typed(CustomClientId) is { Length: > 0 } id ? id : "-"),
+        _ => null,
     };
 
-    private SignInMethod Selection
-    {
-        get
-        {
-            if (OwnAppChoice.IsChecked == true)
-            {
-                if (PinnedRegistration.IsChecked != true)
-                {
-                    return SignInMethod.OwnApp;
-                }
+    private static string Typed(TextBox box) => box.Text.Trim();
 
-                var pinned = PinnedClientId.Text.Trim();
-                // A placeholder id keeps the method pinned while the box is empty, so the dialog
-                // stays on "Use a different registration" instead of falling back to Settings.
-                return SignInMethod.PinnedApp(pinned.Length > 0 ? pinned : "-");
-            }
-
-            if (CustomChoice.IsChecked == true)
-            {
-                var id = CustomClientId.Text.Trim();
-                return id.Length > 0 ? SignInMethod.Custom(id) : SignInMethod.Custom("-");
-            }
-
-            return PowerShellChoice.IsChecked == true ? SignInMethod.AzurePowerShell : SignInMethod.AzureCLI;
-        }
-    }
+    private static Visibility Shown(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
 
     private void Update()
     {
-        var selection = Selection;
-        // Nothing to choose between when a registration of the account's own is unavailable, so
-        // the whole sub-section goes rather than leaving one row that cannot be unpicked.
-        RegistrationRow.Visibility = _model.CanPin && OwnAppChoice.IsChecked == true && OwnAppChoice.Visibility == Visibility.Visible
-            ? Visibility.Visible
-            : Visibility.Collapsed;
-        var pinnedChosen = OwnAppChoice.IsChecked == true && PinnedRegistration.IsChecked == true;
-        PinnedRow.Visibility = pinnedChosen ? Visibility.Visible : Visibility.Collapsed;
-        var typedPin = PinnedClientId.Text.Trim();
-        var pinIsGuid = AppSettings.IsValidClientId(typedPin);
-        PinnedHint.Visibility = pinnedChosen && typedPin.Length > 0 && !pinIsGuid ? Visibility.Visible : Visibility.Collapsed;
-        PinnedMatchHint.Visibility = pinnedChosen && pinIsGuid && _model.MatchesSettingsClientId(typedPin)
-            ? Visibility.Visible
-            : Visibility.Collapsed;
-        CustomRow.Visibility = CustomChoice.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-        CustomHint.Visibility = CustomChoice.IsChecked == true && CustomClientId.Text.Trim().Length > 0 && !AppSettings.IsValidClientId(CustomClientId.Text)
-            ? Visibility.Visible
-            : Visibility.Collapsed;
-        if (selection.LimitationSummary is { } summary)
+        var routes = _model.AddAccountRoutes;
+        var method = Method;
+        ScreenTitle.Text = AddAccountRoutes.Title(_screen);
+        ScreenSubtitle.Text = AddAccountRoutes.Subtitle(_screen);
+        ScreenSubtitle.Visibility = Shown(ScreenSubtitle.Text.Length > 0);
+
+        DefaultPage.Visibility = Shown(_screen == AddAccountScreen.DefaultSignIn);
+        // The real registration behind the default route; the shared-app wording only when it is one.
+        RegistrationName.Text = _model.UsesSharedApp
+            ? "Shared Elevate app"
+            : _model.Settings.IsClientIdManaged
+                ? "Your organization's Elevate app"
+                : $"Elevate app registration ({_model.SettingsRegistrationLabel})";
+        Recommended.Visibility = Shown(_model.UsesSharedApp);
+        ConsentNote.Text = _model.UsesSharedApp
+            ? "Signs in with Windows. Requires admin consent in each tenant. The shared app is a convenience with no SLA."
+            : "Signs in with Windows. Requires admin consent in each tenant.";
+        OptionsLink.Visibility = Shown(routes.ShowsOptionsLink);
+        OptionsLink.IsEnabled = !_working;
+
+        OptionsPage.Visibility = Shown(_screen == AddAccountScreen.Options);
+        if (_screen == AddAccountScreen.Options)
         {
-            Limits.Severity = InfoBarSeverity.Informational;
-            Limits.Title = summary;
-            Limits.Message = $"Microsoft grants the {selection.DisplayName} no Graph PIM permissions, so Elevate skips Entra directory roles for this account entirely. Azure resource roles are discovered, activated and deactivated normally. Use your own or another app registration for Entra roles.";
-        }
-        else if (selection.IsCustom)
-        {
-            Limits.Severity = InfoBarSeverity.Informational;
-            Limits.Title = "Capabilities depend on what the app was consented for.";
-            Limits.Message = "The registration needs http://localhost as a redirect URI under the Mobile and desktop applications platform (no secret is used). Elevate reads the granted scopes from the token after sign-in: if RoleAssignmentSchedule.ReadWrite.Directory is missing, the account is marked as supporting Azure resource roles only.";
-        }
-        else
-        {
-            Limits.Severity = InfoBarSeverity.Success;
-            Limits.Title = "Entra and Azure resource roles: activate and deactivate.";
-            Limits.Message = "Sign-in uses the Windows account picker. The registration must list ms-appx-web://microsoft.aad.brokerplugin/{client id} and http://localhost as redirect URIs.";
+            BuildRows(routes);
         }
 
-        ContinueButton.IsEnabled = !_working && _model.IsAvailable(selection);
-        CancelButton.IsEnabled = !_working;
+        var tool = _screen is AddAccountScreen.AzureCLI or AddAccountScreen.AzurePowerShell;
+        ToolPage.Visibility = Shown(tool);
+        ToolLimit.Text = method?.LimitationSummary ?? string.Empty;
+
+        var pinned = _screen == AddAccountScreen.Pinned;
+        var custom = _screen == AddAccountScreen.Custom;
+        ClientIdPage.Visibility = Shown(pinned || custom);
+        PinnedClientId.Visibility = Shown(pinned);
+        CustomClientId.Visibility = Shown(custom);
+        PinnedClientId.IsEnabled = CustomClientId.IsEnabled = !_working;
+        var typed = pinned ? Typed(PinnedClientId) : Typed(CustomClientId);
+        var isGuid = AppSettings.IsValidClientId(typed);
+        GuidHint.Visibility = Shown((pinned || custom) && typed.Length > 0 && !isGuid);
+        KeepNote.Visibility = Shown(pinned);
+        KeepNote.Text = pinned && isGuid && _model.MatchesSettingsClientId(typed)
+            ? "Matches the registration in Settings; this account keeps this ID even if Settings changes."
+            : "This account keeps its own client ID even if the default changes.";
+        SetupText.Text = pinned
+            ? "Needs the same setup as the Elevate app: ms-appx-web://microsoft.aad.brokerplugin/{client id} and http://localhost under Mobile and desktop applications, the Graph PIM scopes, and admin consent."
+            : "The registration needs http://localhost as a redirect URI under the Mobile and desktop applications platform (no secret is used). Elevate reads the granted scopes after sign-in: if RoleAssignmentSchedule.ReadWrite.Directory is missing, the account is marked as supporting Azure resource roles only.";
+        PinnedConsent.Visibility = Shown(pinned);
+
+        var blocked = _screen == AddAccountScreen.Blocked;
+        // Settings is offered only when changing it can help; otherwise the organization's notice.
+        SettingsHint.Visibility = Shown(routes.SettingsCanHelp && (blocked || _screen == AddAccountScreen.Options));
+        BlockedNotice.Visibility = Shown(blocked && !routes.SettingsCanHelp);
+        BlockedNotice.Text = AppModel.DisallowedMethodNotice;
+
+        var canSubmit = !_working && method is { } m && _model.IsAvailable(m);
+        MicrosoftButton.IsEnabled = canSubmit;
+        SignInButton.IsEnabled = canSubmit;
+        SignInButton.Visibility = Shown(method is not null && _screen != AddAccountScreen.DefaultSignIn);
+        BackButton.Visibility = Shown(routes.Back(_screen) is not null);
+        BackButton.IsEnabled = !_working;
+        CancelButton.Content = blocked ? "Close" : "Cancel";
+        CancelButton.IsEnabled = !_working || blocked;
         Working.IsActive = _working;
-        Working.Visibility = _working ? Visibility.Visible : Visibility.Collapsed;
+        Working.Visibility = Shown(_working);
     }
 
-    private void OnChoiceChanged(object sender, RoutedEventArgs e) => Update();
+    private void BuildRows(AddAccountRoutes routes)
+    {
+        OptionRows.Children.Clear();
+        _rows.Clear();
+        foreach (var option in routes.Alternatives)
+        {
+            var text = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+            text.Children.Add(new TextBlock { Text = AddAccountRoutes.Title(option), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+            text.Children.Add(new TextBlock
+            {
+                Text = AddAccountRoutes.Subtitle(option),
+                FontSize = 12,
+                TextWrapping = TextWrapping.Wrap,
+                Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+            });
+            var icon = new FontIcon
+            {
+                Glyph = Glyph(option),
+                FontSize = 22,
+                Foreground = (Brush)Application.Current.Resources["ElevateAccentBrush"],
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            var chevron = new FontIcon { Glyph = "", FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+            var content = new Grid { ColumnSpacing = 12 };
+            content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(32) });
+            content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            Grid.SetColumn(text, 1);
+            Grid.SetColumn(chevron, 2);
+            content.Children.Add(icon);
+            content.Children.Add(text);
+            content.Children.Add(chevron);
+            // The whole row is the button: Enter or Space on it navigates and nothing else.
+            var row = new Button
+            {
+                Content = content,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                Padding = new Thickness(12),
+                MinHeight = 48,
+                Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                BorderThickness = new Thickness(0),
+                IsEnabled = !_working,
+            };
+            AutomationProperties.SetName(row, $"{AddAccountRoutes.Title(option)}. {AddAccountRoutes.Subtitle(option)}");
+            row.Click += (_, _) => Go(option, null);
+            OptionRows.Children.Add(row);
+            _rows[option] = row;
+        }
+    }
 
-    private void OnCustomChanged(object sender, TextChangedEventArgs e) => Update();
+    private static string Glyph(AddAccountScreen screen) => screen switch
+    {
+        AddAccountScreen.AzureCLI => "",
+        AddAccountScreen.AzurePowerShell => "",
+        AddAccountScreen.Pinned => "",
+        _ => "",
+    };
+
+    /// <summary>Moves to <paramref name="next"/>; drafts stay as typed and nothing is saved.</summary>
+    private void Go(AddAccountScreen next, AddAccountScreen? cameFrom)
+    {
+        Error.IsOpen = false;
+        Setup.IsExpanded = false;
+        _screen = next;
+        Update();
+        FocusPage(cameFrom);
+    }
+
+    /// <summary>Focus follows the page; going back, it returns to the row that was left.</summary>
+    private void FocusPage(AddAccountScreen? cameFrom)
+    {
+        Control? target = _screen switch
+        {
+            AddAccountScreen.DefaultSignIn => cameFrom is null ? MicrosoftButton : OptionsLink,
+            AddAccountScreen.Options => cameFrom is { } left && _rows.TryGetValue(left, out var row) ? row : _rows.Values.FirstOrDefault(),
+            AddAccountScreen.Pinned => PinnedClientId,
+            AddAccountScreen.Custom => CustomClientId,
+            AddAccountScreen.Blocked => CancelButton,
+            _ => SignInButton,
+        };
+        DispatcherQueue.TryEnqueue(() => target?.Focus(FocusState.Programmatic));
+    }
+
+    private void OnClientIdChanged(object sender, TextChangedEventArgs e) => Update();
+
+    private void OnOptions(object sender, RoutedEventArgs e) => Go(AddAccountScreen.Options, null);
+
+    private void OnBack(object sender, RoutedEventArgs e)
+    {
+        if (_model.AddAccountRoutes.Back(_screen) is { } back)
+        {
+            Go(back, _screen);
+        }
+    }
 
     private void OnCancel(object sender, RoutedEventArgs e) => Close();
 
-    private async void OnContinue(object sender, RoutedEventArgs e)
+    private void OnOpenSettings(object sender, RoutedEventArgs e)
     {
-        if (_working)
+        App.Current.OpenSettings();
+        Close();
+    }
+
+    private void OnSignIn(object sender, RoutedEventArgs e) => Submit();
+
+    private async void Submit()
+    {
+        // One sign-in at a time: a repeated Enter while the picker or browser is open does nothing.
+        if (_working || Method is not { } chosen || !_model.IsAvailable(chosen))
         {
             return;
         }
@@ -182,10 +260,10 @@ public sealed partial class AddAccountWindow : Window
         Error.IsOpen = false;
         Update();
         var previousNotice = _model.Notice;
-        var chosen = Selection;
         bool added;
         try
         {
+            // The model rechecks policy and availability itself and never substitutes a method.
             added = await _model.AddAccountAsync(chosen);
         }
         catch (Exception ex)

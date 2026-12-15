@@ -1,204 +1,354 @@
 import SwiftUI
 import ElevateCore
 
-/// Picks the sign-in method for a new account. The Entra app registration row uses the Settings
-/// registration or one the account keeps for itself; the two first-party rows work out of the
-/// box through the loopback browser flow.
+/// Signs a new account in. Leads with the registration configured in Settings; the permitted
+/// alternatives sit behind "Other sign-in options" as further pages of the same window. Which
+/// pages exist and where the dialog opens is `AddAccountRoutes`, read live from the model.
 struct AddAccountView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    /// Which radio row is chosen. `custom` is a row, not a method, until a client id is typed.
-    private enum Choice: Hashable { case fixed(SignInMethod), custom }
-    /// Which registration the "Entra app registration" row uses.
-    private enum Registration: Hashable { case settings, different }
 
-    @State private var choice: Choice?
-    @State private var registration: Registration?
+    /// The page shown, or nil for wherever the routes open.
+    @State private var screen: AddAccountScreen?
+    // Kept apart so an id typed for one kind of registration never reaches the other.
     @State private var customClientId = ""
     @State private var pinnedClientId = ""
+    @State private var showSetup = false
     @State private var error: String?
     @State private var working = false
+    @FocusState private var focus: AddAccountScreen?
 
     init() {}
 
-    /// Preselects "Use a different registration" under the Entra row. Used only by previews and
-    /// the offscreen visual-check test, since `@State` cannot otherwise be set from outside.
+    /// Opens on `screen`. Used by previews and the offscreen visual-check test, since `@State`
+    /// cannot otherwise be set from outside.
+    init(screen: AddAccountScreen) { _screen = State(initialValue: screen) }
+
+    /// Opens on the "Custom Elevate registration" page; kept for the visual-check harness.
     init(startWithDifferentRegistration: Bool) {
-        _registration = State(initialValue: startWithDifferentRegistration ? .different : .settings)
+        _screen = State(initialValue: startWithDifferentRegistration ? .pinned : nil)
     }
 
-    private var methods: [SignInMethod] { model.availableMethods }
-    /// The Entra row is usable through either registration.
-    private func rowEnabled(_ m: SignInMethod) -> Bool {
-        m == .ownApp ? (model.isAvailable(.ownApp) || model.canPin) : model.isAvailable(m)
-    }
-    private var selectedChoice: Choice {
-        // With every fixed method withheld by the organization, "Other app" is all that is left
-        // — and it may be withheld too, in which case the dialog has nothing to offer.
-        choice ?? methods.first { rowEnabled($0) }.map(Choice.fixed) ?? methods.first.map(Choice.fixed) ?? .custom
-    }
-    private var selectedRegistration: Registration {
-        registration ?? (model.isAvailable(.ownApp) || !model.canPin ? .settings : .different)
-    }
-    private var selection: SignInMethod {
-        switch selectedChoice {
-        case .fixed(.ownApp) where selectedRegistration == .different: .pinned(pinnedClientId)
-        case .fixed(let m): m
+    private var routes: AddAccountRoutes { model.addAccountRoutes }
+    private var current: AddAccountScreen { screen ?? routes.initial() }
+
+    /// The method the current page signs in with, or nil on a page that only navigates.
+    private var method: SignInMethod? {
+        switch current {
+        case .defaultSignIn: .ownApp
+        case .azureCLI: .azureCLI
+        case .azurePowerShell: .azurePowerShell
+        case .pinned: .pinned(pinnedClientId)
         case .custom: .custom(clientId: customClientId.trimmingCharacters(in: .whitespacesAndNewlines))
+        case .options, .blocked: nil
         }
     }
+    private var canSubmit: Bool { !working && (method.map(model.isAvailable) ?? false) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if methods.contains(.ownApp) {
-                methodPicker([.ownApp], includeCustom: false)
-                if selectedChoice == .fixed(.ownApp) { registrationOptions.padding(.leading, 20) }
-            }
-            methodPicker(methods.filter { $0 != .ownApp }, includeCustom: model.isCustomMethodAllowed)
-            if selectedChoice == .custom {
-                TextField("Application (client) ID", text: $customClientId)
-                    .textFieldStyle(.roundedBorder)
-                    .font(.body.monospaced())
-                    .padding(.leading, 20)
-                if !customClientId.isEmpty, !model.isAvailable(selection) {
-                    Text("Enter the application (client) ID as a GUID").font(.caption).foregroundStyle(.orange).padding(.leading, 20)
+        VStack(spacing: 0) {
+            // The page scrolls at large text sizes; the footer below stays reachable.
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    header
+                    page
+                    if let error {
+                        Label(error, systemImage: "exclamationmark.triangle")
+                            .font(.callout).foregroundStyle(PanelTheme.danger).textSelection(.enabled)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
+                .padding(24)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            limitations
-            if let error { Text(error).font(.caption).foregroundStyle(.red).textSelection(.enabled) }
-            HStack {
-                if working { ProgressView().controlSize(.small) }
-                Spacer()
-                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).disabled(working)
-                Button("Continue") { Task { await add() } }
-                    .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
-                    .disabled(working || !model.isAvailable(selection))
-            }
+            Divider()
+            footer.padding(.horizontal, 24).padding(.vertical, 12)
         }
-        .padding(16).frame(width: 460)
+        // One footprint for every page, so the window does not resize between steps.
+        .frame(width: 460, height: 540)
         .navigationTitle("Add account")
         .onAppear {
             customClientId = model.rememberedCustomClientId
             pinnedClientId = model.rememberedPinnedClientId
+            focus = current
+        }
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 28, height: 28)
+                    .accessibilityHidden(true)
+                Text("Elevate").font(.title2.weight(.semibold))
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(current.title).font(.title.weight(.bold)).accessibilityAddTraits(.isHeader)
+                if !current.subtitle.isEmpty {
+                    Text(current.subtitle).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var page: some View {
+        switch current {
+        case .defaultSignIn: defaultPage
+        case .options: optionsPage
+        case .azureCLI, .azurePowerShell: toolPage
+        case .pinned: pinnedPage
+        case .custom: customPage
+        case .blocked: blockedPage
+        }
+    }
+
+    // MARK: Pages
+
+    @ViewBuilder private var defaultPage: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Text(registrationName).font(.headline)
+                if model.usesSharedApp {
+                    Text("Recommended").font(.caption.weight(.medium)).foregroundStyle(PanelTheme.accent)
+                        .padding(.horizontal, 8).padding(.vertical, 2)
+                        .background(PanelTheme.selected, in: RoundedRectangle(cornerRadius: 6))
+                }
+            }
+            // What this kind of registration supports, not what the tenant has granted.
+            ForEach(["Entra directory roles", "Azure resource roles", "Group memberships"], id: \.self) { feature in
+                Label(feature, systemImage: "checkmark").labelStyle(SupportedFeature())
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(PanelTheme.raised, in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(PanelTheme.border))
+        .accessibilityElement(children: .combine)
+
+        Label(model.usesSharedApp
+              ? "Requires admin consent in each tenant. The shared app is a convenience with no SLA."
+              : "Requires admin consent in each tenant.",
+              systemImage: "info.circle")
+            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+
+        Button { submit() } label: {
+            HStack(spacing: 8) {
+                MicrosoftMark()
+                Text("Sign in with Microsoft").fontWeight(.semibold)
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.borderedProminent).controlSize(.large)
+        .keyboardShortcut(.defaultAction)
+        .disabled(!canSubmit)
+        .focused($focus, equals: .defaultSignIn)
+
+        if routes.showsOptionsLink {
+            Button { go(.options) } label: {
+                HStack {
+                    Text("Other sign-in options")
+                    Spacer()
+                    Image(systemName: "chevron.right").foregroundStyle(.secondary).accessibilityHidden(true)
+                }
+                .frame(minHeight: 28).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(working)
+        }
+    }
+
+    /// The real registration behind the default route; the shared-app wording only when it is one.
+    private var registrationName: String {
+        if model.usesSharedApp { return "Shared Elevate app" }
+        if model.settings.isClientIdManaged { return "Your organization's Elevate app" }
+        return "Elevate app registration (\(model.settingsRegistrationLabel))"
+    }
+
+    @ViewBuilder private var optionsPage: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(routes.alternatives.enumerated()), id: \.element) { index, option in
+                if index > 0 { Divider().padding(.horizontal, 12) }
+                // The whole row is the button; Return on it only navigates.
+                Button { go(option) } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: Self.symbol(for: option)).font(.title2).foregroundStyle(PanelTheme.accent)
+                            .frame(width: 32).accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(option.title).font(.headline)
+                            Text(option.subtitle).font(.callout).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right").foregroundStyle(.secondary).accessibilityHidden(true)
+                    }
+                    .padding(12).frame(minHeight: 48).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .focused($focus, equals: option)
+            }
+        }
+        .background(PanelTheme.raised, in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(PanelTheme.border))
+
+        if routes.settingsCanHelp { settingsHint }
+    }
+
+    private static func symbol(for screen: AddAccountScreen) -> String {
+        switch screen {
+        case .azureCLI: "terminal"
+        case .azurePowerShell: "greaterthan.square"
+        case .pinned: "key"
+        default: "macwindow"
+        }
+    }
+
+    /// States what the tool's client can do in Elevate today, before the sign-in.
+    @ViewBuilder private var toolPage: some View {
+        if let summary = method?.limitationSummary {
+            Label(summary, systemImage: "info.circle")
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(PanelTheme.raised, in: RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(PanelTheme.border))
+        }
+    }
+
+    @ViewBuilder private var pinnedPage: some View {
+        clientIdField($pinnedClientId, screen: .pinned)
+        Label(model.matchesSettingsClientId(pinnedClientId)
+              ? "Matches the registration in Settings; this account keeps this ID even if Settings changes."
+              : "This account keeps its own client ID even if the default changes.",
+              systemImage: "info.circle")
+            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        DisclosureGroup("View setup requirements", isExpanded: $showSetup) {
+            Text(model.ownAppViaLoopback
+                 ? "Needs the same setup as the Elevate app: http://localhost under Mobile and desktop applications on this unsigned build, the Graph PIM scopes, and admin consent."
+                 : "Needs the same setup as the Elevate app: redirect \(AppSettings.redirectUri) under Mobile and desktop applications, the Graph PIM scopes, and admin consent.")
+                .font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true).padding(.top, 4)
+        }
+        Label("Admin consent is required in each tenant.", systemImage: "shield")
+            .font(.callout).foregroundStyle(.secondary)
+    }
+
+    @ViewBuilder private var customPage: some View {
+        clientIdField($customClientId, screen: .custom)
+        DisclosureGroup("View setup requirements", isExpanded: $showSetup) {
+            Text("The registration needs http://localhost as a redirect URI under the Mobile and desktop applications platform (no secret is used; the \"Allow public client flows\" toggle is not required). Elevate reads the granted scopes after sign-in: if RoleAssignmentSchedule.ReadWrite.Directory is missing, the account is marked as supporting Azure resource roles only; those need only ARM user_impersonation.")
+                .font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true).padding(.top, 4)
         }
     }
 
     @ViewBuilder
-    private func methodPicker(_ rows: [SignInMethod], includeCustom: Bool) -> some View {
-        if !rows.isEmpty || includeCustom {
-            Picker("", selection: Binding(get: { selectedChoice }, set: { choice = $0 })) {
-                ForEach(rows, id: \.self) { m in
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(m.displayName)
-                        Text(caption(for: m)).font(.caption).foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .tag(Choice.fixed(m))
-                    .disabled(!rowEnabled(m))
-                }
-                if includeCustom {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("Other app (browser sign-in)")
-                        Text("Any registration that lists http://localhost, such as an existing company PIM app. What it can do depends on its permissions.")
-                            .font(.caption).foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .tag(Choice.custom)
-                }
-            }
-            .pickerStyle(.radioGroup)
-            .labelsHidden()
-        }
-    }
-
-    @ViewBuilder private var registrationOptions: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Picker("", selection: Binding(get: { selectedRegistration }, set: { registration = $0 })) {
-                Text("Use the registration in Settings (\(model.settingsRegistrationLabel))")
-                    .tag(Registration.settings)
-                    .disabled(!model.isAvailable(.ownApp))
-                if model.canPin {
-                    Text("Use a different registration").tag(Registration.different)
-                }
-            }
-            .pickerStyle(.radioGroup)
-            .labelsHidden()
-            if selectedRegistration == .different {
-                VStack(alignment: .leading, spacing: 4) {
-                    TextField("Application (client) ID", text: $pinnedClientId)
-                        .textFieldStyle(.roundedBorder)
-                        .font(.body.monospaced())
-                    if !pinnedClientId.isEmpty, !model.isAvailable(selection) {
-                        Text("Enter the application (client) ID as a GUID").font(.caption).foregroundStyle(.orange)
-                    } else if model.matchesSettingsClientId(pinnedClientId) {
-                        Text("Matches the registration in Settings; this account keeps this ID even if Settings changes.")
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                    Text(model.ownAppViaLoopback
-                         ? "Needs the same setup as the Elevate app: http://localhost under Mobile and desktop applications on this unsigned build, the Graph PIM scopes, and admin consent."
-                         : "Needs the same setup as the Elevate app: redirect \(AppSettings.redirectUri) under Mobile and desktop applications, the Graph PIM scopes, and admin consent.")
-                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.leading, 20)
+    private func clientIdField(_ text: Binding<String>, screen: AddAccountScreen) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Application (client) ID").font(.headline)
+            // No prefilled sample: only an id the user typed here before.
+            TextField("Application (client) ID", text: text)
+                .textFieldStyle(.roundedBorder).font(.body.monospaced()).labelsHidden()
+                .focused($focus, equals: screen)
+                .disabled(working)
+                .onSubmit { submit() }
+            if !text.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+               !AppSettings.isValidClientId(text.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines)) {
+                Label("Enter the application (client) ID as a GUID", systemImage: "exclamationmark.circle")
+                    .font(.callout).foregroundStyle(PanelTheme.attention)
             }
         }
     }
 
-    /// What the chosen method can and cannot do, stated before the account is added.
-    @ViewBuilder private var limitations: some View {
-        if let summary = selection.limitationSummary {
-            VStack(alignment: .leading, spacing: 4) {
-                Label(summary, systemImage: "info.circle").font(.callout.weight(.medium))
-                Text("Microsoft grants the \(selection.displayName) no Graph PIM permissions, so Elevate skips Entra directory roles for this account entirely. Azure resource roles are discovered, activated and deactivated normally. Use your own or another app registration for Entra roles.")
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(10)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
-        } else if selection.isCustom {
-            VStack(alignment: .leading, spacing: 4) {
-                Label("Capabilities depend on what the app was consented for.", systemImage: "info.circle")
-                    .font(.callout.weight(.medium))
-                Text("The registration needs http://localhost as a redirect URI under the Mobile and desktop applications platform (no secret is used; the \"Allow public client flows\" toggle is not required). Elevate reads the granted scopes from the token after sign-in: if RoleAssignmentSchedule.ReadWrite.Directory is missing, the account is marked as supporting Azure resource roles only; those need only ARM user_impersonation.")
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(10)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.blue.opacity(0.10), in: RoundedRectangle(cornerRadius: 8))
+    @ViewBuilder private var blockedPage: some View {
+        if routes.settingsCanHelp {
+            settingsHint
         } else {
-            Label("Entra and Azure resource roles: activate and deactivate.", systemImage: "checkmark.circle")
-                .font(.caption).foregroundStyle(.secondary)
+            Label(AppModel.disallowedMethodNotice, systemImage: "building.2")
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
-    /// An unavailable row explains why, since its `.disabled` state alone is easy to miss.
-    private func caption(for method: SignInMethod) -> String {
-        switch method {
-        case .ownApp, .pinnedApp:
-            rowEnabled(.ownApp)
-                ? "Full Entra, Azure and Groups support; needs admin consent in each tenant"
-                : "Unavailable — configure a client ID in Settings"
-        case .azureCLI:
-            "Microsoft's Azure CLI app; no consent needed; Azure resource roles only"
-        case .azurePowerShell:
-            "Azure resource roles only; for tenants that block the Azure CLI app"
-        case .custom:
-            "Any registration that lists http://localhost, such as an existing company PIM app. What it can do depends on its permissions."
+    private var settingsHint: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label("No Elevate app registration is configured. Set a client ID in Settings to sign in with it.",
+                  systemImage: "info.circle")
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Button("Open Settings") {
+                model.select(.settings)
+                dismiss()
+            }
         }
     }
 
-    private func add() async {
-        working = true
-        defer { working = false }
+    // MARK: Footer
+
+    private var footer: some View {
+        HStack {
+            if let back = routes.back(from: current) {
+                Button("Back") { go(back, restoring: current) }.disabled(working)
+            }
+            if working { ProgressView().controlSize(.small).accessibilityLabel("Signing in") }
+            Spacer()
+            if current == .blocked {
+                Button("Close") { dismiss() }.keyboardShortcut(.cancelAction)
+            } else {
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).disabled(working)
+            }
+            if current != .defaultSignIn, method != nil {
+                Button("Sign in") { submit() }
+                    .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
+                    .disabled(!canSubmit)
+            }
+        }
+    }
+
+    /// Moves to `next`; drafts stay as typed. Going back puts focus on the row that was left.
+    private func go(_ next: AddAccountScreen, restoring previous: AddAccountScreen? = nil) {
         error = nil
-        let previousNotice = model.notice
-        let chosen = selection
-        let added = await model.addAccount(method: chosen)
-        if added {
-            dismiss()
-        } else {
-            error = model.notice
-            model.notice = previousNotice
+        showSetup = false
+        screen = next
+        focus = previous ?? next
+    }
+
+    private func submit() {
+        // One sign-in at a time: a repeated Return while the browser is open does nothing.
+        guard canSubmit, let chosen = method else { return }
+        working = true
+        Task {
+            defer { working = false }
+            error = nil
+            let previousNotice = model.notice
+            // The model rechecks policy and availability itself and never substitutes a method.
+            if await model.addAccount(method: chosen) {
+                dismiss()
+            } else {
+                error = model.notice
+                model.notice = previousNotice
+            }
         }
+    }
+}
+
+/// A supported-feature line: the check is decoration, the text carries the meaning.
+private struct SupportedFeature: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 8) {
+            configuration.icon.font(.callout.weight(.semibold)).foregroundStyle(PanelTheme.accent).accessibilityHidden(true)
+            configuration.title
+        }
+    }
+}
+
+/// Microsoft's four-square mark, as its sign-in branding guidance draws it.
+private struct MicrosoftMark: View {
+    var body: some View {
+        Grid(horizontalSpacing: 1, verticalSpacing: 1) {
+            GridRow { square(0xF25022); square(0x7FBA00) }
+            GridRow { square(0x00A4EF); square(0xFFB900) }
+        }
+        .accessibilityHidden(true)
+    }
+    private func square(_ rgb: UInt32) -> some View {
+        Color(red: Double(rgb >> 16 & 0xFF) / 255, green: Double(rgb >> 8 & 0xFF) / 255, blue: Double(rgb & 0xFF) / 255)
+            .frame(width: 7, height: 7)
     }
 }
