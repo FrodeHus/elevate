@@ -126,6 +126,23 @@ private struct GeneralSettings: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
+            Section("Notifications") {
+                Toggle(isOn: Binding(get: { model.settings.hideNotificationDetails }, set: { model.setHideNotificationDetails($0) })) {
+                    Text("Hide notification details")
+                    Text("Alerts say only that access is expiring or that something changed, with no role, tenant or account names and no Extend button. Clicking one still opens Elevate.")
+                }
+                if model.notificationsDenied {
+                    Text("Notifications are off for Elevate, so expiry alerts do not appear. Expiry times still show in the panel.")
+                        .font(.caption).foregroundStyle(PanelTheme.attention)
+                    Button("Open Notification Settings") {
+                        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(AppSettings.bundleId)")!)
+                    }
+                }
+            }
+            .task { await model.recheckNotificationPermission() }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                Task { await model.recheckNotificationPermission() }
+            }
             Section("Updates") {
                 LabeledContent {
                     if BuildInfo.isAppStore {

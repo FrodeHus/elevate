@@ -195,6 +195,8 @@ final class AppModel {
     }
 
     var pendingExtend: RoleKey?
+    /// The system refuses Elevate's notifications; Settings explains it and links to System Settings.
+    var notificationsDenied = false
 
     // MARK: Refresh — AppModel+Refresh
 
@@ -443,6 +445,7 @@ final class AppModel {
         tenantResolver = ManagedTenantResolver(http: http)
         profileFetcher = ManagedProfileFetcher(http: http, cacheURL: store.directory.appendingPathComponent(Self.managedProfilesCacheFile))
         loadInlineProfiles()
+        notifier.setHidesDetails(settings.hideNotificationDetails)
     }
 
     private static func makeApprovalProviders(http: any HTTPClient, tokens: any TokenProviding) -> [RoleScopeKind: any ApprovalProvider] {
@@ -487,7 +490,7 @@ final class AppModel {
             model.notice = "Could not initialise sign-in with the saved client ID: \((initError as? PIMError)?.userMessage ?? initError.localizedDescription). Check it in Settings."
             model.logError("Sign-in setup: \((initError as? PIMError)?.userMessage ?? initError.localizedDescription)")
         }
-        notifier.onExtend = { [weak model] key in model?.pendingExtend = key }
+        notifier.onExtend = { [weak model] key, expectedEnd in model?.openRoleAlert(key, expectedEnd: expectedEnd) }
         notifier.onReview = { [weak model] key in
             guard let model else { return }
             model.openReview(key)
@@ -496,6 +499,7 @@ final class AppModel {
         }
         // `onQuickExtend` is left unset: every Extend, a legacy one-click alert included, opens the review.
         notifier.onAuthorizationDenied = { [weak model] in
+            model?.notificationsDenied = true
             model?.notice = "Notifications are off for Elevate; enable them in System Settings to get expiry alerts."
             model?.logError("Notifications are not authorised for Elevate")
         }

@@ -9,7 +9,7 @@ namespace Elevate.App.Notifications;
 /// expiries (<see cref="Key"/> null) are plain. <see cref="Tag"/> is the stable identity used to
 /// replace the toast on the next refresh, in the schedule or in the fallback timer alike.
 /// </summary>
-public sealed record PlannedToast(DateTimeOffset FireAt, string Tag, string Title, string Body, string Button, RoleKey? Key)
+public sealed record PlannedToast(DateTimeOffset FireAt, string Tag, string Title, string Body, string Button, RoleKey? Key, DateTimeOffset? ExpectedEnd = null)
 {
     public bool IsRoleToast => Key is not null;
 
@@ -38,6 +38,10 @@ public static class ExpiryPlan
     public const string OpenAction = "open";
     public const string ActionArgument = "action";
     public const string KeyArgument = "key";
+    /// <summary>The end an "expires in 5 minutes" toast announced, as Unix seconds, checked before it opens anything.</summary>
+    public const string EndArgument = "end";
+    /// <summary>Tag marker for a private toast, so flipping the setting replaces toasts whose time did not change.</summary>
+    private const string PrivateMarker = "p-";
     private const string ExpiryPrefix = "expiry-";
     private const string ExpiredPrefix = "expired-";
     private const string PackagePrefix = "package-expired-";
@@ -48,11 +52,15 @@ public static class ExpiryPlan
     /// <summary>Toasts nearer than this are not worth scheduling: the OS drops them and the timer would fire at once.</summary>
     public static readonly TimeSpan MinimumLead = TimeSpan.FromSeconds(1);
 
-    /// <summary>Two toasts per active assignment with an end date: "expires in 5 minutes" and "expired".</summary>
+    /// <summary>
+    /// Two toasts per active assignment with an end date: "expires in 5 minutes" and "expired".
+    /// With <paramref name="hideDetails"/> they carry generic text and no button; a click still opens Elevate.
+    /// </summary>
     public static IReadOnlyList<PlannedToast> ForRoles(
         IReadOnlyList<ActiveAssignment> assignments,
         IReadOnlyDictionary<RoleKey, string> names,
-        IReadOnlyDictionary<TenantKey, string> tenantNames)
+        IReadOnlyDictionary<TenantKey, string> tenantNames,
+        bool hideDetails = false)
     {
         ArgumentNullException.ThrowIfNull(assignments);
         ArgumentNullException.ThrowIfNull(names);
@@ -66,10 +74,17 @@ public static class ExpiryPlan
                 continue;
             }
 
-            var id = a.AssignmentId ?? Guid.NewGuid().ToString("N");
+            var id = (hideDetails ? PrivateMarker : string.Empty) + ExpiryAlert.Identity(a);
+            if (hideDetails)
+            {
+                planned.Add(new PlannedToast(end - LeadTime, ExpiryPrefix + id, ExpiryAlert.PrivateWarningTitle, ExpiryAlert.PrivateBody, string.Empty, a.RoleKey, end));
+                planned.Add(new PlannedToast(end + ExpiredDelay, ExpiredPrefix + id, ExpiryAlert.PrivateExpiredTitle, ExpiryAlert.PrivateBody, string.Empty, a.RoleKey));
+                continue;
+            }
+
             var name = names.GetValueOrDefault(a.RoleKey) ?? "PIM role";
             var tenant = tenantNames.GetValueOrDefault(a.RoleKey.TenantKey) ?? a.RoleKey.TenantId;
-            planned.Add(new PlannedToast(end - LeadTime, ExpiryPrefix + id, $"{name} expires in 5 minutes", tenant, ExtendButton, a.RoleKey));
+            planned.Add(new PlannedToast(end - LeadTime, ExpiryPrefix + id, $"{name} expires in 5 minutes", tenant, ExtendButton, a.RoleKey, end));
             planned.Add(new PlannedToast(end + ExpiredDelay, ExpiredPrefix + id, $"{name} expired", tenant, AgainButton, a.RoleKey));
         }
 
@@ -77,11 +92,13 @@ public static class ExpiryPlan
     }
 
     /// <summary>One "expired" toast per delivered access package assignment, with no button: nothing in Elevate can renew it.</summary>
-    public static IReadOnlyList<PlannedToast> ForPackages(IReadOnlyList<PackageExpiry> expiries)
+    public static IReadOnlyList<PlannedToast> ForPackages(IReadOnlyList<PackageExpiry> expiries, bool hideDetails = false)
     {
         ArgumentNullException.ThrowIfNull(expiries);
         return expiries
-            .Select(e => new PlannedToast(e.At + ExpiredDelay, PackagePrefix + e.Id, $"{e.PackageName} expired", $"Access package in {e.TenantName}", string.Empty, null))
+            .Select(e => hideDetails
+                ? new PlannedToast(e.At + ExpiredDelay, PackagePrefix + PrivateMarker + e.Id, ExpiryAlert.PrivatePackageTitle, ExpiryAlert.PrivateBody, string.Empty, null)
+                : new PlannedToast(e.At + ExpiredDelay, PackagePrefix + e.Id, $"{e.PackageName} expired", $"Access package in {e.TenantName}", string.Empty, null))
             .ToList();
     }
 
@@ -166,6 +183,15 @@ public static class ExpiryPlan
         {
             return null;
         }
+    }
+
+    /// <summary>The end an "expires in 5 minutes" toast announced; null for any other toast or a malformed value.</summary>
+    public static DateTimeOffset? ExpectedEndFor(IDictionary<string, string> arguments)
+    {
+        ArgumentNullException.ThrowIfNull(arguments);
+        return arguments.TryGetValue(EndArgument, out var raw) && long.TryParse(raw, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var seconds)
+            ? DateTimeOffset.FromUnixTimeSeconds(seconds)
+            : null;
     }
 
     /// <summary>A click on an approval toast: open To review at the request it names.</summary>

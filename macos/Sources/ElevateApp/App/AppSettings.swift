@@ -40,6 +40,7 @@ final class AppSettings {
     static let dismissedUpdateVersionKey = "dismissedUpdateVersion"
     static let dismissedTokenHintAccountsKey = "dismissedTokenHintAccounts"
     static let managedProfilesFetchedAtKey = "managedProfilesFetchedAt"
+    static let hideNotificationDetailsKey = "hideNotificationDetails"
 
     let defaults: UserDefaults   // internal for tests
 
@@ -249,6 +250,13 @@ final class AppSettings {
         }
     }
 
+    /// Alerts say only that something happened, with no role, tenant, account or package names
+    /// and no quick actions. On for a fresh installation; an upgrade keeps detailed alerts until
+    /// the user changes it.
+    var hideNotificationDetails: Bool {
+        didSet { defaults.set(hideNotificationDetails, forKey: Self.hideNotificationDetailsKey) }
+    }
+
     init(defaults: UserDefaults = .standard, managed: ManagedConfiguration? = nil) {
         self.defaults = defaults
         self.managed = managed ?? ManagedConfiguration.load(from: ManagedPreferences(defaults: defaults))
@@ -262,6 +270,8 @@ final class AppSettings {
                 }
             }
         }
+        // Any earlier setting (a migrated legacy client id included) means the app ran before.
+        let upgrading = defaults.object(forKey: Self.clientIdKey) != nil || defaults.object(forKey: Self.panelTabKey) != nil
         storedClientId = stored
         customClientId = defaults.string(forKey: Self.customClientIdKey) ?? ""
         pinnedClientId = defaults.string(forKey: Self.pinnedClientIdKey) ?? ""
@@ -289,6 +299,9 @@ final class AppSettings {
         dismissedUpdateVersion = defaults.string(forKey: Self.dismissedUpdateVersionKey)
         dismissedTokenHintAccounts = Set(defaults.stringArray(forKey: Self.dismissedTokenHintAccountsKey) ?? [])
         managedProfilesFetchedAt = defaults.object(forKey: Self.managedProfilesFetchedAtKey) as? Date
+        hideNotificationDetails = defaults.object(forKey: Self.hideNotificationDetailsKey) as? Bool ?? !upgrading
+        // Stored at once, so configuring the app later cannot turn a fresh install into an "upgrade".
+        defaults.set(hideNotificationDetails, forKey: Self.hideNotificationDetailsKey)
     }
 
     var isConfigured: Bool { Self.isValidClientId(clientId) }

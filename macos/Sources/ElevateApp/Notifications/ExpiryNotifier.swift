@@ -1,4 +1,5 @@
 import Foundation
+import os
 import UserNotifications
 import ElevateCore
 
@@ -10,9 +11,12 @@ final class ExpiryNotifier: NSObject, ExpiryNotifying, UNUserNotificationCenterD
     static let activateAgainAction = "PIMTRAY_ACTIVATE_AGAIN"
     static let expiredDelay: TimeInterval = 5
     static let packageExpiredCategoryId = "PIMTRAY_PACKAGE_EXPIRED"
+    /// Private previews carry no quick action: the body click opens Elevate.
+    static let privateCategoryId = "PIMTRAY_PRIVATE"
 
-    /// Set by the app on launch; receives the role to re-activate.
-    @MainActor var onExtend: ((RoleKey) -> Void)?
+    /// Set by the app on launch; receives the role and, for an "expires in 5 minutes" alert, the
+    /// end time it announced, so an outdated alert can be recognised before anything opens.
+    @MainActor var onExtend: ((RoleKey, Date?) -> Void)?
     /// The notification's Extend button, as against a click on its body.
     @MainActor var onQuickExtend: ((RoleKey) -> Void)?
     /// A click on an approval notification.
@@ -21,6 +25,19 @@ final class ExpiryNotifier: NSObject, ExpiryNotifying, UNUserNotificationCenterD
     @MainActor var onAuthorizationDenied: (() -> Void)?
     /// Access package end dates, re-added after every `reschedule` (which clears the center).
     private let packageExpiries = PackageExpiryStore()
+    private let hidesDetails = OSAllocatedUnfairLock(initialState: false)
+
+    func setHidesDetails(_ hide: Bool) {
+        hidesDetails.withLock { $0 = hide }
+        // Alerts already in Notification Center keep the text they were posted with; take them away.
+        if hide { UNUserNotificationCenter.current().removeAllDeliveredNotifications() }
+    }
+
+    /// Whether the user refused (or later turned off) Elevate's notifications.
+    func isDenied() async -> Bool {
+        await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
+    }
+    private var isPrivate: Bool { hidesDetails.withLock { $0 } }
 
     override init() {
         super.init()
@@ -32,6 +49,7 @@ final class ExpiryNotifier: NSObject, ExpiryNotifying, UNUserNotificationCenterD
             UNNotificationCategory(identifier: Self.categoryId, actions: [extend], intentIdentifiers: []),
             UNNotificationCategory(identifier: Self.expiredCategoryId, actions: [again], intentIdentifiers: []),
             UNNotificationCategory(identifier: Self.packageExpiredCategoryId, actions: [], intentIdentifiers: []),
+            UNNotificationCategory(identifier: Self.privateCategoryId, actions: [], intentIdentifiers: []),
         ])
         center.requestAuthorization(options: [.alert, .sound]) { [weak self] granted, _ in
             guard !granted else { return }
@@ -44,25 +62,28 @@ final class ExpiryNotifier: NSObject, ExpiryNotifying, UNUserNotificationCenterD
         center.removeAllPendingNotificationRequests()
         for a in assignments where a.status == .active {
             guard let end = a.endDateTime else { continue }
-            let assignmentId = a.assignmentId ?? UUID().uuidString
+            let assignmentId = ExpiryAlert.identity(of: a)
             let name = names[a.roleKey] ?? "PIM role"
             let tenant = tenantNames[a.roleKey.tenantKey] ?? a.roleKey.tenantId
+            let hide = isPrivate
             await add(
                 center,
                 id: "expiry-" + assignmentId,
-                title: "\(name) expires in 5 minutes",
-                body: "Tenant \(tenant)",
-                category: Self.categoryId,
+                title: hide ? ExpiryAlert.privateWarningTitle : "\(name) expires in 5 minutes",
+                body: hide ? ExpiryAlert.privateBody : "Tenant \(tenant)",
+                category: hide ? Self.privateCategoryId : Self.categoryId,
                 key: a.roleKey,
+                expectedEnd: end,
                 at: end.addingTimeInterval(-Self.leadTime)
             )
             await add(
                 center,
                 id: "expired-" + assignmentId,
-                title: "\(name) expired",
-                body: "Tenant \(tenant)",
-                category: Self.expiredCategoryId,
+                title: hide ? ExpiryAlert.privateExpiredTitle : "\(name) expired",
+                body: hide ? ExpiryAlert.privateBody : "Tenant \(tenant)",
+                category: hide ? Self.privateCategoryId : Self.expiredCategoryId,
                 key: a.roleKey,
+                expectedEnd: nil,
                 at: end.addingTimeInterval(Self.expiredDelay)
             )
         }
@@ -90,33 +111,36 @@ final class ExpiryNotifier: NSObject, ExpiryNotifying, UNUserNotificationCenterD
         let delay = e.at.addingTimeInterval(Self.expiredDelay).timeIntervalSinceNow
         guard delay > 1 else { return }
         let content = UNMutableNotificationContent()
-        content.title = "\(e.packageName) expired"
-        content.body = "Access package in \(e.tenantName)"
-        content.categoryIdentifier = Self.packageExpiredCategoryId
+        let hide = isPrivate
+        content.title = hide ? ExpiryAlert.privatePackageTitle : "\(e.packageName) expired"
+        content.body = hide ? ExpiryAlert.privateBody : "Access package in \(e.tenantName)"
+        content.categoryIdentifier = hide ? Self.privateCategoryId : Self.packageExpiredCategoryId
         content.sound = .default
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: delay, repeats: false)
         try? await center.add(UNNotificationRequest(identifier: "package-expired-" + e.id, content: content, trigger: trigger))
     }
 
     /// Immediate, untriggered notification reporting the outcome of a quick activation.
-    func notify(title: String, body: String) async { await post(title: title, body: body) }
+    func notify(title: String, body: String) async { await post(title: title, body: body, privateTitle: ExpiryAlert.privateUpdateTitle) }
 
     func notifyApproval(title: String, body: String, request: ApprovalKey) async {
         let data = try? JSONEncoder().encode(request)
-        await post(title: title, body: body, userInfo: data.map { ["approval": String(decoding: $0, as: UTF8.self)] } ?? [:])
+        await post(title: title, body: body, privateTitle: "Approval requested",
+                   userInfo: data.map { ["approval": String(decoding: $0, as: UTF8.self)] } ?? [:])
     }
 
-    private func post(title: String, body: String, userInfo: [String: String] = [:]) async {
+    private func post(title: String, body: String, privateTitle: String, userInfo: [String: String] = [:]) async {
         let content = UNMutableNotificationContent()
-        content.title = title
-        content.body = body
+        let hide = isPrivate
+        content.title = hide ? privateTitle : title
+        content.body = hide ? ExpiryAlert.privateBody : body
         content.userInfo = userInfo
         content.sound = .default
         let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
         try? await UNUserNotificationCenter.current().add(request)
     }
 
-    private func add(_ center: UNUserNotificationCenter, id: String, title: String, body: String, category: String, key: RoleKey, at fireAt: Date) async {
+    private func add(_ center: UNUserNotificationCenter, id: String, title: String, body: String, category: String, key: RoleKey, expectedEnd: Date?, at fireAt: Date) async {
         let delay = fireAt.timeIntervalSinceNow
         guard delay > 1 else { return }
         let content = UNMutableNotificationContent()
@@ -124,7 +148,10 @@ final class ExpiryNotifier: NSObject, ExpiryNotifying, UNUserNotificationCenterD
         content.body = body
         content.categoryIdentifier = category
         content.sound = .default
-        if let data = try? JSONEncoder().encode(key) { content.userInfo = ["roleKey": String(decoding: data, as: UTF8.self)] }
+        var info: [String: Any] = [:]
+        if let data = try? JSONEncoder().encode(key) { info["roleKey"] = String(decoding: data, as: UTF8.self) }
+        if let expectedEnd { info["expectedEnd"] = expectedEnd.timeIntervalSince1970 }
+        content.userInfo = info
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: delay, repeats: false)
         try? await center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
     }
@@ -139,8 +166,11 @@ final class ExpiryNotifier: NSObject, ExpiryNotifying, UNUserNotificationCenterD
         guard response.actionIdentifier == Self.extendAction || response.actionIdentifier == Self.activateAgainAction || response.actionIdentifier == UNNotificationDefaultActionIdentifier,
               let json = response.notification.request.content.userInfo["roleKey"] as? String,
               let key = try? JSONDecoder().decode(RoleKey.self, from: Data(json.utf8)) else { return }
+        let expectedEnd = (response.notification.request.content.userInfo["expectedEnd"] as? Double).map(Date.init(timeIntervalSince1970:))
         let quick = response.actionIdentifier == Self.extendAction
-        await MainActor.run { (quick ? onQuickExtend ?? onExtend : onExtend)?(key) }
+        await MainActor.run {
+            if quick, let onQuickExtend { onQuickExtend(key) } else { onExtend?(key, expectedEnd) }
+        }
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
