@@ -6,6 +6,8 @@ import ElevateCore
 struct ActiveRow: View {
     @Environment(AppModel.self) private var model
     let assignment: ActiveAssignment
+    /// Name the account and tenant on the row, for a list with no headings above it.
+    var showsOwner = false
 
     var body: some View {
         let key = assignment.roleKey
@@ -19,8 +21,16 @@ struct ActiveRow: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(role.displayName).font(.body.weight(.medium)).lineLimit(1)
                     .accessibilityLabel("\(role.displayName)\(model.isPrivileged(key) ? ", privileged role" : ""), \(caption), \(tenant), \(account)")
-                Text(caption).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                Text(caption).font(.caption).foregroundStyle(.secondary).lineLimit(showsOwner ? nil : 1).truncationMode(.middle)
                     .accessibilityHidden(true)
+                if showsOwner {
+                    Text("\(tenant) · \(account)").font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true).accessibilityHidden(true)
+                    if assignment.status == .scheduled {
+                        Text("Starts \(assignment.startDateTime.formatted(date: .abbreviated, time: .shortened))")
+                            .font(.caption).foregroundStyle(PanelTheme.accent)
+                    }
+                }
             }
             Spacer(minLength: 6)
             AssignmentControls(key: key, assignment: assignment, policy: role.policy, allowActivate: false, place: .activeNow)
@@ -31,6 +41,7 @@ struct ActiveRow: View {
         .padding(.trailing, PanelMetrics.trailingInset)
         .overlay(alignment: .leading) { if showsStatus { statusDot.frame(width: 22) } }
         .overlay(alignment: .bottom) { Rectangle().fill(PanelTheme.divider).frame(height: 1).padding(.leading, 12) }
+        .requestFooter(for: assignment)
         .activationCard(for: key, place: .activeNow)
     }
 

@@ -121,7 +121,7 @@ public struct AzureResourceProvider: PIMProvider {
             guard !result.contains(where: { $0.roleKey == key }) else { continue }
             result.append(ActiveAssignment(roleKey: key, assignmentId: r.name,
                                            startDateTime: r.properties.scheduleInfo?.startDateTime ?? r.properties.createdOn ?? .now,
-                                           endDateTime: nil, status: .pendingApproval, scheduleId: r.properties.targetRoleAssignmentScheduleId, activationRequestId: r.name))
+                                           endDateTime: nil, status: .pendingApproval, scheduleId: r.properties.targetRoleAssignmentScheduleId, activationRequestId: r.name, roleName: r.properties.expandedProperties?.roleDefinition?.displayName, scopeCaption: Self.caption(r.properties.expandedProperties)))
         }
         // The requests list is unfiltered, so a booked-ahead request is already in hand.
         for u in requests where !ScheduledStart.isSettledOrPending(u.properties.status) {
@@ -132,7 +132,7 @@ public struct AzureResourceProvider: PIMProvider {
             let end = ScheduledStart.end(explicit: props.scheduleInfo?.expiration?.endDateTime,
                                          duration: props.scheduleInfo?.expiration?.duration, start: start, fallback: nil)
             result.append(ActiveAssignment(roleKey: key, assignmentId: u.name, startDateTime: start,
-                                           endDateTime: end, status: .scheduled, scheduleId: u.properties.targetRoleAssignmentScheduleId, activationRequestId: u.name))
+                                           endDateTime: end, status: .scheduled, scheduleId: u.properties.targetRoleAssignmentScheduleId, activationRequestId: u.name, roleName: u.properties.expandedProperties?.roleDefinition?.displayName, scopeCaption: Self.caption(u.properties.expandedProperties)))
         }
         return result
     }

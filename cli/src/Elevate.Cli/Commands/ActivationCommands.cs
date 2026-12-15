@@ -203,7 +203,8 @@ public static class ActivationCommands
         var kind = CommonOptions.Kind();
         var scope = CommonOptions.Scope();
         var under = CommonOptions.Under();
-        var command = new Command("cancel", "Withdraw a request that is awaiting approval or scheduled for later.") { roles, account, tenant, kind, scope, under };
+        var yes = CommonOptions.Yes();
+        var command = new Command("cancel", "Withdraw a request that is awaiting approval or scheduled for later.") { roles, account, tenant, kind, scope, under, yes };
         command.SetAction(async (parse, ct) =>
         {
             var context = CommandContext.From(parse);
@@ -215,16 +216,30 @@ public static class ActivationCommands
             var failures = 0;
             foreach (var role in chosen)
             {
-                if (session.Active.GetValueOrDefault(role.Key) is not { } a || a.Status.Kind is not (AssignmentStatusKind.PendingApproval or AssignmentStatusKind.Scheduled))
+                if (session.Active.Instances(role.Key).FirstOrDefault(x => x.Status.Kind is AssignmentStatusKind.PendingApproval or AssignmentStatusKind.Scheduled) is not { } a)
                 {
                     context.Output.Note($"{Markup.Escape(role.DisplayName)}: nothing pending.");
                     continue;
                 }
 
+                var what = a.Status.Kind == AssignmentStatusKind.Scheduled ? "Cancel the schedule for" : "Withdraw the request for";
+                if (!parse.GetValue(yes) && context.Output.CanPrompt
+                    && !context.Output.Stderr.Confirm($"{what} [bold]{Markup.Escape(role.DisplayName)}[/] ({Markup.Escape(RoleSelector.Describe(session, role))})?", defaultValue: false))
+                {
+                    continue;
+                }
+
                 try
                 {
-                    await context.Output.StatusAsync($"Cancelling {role.DisplayName}…", () => session.CancelPendingAsync(role.Key, ct)).ConfigureAwait(false);
-                    context.Output.WriteLine($"[green]Cancelled[/] {Markup.Escape(role.DisplayName)}.");
+                    var settled = await context.Output.StatusAsync($"Cancelling {role.DisplayName}…", () => session.CancelPendingAsync(role.Key, ct)).ConfigureAwait(false);
+                    if (settled is null)
+                    {
+                        context.Output.WriteLine($"[green]{(a.Status.Kind == AssignmentStatusKind.Scheduled ? "Schedule canceled" : "Request withdrawn")}[/] {Markup.Escape(role.DisplayName)}.");
+                    }
+                    else
+                    {
+                        context.Output.Plain($"{role.DisplayName}: {settled}");
+                    }
                 }
                 catch (Exception e) when (e is not OperationCanceledException)
                 {

@@ -1,54 +1,99 @@
-# Approving requests
+# Requests and approvals
 
-If you are an approver for a role, a group, an app role or an Azure resource, other people's activation
-requests reach you in Elevate. This guide shows where they appear and how to decide them.
+Elevate keeps three kinds of access apart: access you have now, requests you made that are not
+access yet, and other people's requests that wait for your decision. This guide covers the last
+two: following your own requests, and approving or denying requests as an approver for a role,
+a group, an app role or an Azure resource.
 
 > The pictures in this guide are real renders of the app with sample data from a fictional
 > organization.
 
-## Where requests appear
+## Three lists under Active access
 
-Requests waiting for your decision appear at the top of the panel's **Active access** view in an
-**Approvals** section, with a count in the header, above your active roles. Select a tenant in the sidebar
-and its own view shows that tenant's requests in the same place. Each row names the requester, the
-role or group, the tenant, the requested duration and how long ago it was made. Hover a row to
-read the requester's reason.
+**Active access** in the sidebar has three lists above its rows, each with its own count:
 
-![Active access with an Approvals section: a request from Sam Chen for Exchange Administrator, with Approve and Deny buttons](images/tutorials/panel-home.png)
+- **Active** (the default): assignments in effect now.
+- **My requests**: your own requests that wait for an approver, a later start or provisioning.
+- **To review**: other people's requests that wait for you, including ones Elevate can only
+  show and you decide in the portal.
 
-Elevate reads pending approvals every time it refreshes: when you open the panel, and every
-minute while anything is active. A request you have not seen before also produces an
-**"Approval requested"** notification, and the menu bar icon shows a person-with-clock badge
-while any request is waiting.
+The menu under the lists narrows all three to one account and tenant; **Show all tenants**
+returns to everything. The counts follow that choice but not the search field, which filters the
+rows in place. The menu bar icon and the tray icon always count every request waiting for you.
 
-## Approve or deny
+**To review** also appears in the sidebar with its count whenever requests wait for you, and a
+tenant's own view says how many wait there with a link to them.
 
-Click **Approve** or **Deny** on the row. A sheet summarizes the request and asks for a
-justification:
+![To review: one request from Sam Chen for Exchange Administrator for 2 hours, with its scope, tenant and account, and a Review button](images/tutorials/panel-to-review.png)
 
-![The approve sheet showing requester, role, tenant, duration and reason, with a justification field](images/tutorials/approve.png)
+Elevate reads requests every time it refreshes: when you open the panel, and every minute while
+anything is active. A request you have not seen before produces an **"Approval requested"**
+notification; clicking it opens **To review** on that request's account and tenant.
 
-- **Approve** may be submitted without a justification. **Deny** requires one, so the requester
-  understands why.
-- Elevate remembers the last justification you typed and pre-fills it next time.
-- Click the decision button. The row disappears at once; if the request has a further approval
-  stage, it reappears on the next refresh.
+When a list could not be read (offline, a sign-in that expired, a service error), Elevate keeps
+showing what it last read, marks it with when that was, and says so above the list. You can open
+those requests, but deciding or withdrawing waits for a fresh read: **Refresh** first. Lists that
+did read keep working.
 
-If the decision fails, the reason shows in red on the row and in the sheet. A common cause is
-that the request was already decided elsewhere, or that your approver assignment ended.
+## Reviewing a request
 
-## Requests you cannot decide here
+Rows in **To review** are oldest first. Each names the requester, the role or group with the
+requested duration and type of request, the scope, the tenant and the account that reviews it,
+and when it was submitted (**Time unavailable** when the service did not say). When two requests
+would read the same, the row also shows the exact path or ID.
 
-Elevate can decide activation requests. Requests to **extend** or **renew** an assignment are
-listed for awareness but must be decided in the Entra or Azure portal; their row says
-**Decide in the portal**.
+There is no Approve or Deny on the row. **Review** opens the request in full:
+
+![The review window: requester, role, scope, deciding account, tenant, request type, duration, submission time and the requester's reason, with Close, Deny… and Approve…](images/tutorials/approve.png)
+
+- The window shows the scope as the service sent it (an Azure request names its subscription
+  only when Elevate already knows it from your own roles), the account you decide as, and the
+  requester's full reason, which you can select and copy.
+- **Approve…** and **Deny…** open the decision. Each starts with an empty reason: Elevate does
+  not fill in a reason from an earlier decision. **Deny** needs a reason; **Approve** does not.
+- Nothing is sent by pressing Return. Only the **Approve** or **Deny** button decides.
+
+Before sending, Elevate reads the request again. If someone else decided it first, or the
+requester withdrew it, the window says **This request is no longer pending.** and nothing is
+sent. If the request changed since you opened it, you see it again with what changed before you
+decide. A decision cannot be sent twice, even from two windows.
+
+After a decision the window says **Approval submitted** or **Denial submitted**. An approval does
+not mean the requester has access yet: a further approval stage, if the policy has one, shows up
+in **To review** again on the next read.
+
+If sending fails and Elevate cannot tell whether the decision arrived, it says so and asks you to
+refresh before trying again, so a decision is never sent twice by accident.
+
+## Requests you decide in the portal
+
+Elevate decides activation requests. Requests to **extend** or **renew** an assignment, requests
+of a type Elevate does not know, and Azure requests without the approval reference Elevate needs,
+show **Details** instead of **Review**. The window explains why and opens the Entra admin center or
+the Azure Portal, where you open Privileged Identity Management and then **Approve requests**.
 
 Accounts added with the Azure CLI or Azure PowerShell app see Azure resource approvals only,
 because Microsoft's apps have no Graph permissions for Entra roles or groups.
 
 ## Your own requests
 
-When a role you activate needs approval, its row shows **awaiting approval** with a **Cancel**
-button. Elevate keeps polling every minute and switches the row to active with a countdown once
-an approver says yes. If you want to know how your access package requests are doing instead,
-see [Requesting access packages](access-packages.md).
+![My requests: a scheduled Owner assignment with Cancel schedule… and a Global Administrator request awaiting approval with Withdraw…](images/tutorials/panel-my-requests.png)
+
+When a role you activate needs approval or starts later, it moves to **My requests** with its
+account and tenant. Its row in the role list shows the same state.
+
+- **Withdraw…** on a request that waits for approval asks first, naming the account, tenant,
+  role and scope. Elevate checks the request is still waiting before withdrawing it.
+- **Cancel schedule…** on a scheduled activation asks the same way. A schedule that has already
+  started is never canceled: Elevate says so and leaves it to you to deactivate.
+- A request that is being provisioned cannot be withdrawn.
+
+Elevate keeps reading every minute and moves the row to **Active** with a countdown once access
+is in effect. To follow access package requests instead, see
+[Requesting access packages](access-packages.md); they stay under **Packages → Requested**.
+
+## From the terminal
+
+`elevate approvals` lists the same requests, with an ID for each, and decides them. A denial
+needs `--reason`, or asks for one when run interactively. `elevate cancel` withdraws a request or
+cancels a schedule after asking; pass `--yes` to skip the question. See [cli/README.md](../cli/README.md).

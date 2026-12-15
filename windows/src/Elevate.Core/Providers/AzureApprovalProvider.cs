@@ -24,6 +24,7 @@ public sealed class AzureApprovalProvider : IApprovalProvider
     // MARK: Wire models
 
     private sealed record RequestProperties(
+        string? Scope,
         string? RoleDefinitionId,
         string? PrincipalId,
         string? RequestType,
@@ -71,7 +72,9 @@ public sealed class AzureApprovalProvider : IApprovalProvider
                     justification: r.Properties.Justification,
                     requestedDuration: GraphApprovals.Duration(r.Properties.ScheduleInfo),
                     createdAt: r.Properties.CreatedOn,
-                    decisionRef: r.Properties.ApprovalId);
+                    decisionRef: r.Properties.ApprovalId,
+                    targetId: r.Properties.RoleDefinitionId,
+                    scopePath: r.Properties.Scope);
             })];
     }
 

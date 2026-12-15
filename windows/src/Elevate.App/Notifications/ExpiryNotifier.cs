@@ -43,6 +43,9 @@ public sealed class ExpiryNotifier : IExpiryNotifier, IDisposable
     /// <summary>The toast's Extend button, as against a click on its body; falls back to <see cref="OnExtend"/>.</summary>
     public Action<RoleKey>? OnQuickExtend { get; set; }
 
+    /// <summary>A click on an approval toast: To review, at the request.</summary>
+    public Action<ApprovalKey>? OnReview { get; set; }
+
     /// <summary>Whether Windows currently lets Elevate show notifications.</summary>
     public bool IsEnabled
     {
@@ -142,6 +145,12 @@ public sealed class ExpiryNotifier : IExpiryNotifier, IDisposable
 
     private void Handle(IDictionary<string, string> arguments)
     {
+        if (ExpiryPlan.RequestFor(arguments) is { } request)
+        {
+            _dispatcher.TryEnqueue(() => OnReview?.Invoke(request));
+            return;
+        }
+
         if (ExpiryPlan.RoleFor(arguments) is not { } key)
         {
             return;
@@ -253,6 +262,15 @@ public sealed class ExpiryNotifier : IExpiryNotifier, IDisposable
     public Task NotifyAsync(string title, string body)
     {
         Show(new AppNotificationBuilder().AddText(title).AddText(body).BuildNotification());
+        return Task.CompletedTask;
+    }
+
+    public Task NotifyApprovalAsync(string title, string body, ApprovalKey request)
+    {
+        Show(new AppNotificationBuilder().AddText(title).AddText(body)
+            .AddArgument(ExpiryPlan.ActionArgument, ExpiryPlan.ReviewAction)
+            .AddArgument(ExpiryPlan.RequestArgument, ExpiryPlan.EncodeRequest(request))
+            .BuildNotification());
         return Task.CompletedTask;
     }
 

@@ -28,7 +28,7 @@ struct AssignmentControls: View {
                 DeactivationProgressLabel(phase: phase, showsIcon: false)
                 if phase != .working && phase != .succeeded { forStatus }
             } else if model.inFlight.contains(key) {
-                ActivationStatusIcon(phase: .working, direction: requestCaption == "withdrawing" ? .downward : .upward)
+                ActivationStatusIcon(phase: .working, direction: assignment?.status == .pendingApproval || assignment?.status == .scheduled ? .downward : .upward)
                 Text(requestCaption).font(.caption).foregroundStyle(.secondary)
                 // The form hides Cancel while it runs; this is the way to put it away.
                 if expandedHere { collapseButton }
@@ -51,11 +51,12 @@ struct AssignmentControls: View {
         return model.active.instances(for: key).isEmpty ? model.deactivationProgress[key] : nil
     }
 
-    /// What the request in flight is doing. A pending row can only withdraw (the chevrons point
-    /// down for it); an active one can only extend, since deactivation has its own label.
+    /// What the request in flight is doing. A pending or scheduled row can only be called off (the
+    /// chevrons point down for it); an active one can only extend, since deactivation has its own label.
     private var requestCaption: String {
         switch assignment?.status {
         case .pendingApproval: "withdrawing"
+        case .scheduled: "canceling"
         case .active: "extending"
         default: "activating"
         }
@@ -129,16 +130,18 @@ struct AssignmentControls: View {
             let start = assignment?.startDateTime ?? .now
             TimelineView(.periodic(from: .now, by: 30)) { ctx in
                 HStack(spacing: 8) {
-                    Text("starts in \(Countdown.until(start, now: ctx.date))").font(.caption).foregroundStyle(.secondary)
-                    Button("Cancel scheduled") { Task { if let assignment { await model.deactivate(assignment.id) } } }.controlSize(.small).disabled(!model.isOnline)
-                        .accessibilityLabel("Cancel scheduled activation")
-                        .help("Cancel this scheduled activation. Nothing that is active is affected")
+                    Text("in \(Countdown.until(start, now: ctx.date))").font(.caption).foregroundStyle(.secondary).fixedSize()
+                        .accessibilityLabel("Starts in \(Countdown.until(start, now: ctx.date))")
+                    if let assignment, start > ctx.date {
+                        callOffButton("Cancel schedule…", assignment, help: "Cancel this scheduled activation; you confirm first. Nothing that is active is affected")
+                    }
                 }
             }
         case .pendingApproval:
-            Text("awaiting approval").font(.caption).foregroundStyle(.secondary)
-            Button("Cancel request") { Task { if let assignment { await model.cancelPending(assignment.id) } } }
-                .controlSize(.small).disabled(!model.isOnline).help("Withdraw this request. Nothing that is active is affected")
+            Text("awaiting approval").font(.caption).foregroundStyle(.secondary).fixedSize()
+            if let assignment {
+                callOffButton("Withdraw…", assignment, help: "Withdraw this request; you confirm first. Nothing that is active is affected")
+            }
         case .pendingProvisioning:
             ProgressView().controlSize(.small)
             Text("provisioning").font(.caption).foregroundStyle(.secondary)
@@ -166,6 +169,15 @@ struct AssignmentControls: View {
                 .modifier(ActivationHighlight(highlighted: model.highlightedRole == key, enabled: model.isOnline))
             }
         }
+    }
+
+    /// Withdraw or Cancel schedule: asked under the row, where account, tenant, role and scope fit (`RequestRowFooter`).
+    private func callOffButton(_ title: String, _ assignment: ActiveAssignment, help: String) -> some View {
+        Button(title) { model.confirmingRequest = assignment.id }
+            .controlSize(.small).fixedSize()
+            .disabled(!model.canAct(on: model.source(of: assignment)))
+            .help(help)
+            .accessibilityLabel("\(title.dropLast()), \(model.summaryName(for: key))")
     }
 
     /// Extend ends the current access first, so it always opens its review: no one-click path.

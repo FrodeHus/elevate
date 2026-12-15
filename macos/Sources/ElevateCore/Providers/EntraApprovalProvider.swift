@@ -15,6 +15,8 @@ public struct EntraApprovalProvider: ApprovalProvider {
         let action: String?
         let principalId: String?
         let roleDefinitionId: String?
+        let directoryScopeId: String?
+        let appScopeId: String?
         let justification: String?
         let createdDateTime: Date?
         let scheduleInfo: GraphApprovals.ScheduleInfo?
@@ -30,6 +32,7 @@ public struct EntraApprovalProvider: ApprovalProvider {
         return items.map { r in
             ApprovalRequest(id: r.id, tenantKey: tenant.id, kind: kind, action: GraphApprovals.action(r.action),
                             targetName: r.roleDefinition?.displayName ?? r.roleDefinitionId ?? r.id,
+                            targetId: r.roleDefinitionId, scopePath: r.directoryScopeId ?? r.appScopeId,
                             requesterName: GraphApprovals.requester(r.principal, principalId: r.principalId),
                             justification: r.justification,
                             requestedDuration: r.scheduleInfo?.expiration?.duration.flatMap(ISO8601Duration.parse),

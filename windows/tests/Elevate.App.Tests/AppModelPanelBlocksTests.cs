@@ -34,7 +34,7 @@ public class AppModelPanelBlocksTests
     private static PanelBlockKind[] Kinds(TestModel test) => [.. test.Model.PanelBlocks(Now).Select(b => b.Kind)];
 
     [Fact]
-    public async Task HomeListsApprovalsActiveAccessAndBrowseAll()
+    public async Task HomeShowsOneListAtATimeWithBrowseAllUnderActive()
     {
         using var test = await TwoTenantsAsync();
         var model = test.Model;
@@ -47,9 +47,25 @@ public class AppModelPanelBlocksTests
 
         var blocks = model.PanelBlocks(Now);
 
-        blocks.Select(b => b.Kind).Should().Equal(PanelBlockKind.Approvals, PanelBlockKind.ActiveNow, PanelBlockKind.BrowseAll);
-        blocks[1].Count.Should().Be(1);
-        blocks[2].Should().Be(new PanelBlock(PanelBlockKind.BrowseAll, 2, 2));
+        blocks.Select(b => b.Kind).Should().Equal(PanelBlockKind.ActiveNow, PanelBlockKind.BrowseAll);
+        blocks[0].Count.Should().Be(1);
+        blocks[1].Should().Be(new PanelBlock(PanelBlockKind.BrowseAll, 2, 2));
+        model.AccessCount(AccessView.Active).Should().Be(1);
+        model.AccessCount(AccessView.Review).Should().Be(1);
+
+        model.AccessView = AccessView.Review;
+        Kinds(test).Should().Equal(PanelBlockKind.Approvals);
+        model.AccessView = AccessView.Mine;
+        Kinds(test).Should().Equal(PanelBlockKind.AccessEmpty);
+
+        // A scope narrows the lists and their counts; the tray's count stays global.
+        model.AccessScope = Two;
+        model.AccessCount(AccessView.Review).Should().Be(0);
+        model.PendingApprovalCount.Should().Be(1);
+
+        // The tenant's own page points to To review.
+        model.Select(new PanelSelection.Tenant(One));
+        Kinds(test).Should().Contain(PanelBlockKind.ReviewSummary);
     }
 
     [Fact]
@@ -61,7 +77,8 @@ public class AppModelPanelBlocksTests
         test.Model.OpenActiveOverview();
         test.Model.SearchQuery = "zzz";
 
-        Kinds(test).Should().Equal(PanelBlockKind.EmptyCard, PanelBlockKind.BrowseAll);
+        Kinds(test).Should().Equal(PanelBlockKind.AccessEmpty, PanelBlockKind.BrowseAll);
+        test.Model.EmptyState(AccessView.Active).Should().Be(AccessEmptyState.NoMatches);
     }
 
     [Fact]

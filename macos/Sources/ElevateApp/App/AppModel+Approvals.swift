@@ -1,23 +1,37 @@
 import Foundation
 import ElevateCore
 
+/// How one attempt to send a decision ended.
+enum DecisionOutcome: Equatable {
+    /// The service took the decision. Not a grant: a further stage may still be waiting.
+    case submitted
+    /// Someone else settled it first, or it was withdrawn. Nothing was sent, or nothing was left to decide.
+    case noLongerPending
+    /// The request reads differently from what the reviewer saw. Nothing was sent.
+    case changed
+    /// Nothing was sent, or the service refused; `approvalErrors` says which.
+    case failed
+}
+
 @MainActor
 extension AppModel {
     // MARK: Derived
 
-    /// Every pending request across accounts and tenants, oldest first, tenant name and id as
-    /// tiebreaks so the order is stable between refreshes. Filtered by the panel search when active.
+    /// Every pending request across accounts and tenants, oldest first, with tiebreaks down to the
+    /// request's own key so the order is stable between refreshes. Filtered by the panel search when active.
     var approvalsOrdered: [ApprovalRequest] {
+        let tiebreak = { (r: ApprovalRequest) in
+            [self.approvalTenantName(r), r.tenantKey.tenantId, r.tenantKey.identityId, r.kind.rawValue, r.id]
+        }
         let ordered = allApprovals.sorted { a, b in
             let da = a.createdAt ?? .distantPast, db = b.createdAt ?? .distantPast
-            if da != db { return da < db }
-            let na = approvalTenantName(a), nb = approvalTenantName(b)
-            if na != nb { return na < nb }
-            return a.id < b.id
+            return da != db ? da < db : tiebreak(a).lexicographicallyPrecedes(tiebreak(b))
         }
         guard isFiltering else { return ordered }
         return ordered.filter { r in
-            [r.targetName, r.requesterName, approvalTenantName(r)].contains { PanelFilter.matches(query: searchQuery, text: $0) }
+            let fields = [r.requesterName, r.targetName, approvalScopeText(r), r.scopePath ?? "", approvalTenantName(r),
+                          identity(r.tenantKey.identityId)?.upn ?? r.tenantKey.identityId]
+            return fields.contains { PanelFilter.matches(query: searchQuery, text: $0) }
         }
     }
 
@@ -25,94 +39,176 @@ extension AppModel {
         tenant == nil ? approvalsOrdered : approvalsOrdered.filter { $0.tenantKey == tenant }
     }
 
-    /// The menu bar glyph's condition: everything pending, never narrowed by the panel search.
+    /// The menu bar glyph's condition: everything pending, never narrowed by a search or a scope.
     var pendingApprovalCount: Int { allApprovals.count }
 
-    private var allApprovals: [ApprovalRequest] { approvals.values.flatMap { $0.values.flatMap { $0 } } }
+    // internal for AppModel+Access
+    var allApprovals: [ApprovalRequest] { approvals.values.flatMap { $0.values.flatMap { $0 } } }
 
-    /// Looks up a single request by id in the unfiltered set, so a request that falls outside the
-    /// panel's current search still resolves for a sheet that is already showing it.
-    func approval(id: String) -> ApprovalRequest? { allApprovals.first { $0.id == id } }
+    /// One request in the unfiltered set, so a request that falls outside the panel's current
+    /// search still resolves for the window that is showing it.
+    func approval(_ key: ApprovalKey) -> ApprovalRequest? {
+        approvals[key.tenantKey]?[key.kind]?.first { $0.key == key }
+    }
 
     func approvalTenantName(_ request: ApprovalRequest) -> String {
         tenant(request.tenantKey)?.displayName ?? request.tenantKey.tenantId
+    }
+
+    /// Kind, scope and type, with the subscription by name when a role in that tenant told us one.
+    func approvalScopeText(_ request: ApprovalRequest) -> String {
+        let name = request.subscriptionId.flatMap { id in
+            subscriptions(for: request.tenantKey).first { $0.subscriptionId.lowercased() == id.lowercased() }?.name
+        }
+        return request.scopeText(subscriptionName: name)
     }
 
     // MARK: Announcements
 
     /// Notifies once per request the user has not seen before. Only adds here: a single tenant's
     /// refresh knows nothing about the tenants that have not been read yet this launch, so pruning
-    /// here would forget their ids and re-notify them a moment later. `refreshAll` prunes instead.
+    /// here would forget their requests and re-notify them a moment later. `refreshAll` prunes instead.
     // internal for AppModel+Refresh
     func announceNewApprovals() async {
         let all = allApprovals
-        let newRequests = ApprovalDiff.newRequests(previousIds: settings.seenApprovalIds, current: all)
-        // Mark every currently pending id as seen before the first await below, so a concurrently
-        // refreshing tenant reading `settings.seenApprovalIds` cannot re-announce these same requests.
-        settings.seenApprovalIds.formUnion(all.map(\.id))
+        let newRequests = ApprovalDiff.newRequests(seen: settings.seenApprovals, legacyIds: settings.seenApprovalIds, current: all)
+        // Mark every currently pending request as seen before the first await below, so a concurrently
+        // refreshing tenant cannot re-announce these same requests.
+        settings.seenApprovals.formUnion(all.map(\.key))
         for r in newRequests {
-            await notifier.notify(title: "Approval requested",
-                                  body: "\(r.targetName) for \(r.requesterName), \(approvalTenantName(r))")
+            let account = identity(r.tenantKey.identityId).map { " · \($0.upn)" } ?? ""
+            await notifier.notifyApproval(title: "Approval requested",
+                                          body: "\(r.targetName) for \(r.requesterName), \(approvalTenantName(r))\(account)", request: r.key)
         }
     }
 
-    /// After a full sweep every tenant's list is current, so the seen set can be cut back to what is
-    /// still pending; a request that is withdrawn and comes back notifies again.
+    /// After a full sweep the seen set is cut back to what is still pending, so a request that is
+    /// withdrawn and comes back notifies again. Only lists that were read count: one that could not
+    /// be says nothing about its requests, and forgetting them would announce them twice.
     // internal for AppModel+Refresh
     func pruneSeenApprovals() {
-        settings.seenApprovalIds.formIntersection(allApprovals.map(\.id))
+        let current = Set(allApprovals.map(\.key))
+        settings.seenApprovals = settings.seenApprovals.filter { key in
+            if current.contains(key) { return true }
+            guard tenant(key.tenantKey) != nil else { return false }
+            let source = sources[AccessSource(tenant: key.tenantKey, kind: key.kind, list: .review)]
+            return source == nil || source?.problem != nil
+        }
+        guard !settings.seenApprovalIds.isEmpty else { return }
+        let everythingRead = state.tenants.allSatisfy { tenant in
+            let read = sources.filter { $0.key.tenant == tenant.id && $0.key.list == .review }
+            return !read.isEmpty && read.values.allSatisfy { $0.problem == nil || $0.problem == .notPermitted }
+        }
+        if everythingRead { settings.seenApprovalIds = [] }
     }
 
-    // MARK: Approvals
+    // MARK: Decisions
 
-    /// Sends one Approve or Deny. Returns true when the service accepted it; the caller closes its
-    /// sheet on true and shows `approvalErrors[request.id]` on false.
-    func decide(_ request: ApprovalRequest, approve: Bool, justification: String) async -> Bool {
-        guard !decisionInFlight.contains(request.id) else {
-            approvalErrors[request.id] = "A decision for this request is already being sent."
-            logError("Approval \(request.targetName): a decision is already being sent")
-            return false
+    static let requestChanged = "This request changed since you opened it, so nothing was sent. Check the details and decide again."
+    static let noLongerPending = "This request is no longer pending."
+
+    /// Sends one Approve or Deny for the request exactly as the reviewer saw it. The list it came
+    /// from is read again first, so nothing is sent on a stale, changed or settled request.
+    /// On `.failed` and `.changed` the reason is in `approvalErrors`.
+    func decide(_ reviewed: ApprovalRequest, approve: Bool, justification: String) async -> DecisionOutcome {
+        let key = reviewed.key
+        let reason = justification.trimmingCharacters(in: .whitespacesAndNewlines)
+        func refuse(_ message: String, _ outcome: DecisionOutcome = .failed) -> DecisionOutcome {
+            approvalErrors[key] = message
+            logError("Approval \(reviewed.targetName): \(message)")
+            return outcome
         }
-        guard let identity = self.identity(request.tenantKey.identityId) else {
-            approvalErrors[request.id] = "That account is no longer signed in."
-            logError("Approval \(request.targetName): that account is no longer signed in")
-            return false
+        guard !decisionInFlight.contains(key) else { return refuse("A decision for this request is already being sent.") }
+        guard let identity = self.identity(key.tenantKey.identityId), let tenant = self.tenant(key.tenantKey) else {
+            return refuse("That account is no longer signed in.")
         }
-        guard let provider = approvalProviders[request.kind] else {
-            approvalErrors[request.id] = "This request cannot be decided from Elevate."
-            logError("Approval \(request.targetName): cannot be decided from Elevate")
-            return false
-        }
+        guard reviewed.canDecide, let provider = approvalProviders[key.kind] else { return refuse("This request cannot be decided from Elevate.") }
+        guard approve || !reason.isEmpty else { return refuse("A denial needs a reason.") }
+        guard isOnline else { return refuse("Offline. Reconnect to send a decision.") }
+
         let generation = configGeneration
-        decisionInFlight.insert(request.id)
-        approvalErrors[request.id] = nil
-        defer { decisionInFlight.remove(request.id) }
+        let source = AccessSource(tenant: key.tenantKey, kind: key.kind, list: .review)
+        let interrupted = "Decision not completed; refresh and try again"
+        decisionInFlight.insert(key)
+        approvalErrors[key] = nil
+        defer { decisionInFlight.remove(key) }
+
         do {
-            try await InteractionRetry.run(tokens: tokens, identity: identity, tenantId: request.tenantKey.tenantId,
-                                           scopes: provider.scopes) { @Sendable in
-                try await provider.decide(request, approve: approve, justification: justification, identity: identity)
+            let live = try await InteractionRetry.run(tokens: tokens, identity: identity, tenantId: key.tenantKey.tenantId,
+                                                      scopes: provider.scopes) { @Sendable in
+                try await provider.pendingApprovals(identity: identity, tenant: tenant)
             }
-            guard generation == configGeneration else {
-                approvalErrors[request.id] = "Decision not completed; refresh and try again"
-                logError("Approval \(request.targetName): decision not completed")
-                return false
-            }
-            // Drop the row now; the follow-up refresh re-lists it if a further approval stage remains.
-            approvals[request.tenantKey]?[request.kind]?.removeAll { $0.id == request.id }
-            approvalErrors[request.id] = nil
-            settings.lastApprovalJustification = justification
-            Task { await self.refresh(request.tenantKey, kinds: [request.kind]) }
-            return true
+            guard generation == configGeneration, self.tenant(key.tenantKey) != nil else { return refuse(interrupted) }
+            storeApprovals(live, from: source)
         } catch {
-            guard generation == configGeneration else {
-                approvalErrors[request.id] = "Decision not completed; refresh and try again"
-                logError("Approval \(request.targetName): decision not completed")
-                return false
+            guard generation == configGeneration else { return refuse(interrupted) }
+            markFailed(source, error)
+            return refuse("Nothing was sent, because the request could not be checked first: \(Self.message(error))")
+        }
+        guard let current = approval(key) else { return settled(key) }
+        guard current == reviewed else { return refuse(Self.requestChanged, .changed) }
+
+        do {
+            try await InteractionRetry.run(tokens: tokens, identity: identity, tenantId: key.tenantKey.tenantId,
+                                           scopes: provider.scopes) { @Sendable in
+                try await provider.decide(current, approve: approve, justification: reason, identity: identity)
             }
-            let message = (error as? PIMError)?.userMessage ?? error.localizedDescription
-            approvalErrors[request.id] = message
-            logError("Approval \(request.targetName): \(message)")
-            return false
+            guard generation == configGeneration else { return refuse(interrupted) }
+            // Drop the row now; the follow-up refresh re-lists it if a further approval stage remains.
+            approvals[key.tenantKey]?[key.kind]?.removeAll { $0.key == key }
+            approvalReads[source, default: 0] += 1
+            accessOutcome = approve ? "Approval submitted" : "Denial submitted"
+            refreshWhenIdle(key.tenantKey, kinds: [key.kind])
+            return .submitted
+        } catch {
+            guard generation == configGeneration else { return refuse(interrupted) }
+            // The service may have taken it before the answer was lost, or someone else was first:
+            // look before inviting another try. Silent: the user has just seen the prompts there are.
+            let message = Self.message(error)
+            do {
+                let live = try await provider.pendingApprovals(identity: identity, tenant: tenant)
+                guard generation == configGeneration, self.tenant(key.tenantKey) != nil else { return refuse(interrupted) }
+                storeApprovals(live, from: source)
+                return approval(key) == nil ? settled(key) : refuse("\(message). The request is still pending.")
+            } catch {
+                guard generation == configGeneration else { return refuse(interrupted) }
+                markFailed(source, error)
+                return refuse("\(message). Elevate could not check whether the decision arrived; refresh before you try again.")
+            }
         }
     }
+
+    private func settled(_ key: ApprovalKey) -> DecisionOutcome {
+        approvalErrors[key] = nil
+        accessOutcome = Self.noLongerPending
+        refreshWhenIdle(key.tenantKey, kinds: [key.kind])
+        return .noLongerPending
+    }
+
+    // MARK: Review window
+
+    /// Opens To review on this account and tenant, or on all of them.
+    func openReview(in tenant: TenantKey? = nil) {
+        openActiveOverview()
+        accessScope = tenant
+        accessView = .review
+    }
+
+    /// A notification was clicked: To review on the request's account and tenant, at the request
+    /// when it is still there. The panel opens right after and must not reset what is set here.
+    func openReview(_ key: ApprovalKey) {
+        openReview(in: key.tenantKey)
+        lastReviewed = key
+        keepsAccessView = !panelIsOpen
+    }
+
+    /// The review window takes the panel's place: the panel comes back to the same list.
+    func reviewOpened(_ key: ApprovalKey) {
+        accessOutcome = nil
+        lastReviewed = key
+        keepsAccessView = true
+        if !decisionInFlight.contains(key) { approvalErrors[key] = nil }
+    }
+
+    static func message(_ error: any Error) -> String { (error as? PIMError)?.userMessage ?? error.localizedDescription }
 }

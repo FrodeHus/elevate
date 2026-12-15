@@ -48,7 +48,7 @@ public static class ApprovalCommands
     private static Command Decide(string verb, bool approve)
     {
         var ids = new Argument<string[]>("request") { Description = "Ids from 'elevate approvals', or part of the requester's name.", Arity = ArgumentArity.OneOrMore };
-        var reason = new Option<string?>("--reason", "-r") { Description = approve ? "Justification. Default: the one used last; may be empty." : "Justification; required for a denial." };
+        var reason = new Option<string?>("--reason", "-r") { Description = approve ? "Comment for the requester; optional." : "Reason; required for a denial." };
         var command = new Command(verb, approve ? "Approve requests." : "Deny requests.") { ids, reason };
         command.SetAction(async (parse, ct) =>
         {
@@ -57,43 +57,52 @@ public static class ApprovalCommands
             var session = await context.SessionAsync(ct).ConfigureAwait(false);
             await RoleCommands.RefreshAsync(context, new RoleFilter(), ct).ConfigureAwait(false);
             var chosen = Resolve(session, parse.GetValue(ids) ?? []);
-            var justification = (parse.GetValue(reason) ?? session.Settings.LastApprovalJustification).Trim();
-            if (!approve && justification.Length == 0)
+            // Never prefilled: a comment written for one requester must not reach another.
+            var justification = (parse.GetValue(reason) ?? string.Empty).Trim();
+            if (!approve && justification.Length == 0 && chosen.Any(r => r.CanDecide))
             {
                 if (!context.Output.CanPrompt)
                 {
                     throw new CliException("A denial needs --reason.", ExitCodes.Usage);
                 }
 
-                justification = context.Output.Stderr.Prompt(new TextPrompt<string>("Reason for denying:"));
+                justification = context.Output.Stderr.Prompt(new TextPrompt<string>("Reason for denying:")
+                    .Validate(text => !string.IsNullOrWhiteSpace(text), "A denial needs a reason.")).Trim();
             }
 
             var failures = 0;
             var results = new List<object>();
             foreach (var request in chosen)
             {
-                if (request.Action != ApprovalAction.Activate)
-                {
-                    failures += 1;
-                    context.Output.Error($"{request.TargetName} for {request.RequesterName}: {request.Action.ToString().ToLowerInvariant()} requests can only be decided in the portal.");
-                    continue;
-                }
-
+                var label = $"{request.TargetName} for {request.RequesterName} ({session.TenantName(request.TenantKey)} · {session.AccountName(request.TenantKey.IdentityId)})";
                 try
                 {
-                    await context.Output.StatusAsync($"{(approve ? "Approving" : "Denying")} {request.TargetName} for {request.RequesterName}…",
+                    var submitted = await context.Output.StatusAsync($"{(approve ? "Approving" : "Denying")} {label}…",
                         () => session.DecideAsync(request, approve, justification, ct)).ConfigureAwait(false);
-                    results.Add(new { id = ShortId.For(request), requestId = request.Id, result = approve ? "approved" : "denied" });
-                    if (!context.Output.Json)
+                    results.Add(new { id = ShortId.For(request), requestId = request.Id, result = submitted ? (approve ? "approvalSubmitted" : "denialSubmitted") : "noLongerPending" });
+                    if (context.Output.Json)
                     {
-                        context.Output.WriteLine($"[green]{(approve ? "Approved" : "Denied")}[/] {Markup.Escape(request.TargetName)} for {Markup.Escape(request.RequesterName)}.");
+                        continue;
+                    }
+
+                    if (!submitted)
+                    {
+                        context.Output.Plain($"{label}: {ElevateSession.NoLongerPending}");
+                    }
+                    else if (approve)
+                    {
+                        context.Output.WriteLine($"[green]Approval submitted[/] for {Markup.Escape(label)}. The requester has access only once every approval stage is complete and the service has provisioned it.");
+                    }
+                    else
+                    {
+                        context.Output.WriteLine($"[green]Denial submitted[/] for {Markup.Escape(label)}.");
                     }
                 }
                 catch (Exception e) when (e is not OperationCanceledException)
                 {
                     failures += 1;
                     results.Add(new { id = ShortId.For(request), requestId = request.Id, result = "failed", message = ElevateSession.Describe(e) });
-                    context.Output.Error($"{request.TargetName} for {request.RequesterName}: {ElevateSession.Describe(e)}");
+                    context.Output.Error($"{label}: {ElevateSession.Describe(e)}");
                 }
             }
 
@@ -107,7 +116,11 @@ public static class ApprovalCommands
         return command;
     }
 
-    private static IReadOnlyList<ApprovalRequest> Resolve(ElevateSession session, string[] terms)
+    /// <summary>
+    /// Each term must name exactly one request. A raw id or a name can match the same request under
+    /// two accounts, tenants or providers; those are listed for the user to pick, never guessed.
+    /// </summary>
+    internal static IReadOnlyList<ApprovalRequest> Resolve(ElevateSession session, string[] terms)
     {
         var all = session.ApprovalsOrdered;
         var chosen = new List<ApprovalRequest>();
@@ -126,10 +139,13 @@ public static class ApprovalCommands
 
             if (matches.Count > 1)
             {
-                throw new CliException($"'{term}' matches {matches.Count} requests; use an id from 'elevate approvals'.", ExitCodes.NotFound);
+                var candidates = matches.Select(r =>
+                    $"  {ShortId.For(r)}  {r.RequesterName} · {r.TargetName} · {session.TenantName(r.TenantKey)} · {session.AccountName(r.TenantKey.IdentityId)} · "
+                    + $"{RoleSelector.KindLabel(r.Kind)} · {r.ActionTitle}{(r.ExactReference is { } exact ? $" · {exact}" : string.Empty)}");
+                throw new CliException($"'{term}' matches {matches.Count} requests; use one of these ids:\n{string.Join("\n", candidates)}", ExitCodes.NotFound);
             }
 
-            if (!chosen.Contains(matches[0]))
+            if (!chosen.Any(r => r.Key == matches[0].Key))
             {
                 chosen.Add(matches[0]);
             }

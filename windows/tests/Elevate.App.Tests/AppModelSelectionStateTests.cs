@@ -719,7 +719,7 @@ public class AppModelSelectionStateTests
         model.SearchQuery.Should().BeEmpty();
         model.Active.Clear();
         model.PanelContent.Should().BeOfType<PanelContent.Home>();
-        model.PanelBlocks(DateTimeOffset.UtcNow).First().Kind.Should().Be(PanelBlockKind.EmptyCard);
+        model.PanelBlocks(DateTimeOffset.UtcNow).First().Kind.Should().Be(PanelBlockKind.AccessEmpty);
         model.BrowseAllTenants();
         model.PanelContent.Should().BeOfType<PanelContent.RoleList>();
     }

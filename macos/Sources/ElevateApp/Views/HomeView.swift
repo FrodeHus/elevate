@@ -1,19 +1,32 @@
 import SwiftUI
 import ElevateCore
 
-/// Active access: what is in effect now, by account and tenant, with what needs a decision and
-/// what is still on its way listed apart. The search filters this view only.
+/// Active access: what is in effect now, by account and tenant; this user's own open requests; and
+/// the requests that wait on them. One list at a time, each with its own search and scroll area.
 struct HomeView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        Group {
+            switch model.accessView {
+            case .active: activeList
+            case .mine: MyRequestsList()
+            case .review: ReviewList()
+            }
+        }
+        .onChange(of: model.accessOutcome) { _, outcome in
+            // The review window announces its own; this is for what is done on a row.
+            if let outcome, model.panelIsOpen { AccessibilityNotification.Announcement(outcome).post() }
+        }
+    }
+
+    private var activeList: some View {
         let groups = model.activeAccessGroups
-        let requests = model.requestRows
-        ScrollViewReader { proxy in
+        return ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
-                    ApprovalsSection()
+                    AccessNotices()
                     ForEach(groups, id: \.tenant) { group in
                         Section {
                             if model.isFiltering || !model.collapsedActiveGroups.contains(group.tenant) {
@@ -23,20 +36,7 @@ struct HomeView: View {
                             groupHeader(group.tenant, count: group.rows.count)
                         }
                     }
-                    if !requests.isEmpty {
-                        Section {
-                            ForEach(requests) { ActiveRow(assignment: $0) }
-                        } header: {
-                            // Not access yet, so not in the active counts.
-                            Text("Requests · \(requests.count)").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-                                .padding(.horizontal, 12).padding(.vertical, 7)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(PanelTheme.surface)
-                                .overlay(alignment: .bottom) { Rectangle().fill(PanelTheme.divider).frame(height: 1) }
-                                .accessibilityAddTraits(.isHeader)
-                        }
-                    }
-                    if groups.isEmpty && requests.isEmpty { empty }
+                    if groups.isEmpty { AccessEmpty(view: .active) }
                 }
             }
             // After this pass, when the card exists. No anchor: scroll only as far as needed.
@@ -44,21 +44,6 @@ struct HomeView: View {
                 if let host { DispatchQueue.main.async { proxy.scrollTo(host) } }
             }
         }
-    }
-
-    @ViewBuilder private var empty: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            if model.isFiltering {
-                Text("Nothing active matches").font(.headline)
-                Text("The search covers active access only.").font(.caption).foregroundStyle(.secondary)
-                Button("Search all roles") { model.browsing = true }.controlSize(.small)
-            } else {
-                Text("No active access").font(.headline)
-                Text("You hold no elevated access right now.").font(.caption).foregroundStyle(.secondary)
-                Button("Browse all roles") { model.browsing = true }.controlSize(.small)
-            }
-        }
-        .padding(12)
     }
 
     private func groupHeader(_ key: TenantKey, count: Int) -> some View {

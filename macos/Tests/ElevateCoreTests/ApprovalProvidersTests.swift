@@ -38,6 +38,7 @@ import Foundation
         #expect(items[0].justification == "Incident 4711")
         #expect(items[0].createdAt == GraphJSON.parseDate("2026-09-05T08:00:00Z"))
         #expect(items[0].decisionRef == "areq-1")
+        #expect(items[0].targetId == "62e90394-69f5-4237-9190-012177145e10" && items[0].scopePath == "/" && items[0].canDecide)
         #expect(items.allSatisfy { $0.kind == .entraDirectory && $0.tenantKey == tenant.id })
         let url = await http.requests.first!.url.absoluteString.removingPercentEncoding!
         #expect(url.contains("/v1.0/roleManagement/directory/roleAssignmentScheduleRequests/filterByCurrentUser(on='approver')"))

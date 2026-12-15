@@ -18,7 +18,7 @@ extension AppModel {
     }
 
     /// Whatever the search says: an overview that only looks empty because of a query is not empty.
-    var homeIsEmpty: Bool { approvals(in: nil).isEmpty && active.values.isEmpty && recentlyDeactivated.isEmpty }
+    var homeIsEmpty: Bool { pendingApprovalCount == 0 && active.values.isEmpty && recentlyDeactivated.isEmpty }
 
     /// The sidebar's counts: what "Active now" would list, whatever the filter says.
     var totalActiveCount: Int { activeNowCount() }

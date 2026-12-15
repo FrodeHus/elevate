@@ -211,7 +211,11 @@ public sealed class AzureResourceProvider : IPimProvider
             result.Add(new ActiveAssignment(
                 key, r.Name,
                 r.Properties.ScheduleInfo?.StartDateTime ?? r.Properties.CreatedOn ?? DateTimeOffset.UtcNow,
-                null, AssignmentStatus.PendingApproval, r.Properties.TargetRoleAssignmentScheduleId, r.Name));
+                null, AssignmentStatus.PendingApproval, r.Properties.TargetRoleAssignmentScheduleId, r.Name)
+            {
+                RoleName = r.Properties.ExpandedProperties?.RoleDefinition?.DisplayName,
+                ScopeCaption = Caption(r.Properties.ExpandedProperties),
+            });
         }
 
         // The requests list is unfiltered, so a booked-ahead request is already in hand.
@@ -232,7 +236,11 @@ public sealed class AzureResourceProvider : IPimProvider
                 u.Properties.ScheduleInfo?.Expiration?.EndDateTime,
                 u.Properties.ScheduleInfo?.Expiration?.Duration,
                 start);
-            result.Add(new ActiveAssignment(key, u.Name, start, end, AssignmentStatus.Scheduled, u.Properties.TargetRoleAssignmentScheduleId, u.Name));
+            result.Add(new ActiveAssignment(key, u.Name, start, end, AssignmentStatus.Scheduled, u.Properties.TargetRoleAssignmentScheduleId, u.Name)
+            {
+                RoleName = u.Properties.ExpandedProperties?.RoleDefinition?.DisplayName,
+                ScopeCaption = Caption(u.Properties.ExpandedProperties),
+            });
         }
 
         return result;

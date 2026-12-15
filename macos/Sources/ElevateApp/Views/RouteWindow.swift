@@ -16,7 +16,7 @@ struct RouteWindow: View {
         case .runProfile(let id): RunProfileView(profileId: id)
         case .deactivateProfile(let id): DeactivateProfileView(profileId: id)
         case .manageProfiles: ManageProfilesView()
-        case .decide(let requestId, let approve): DecisionView(requestId: requestId, approve: approve)
+        case .review(let key): DecisionView(key: key)
         }
     }
 }

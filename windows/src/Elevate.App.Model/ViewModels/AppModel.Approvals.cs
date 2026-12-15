@@ -6,20 +6,39 @@ using Elevate.Core.Support;
 
 namespace Elevate.App.ViewModels;
 
+/// <summary>How one attempt to send a decision ended.</summary>
+public enum DecisionOutcome
+{
+    /// <summary>The service took the decision. Not a grant: a further stage may still be waiting.</summary>
+    Submitted,
+
+    /// <summary>Someone else settled it first, or it was withdrawn.</summary>
+    NoLongerPending,
+
+    /// <summary>The request reads differently from what the reviewer saw. Nothing was sent.</summary>
+    Changed,
+
+    /// <summary>Nothing was sent, or the service refused; <see cref="AppModel.ApprovalErrors"/> says which.</summary>
+    Failed,
+}
+
 /// <summary>Pending approvals and decisions. Port of <c>AppModel+Approvals.swift</c>.</summary>
 public sealed partial class AppModel
 {
+    public const string RequestChanged = "This request changed since you opened it, so nothing was sent. Check the details and decide again.";
+    public const string NoLongerPending = "This request is no longer pending.";
+
     /// <summary>
     /// Requests awaiting this user's decision, per tenant and kind. Session only: approvals are
-    /// read opportunistically on every refresh and a failed read keeps the previous list.
+    /// read on every refresh and a failed read keeps the previous list, marked as such.
     /// </summary>
     public Dictionary<TenantKey, Dictionary<RoleScopeKind, List<ApprovalRequest>>> Approvals { get; } = [];
 
-    /// <summary>Requests whose Approve/Deny is currently being sent; their rows show a spinner.</summary>
-    public HashSet<string> DecisionInFlight { get; } = [];
+    /// <summary>Requests whose decision is being sent, from any window.</summary>
+    public HashSet<ApprovalKey> DecisionInFlight { get; } = [];
 
-    /// <summary>Last decision failure per request id, shown on the row and in the window.</summary>
-    public Dictionary<string, string> ApprovalErrors { get; } = [];
+    /// <summary>Last decision failure per request, shown on the row and in the window.</summary>
+    public Dictionary<ApprovalKey, string> ApprovalErrors { get; } = [];
 
     /// <summary>Approval readers/deciders, one per kind, rebuilt with the coordinator when the client id changes.</summary>
     internal Dictionary<RoleScopeKind, IApprovalProvider> ApprovalProviders { get; private set; } = [];
@@ -34,19 +53,11 @@ public sealed partial class AppModel
 
     // MARK: Derived
 
-    public bool CollapsedApprovals => Settings.CollapsedApprovals;
-
-    public void ToggleApprovals()
-    {
-        Settings.CollapsedApprovals = !Settings.CollapsedApprovals;
-        Touch();
-    }
-
-    private IEnumerable<ApprovalRequest> AllApprovals => Approvals.Values.SelectMany(byKind => byKind.Values).SelectMany(list => list);
+    public IEnumerable<ApprovalRequest> AllApprovals => Approvals.Values.SelectMany(byKind => byKind.Values).SelectMany(list => list);
 
     /// <summary>
-    /// Every pending request across accounts and tenants, oldest first, tenant name and id as
-    /// tiebreaks so the order is stable between refreshes. Filtered by the panel search when active.
+    /// Every pending request across accounts and tenants, oldest first, with tiebreaks down to the
+    /// request's own key so the order is stable between refreshes. Filtered by the panel search when active.
     /// </summary>
     public IReadOnlyList<ApprovalRequest> ApprovalsOrdered
     {
@@ -55,31 +66,36 @@ public sealed partial class AppModel
             var ordered = AllApprovals
                 .OrderBy(r => r.CreatedAt ?? DateTimeOffset.MinValue)
                 .ThenBy(ApprovalTenantName, StringComparer.Ordinal)
+                .ThenBy(r => r.TenantKey.TenantId, StringComparer.Ordinal)
+                .ThenBy(r => r.TenantKey.IdentityId, StringComparer.Ordinal)
+                .ThenBy(r => r.Kind)
                 .ThenBy(r => r.Id, StringComparer.Ordinal);
             if (!IsFiltering)
             {
                 return [.. ordered];
             }
 
-            return [.. ordered.Where(r =>
-                PanelFilter.Matches(SearchQuery, r.TargetName)
-                || PanelFilter.Matches(SearchQuery, r.RequesterName)
-                || PanelFilter.Matches(SearchQuery, ApprovalTenantName(r)))];
+            return [.. ordered.Where(r => new[]
+            {
+                r.RequesterName, r.TargetName, ApprovalScopeText(r), r.ScopePath ?? string.Empty, ApprovalTenantName(r),
+                Identity(r.TenantKey.IdentityId)?.Upn ?? r.TenantKey.IdentityId,
+            }.Any(text => PanelFilter.Matches(SearchQuery, text)))];
         }
     }
 
-    /// <summary>The panel's approvals, narrowed to one tenant; null is every tenant.</summary>
+    /// <summary>The panel's approvals, narrowed to one account and tenant; null is every one.</summary>
     public IReadOnlyList<ApprovalRequest> ApprovalsIn(TenantKey? tenant) =>
         tenant is { } key ? [.. ApprovalsOrdered.Where(r => r.TenantKey == key)] : ApprovalsOrdered;
 
-    /// <summary>The tray badge's condition: everything pending, never narrowed by the panel search.</summary>
+    /// <summary>The tray badge's condition: everything pending, never narrowed by a search or a scope.</summary>
     public int PendingApprovalCount => AllApprovals.Count();
 
-    /// <summary>
-    /// Looks up a single request by id in the unfiltered set, so a request that falls outside the
-    /// panel's current search still resolves for a window that is already showing it.
-    /// </summary>
-    public ApprovalRequest? Approval(string id) => AllApprovals.FirstOrDefault(r => r.Id == id);
+    /// <summary>One request in the unfiltered set, so a window showing it is never emptied by the panel search.</summary>
+    public ApprovalRequest? Approval(ApprovalKey key)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        return Approvals.GetValueOrDefault(key.TenantKey)?.GetValueOrDefault(key.Kind)?.FirstOrDefault(r => r.Key == key);
+    }
 
     public string ApprovalTenantName(ApprovalRequest request)
     {
@@ -87,27 +103,44 @@ public sealed partial class AppModel
         return Tenant(request.TenantKey)?.DisplayName ?? request.TenantKey.TenantId;
     }
 
+    /// <summary>Kind, scope and type, with the subscription by name only when a role in that tenant told us one.</summary>
+    public string ApprovalScopeText(ApprovalRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var name = request.SubscriptionId is { } id
+            ? Subscriptions(request.TenantKey).FirstOrDefault(s => string.Equals(s.SubscriptionId, id, StringComparison.OrdinalIgnoreCase))?.Name
+            : null;
+        return request.ScopeText(name);
+    }
+
+    /// <summary>Two requests that would read the same: their exact paths tell them apart.</summary>
+    public bool HasTwin(ApprovalRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var text = ApprovalScopeText(request);
+        return AllApprovals.Any(r => r.Key != request.Key && r.TargetName == request.TargetName && ApprovalScopeText(r) == text);
+    }
+
     // MARK: Announcements
 
     /// <summary>
     /// Notifies once per request the user has not seen before. Only adds here: a single tenant's
-    /// refresh knows nothing about the tenants that have not been read yet this launch, so pruning
-    /// here would forget their ids and re-notify them a moment later. <see cref="RefreshAllAsync"/> prunes instead.
+    /// refresh knows nothing about the tenants not yet read, so <see cref="RefreshAllAsync"/> prunes instead.
     /// </summary>
     internal async Task AnnounceNewApprovalsAsync()
     {
         var all = AllApprovals.ToList();
-        var fresh = ApprovalDiff.NewRequests(Settings.SeenApprovalIds, all);
-        // Mark every currently pending id as seen before the first await below, so a concurrently
-        // refreshing tenant reading the seen set cannot re-announce these same requests.
-        var seen = new HashSet<string>(Settings.SeenApprovalIds, StringComparer.Ordinal);
-        seen.UnionWith(all.Select(r => r.Id));
-        Settings.SeenApprovalIds = seen;
+        var fresh = ApprovalDiff.NewRequests(Settings.SeenApprovals, Settings.SeenApprovalIds, all);
+        // Marked before the first await, so a concurrently refreshing tenant cannot announce them again.
+        var seen = new HashSet<ApprovalKey>(Settings.SeenApprovals);
+        seen.UnionWith(all.Select(r => r.Key));
+        Settings.SeenApprovals = seen;
         foreach (var r in fresh)
         {
             try
             {
-                await Notifier.NotifyAsync("Approval requested", $"{r.TargetName} for {r.RequesterName}, {ApprovalTenantName(r)}");
+                var account = Identity(r.TenantKey.IdentityId) is { } identity ? $" · {identity.Upn}" : string.Empty;
+                await Notifier.NotifyApprovalAsync("Approval requested", $"{r.TargetName} for {r.RequesterName}, {ApprovalTenantName(r)}{account}", r.Key);
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
@@ -117,112 +150,231 @@ public sealed partial class AppModel
     }
 
     /// <summary>
-    /// After a full sweep every tenant's list is current, so the seen set can be cut back to what is
-    /// still pending; a request that is withdrawn and comes back notifies again.
+    /// After a full sweep the seen set is cut back to what is still pending, so a request that is
+    /// withdrawn and comes back notifies again. Only lists that were read count: forgetting the
+    /// requests of one that failed would announce them twice.
     /// </summary>
     internal void PruneSeenApprovals()
     {
-        var pending = AllApprovals.Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
-        var seen = new HashSet<string>(Settings.SeenApprovalIds, StringComparer.Ordinal);
-        seen.IntersectWith(pending);
-        Settings.SeenApprovalIds = seen;
+        var current = AllApprovals.Select(r => r.Key).ToHashSet();
+        Settings.SeenApprovals = Settings.SeenApprovals.Where(key =>
+            current.Contains(key)
+            || (Tenant(key.TenantKey) is not null && Sources.GetValueOrDefault(SourceOf(key)) is not { Problem: null })).ToHashSet();
+        if (Settings.SeenApprovalIds.Count == 0)
+        {
+            return;
+        }
+
+        // The bare ids of older versions go once every list has been read: nothing can be announced twice after that.
+        var everythingRead = State.Tenants.All(t =>
+        {
+            var read = Sources.Where(s => s.Key.Tenant == t.Key && s.Key.List == AccessList.Review).ToList();
+            return read.Count > 0 && read.All(s => s.Value.Problem is null || s.Value.Problem.Kind == AccessProblemKind.NotPermitted);
+        });
+        if (everythingRead)
+        {
+            Settings.SeenApprovalIds = new HashSet<string>();
+        }
     }
 
-    /// <summary>
-    /// Forgets the approvals of the matching tenants, along with their in-flight and error state,
-    /// so a removed tenant or signed-out account leaves nothing in the pinned section.
-    /// </summary>
+    /// <summary>Forgets the approvals of the matching tenants, with their in-flight, error and freshness state.</summary>
     internal void DropApprovals(Func<TenantKey, bool> matches)
     {
         foreach (var key in Approvals.Keys.Where(matches).ToList())
         {
-            foreach (var id in Approvals[key].Values.SelectMany(l => l).Select(r => r.Id))
-            {
-                DecisionInFlight.Remove(id);
-                ApprovalErrors.Remove(id);
-            }
-
             Approvals.Remove(key);
         }
+
+        DecisionInFlight.RemoveWhere(k => matches(k.TenantKey));
+        RemoveWhere(ApprovalErrors, k => matches(k.TenantKey));
+        RemoveWhere(Sources, s => matches(s.Tenant));
+        RemoveWhere(ApprovalReads, s => matches(s.Tenant));
     }
 
     // MARK: Decisions
 
     /// <summary>
-    /// Sends one Approve or Deny. Returns true when the service accepted it; the caller closes its
-    /// window on true and shows <see cref="ApprovalErrors"/> for the request on false.
+    /// Sends one Approve or Deny for the request exactly as the reviewer saw it. The list it came
+    /// from is read again first, so nothing is sent on a stale, changed or settled request.
     /// </summary>
-    public async Task<bool> DecideAsync(ApprovalRequest request, bool approve, string justification, CancellationToken ct = default)
+    public async Task<DecisionOutcome> DecideAsync(ApprovalRequest reviewed, bool approve, string justification, CancellationToken ct = default)
     {
-        ArgumentNullException.ThrowIfNull(request);
-        if (DecisionInFlight.Contains(request.Id))
+        ArgumentNullException.ThrowIfNull(reviewed);
+        var key = reviewed.Key;
+        var reason = (justification ?? string.Empty).Trim();
+        DecisionOutcome Refuse(string message, DecisionOutcome outcome = DecisionOutcome.Failed)
         {
-            return Fail(request, "A decision for this request is already being sent.", "a decision is already being sent");
+            // A request whose tenant or account went away has no row left to show the message.
+            if (Tenant(key.TenantKey) is not null && Identity(key.TenantKey.IdentityId) is not null)
+            {
+                ApprovalErrors[key] = message;
+            }
+
+            LogError($"Approval {reviewed.TargetName}: {message}");
+            Touch();
+            return outcome;
         }
 
-        if (Identity(request.TenantKey.IdentityId) is not { } identity)
+        if (DecisionInFlight.Contains(key))
         {
-            return Fail(request, "That account is no longer signed in.", "that account is no longer signed in");
+            return Refuse("A decision for this request is already being sent.");
         }
 
-        if (!ApprovalProviders.TryGetValue(request.Kind, out var provider))
+        if (Identity(key.TenantKey.IdentityId) is not { } identity || Tenant(key.TenantKey) is not { } tenant)
         {
-            return Fail(request, "This request cannot be decided from Elevate.", "cannot be decided from Elevate");
+            return Refuse("That account is no longer signed in.");
+        }
+
+        if (!reviewed.CanDecide || !ApprovalProviders.TryGetValue(key.Kind, out var provider))
+        {
+            return Refuse("This request cannot be decided from Elevate.");
+        }
+
+        if (!approve && reason.Length == 0)
+        {
+            return Refuse("A denial needs a reason.");
+        }
+
+        if (!IsOnline)
+        {
+            return Refuse("Offline. Reconnect to send a decision.");
         }
 
         var generation = ConfigGeneration;
-        DecisionInFlight.Add(request.Id);
-        ApprovalErrors.Remove(request.Id);
+        var source = SourceOf(key);
+        const string interrupted = "Decision not completed; refresh and try again";
+        DecisionInFlight.Add(key);
+        ApprovalErrors.Remove(key);
         Touch();
         try
         {
-            await InteractionRetry.RunAsync(Tokens, identity, request.TenantKey.TenantId, provider.Scopes, async () =>
+            try
             {
-                await provider.DecideAsync(request, approve, justification, identity, ct);
-                return true;
-            }, ct: ct);
-            if (generation != ConfigGeneration)
+                var live = await InteractionRetry.RunAsync(Tokens, identity, key.TenantKey.TenantId, provider.Scopes,
+                    () => provider.PendingApprovalsAsync(identity, tenant, ct), ct: ct);
+                if (generation != ConfigGeneration || Tenant(key.TenantKey) is null)
+                {
+                    return Refuse(interrupted);
+                }
+
+                StoreApprovals(live, source);
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
             {
-                return Fail(request, "Decision not completed; refresh and try again", "decision not completed");
+                if (generation != ConfigGeneration)
+                {
+                    return Refuse(interrupted);
+                }
+
+                MarkFailed(source, e);
+                return Refuse($"Nothing was sent, because the request could not be checked first: {Describe(e)}");
             }
 
-            // Drop the row now; the follow-up refresh re-lists it if a further approval stage remains.
-            if (Approvals.TryGetValue(request.TenantKey, out var byKind) && byKind.TryGetValue(request.Kind, out var list))
+            if (Approval(key) is not { } current)
             {
-                list.RemoveAll(r => r.Id == request.Id);
+                return Settled(key);
             }
 
-            ApprovalErrors.Remove(request.Id);
-            Settings.LastApprovalJustification = justification;
-            _ = RefreshAsync(request.TenantKey, new HashSet<RoleScopeKind> { request.Kind });
-            return true;
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception e)
-        {
-            if (generation != ConfigGeneration)
+            if (current != reviewed)
             {
-                return Fail(request, "Decision not completed; refresh and try again", "decision not completed");
+                return Refuse(RequestChanged, DecisionOutcome.Changed);
             }
 
-            var message = Describe(e);
-            return Fail(request, message, message);
+            try
+            {
+                await InteractionRetry.RunAsync(Tokens, identity, key.TenantKey.TenantId, provider.Scopes, async () =>
+                {
+                    await provider.DecideAsync(current, approve, reason, identity, ct);
+                    return true;
+                }, ct: ct);
+                if (generation != ConfigGeneration)
+                {
+                    return Refuse(interrupted);
+                }
+
+                // Drop the row now; the follow-up refresh lists it again if a further approval stage remains.
+                Approvals.GetValueOrDefault(key.TenantKey)?.GetValueOrDefault(key.Kind)?.RemoveAll(r => r.Key == key);
+                ApprovalReads[source] = ApprovalReads.GetValueOrDefault(source) + 1;
+                AccessOutcome = approve ? "Approval submitted" : "Denial submitted";
+                RefreshWhenIdle(key.TenantKey, key.Kind);
+                return DecisionOutcome.Submitted;
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                if (generation != ConfigGeneration)
+                {
+                    return Refuse(interrupted);
+                }
+
+                // The service may have taken it before the answer was lost, or someone else was first:
+                // look before inviting another try. Silent: the user has just seen the prompts there are.
+                var message = Describe(e);
+                try
+                {
+                    var live = await provider.PendingApprovalsAsync(identity, tenant, ct);
+                    if (generation != ConfigGeneration || Tenant(key.TenantKey) is null)
+                    {
+                        return Refuse(interrupted);
+                    }
+
+                    StoreApprovals(live, source);
+                    return Approval(key) is null ? Settled(key) : Refuse($"{message}. The request is still pending.");
+                }
+                catch (Exception again) when (again is not OperationCanceledException)
+                {
+                    MarkFailed(source, again);
+                    return Refuse($"{message}. Elevate could not check whether the decision arrived; refresh before you try again.");
+                }
+            }
         }
         finally
         {
-            DecisionInFlight.Remove(request.Id);
+            DecisionInFlight.Remove(key);
             Touch();
         }
     }
 
-    private bool Fail(ApprovalRequest request, string shown, string logged)
+    private DecisionOutcome Settled(ApprovalKey key)
     {
-        ApprovalErrors[request.Id] = shown;
-        LogError($"Approval {request.TargetName}: {logged}");
-        Touch();
-        return false;
+        ApprovalErrors.Remove(key);
+        AccessOutcome = NoLongerPending;
+        RefreshWhenIdle(key.TenantKey, key.Kind);
+        return DecisionOutcome.NoLongerPending;
     }
+
+    // MARK: Review
+
+    /// <summary>Opens To review on this account and tenant, or on all of them.</summary>
+    public void OpenReview(TenantKey? tenant = null)
+    {
+        OpenActiveOverview();
+        AccessScope = tenant;
+        AccessView = AccessView.Review;
+    }
+
+    /// <summary>A notification was clicked: To review on the request's account and tenant, at the request.</summary>
+    public void OpenReview(ApprovalKey key)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        OpenReview(key.TenantKey);
+        LastReviewed = key;
+        _keepsAccessView = !PanelIsOpen;
+    }
+
+    /// <summary>The review window takes the panel's place: the panel comes back to the same list.</summary>
+    public void ReviewOpened(ApprovalKey key)
+    {
+        AccessOutcome = null;
+        LastReviewed = key;
+        _keepsAccessView = true;
+        if (!DecisionInFlight.Contains(key))
+        {
+            ApprovalErrors.Remove(key);
+        }
+
+        Touch();
+    }
+
+    /// <summary>Set when the panel should reopen on the list it left rather than on Active.</summary>
+    private bool _keepsAccessView;
 }

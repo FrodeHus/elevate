@@ -76,6 +76,8 @@
                     <TextBlock Text="{x:Bind FailedText, Mode=OneWay}" Visibility="{x:Bind FailedVisibility, Mode=OneWay}"
                                FontSize="12" Foreground="{ThemeResource ElevateDangerBrush}" TextTrimming="CharacterEllipsis"
                                ToolTipService.ToolTip="{x:Bind FailedText, Mode=OneWay}" />
+                    <TextBlock Text="{x:Bind StaleText, Mode=OneWay}" Visibility="{x:Bind StaleVisibility, Mode=OneWay}"
+                               FontSize="12" Foreground="{ThemeResource ElevateAttentionBrush}" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
                 <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                     <!-- "2 h 41 min" in the body face; a minimum width keeps the buttons aligned across rows now that the text no longer lines up on its own. -->
@@ -146,30 +148,30 @@
             </Grid>
         </DataTemplate>
 
-        <!-- One request awaiting this user's decision, in the pinned "Approvals" group. -->
+        <!-- One request in To review. Nothing is decided from the row: its one button opens the request in full. -->
         <DataTemplate x:Key="ApprovalRowTemplate" x:DataType="views:ApprovalRow">
-            <StackPanel Padding="14,6,14,6" Spacing="2" BorderBrush="{ThemeResource ElevateDividerBrush}" BorderThickness="0,0,0,1"
-                        ToolTipService.ToolTip="{x:Bind Justification, Mode=OneWay}">
+            <StackPanel Padding="14,6,14,6" Spacing="2" BorderBrush="{ThemeResource ElevateDividerBrush}" BorderThickness="0,0,0,1">
                 <Grid MinHeight="32" ColumnSpacing="10">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <FontIcon Grid.Column="0" Glyph="&#xE823;" FontSize="14" Foreground="{ThemeResource ElevateAttentionBrush}" VerticalAlignment="Center" />
+                    <FontIcon Grid.Column="0" Glyph="&#xE823;" FontSize="14" Foreground="{ThemeResource ElevateAttentionBrush}" VerticalAlignment="Top" Margin="0,3,0,0" />
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
                         <TextBlock Text="{x:Bind RequesterName, Mode=OneWay}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Text="{x:Bind Target, Mode=OneWay}" FontSize="13" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Text="{x:Bind Caption, Mode=OneWay}" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{x:Bind Summary, Mode=OneWay}" FontSize="13" TextWrapping="Wrap" />
+                        <TextBlock Text="{x:Bind Scope, Mode=OneWay}" FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Text="{x:Bind Reference, Mode=OneWay}" Visibility="{x:Bind ReferenceVisibility, Mode=OneWay}" FontSize="11" TextWrapping="Wrap"
+                                   FontFamily="Cascadia Mono, Consolas" IsTextSelectionEnabled="True" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Text="{x:Bind Owner, Mode=OneWay}" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Text="{x:Bind Submitted, Mode=OneWay}" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Text="{x:Bind Stale, Mode=OneWay}" Visibility="{x:Bind StaleVisibility, Mode=OneWay}" FontSize="12" Foreground="{ThemeResource ElevateAttentionBrush}" />
                     </StackPanel>
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                         <ProgressRing Width="16" Height="16" IsActive="True" Visibility="{x:Bind InFlightVisibility, Mode=OneWay}" />
-                        <Button Content="Approve" Style="{StaticResource SmallButtonStyle}" Visibility="{x:Bind DecideVisibility, Mode=OneWay}"
-                                IsEnabled="{x:Bind Online, Mode=OneWay}" Click="OnApproveClick" />
-                        <Button Content="Deny" Style="{StaticResource SmallButtonStyle}" Visibility="{x:Bind DecideVisibility, Mode=OneWay}"
-                                IsEnabled="{x:Bind Online, Mode=OneWay}" Click="OnDenyClick" />
-                        <TextBlock Text="Decide in the portal" Visibility="{x:Bind PortalVisibility, Mode=OneWay}" FontSize="12"
-                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                        <Button Content="{x:Bind ButtonText, Mode=OneWay}" Style="{StaticResource SmallButtonStyle}" Visibility="{x:Bind ButtonVisibility, Mode=OneWay}"
+                                AutomationProperties.Name="{x:Bind AutomationName, Mode=OneWay}" Click="OnReviewClick" />
                     </StackPanel>
                 </Grid>
                 <TextBlock Text="{x:Bind Error, Mode=OneWay}" Visibility="{x:Bind ErrorVisibility, Mode=OneWay}" FontSize="12" TextWrapping="Wrap"
@@ -496,6 +498,26 @@
                     <Button x:Name="TokenHintCopy" Content="Copy command" Click="OnTokenHintCopy" />
                 </InfoBar.ActionButton>
             </InfoBar>
+            <!-- Active access: which list, with its count, and which account and tenant. Fixed outside the list. -->
+            <StackPanel x:Name="AccessBar" Visibility="Collapsed" Padding="12,6,10,6" Spacing="6"
+                        Background="{ThemeResource ElevateRaisedBrush}"
+                        BorderBrush="{ThemeResource ElevateDividerBrush}" BorderThickness="0,1">
+                <Grid ColumnSpacing="2">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <ToggleButton x:Name="AccessActiveButton" HorizontalAlignment="Stretch" FontSize="12" Padding="4,3" Click="OnAccessViewClick" Tag="Active" />
+                    <ToggleButton Grid.Column="1" x:Name="AccessMineButton" HorizontalAlignment="Stretch" FontSize="12" Padding="4,3" Click="OnAccessViewClick" Tag="Mine" />
+                    <ToggleButton Grid.Column="2" x:Name="AccessReviewButton" HorizontalAlignment="Stretch" FontSize="12" Padding="4,3" Click="OnAccessViewClick" Tag="Review" />
+                </Grid>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <DropDownButton x:Name="AccessScopeButton" FontSize="12" Padding="8,3,6,3" MaxWidth="300"
+                                    ToolTipService.ToolTip="Show one account and tenant" />
+                    <HyperlinkButton x:Name="AllTenantsButton" Content="Show all tenants" FontSize="12" Padding="4,3" Click="OnAllTenants" Visibility="Collapsed" />
+                </StackPanel>
+            </StackPanel>
             <!-- The filter bar, fixed outside the virtualized list: kind, then the line count with Status and (on Azure) Subscription. -->
             <StackPanel x:Name="EligibleBar" Visibility="Collapsed" Padding="12,6,10,6" Spacing="6"
                         Background="{ThemeResource ElevateRaisedBrush}"

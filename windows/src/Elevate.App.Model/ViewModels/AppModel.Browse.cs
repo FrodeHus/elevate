@@ -275,6 +275,10 @@ public sealed partial class AppModel
     public IReadOnlyList<ActiveAssignment> RequestRows =>
         [.. ActiveSummary.Order(Active.All.Where(a => a.Status.Kind != AssignmentStatusKind.Active)).Where(MatchesQuery)];
 
+    /// <summary>My requests: <see cref="RequestRows"/> in the chosen account and tenant.</summary>
+    public IReadOnlyList<ActiveAssignment> AccessRequestRows =>
+        [.. RequestRows.Where(a => AccessScope is not { } s || a.RoleKey.TenantKey == s)];
+
     /// <summary>Instances in effect now; requests, schedules and failures are not access.</summary>
     public int ActiveNowCount(TenantKey? tenant = null) =>
         Active.All.Count(a => a.Status.Kind == AssignmentStatusKind.Active && !a.HasLapsed(DateTimeOffset.Now)

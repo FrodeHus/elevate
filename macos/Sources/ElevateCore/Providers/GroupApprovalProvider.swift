@@ -32,6 +32,7 @@ public struct GroupApprovalProvider: ApprovalProvider {
             ApprovalRequest(id: r.id, tenantKey: tenant.id, kind: kind, action: GraphApprovals.action(r.action),
                             targetName: r.group?.displayName ?? r.groupId ?? r.id,
                             scopeCaption: r.accessId.map { GroupProvider.access($0) == .owner ? "owner" : "member" },
+                            targetId: r.groupId, scopePath: r.accessId,
                             requesterName: GraphApprovals.requester(r.principal, principalId: r.principalId),
                             justification: r.justification,
                             requestedDuration: r.scheduleInfo?.expiration?.duration.flatMap(ISO8601Duration.parse),

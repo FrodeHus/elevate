@@ -35,8 +35,9 @@ public sealed class TestSession : IDisposable
         Azure = new FakeProvider(RoleScopeKind.AzureResource);
         Groups = new FakeProvider(RoleScopeKind.Group);
         EntraApprovals = new FakeApprovalProvider(RoleScopeKind.EntraDirectory);
+        GroupApprovals = new FakeApprovalProvider(RoleScopeKind.Group);
         Packages = new FakeAccessPackageProvider();
-        Session = new ElevateSession(Store, Settings, Tokens, http ?? new NoHttpClient(), [Entra, Azure, Groups], [EntraApprovals], Packages);
+        Session = new ElevateSession(Store, Settings, Tokens, http ?? new NoHttpClient(), [Entra, Azure, Groups], [EntraApprovals, GroupApprovals], Packages);
         Session.Load();
         Session.State.Identities.Add(Account);
         Session.State.UpsertTenant(Tenant);
@@ -58,6 +59,8 @@ public sealed class TestSession : IDisposable
     public FakeProvider Groups { get; }
 
     public FakeApprovalProvider EntraApprovals { get; }
+
+    public FakeApprovalProvider GroupApprovals { get; }
 
     public FakeAccessPackageProvider Packages { get; }
 

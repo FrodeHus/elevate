@@ -178,7 +178,7 @@ struct PanelView: View {
                     .background(PanelTheme.raised, in: RoundedRectangle(cornerRadius: 8))
                     .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(PanelTheme.border))
                     .padding(.horizontal, 12).padding(.bottom, 8)
-                    if model.panelContent != .home { PanelFilterBar() }
+                    if model.panelContent == .home { AccessBar() } else { PanelFilterBar() }
                 }
                 if let notice = model.panelNotice {
                     HStack(alignment: .top, spacing: 8) {
@@ -329,7 +329,7 @@ struct PanelView: View {
 
     private var filterPlaceholder: LocalizedStringKey {
         switch model.panelContent {
-        case .home: "Search active access"
+        case .home: model.accessView == .active ? "Search active access" : "Search person, role, account or scope"
         case .tenant: "Search roles, subscriptions or resources"
         default: "Search roles, accounts or subscriptions"
         }

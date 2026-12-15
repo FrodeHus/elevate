@@ -636,4 +636,20 @@ public class AppModelActivationSessionTests
         session.Problem(null, now).Should().BeNull();
         session.StartAt.Should().Be(new DateTimeOffset(2027, 10, 31, 4, 0, 0, TimeSpan.FromHours(1)));
     }
+
+    [Fact]
+    public async Task AScheduleThatHasStartedIsNeverCanceledOrDeactivated()
+    {
+        var (test, http) = await ActiveModelAsync();
+        using var _ = test;
+        var model = test.Model;
+        model.Active.Replace(A, [Sample.Assignment(A) with { Status = AssignmentStatus.Scheduled, StartDateTime = DateTimeOffset.UtcNow.AddMinutes(-1) }]);
+        var id = model.Active.Instances(A).Single().Id;
+
+        await model.CancelScheduleAsync(id);
+        await model.DeactivateAsync(id);
+
+        PostBodies(http).Should().BeEmpty();
+        model.AccessOutcome.Should().Be(AppModel.ScheduleStarted);
+    }
 }

@@ -29,7 +29,7 @@ extension View {
 
 /// Generic single-line pinned section header: a chevron button that toggles collapse state, a
 /// title with an optional tinted count, room for extra leading content, then trailing content
-/// flush to the right. `ActiveHeader` and `ApprovalsHeader` are thin wrappers over this.
+/// flush to the right. 
 struct PinnedSectionHeader<Leading: View, Trailing: View>: View {
     let title: String
     /// Lowercase phrase used in the accessibility label, e.g. "active now" for the title "Active now".

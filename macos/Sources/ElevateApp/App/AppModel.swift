@@ -55,9 +55,30 @@ final class AppModel {
     /// read opportunistically on every refresh and a failed read keeps the previous list.
     var approvals: [TenantKey: [RoleScopeKind: [ApprovalRequest]]] = [:]
     /// Requests whose Approve/Deny is currently being sent; their rows show a spinner.
-    var decisionInFlight: Set<String> = []
-    /// Last decision failure per request id, shown on the row and in the sheet.
-    var approvalErrors: [String: String] = [:]
+    var decisionInFlight: Set<ApprovalKey> = []
+    /// Last decision failure per request, shown on the row and in the review window.
+    var approvalErrors: [ApprovalKey: String] = [:]
+    /// How many times each approvals list was replaced, so a read that began before a decision is dropped.
+    @ObservationIgnored var approvalReads: [AccessSource: Int] = [:]
+    /// How each provider's lists were last read. Session only.
+    var sources: [AccessSource: AccessSourceState] = [:]
+
+    // MARK: Active access — AppModel+Access
+
+    var accessView = AccessView.active { didSet { if accessView != oldValue { accessOutcome = nil } } }
+    var storedAccessScope: TenantKey?
+    /// "Approval submitted", "Request withdrawn": shown and announced in Active access until something else happens.
+    var accessOutcome: String?
+    /// The request last opened for review: the list comes back to it, or to where it was.
+    var lastReviewed: ApprovalKey?
+    /// The first row in view of To review, held here so the list comes back at the same place.
+    var reviewAnchor: ApprovalKey?
+    /// The next time the panel opens it keeps the list, search and scope it was left on.
+    var keepsAccessView = false
+    /// The request whose Withdraw or Cancel schedule is being confirmed on its row.
+    var confirmingRequest: AssignmentID?
+    /// Why a withdrawal or a schedule's cancellation did not go through, shown on the row.
+    var requestErrors: [AssignmentID: String] = [:]
 
     // MARK: Access packages — AppModel+AccessPackages
 
@@ -460,6 +481,12 @@ final class AppModel {
             model.logError("Sign-in setup: \((initError as? PIMError)?.userMessage ?? initError.localizedDescription)")
         }
         notifier.onExtend = { [weak model] key in model?.pendingExtend = key }
+        notifier.onReview = { [weak model] key in
+            guard let model else { return }
+            model.openReview(key)
+            // Clicking the status item closes an open panel.
+            if !model.panelIsOpen { PanelOpener.open() }
+        }
         // `onQuickExtend` is left unset: every Extend, a legacy one-click alert included, opens the review.
         notifier.onAuthorizationDenied = { [weak model] in
             model?.notice = "Notifications are off for Elevate; enable them in System Settings to get expiry alerts."
@@ -502,7 +529,7 @@ final class AppModel {
         signInNeeded.formUnion(ownApp.map(\.id))
         lastRefresh = .distantPast
         selection = []; busy = []; inFlight = []
-        decisionInFlight = []; approvalErrors = [:]
+        decisionInFlight = []; approvalErrors = [:]; requestErrors = [:]; confirmingRequest = nil
         pendingExtend = nil; selectMode = false
         persist()
         settings.clientId = id
@@ -775,13 +802,11 @@ final class AppModel {
     /// so a removed tenant or signed-out account leaves nothing in the pinned section.
     // internal for AppModel+Accounts
     func dropApprovals(where matches: (TenantKey) -> Bool) {
-        for key in approvals.keys where matches(key) {
-            for id in (approvals[key] ?? [:]).values.flatMap({ $0 }).map(\.id) {
-                decisionInFlight.remove(id)
-                approvalErrors[id] = nil
-            }
-            approvals[key] = nil
-        }
+        for key in approvals.keys where matches(key) { approvals[key] = nil }
+        decisionInFlight = decisionInFlight.filter { !matches($0.tenantKey) }
+        approvalErrors = approvalErrors.filter { !matches($0.key.tenantKey) }
+        requestErrors = requestErrors.filter { !matches($0.key.roleKey.tenantKey) }
+        sources = sources.filter { !matches($0.key.tenant) }
     }
 
     static let rolesCacheFile = "roles-cache.json"

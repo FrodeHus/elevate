@@ -2,7 +2,11 @@ using Elevate.Core.Models;
 
 namespace Elevate.App.ViewModels;
 
-public enum PanelBlockKind { Approvals, ActiveNow, EmptyCard, Eligible, BrowseAll, SelectRoles, SearchAllTenants }
+/// <summary>
+/// <see cref="Approvals"/> is To review's rows; <see cref="Requests"/> My requests'; <see cref="AccessEmpty"/>
+/// a list with none, saying why; <see cref="ReviewSummary"/> a tenant's pointer to what waits on the user there.
+/// </summary>
+public enum PanelBlockKind { Approvals, ActiveNow, Requests, AccessEmpty, ReviewSummary, EmptyCard, Eligible, BrowseAll, SelectRoles, SearchAllTenants }
 
 /// <summary>
 /// One block of the main view's list, top to bottom. <paramref name="Count"/> is the block's
@@ -20,16 +24,35 @@ public sealed partial class AppModel
         switch (PanelContent)
         {
             case PanelContent.Home:
-                AddApprovals(blocks, null);
-                // Active access by account and tenant, then the requests on their way; a search filters both in place.
-                if (ActiveAccessGroups.Sum(g => g.Rows.Count) + RequestRows.Count is > 0 and var held)
+            {
+                // One list at a time, narrowed to the chosen account and tenant; a search filters it in place.
+                var count = AccessView switch
                 {
-                    blocks.Add(new PanelBlock(PanelBlockKind.ActiveNow, held));
+                    AccessView.Active => ActiveAccessGroups.Where(g => AccessScope is not { } s || g.Tenant == s).Sum(g => g.Rows.Count),
+                    AccessView.Mine => AccessRequestRows.Count,
+                    _ => ApprovalsIn(AccessScope).Count,
+                };
+                if (count > 0)
+                {
+                    blocks.Add(new PanelBlock(AccessView switch
+                    {
+                        AccessView.Active => PanelBlockKind.ActiveNow,
+                        AccessView.Mine => PanelBlockKind.Requests,
+                        _ => PanelBlockKind.Approvals,
+                    }, count));
+                }
+                else
+                {
+                    blocks.Add(new PanelBlock(PanelBlockKind.AccessEmpty));
                 }
 
-                if (blocks.Count == 0) blocks.Add(new PanelBlock(PanelBlockKind.EmptyCard));
-                blocks.Add(new PanelBlock(PanelBlockKind.BrowseAll, Roles.Values.Sum(r => r.Count), State.Tenants.Count));
+                if (AccessView == AccessView.Active)
+                {
+                    blocks.Add(new PanelBlock(PanelBlockKind.BrowseAll, Roles.Values.Sum(r => r.Count), State.Tenants.Count));
+                }
+
                 break;
+            }
             case PanelContent.RoleList:
             {
                 var idle = HomeIsEmpty && !IsFiltering;
@@ -46,8 +69,12 @@ public sealed partial class AppModel
 
             case PanelContent.Tenant t:
             {
-                // What is active here is a row of the list itself, in its eligibility's place.
-                AddApprovals(blocks, t.Key);
+                // What is active here is a row of the list itself, in its eligibility's place. What waits
+                // on the user here is listed in To review; the page points there.
+                if (AllApprovals.Count(r => r.TenantKey == t.Key) is > 0 and var waiting)
+                {
+                    blocks.Add(new PanelBlock(PanelBlockKind.ReviewSummary, waiting));
+                }
                 var count = RowCounts(RolesFor(t.Key, PanelTab)).Rows;
                 blocks.Add(new PanelBlock(PanelBlockKind.Eligible, count, NoMatches: IsNarrowing && count == 0));
                 if (OtherTenantMatchCount is > 0 and var others)
@@ -65,11 +92,4 @@ public sealed partial class AppModel
         return blocks;
     }
 
-    private void AddApprovals(List<PanelBlock> blocks, TenantKey? tenant)
-    {
-        if (ApprovalsIn(tenant).Count is > 0 and var approvals)
-        {
-            blocks.Add(new PanelBlock(PanelBlockKind.Approvals, approvals));
-        }
-    }
 }

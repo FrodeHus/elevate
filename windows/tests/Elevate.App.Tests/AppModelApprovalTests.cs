@@ -1,4 +1,5 @@
 using Elevate.App.Tests.Support;
+using Elevate.App.ViewModels;
 using Elevate.Core.Models;
 using Elevate.Core.Storage;
 using Elevate.Core.Tests.Support;
@@ -31,6 +32,8 @@ public class AppModelApprovalTests
         return await TestModel.BootstrappedAsync(state, http: http, online: true, tokens: tokens);
     }
 
+    private static ApprovalKey Key(string id) => new(Sample.TenantKey, RoleScopeKind.EntraDirectory, id);
+
     [Fact]
     public async Task RefreshReadsPendingApprovalsAndNotifiesOncePerNewRequest()
     {
@@ -43,8 +46,10 @@ public class AppModelApprovalTests
         model.ApprovalsOrdered.Select(r => r.Id).Should().Equal("areq-1", "areq-2", "areq-3", "areq-4");
         model.ApprovalTenantName(model.ApprovalsOrdered[0]).Should().Be("Contoso");
         test.Notifier.Posted.Should().HaveCount(4);
-        test.Notifier.Posted[0].Should().Be(("Approval requested", "Global Administrator for Ann Approver, Contoso"));
-        test.Settings.SeenApprovalIds.Should().BeEquivalentTo(["areq-1", "areq-2", "areq-3", "areq-4"]);
+        test.Notifier.Posted[0].Title.Should().Be("Approval requested");
+        test.Notifier.Posted[0].Body.Should().StartWith("Global Administrator for Ann Approver, Contoso");
+        test.Settings.SeenApprovals.Should().BeEquivalentTo(new[] { Key("areq-1"), Key("areq-2"), Key("areq-3"), Key("areq-4") });
+        model.CanAct(AppModel.SourceOf(Key("areq-1"))).Should().BeTrue();
 
         await model.RefreshAllAsync();
 
@@ -54,11 +59,28 @@ public class AppModelApprovalTests
         http.On("GET", EntraApprover, """{"value":[]}""");
         await model.RefreshAllAsync();
         model.PendingApprovalCount.Should().Be(0);
+        test.Settings.SeenApprovals.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task IdsSeenByAnOlderVersionAreNotAnnouncedAgain()
+    {
+        var http = EmptyGraph();
+        http.On("GET", EntraApprover, """{"value":[]}""");
+        using var test = await OnlineModelAsync(http);
+        test.Settings.SeenApprovalIds = new HashSet<string> { "areq-1", "areq-2" };
+        http.On("GET", EntraApprover, Fixtures.Text("entra-approver-requests"));
+
+        await test.Model.RefreshAllAsync();
+
+        test.Notifier.Posted.Should().HaveCount(2);
+        test.Settings.SeenApprovals.Should().HaveCount(4);
+        // Every list was read under the new keys: the bare ids have done their job.
         test.Settings.SeenApprovalIds.Should().BeEmpty();
     }
 
     [Fact]
-    public async Task AFailedApprovalReadKeepsThePreviousList()
+    public async Task AFailedApprovalReadKeepsThePreviousListMarkedStale()
     {
         var http = EmptyGraph();
         http.On("GET", EntraApprover, Fixtures.Text("entra-approver-requests"));
@@ -66,11 +88,35 @@ public class AppModelApprovalTests
         var model = test.Model;
         model.PendingApprovalCount.Should().Be(4);
 
-        http.On("GET", EntraApprover, """{"error":{"code":"Authorization_RequestDenied"}}""", 403);
+        http.On("GET", EntraApprover, """{"error":{"code":"BadGateway","message":"down"}}""", 502);
         await model.RefreshAllAsync();
 
         model.PendingApprovalCount.Should().Be(4);
         model.TenantErrors.Should().BeEmpty();
+        var source = AppModel.SourceOf(Key("areq-1"));
+        model.CanAct(source).Should().BeFalse();
+        model.StaleCaption(source).Should().StartWith("Last read");
+        // Inspection stays; a decision needs fresh data and sends nothing.
+        (await model.DecideAsync(model.Approval(Key("areq-1"))!, true, "")).Should().Be(DecisionOutcome.Failed);
+        http.Requests.Should().NotContain(r => r.Method == "PATCH");
+    }
+
+    [Fact]
+    public async Task ATimedOutApprovalReadIsMarkedStaleNotFresh()
+    {
+        var http = EmptyGraph();
+        http.On("GET", EntraApprover, Fixtures.Text("entra-approver-requests"));
+        using var test = await OnlineModelAsync(http);
+        var model = test.Model;
+
+        // HttpTransport reports an HTTP timeout as a network error.
+        http.On("GET", EntraApprover, _ => throw new PimException(PimErrorKind.Network, "The request timed out."));
+        await model.RefreshAllAsync();
+
+        model.PendingApprovalCount.Should().Be(4);
+        model.CanAct(AppModel.SourceOf(Key("areq-1"))).Should().BeFalse();
+        // The rest of the read still counts.
+        model.Sources.Keys.Should().Contain(s => s.List == AccessList.Mine);
     }
 
     [Fact]
@@ -85,11 +131,52 @@ public class AppModelApprovalTests
 
         model.ApprovalsOrdered.Select(r => r.Id).Should().Equal("areq-1");
         model.PendingApprovalCount.Should().Be(4);
-        model.Approval("areq-3").Should().NotBeNull();
+        model.AccessCount(AccessView.Review).Should().Be(4);
+        model.Approval(Key("areq-3")).Should().NotBeNull();
+
+        // The account searches too.
+        model.SearchQuery = Sample.Identity().Upn;
+        model.ApprovalsOrdered.Should().HaveCount(4);
     }
 
     [Fact]
-    public async Task DecideDropsTheRowRemembersTheJustificationAndReportsFailures()
+    public async Task DecideRereadsFirstAndReportsWhatHappened()
+    {
+        var http = EmptyGraph();
+        http.On("GET", EntraApprover, Fixtures.Text("entra-approver-requests"));
+        http.On("GET", "/steps", Fixtures.Text("entra-approval-steps"));
+        using var test = await OnlineModelAsync(http);
+        var model = test.Model;
+        var request = model.Approval(Key("areq-1"))!;
+        request.CanDecide.Should().BeTrue();
+
+        // A denial needs a reason; nothing is sent.
+        (await model.DecideAsync(request, false, "   ")).Should().Be(DecisionOutcome.Failed);
+        model.ApprovalErrors[request.Key].Should().Contain("needs a reason");
+
+        // Extensions and other requests go to the portal.
+        (await model.DecideAsync(model.Approval(Key("areq-2"))!, true, "")).Should().Be(DecisionOutcome.Failed);
+
+        // The service refuses: still pending, and said so.
+        http.On("PATCH", "steps/step-1", """{"error":{"code":"Bad","message":"nope"}}""", 400);
+        (await model.DecideAsync(request, false, "no")).Should().Be(DecisionOutcome.Failed);
+        model.ApprovalErrors[request.Key].Should().Contain("nope").And.Contain("still pending");
+        model.Approval(request.Key).Should().NotBeNull();
+        model.ErrorLog.Entries.Should().Contain(e => e.Message.Contains("nope", StringComparison.Ordinal));
+
+        // Accepted: the row goes, and the outcome claims no access.
+        http.On("PATCH", "steps/step-1", 204);
+        (await model.DecideAsync(request, true, "  fine  ")).Should().Be(DecisionOutcome.Submitted);
+        // (The follow-up read lists it again here, as it would a further approval stage.)
+        model.ApprovalErrors.Should().NotContainKey(request.Key);
+        model.DecisionInFlight.Should().BeEmpty();
+        model.AccessOutcome.Should().Be("Approval submitted");
+        var patch = http.Requests.Last(r => r.Method == "PATCH");
+        System.Text.Encoding.UTF8.GetString(patch.Body ?? []).Should().Contain("\"fine\"");
+    }
+
+    [Fact]
+    public async Task NothingIsSentForARequestThatIsGoneOrChanged()
     {
         var http = EmptyGraph();
         http.On("GET", EntraApprover, Fixtures.Text("entra-approver-requests"));
@@ -97,26 +184,33 @@ public class AppModelApprovalTests
         http.On("PATCH", "steps/step-1", 204);
         using var test = await OnlineModelAsync(http);
         var model = test.Model;
+        var reviewed = model.Approval(Key("areq-1"))!;
 
-        http.On("PATCH", "steps/step-1", """{"error":{"code":"Bad","message":"nope"}}""", 400);
-        var second = model.Approval("areq-2")!;
-        (await model.DecideAsync(second, false, "no")).Should().BeFalse();
+        // The request now reads differently from what the reviewer saw.
+        (await model.DecideAsync(reviewed with { TargetName = "Something else" }, true, "")).Should().Be(DecisionOutcome.Changed);
+        model.ApprovalErrors[reviewed.Key].Should().Be(AppModel.RequestChanged);
 
-        model.ApprovalErrors[second.Id].Should().Contain("nope");
-        model.Approval("areq-2").Should().NotBeNull();
-        model.ErrorLog.Entries.Should().Contain(e => e.Message.Contains("nope", StringComparison.Ordinal));
-
-        // Once the service accepts the decision the follow-up refresh no longer lists the request.
-        http.On("PATCH", "steps/step-1", 204);
+        // Someone else decided first.
         http.On("GET", EntraApprover, """{"value":[]}""");
-        var request = model.Approval("areq-1")!;
-        (await model.DecideAsync(request, true, "fine")).Should().BeTrue();
+        (await model.DecideAsync(reviewed, true, "")).Should().Be(DecisionOutcome.NoLongerPending);
+        model.AccessOutcome.Should().Be(AppModel.NoLongerPending);
+        http.Requests.Should().NotContain(r => r.Method == "PATCH");
+    }
 
-        model.Approval("areq-1").Should().BeNull();
-        model.ApprovalErrors.Should().NotContainKey("areq-1");
-        model.DecisionInFlight.Should().BeEmpty();
-        test.Settings.LastApprovalJustification.Should().Be("fine");
-        http.Requests.Should().Contain(r => r.Method == "PATCH" && r.Url.AbsoluteUri.EndsWith("/steps/step-1", StringComparison.Ordinal));
+    [Fact]
+    public async Task ASecondSubmissionWhileOneIsInFlightIsRefused()
+    {
+        var http = EmptyGraph();
+        http.On("GET", EntraApprover, Fixtures.Text("entra-approver-requests"));
+        using var test = await OnlineModelAsync(http);
+        var model = test.Model;
+        var request = model.Approval(Key("areq-1"))!;
+        model.DecisionInFlight.Add(request.Key);
+
+        (await model.DecideAsync(request, true, "")).Should().Be(DecisionOutcome.Failed);
+
+        model.ApprovalErrors[request.Key].Should().Contain("already being sent");
+        http.Requests.Should().NotContain(r => r.Method == "PATCH");
     }
 
     [Fact]
@@ -124,8 +218,9 @@ public class AppModelApprovalTests
     {
         using var test = await TestModel.BootstrappedAsync();
         var request = new ApprovalRequest("r", new TenantKey("ghost", "t"), RoleScopeKind.EntraDirectory, ApprovalAction.Activate, "Reader", "Ann");
-        (await test.Model.DecideAsync(request, true, "x")).Should().BeFalse();
-        test.Model.ApprovalErrors["r"].Should().Contain("no longer signed in");
+        (await test.Model.DecideAsync(request, true, "x")).Should().Be(DecisionOutcome.Failed);
+        // Nothing to show it on: the window says the account is gone; no stray entry is left.
+        test.Model.ApprovalErrors.Should().BeEmpty();
     }
 
     [Fact]
@@ -135,21 +230,36 @@ public class AppModelApprovalTests
         http.On("GET", EntraApprover, Fixtures.Text("entra-approver-requests"));
         using var test = await OnlineModelAsync(http);
         var model = test.Model;
-        model.ApprovalErrors["areq-1"] = "old";
+        model.ApprovalErrors[Key("areq-1")] = "old";
 
         model.RemoveTenant(Sample.TenantKey);
 
         model.PendingApprovalCount.Should().Be(0);
         model.ApprovalErrors.Should().BeEmpty();
+        model.Sources.Should().BeEmpty();
     }
 
     [Fact]
-    public async Task CollapsedApprovalsIsRemembered()
+    public async Task AReviewRoutesToToReviewAndThePanelComesBackToIt()
     {
-        using var test = await TestModel.BootstrappedAsync();
-        test.Model.CollapsedApprovals.Should().BeFalse();
-        test.Model.ToggleApprovals();
-        test.Model.CollapsedApprovals.Should().BeTrue();
-        new Elevate.App.Services.AppSettings(test.Directory).CollapsedApprovals.Should().BeTrue();
+        using var test = await TestModel.BootstrappedAsync(new AppState { Identities = [Sample.Identity()], Tenants = [Sample.Tenant()] });
+        var model = test.Model;
+
+        model.OpenReview(Key("areq-1"));
+        model.AccessView.Should().Be(AccessView.Review);
+        model.AccessScope.Should().Be(Sample.TenantKey);
+
+        model.SearchQuery = "ann";
+        model.ReviewOpened(Key("areq-1"));
+        model.PanelOpened();
+        model.AccessView.Should().Be(AccessView.Review);
+        model.SearchQuery.Should().Be("ann");
+        model.LastReviewed.Should().Be(Key("areq-1"));
+
+        // Any other opening starts on Active, for every tenant, unfiltered.
+        model.PanelOpened();
+        model.AccessView.Should().Be(AccessView.Active);
+        model.AccessScope.Should().BeNull();
+        model.SearchQuery.Should().BeEmpty();
     }
 }

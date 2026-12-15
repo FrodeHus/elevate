@@ -85,13 +85,6 @@ public sealed class CliSettings
         set => Set("customClientId", value.Trim());
     }
 
-    /// <summary>The justification given with the last approval decision; prefilled next time.</summary>
-    public string LastApprovalJustification
-    {
-        get => Text("lastApprovalJustification");
-        set => Set("lastApprovalJustification", value);
-    }
-
     /// <summary>
     /// Linux only: keep the token cache in a plain file instead of the keyring. For SSH sessions
     /// and containers, where no keyring daemon is reachable. Off unless set explicitly.

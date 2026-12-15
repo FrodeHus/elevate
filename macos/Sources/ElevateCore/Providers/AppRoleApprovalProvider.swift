@@ -35,6 +35,7 @@ public struct AppRoleApprovalProvider: ApprovalProvider {
             ApprovalRequest(id: r.id, tenantKey: tenant.id, kind: kind, action: GraphApprovals.action(r.action),
                             targetName: r.appRole?.displayName ?? r.appRole?.value ?? r.appRoleId ?? r.id,
                             scopeCaption: r.servicePrincipal?.displayName ?? r.servicePrincipalId,
+                            targetId: r.appRoleId, scopePath: r.servicePrincipalId,
                             requesterName: GraphApprovals.requester(r.principal, principalId: r.principalId),
                             justification: r.justification,
                             requestedDuration: r.scheduleInfo?.expiration?.duration.flatMap(ISO8601Duration.parse),

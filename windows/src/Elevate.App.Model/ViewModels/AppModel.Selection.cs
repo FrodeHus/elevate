@@ -21,6 +21,9 @@ public sealed partial class AppModel
         SelectMode = false;
         Settings.CollapsedActive = false;
         _activeOverview = true;
+        _accessView = AccessView.Active;
+        _accessScope = null;
+        _accessOutcome = null;
         Touch();
     }
 

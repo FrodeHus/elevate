@@ -67,14 +67,16 @@ shortcut: record a key combination (at least one of ⌘ ⌃ ⌥) and pick a prof
 profile like Option-clicking it, or opens the run window when input is needed. macOS offers no
 supported way to open a menu bar panel from a shortcut, so the shortcut runs a profile instead.
 
-**Approvals.** When you are an approver, requests awaiting your decision appear in an Approvals
-section above Active access (and on the tenant's view), across all accounts and tenants: requester, role or group,
-tenant, requested duration, and the requester's reason on hover. Approve and Deny open a short
-sheet with a justification (required for Deny). A notification announces each new request; the
-menu bar shows a person-with-clock glyph while any are pending. Extend and renew requests (and any
-request type other than an activation) cannot be decided through the Microsoft APIs and are marked
-"Decide in the portal". Accounts added with the Azure CLI or Azure PowerShell app see Azure resource
-approvals only. A tenant that refuses the approver read simply shows nothing.
+**Requests and approvals.** Active access has three lists: **Active**, **My requests** (your
+requests waiting for approval, a later start or provisioning) and **To review** (other people's
+requests waiting for you), each counted for the chosen account and tenant. A row in To review opens
+a review window with the requester, target, scope, deciding account, tenant, duration, submission
+time and full reason; Approve… and Deny… start with an empty reason (required for Deny), the request
+is read again before anything is sent, and a decision is sent once. Extend, renew and unknown
+requests open the portal instead. A notification for each new request opens To review on its
+account and tenant; the menu bar shows a person-with-clock glyph while any are pending. Withdrawing
+a request or canceling a schedule asks first and never ends a schedule that has started. See
+[docs/approvals.md](../docs/approvals.md).
 
 ## Sign-in methods
 

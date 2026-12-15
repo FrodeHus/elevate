@@ -98,6 +98,7 @@ struct RoleRow: View {
         .overlay(alignment: .bottom) { Rectangle().fill(PanelTheme.divider).frame(height: 1).padding(.leading, 40) }
         .onHover { hovering = $0 }
         .accessibilityAddTraits(highlighted ? .isSelected : [])
+        .requestFooter(for: assignment)
         .modifier(RoleAnchor(key: role.key, isFirst: isFirst))
         .contentShape(Rectangle())
         // The whole line is the checkbox while selecting; the checkbox itself takes its own clicks.

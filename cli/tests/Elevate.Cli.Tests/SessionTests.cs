@@ -201,15 +201,15 @@ public class SessionTests
     public async Task ApprovalsAreReadAndDecided()
     {
         using var t = new TestSession();
-        t.EntraApprovals.Pending.Add(new ApprovalRequest("req1", TestSession.Tenant.Key, RoleScopeKind.EntraDirectory, ApprovalAction.Activate, "Global Reader", "Sam"));
+        t.EntraApprovals.Pending.Add(new ApprovalRequest("req1", TestSession.Tenant.Key, RoleScopeKind.EntraDirectory, ApprovalAction.Activate, "Global Reader", "Sam",
+            decisionRef: "req1", targetId: "r1", scopePath: "/"));
         await t.Session.RefreshAllAsync();
 
         var request = t.Session.ApprovalsOrdered.Should().ContainSingle().Subject;
-        await t.Session.DecideAsync(request, approve: true, "ok");
+        (await t.Session.DecideAsync(request, approve: true, "  ok  ")).Should().BeTrue();
 
-        t.EntraApprovals.Decisions.Should().ContainSingle().Which.Should().Be(("req1", true, "ok"));
+        t.EntraApprovals.Decisions.Should().ContainSingle().Which.Should().Be(("req1", true, "ok"), "the reason is sent trimmed");
         t.Session.ApprovalsOrdered.Should().BeEmpty();
-        t.Settings.LastApprovalJustification.Should().Be("ok");
     }
 
     [Fact]

@@ -147,7 +147,7 @@ public class AppModelOperationsTests
         test.Settings.HotKey = new HotKeyBinding(HotKeyBinding.ModAlt, 0x41, "Alt+A");
         test.Settings.HotKeyProfileId = id;
         test.Settings.SeenApprovalIds = new HashSet<string> { "b", "a" };
-        test.Settings.LastApprovalJustification = "ok";
+        test.Settings.SeenApprovals = new HashSet<ApprovalKey> { new(Sample.TenantKey, RoleScopeKind.AzureResource, "x") };
         test.Settings.DismissedUpdateVersion = "1.1.0";
         test.Settings.LastUpdateCheck = new DateTimeOffset(2026, 9, 6, 12, 0, 0, TimeSpan.Zero);
 
@@ -156,7 +156,7 @@ public class AppModelOperationsTests
         reloaded.HotKey.Should().Be(test.Settings.HotKey);
         reloaded.HotKeyProfileId.Should().Be(id);
         reloaded.SeenApprovalIds.Should().BeEquivalentTo(["a", "b"]);
-        reloaded.LastApprovalJustification.Should().Be("ok");
+        reloaded.SeenApprovals.Should().ContainSingle().Which.RequestId.Should().Be("x");
         reloaded.DismissedUpdateVersion.Should().Be("1.1.0");
         reloaded.LastUpdateCheck.Should().Be(test.Settings.LastUpdateCheck);
     }

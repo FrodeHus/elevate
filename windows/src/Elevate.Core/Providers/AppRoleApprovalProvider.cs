@@ -59,7 +59,9 @@ public sealed class AppRoleApprovalProvider : IApprovalProvider
             justification: r.Justification,
             requestedDuration: GraphApprovals.Duration(r.ScheduleInfo),
             createdAt: r.CreatedDateTime,
-            decisionRef: r.ApprovalId ?? r.Id))];
+            decisionRef: r.ApprovalId ?? r.Id,
+            targetId: r.AppRoleId,
+            scopePath: r.ServicePrincipalId))];
     }
 
     /// <summary>
