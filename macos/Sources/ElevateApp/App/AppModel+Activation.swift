@@ -10,8 +10,8 @@ extension AppModel {
     // MARK: Entra activation capability
 
     /// Why Entra roles in this tenant are view-only, or nil when they can be activated.
-    /// A tenant that has been probed answers from its token; otherwise the sign-in method's
-    /// known capabilities decide, so a first-party account is view-only from the moment it is added.
+    /// A tenant that has been probed answers from what the token service reported; otherwise the
+    /// sign-in method's assumed capabilities decide, so a first-party account is view-only from the moment it is added.
     func entraViewOnlyReason(for key: TenantKey) -> String? {
         guard let identity = identity(key.identityId) else { return nil }
         if let support = tenant(key)?.entraActivation { return support.reason }
@@ -24,24 +24,37 @@ extension AppModel {
         key.scope.kind != .entraDirectory || entraViewOnlyReason(for: key.tenantKey) == nil
     }
 
-    /// Reads the cached Graph token's `scp` claim. Silent only: never prompts, and nil when no
-    /// token is at hand or it hides its scopes, in which case the caller keeps what it knew.
+    /// What the token service reported for this tenant's token for `scopes`' resource. Silent only:
+    /// never prompts, and `.unknown` when no token is at hand or the service reported no scopes.
+    /// The token itself is not read.
     // internal for AppModel+Refresh
-    func probeEntraActivation(identity: Identity, tenantId: String) async -> EntraActivationSupport? {
-        guard let token = try? await tokens.accessToken(identity: identity, tenantId: tenantId, scopes: GraphScopes.all),
-              let permitted = AccessTokenClaims.permitsEntraActivation(token) else { return nil }
-        if permitted { return .supported }
-        let reason = identity.signInMethod.entraViewOnlyReason
-            ?? "The app registration used for this account (\(identity.signInMethod.displayName)) was not granted RoleAssignmentSchedule.ReadWrite.Directory in this tenant, so it supports activation of Azure resource roles only here; Entra roles are listed but cannot be activated."
-        return .unsupported(reason: reason)
+    func capabilities(identity: Identity, tenantId: String, scopes: [String] = GraphScopes.all) async -> SignInCapabilities {
+        guard (try? await tokens.accessToken(identity: identity, tenantId: tenantId, scopes: scopes)) != nil else { return .unknown }
+        return SignInCapabilities(granted: await tokens.grantedScopes(identity: identity, tenantId: tenantId, scopes: scopes))
     }
 
-    /// Whether this tenant's Graph token carries the entitlement scope. nil when no token is
-    /// available or it is opaque, so the caller keeps the previous answer.
+    /// Whether the account's sign-in holds a scope that permits Entra activation here; nil when
+    /// there is no evidence, in which case the caller keeps what it knew.
+    // internal for AppModel+Refresh
+    func probeEntraActivation(identity: Identity, tenantId: String) async -> EntraActivationSupport? {
+        switch await capabilities(identity: identity, tenantId: tenantId).entraActivation {
+        case .unknown: return nil
+        case .available: return .supported
+        case .unavailable:
+            let reason = identity.signInMethod.entraViewOnlyReason
+                ?? "The app registration used for this account (\(identity.signInMethod.displayName)) was not granted RoleAssignmentSchedule.ReadWrite.Directory in this tenant, so it supports activation of Azure resource roles only here; Entra roles are listed but cannot be activated."
+            return .unsupported(reason: reason)
+        }
+    }
+
+    /// Whether the sign-in holds the entitlement scope in this tenant. nil when there is no
+    /// evidence, so the caller keeps the previous answer.
     func probeAccessPackages(identity: Identity, tenantId: String) async -> Bool? {
-        guard identity.signInMethod.isPreauthorisedForEntraActivation else { return false }
-        guard let token = try? await tokens.accessToken(identity: identity, tenantId: tenantId, scopes: EntitlementScopes.all) else { return nil }
-        return AccessTokenClaims.permitsEntitlementSelfService(token)
+        switch await capabilities(identity: identity, tenantId: tenantId, scopes: EntitlementScopes.all).accessPackages {
+        case .unknown: nil
+        case .available: true
+        case .unavailable: false
+        }
     }
 
     // MARK: Activation
@@ -133,9 +146,11 @@ extension AppModel {
                 }
                 // Spec §8 step 4: an activation refused for consent puts the tenant in manual mode.
                 if error == .consentRequired { consentBlocked.insert(request.roleKey.tenantKey) }
-                // A first-party sign-in refused for the write scope: the tenant's Entra rows become view-only.
+                // A refusal alone may be a role, a policy or Conditional Access: the tenant's Entra rows
+                // become view-only only when the sign-in is also known to lack the write scope.
                 if case .forbidden(let message) = error, request.roleKey.scope.kind == .entraDirectory,
-                   identity(request.roleKey.identityId)?.signInMethod.isOwnApp == false,
+                   let identity = identity(request.roleKey.identityId), !identity.signInMethod.isOwnApp,
+                   await capabilities(identity: identity, tenantId: request.roleKey.tenantId).entraActivation == .unavailable,
                    var t = self.tenant(request.roleKey.tenantKey) {
                     t.entraActivation = .unsupported(reason: message)
                     state.upsertTenant(t)

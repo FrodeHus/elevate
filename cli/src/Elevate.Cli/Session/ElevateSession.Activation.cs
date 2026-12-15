@@ -60,6 +60,21 @@ public sealed partial class ElevateSession
 
         var outcomes = await Coordinator.ActivateAsync(attempted, State.Identities, onProgress, ct).ConfigureAwait(false);
         var consentBlocked = new HashSet<TenantKey>();
+
+        // A refusal alone may be a role, a policy or Conditional Access: only a sign-in known to lack
+        // the write scope makes the tenant's Entra rows view-only. Asked here, outside the lock.
+        var lacksWriteScope = new HashSet<TenantKey>();
+        foreach (var refusedKey in outcomes
+            .Where(o => o.Result is ActivationResult.Failed { Error.Kind: PimErrorKind.Forbidden } && o.RoleKey.Scope.Kind == RoleScopeKind.EntraDirectory)
+            .Select(o => o.RoleKey))
+        {
+            if (Identity(refusedKey.IdentityId) is { SignInMethod.IsOwnApp: false } refused
+                && (await CapabilitiesAsync(refused, refusedKey.TenantId).ConfigureAwait(false)).EntraActivation == Capability.Unavailable)
+            {
+                lacksWriteScope.Add(refusedKey.TenantKey);
+            }
+        }
+
         lock (_sync)
         {
             foreach (var outcome in outcomes)
@@ -93,7 +108,7 @@ public sealed partial class ElevateSession
 
                         if (error.Kind == PimErrorKind.Forbidden
                             && request.RoleKey.Scope.Kind == RoleScopeKind.EntraDirectory
-                            && Identity(request.RoleKey.IdentityId) is { SignInMethod.IsOwnApp: false }
+                            && lacksWriteScope.Contains(request.RoleKey.TenantKey)
                             && Tenant(request.RoleKey.TenantKey) is { } t)
                         {
                             State.UpsertTenant(t with { EntraActivation = EntraActivationSupport.Unsupported(error.UserMessage) });

@@ -446,6 +446,7 @@ extension AppModel {
         t.azureUnavailableReason = nil
         t.groupsUnavailableReason = nil
         t.entraActivation = nil
+        signInCapabilities[key] = nil
         dropPolicies { $0.tenantKey == key }
         state.upsertTenant(t)
     }

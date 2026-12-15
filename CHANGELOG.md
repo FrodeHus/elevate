@@ -20,6 +20,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - macOS, Windows, CLI: the Azure CLI and Azure PowerShell limitation now reads "With this sign-in
   method, Elevate currently supports Azure resource roles only. Entra roles and PIM for Groups
   are unavailable."
+- macOS, Windows, CLI: what an account's sign-in can do in a tenant is judged from the scopes
+  Microsoft's token service reports with the token, not by reading the access token. An Azure CLI
+  or Azure PowerShell account is still Azure resource roles only by default, but where the token
+  service reports that the tenant has granted that client Entra role or PIM for Groups
+  permissions, Elevate reads those too; with no such report nothing changes and no Graph PIM
+  request is made. A refused Entra activation no longer marks the tenant's Entra roles view-only
+  on its own (the cause may be a role, a policy or Conditional Access): that happens only when
+  the sign-in is known to lack the permission, and **Retry discovery** clears it.
 - macOS, Windows: the panel takes its colours from the Elevate design system, the same on both
   platforms and in light and dark: the sidebar, list and heading surfaces, the selected row, and
   the colours for active, pending or expiring, failed, favorite and profile. On Windows the panel

@@ -448,8 +448,14 @@ public class AppModelAccountTests
         model.InFlight.Should().BeEmpty();
     }
 
-    [Fact]
-    public async Task AFirstPartyActivationRefusedForTheWriteScopeMarksEntraViewOnly()
+    /// <summary>
+    /// A refusal alone may be a role, a policy or Conditional Access: it marks Entra view-only only
+    /// when the token service also reported a sign-in without the write scope.
+    /// </summary>
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("User.Read RoleEligibilitySchedule.Read.Directory", true)]
+    public async Task ARefusedActivationMarksEntraViewOnlyOnlyWhenTheWriteScopeIsKnownMissing(string? reported, bool marked)
     {
         var http = new StubHttpClient();
         http.On("GET", "/me", """{"id":"principal-1"}""");
@@ -459,14 +465,58 @@ public class AppModelAccountTests
         // Bootstrap reconciles against the caches: the fake must know the account or it is signed out.
         var tokens = new FakeTokenProvider();
         tokens.AddIdentity(identity);
+        if (reported is not null)
+        {
+            tokens.ReportedScopes[Sample.TenantId] = reported.Split(' ');
+        }
+
         using var test = await TestModel.BootstrappedAsync(state, http: http, tokens: tokens);
         var model = test.Model;
         model.Roles[Sample.TenantKey] = [Sample.Role(Sample.EntraKey, "Global Reader")];
 
         await model.ActivateAsync([new ActivationRequest(Sample.EntraKey, TimeSpan.FromHours(1), "reason")]);
 
-        model.Tenant(Sample.TenantKey)!.EntraActivation!.IsSupported.Should().BeFalse();
+        (model.Tenant(Sample.TenantKey)!.EntraActivation is not null).Should().Be(marked);
+        model.CanActivate(Sample.EntraKey).Should().Be(!marked);
+    }
+
+    /// <summary>
+    /// An Azure CLI account reads Graph PIM only where the token service reported a scope for it;
+    /// a refresh without evidence keeps the last answer, and Retry discovery forgets it.
+    /// </summary>
+    [Fact]
+    public async Task AnAzureCliAccountReadsGraphOnlyWhereTheTokenServiceReportedAScope()
+    {
+        var http = new StubHttpClient();
+        var identity = Sample.Identity(method: SignInMethod.AzureCLI);
+        var state = new AppState { Identities = [identity], Tenants = [Sample.Tenant()] };
+        var tokens = new FakeTokenProvider();
+        tokens.AddIdentity(identity);
+        using var test = await TestModel.BootstrappedAsync(state, http: http, online: true, tokens: tokens);
+        var model = test.Model;
+
+        await model.RefreshAsync(Sample.TenantKey, interactive: false);
+        http.RequestsMatching("roleManagement/directory").Should().BeEmpty();
+        http.RequestsMatching("privilegedAccess").Should().BeEmpty();
+        model.SignInCapabilities[Sample.TenantKey].Should().Be(SignInCapabilities.Unknown);
+        model.GroupsUnavailableReason(Sample.TenantKey).Should().NotBeNull();
+
+        tokens.ReportedScopes[Sample.TenantId] =
+            ["https://graph.microsoft.com/RoleEligibilitySchedule.Read.Directory", "https://graph.microsoft.com/PrivilegedEligibilitySchedule.Read.AzureADGroup"];
+        await model.RefreshAsync(Sample.TenantKey, interactive: false);
+        http.RequestsMatching("roleEligibilitySchedules").Should().NotBeEmpty();
+        var groupReads = http.RequestsMatching("privilegedAccess/group").Count;
+        groupReads.Should().BePositive();
+        model.GroupsUnavailableReason(Sample.TenantKey).Should().BeNull();
+        // A read scope shows nothing about activation: the rows stay view-only.
         model.CanActivate(Sample.EntraKey).Should().BeFalse();
+
+        tokens.ReportedScopes.Remove(Sample.TenantId);
+        await model.RefreshAsync(Sample.TenantKey, interactive: false);
+        http.RequestsMatching("privilegedAccess/group").Count.Should().BeGreaterThan(groupReads);
+
+        model.ResetDiscoveryFlags(Sample.TenantKey);
+        model.GroupsUnavailableReason(Sample.TenantKey).Should().NotBeNull();
     }
 
     // MARK: Change app registration

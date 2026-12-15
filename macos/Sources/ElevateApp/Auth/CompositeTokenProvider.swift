@@ -59,6 +59,10 @@ final class CompositeTokenProvider: TokenProviding, Sendable {
             .acquireInteractively(identity: identity, tenantId: tenantId, scopes: scopes, claims: claims)
     }
 
+    func grantedScopes(identity: Identity, tenantId: String, scopes: [String]) async -> Set<String>? {
+        await (try? provider(for: identity.signInMethod))?.grantedScopes(identity: identity, tenantId: tenantId, scopes: scopes)
+    }
+
     // MARK: Routing
 
     private func provider(for method: SignInMethod) throws -> any TokenProviding {

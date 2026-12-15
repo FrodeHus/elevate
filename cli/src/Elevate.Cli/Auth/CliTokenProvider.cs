@@ -89,6 +89,12 @@ public sealed class CliTokenProvider : ITokenProvider
         return Provider(identity.SignInMethod).AcquireInteractivelyAsync(identity, tenantId, scopes, claims, ct);
     }
 
+    public IReadOnlyCollection<string>? GrantedScopes(Identity identity, string tenantId, IReadOnlyList<string> scopes)
+    {
+        ArgumentNullException.ThrowIfNull(identity);
+        return ClientIdFor(identity.SignInMethod) is null ? null : Provider(identity.SignInMethod).GrantedScopes(identity, tenantId, scopes);
+    }
+
     /// <summary>Whether a method can sign in right now; the Settings registration needs a client id.</summary>
     public bool IsAvailable(SignInMethod method) => ClientIdFor(method) is not null;
 

@@ -118,10 +118,10 @@ public readonly record struct SignInMethod
     public bool IsCustom => Kind == SignInMethodKind.Custom;
 
     /// <summary>
-    /// Whether the client is known to carry the Graph scope that activates Entra directory roles.
-    /// Neither Microsoft first-party app is: they can list PIM schedules but
-    /// <c>RoleAssignmentSchedule.ReadWrite.Directory</c> is admin-consent only. Another app is
-    /// assumed capable until its token says otherwise.
+    /// Whether the client is assumed to hold the Graph PIM scopes before any evidence is in.
+    /// Neither Microsoft first-party app is: no Microsoft page documents a Graph PIM scope for
+    /// them, so their Graph providers are read only where the token service reports one
+    /// (<see cref="SignInCapabilities"/>). Another app is assumed capable until the service says otherwise.
     /// </summary>
     public bool IsPreauthorisedForEntraActivation =>
         Kind is SignInMethodKind.OwnApp or SignInMethodKind.Custom;

@@ -12,21 +12,6 @@ import Foundation
         return "eyJhbGciOiJub25lIn0.\(b64).sig"
     }
 
-    @Test func readsScopesFromScpClaim() {
-        let scopes = AccessTokenClaims.grantedScopes(token(scp: "User.Read RoleEligibilitySchedule.Read.Directory"))
-        #expect(scopes == ["User.Read", "RoleEligibilitySchedule.Read.Directory"])
-    }
-
-    @Test func readOnlyTokenDoesNotPermitActivation() {
-        #expect(AccessTokenClaims.permitsEntraActivation(token(scp: "User.Read RoleEligibilitySchedule.Read.Directory RoleAssignmentSchedule.Read.Directory")) == false)
-    }
-
-    @Test func anyWriteScopePermitsActivation() {
-        for scope in ["RoleAssignmentSchedule.ReadWrite.Directory", "RoleManagement.ReadWrite.Directory", "PrivilegedAccess.ReadWrite.AzureAD"] {
-            #expect(AccessTokenClaims.permitsEntraActivation(token(scp: "User.Read \(scope)")) == true)
-        }
-    }
-
     @Test func readsExpiryFromExpClaim() {
         let body = try! JSONSerialization.data(withJSONObject: ["exp": 1_700_000_000])
         let b64 = body.base64EncodedString().replacingOccurrences(of: "+", with: "-")
@@ -34,11 +19,6 @@ import Foundation
         #expect(AccessTokenClaims.expiry("eyJhbGciOiJub25lIn0.\(b64).sig") == Date(timeIntervalSince1970: 1_700_000_000))
         #expect(AccessTokenClaims.expiry("not-a-jwt") == nil)
         #expect(AccessTokenClaims.expiry(token(scp: nil)) == nil)
-    }
-
-    @Test func opaqueOrScopelessTokenIsUnknown() {
-        #expect(AccessTokenClaims.permitsEntraActivation("not-a-jwt") == nil)
-        #expect(AccessTokenClaims.permitsEntraActivation(token(scp: nil)) == nil)
     }
 
     @Test func firstPartyMethodsAreViewOnlyForEntra() {
@@ -59,12 +39,6 @@ import Foundation
         u.entraActivation = .unsupported(reason: "no")
         let round = try JSONDecoder().decode(TenantContext.self, from: JSONEncoder().encode(u))
         #expect(round.entraActivation?.reason == "no")
-    }
-
-    @Test func entitlementSelfServiceScopeIsDetected() {
-        #expect(AccessTokenClaims.permitsEntitlementSelfService(token(scp: "User.Read EntitlementMgmt-SubjectAccess.ReadWrite")) == true)
-        #expect(AccessTokenClaims.permitsEntitlementSelfService(token(scp: "User.Read RoleAssignmentSchedule.ReadWrite.Directory")) == false)
-        #expect(AccessTokenClaims.permitsEntitlementSelfService("opaque-token") == nil)
     }
 
     @Test func entitlementScopeConstant() {

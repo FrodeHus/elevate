@@ -19,6 +19,12 @@ public sealed class FakeTokenProvider : ITokenProvider
     /// <summary>Thrown by <see cref="AccessTokenAsync"/> while set; a successful interactive acquisition clears it.</summary>
     public PimException? SilentError { get; set; }
 
+    /// <summary>What the token service is said to have reported, per tenant; a tenant not listed has no evidence.</summary>
+    public Dictionary<string, IReadOnlyCollection<string>> ReportedScopes { get; } = [];
+
+    public IReadOnlyCollection<string>? GrantedScopes(Identity identity, string tenantId, IReadOnlyList<string> scopes) =>
+        ReportedScopes.GetValueOrDefault(tenantId);
+
     /// <summary>Thrown by <see cref="AcquireInteractivelyAsync"/> while set.</summary>
     public PimException? InteractiveError { get; set; }
 

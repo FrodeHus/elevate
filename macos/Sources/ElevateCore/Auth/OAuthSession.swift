@@ -21,7 +21,7 @@ public final class InMemoryRefreshTokenStore: RefreshTokenStore, @unchecked Send
 /// Access-token cache plus refresh-token handling for one public client id.
 public actor OAuthSession {
     struct CacheKey: Hashable { let identityId: String; let tenantId: String; let resource: String }
-    struct Entry { let token: String; let expiresAt: Date }
+    struct Entry { let token: String; let expiresAt: Date; let scopes: Set<String>? }
     static let skew: TimeInterval = 60
 
     let clientId: String
@@ -87,7 +87,9 @@ public actor OAuthSession {
     /// Caches the access token and persists the rotated refresh token, if the response carried one.
     public func cache(_ response: TokenResponse, identityId: String, tenantId: String, scopes: [String]) {
         let resource = AuthorizationCodeClient.resourceScope(for: scopes)
-        cache[CacheKey(identityId: identityId, tenantId: tenantId, resource: resource)] = Entry(token: response.accessToken, expiresAt: now().addingTimeInterval(TimeInterval(response.expiresIn)))
+        cache[CacheKey(identityId: identityId, tenantId: tenantId, resource: resource)] = Entry(
+            token: response.accessToken, expiresAt: now().addingTimeInterval(TimeInterval(response.expiresIn)),
+            scopes: SignInCapabilities.scopes(reported: response.scope))
         guard let rt = response.refreshToken else { return }
         do {
             try store.save(rt, identityId: identityId)
@@ -100,6 +102,11 @@ public actor OAuthSession {
             default: lastPersistenceError = error.localizedDescription
             }
         }
+    }
+
+    /// What the token endpoint's `scope` field said about the token held for this resource.
+    public func grantedScopes(identityId: String, tenantId: String, scopes: [String]) -> Set<String>? {
+        cache[CacheKey(identityId: identityId, tenantId: tenantId, resource: AuthorizationCodeClient.resourceScope(for: scopes))]?.scopes
     }
 
     public func signOut(identityId: String) throws {

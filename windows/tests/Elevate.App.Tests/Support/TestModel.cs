@@ -56,6 +56,9 @@ public sealed class FakeOwnAppProvider : IOwnAppTokenProvider
 
     public Task<string> AcquireInteractivelyAsync(Identity identity, string tenantId, IReadOnlyList<string> scopes, string? claims, CancellationToken ct) =>
         Inner.AcquireInteractivelyAsync(identity, tenantId, scopes, claims, ct);
+
+    public IReadOnlyCollection<string>? GrantedScopes(Identity identity, string tenantId, IReadOnlyList<string> scopes) =>
+        Inner.GrantedScopes(identity, tenantId, scopes);
 }
 
 /// <summary>

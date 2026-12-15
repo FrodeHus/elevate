@@ -72,6 +72,12 @@ public sealed partial class ElevateSession
 
     public Dictionary<TenantKey, string> TenantErrors { get; } = [];
 
+    /// <summary>
+    /// What the token service reported an Azure CLI / PowerShell account's Graph token may do, per
+    /// tenant, in this run. A tenant not listed is unknown.
+    /// </summary>
+    public Dictionary<TenantKey, SignInCapabilities> SignInCapabilities { get; } = [];
+
     /// <summary>Tenants whose app role eligibility read Graph refused in this run.</summary>
     public HashSet<TenantKey> AppRolesRefused { get; } = [];
 

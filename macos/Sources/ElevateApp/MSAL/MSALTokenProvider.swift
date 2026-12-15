@@ -1,4 +1,5 @@
 import Foundation
+import os
 import MSAL
 import ElevateCore
 
@@ -16,6 +17,8 @@ final class MSALTokenProvider: TokenProviding, @unchecked Sendable {
     /// claims request is specified, so the silent call that follows the step-up can hand back the
     /// token from before it; the retry would then be refused for the same missing claim.
     private let stepUp = StepUpTokenCache()
+    /// `MSALResult.scopes` of the last token per identity, tenant and resource: what the service granted.
+    private let granted = OSAllocatedUnfairLock<[String: Set<String>]>(initialState: [:])
     /// The method stamped on the identities this provider returns: `.ownApp` for the Settings
     /// registration, `.pinnedApp` for a registration an account was added with.
     let method: SignInMethod
@@ -101,9 +104,25 @@ final class MSALTokenProvider: TokenProviding, @unchecked Sendable {
         params.forceRefresh = forceRefresh
         return try await withCheckedThrowingContinuation { cont in
             app.acquireTokenSilent(with: params) { result, error in
-                if let result { cont.resume(returning: result.accessToken) } else { cont.resume(throwing: Self.map(error)) }
+                if let result {
+                    self.record(result, identityId: identity.id, tenantId: tenantId, scopes: scopes)
+                    cont.resume(returning: result.accessToken)
+                } else { cont.resume(throwing: Self.map(error)) }
             }
         }
+    }
+
+    func grantedScopes(identity: Identity, tenantId: String, scopes: [String]) async -> Set<String>? {
+        granted.withLock { $0[Self.grantKey(identityId: identity.id, tenantId: tenantId, scopes: scopes)] }
+    }
+
+    private static func grantKey(identityId: String, tenantId: String, scopes: [String]) -> String {
+        "\(identityId)|\(tenantId)|\(AuthorizationCodeClient.resourceScope(for: scopes))"
+    }
+
+    private func record(_ result: MSALResult, identityId: String, tenantId: String, scopes: [String]) {
+        let reported = Set(result.scopes)
+        granted.withLock { $0[Self.grantKey(identityId: identityId, tenantId: tenantId, scopes: scopes)] = reported }
     }
 
     @discardableResult
@@ -111,6 +130,7 @@ final class MSALTokenProvider: TokenProviding, @unchecked Sendable {
         let account = try? app.account(forIdentifier: identity.id)
         return try await gate.run { [self] in
             let result = try await interactive(account: account, tenantId: tenantId, scopes: scopes, claims: claims, prompt: .promptIfNecessary)
+            record(result, identityId: identity.id, tenantId: tenantId, scopes: scopes)
             // Only a claims acquisition is worth holding: a plain one has nothing MSAL's cache lacks.
             if claims != nil {
                 await stepUp.store(result.accessToken, identityId: identity.id, tenantId: tenantId, scopes: scopes)

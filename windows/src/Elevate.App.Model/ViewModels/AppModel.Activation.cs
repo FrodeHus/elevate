@@ -35,34 +35,42 @@ public sealed partial class AppModel
         key.Scope.Kind != RoleScopeKind.EntraDirectory || EntraViewOnlyReason(key.TenantKey) is null;
 
     /// <summary>
-    /// Reads the cached Graph token's <c>scp</c> claim. Silent only: never prompts, and null when no
-    /// token is at hand or it hides its scopes, in which case the caller keeps what it knew.
+    /// What the token service reported for this tenant's token for the scopes' resource. Silent only:
+    /// never prompts, and unknown when no token is at hand or the service reported no scopes. The
+    /// token itself is not read.
     /// </summary>
-    internal async Task<EntraActivationSupport?> ProbeEntraActivationAsync(Identity identity, string tenantId)
+    internal async Task<SignInCapabilities> CapabilitiesAsync(Identity identity, string tenantId, IReadOnlyList<string>? scopes = null)
     {
-        string token;
+        scopes ??= Scopes.GraphAll;
         try
         {
-            token = await Tokens.AccessTokenAsync(identity, tenantId, Scopes.GraphAll, CancellationToken.None);
+            await Tokens.AccessTokenAsync(identity, tenantId, scopes, CancellationToken.None);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            return null;
+            return Core.Models.SignInCapabilities.Unknown;
         }
 
-        if (AccessTokenClaims.PermitsEntraActivation(token) is not { } permitted)
+        return new SignInCapabilities(Tokens.GrantedScopes(identity, tenantId, scopes));
+    }
+
+    /// <summary>
+    /// Whether the account's sign-in holds a scope that permits Entra activation here; null when
+    /// there is no evidence, in which case the caller keeps what it knew.
+    /// </summary>
+    internal async Task<EntraActivationSupport?> ProbeEntraActivationAsync(Identity identity, string tenantId)
+    {
+        switch ((await CapabilitiesAsync(identity, tenantId)).EntraActivation)
         {
-            return null;
+            case Capability.Available:
+                return EntraActivationSupport.Supported;
+            case Capability.Unavailable:
+                var reason = identity.SignInMethod.EntraViewOnlyReason
+                    ?? $"The app registration used for this account ({identity.SignInMethod.DisplayName}) was not granted RoleAssignmentSchedule.ReadWrite.Directory in this tenant, so it supports activation of Azure resource roles only here; Entra roles are listed but cannot be activated.";
+                return EntraActivationSupport.Unsupported(reason);
+            default:
+                return null;
         }
-
-        if (permitted)
-        {
-            return EntraActivationSupport.Supported;
-        }
-
-        var reason = identity.SignInMethod.EntraViewOnlyReason
-            ?? $"The app registration used for this account ({identity.SignInMethod.DisplayName}) was not granted RoleAssignmentSchedule.ReadWrite.Directory in this tenant, so it supports activation of Azure resource roles only here; Entra roles are listed but cannot be activated.";
-        return EntraActivationSupport.Unsupported(reason);
     }
 
     // MARK: Activation
@@ -229,10 +237,12 @@ public sealed partial class AppModel
                         consentBlocked.Add(request.RoleKey.TenantKey);
                     }
 
-                    // A first-party sign-in refused for the write scope: the tenant's Entra rows become view-only.
+                    // A refusal alone may be a role, a policy or Conditional Access: the tenant's Entra rows
+                    // become view-only only when the sign-in is also known to lack the write scope.
                     if (error.Kind == PimErrorKind.Forbidden
                         && request.RoleKey.Scope.Kind == RoleScopeKind.EntraDirectory
-                        && Identity(request.RoleKey.IdentityId) is { SignInMethod.IsOwnApp: false }
+                        && Identity(request.RoleKey.IdentityId) is { SignInMethod.IsOwnApp: false } refused
+                        && (await CapabilitiesAsync(refused, request.RoleKey.TenantId)).EntraActivation == Capability.Unavailable
                         && Tenant(request.RoleKey.TenantKey) is { } t)
                     {
                         State.UpsertTenant(t with { EntraActivation = EntraActivationSupport.Unsupported(error.UserMessage) });

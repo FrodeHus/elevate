@@ -4,28 +4,12 @@ using System.Text.Json;
 
 namespace Elevate.Core.Auth;
 
-/// <summary>Reads claims out of a JWT access token. Port of the Swift <c>AccessTokenClaims</c>.</summary>
+/// <summary>
+/// Reads claims out of a JWT access token. Port of the Swift <c>AccessTokenClaims</c>. What a sign-in
+/// was granted is not read here: that comes from the token service, see <c>SignInCapabilities</c>.
+/// </summary>
 public static class AccessTokenClaims
 {
-    /// <summary>Scopes any one of which lets the caller self-activate Entra directory roles.</summary>
-    public static IReadOnlySet<string> EntraActivationScopes { get; } = new HashSet<string>(StringComparer.Ordinal)
-    {
-        "RoleAssignmentSchedule.ReadWrite.Directory",
-        "RoleManagement.ReadWrite.Directory",
-        "PrivilegedAccess.ReadWrite.AzureAD",
-    };
-
-    /// <summary>Delegated scopes in the token's <c>scp</c> claim, or null when the token is opaque or unparsable.</summary>
-    public static IReadOnlySet<string>? GrantedScopes(string accessToken)
-    {
-        if (Claim(accessToken, "scp") is not { } scp)
-        {
-            return null;
-        }
-
-        return new HashSet<string>(scp.Split(' ', StringSplitOptions.RemoveEmptyEntries), StringComparer.Ordinal);
-    }
-
     /// <summary>When the token expires (<c>exp</c>), or null when the token is opaque or carries no expiry.</summary>
     public static DateTimeOffset? Expiry(string accessToken)
     {
@@ -80,20 +64,6 @@ public static class AccessTokenClaims
 
         return new HashSet<string>(values.Select(v => v.ToLowerInvariant()), StringComparer.Ordinal);
     }
-
-    /// <summary>
-    /// Whether a Graph token carries a scope that permits Entra role activation. Null when the token
-    /// does not expose its scopes, so the caller keeps its prior assumption.
-    /// </summary>
-    public static bool? PermitsEntraActivation(string accessToken) =>
-        GrantedScopes(accessToken) is { } scopes ? scopes.Overlaps(EntraActivationScopes) : null;
-
-    /// <summary>
-    /// Whether a Graph token carries the self-service entitlement management scope. Null when the
-    /// token does not expose its scopes.
-    /// </summary>
-    public static bool? PermitsEntitlementSelfService(string accessToken) =>
-        GrantedScopes(accessToken) is { } scopes ? scopes.Contains(Scopes.EntitlementClaim) : null;
 
     private static string? Claim(string accessToken, string name)
     {
