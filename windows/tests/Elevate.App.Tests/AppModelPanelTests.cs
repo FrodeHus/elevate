@@ -222,7 +222,7 @@ public class AppModelSelectionTests
     }
 
     [Fact]
-    public async Task SelectionSurvivesATabChangeAndClearsOnASearchChange()
+    public async Task SelectionSurvivesATabChangeAndASearchChange()
     {
         using var test = await SelectedModelAsync();
         var model = test.Model;
@@ -232,7 +232,9 @@ public class AppModelSelectionTests
         model.SelectionCount.Should().Be(3); // a selection may span pivots
 
         model.SearchQuery = "owner";
-        model.Selection.Should().BeEmpty();
+        model.SelectionCount.Should().Be(3); // a search only hides rows
+        model.SearchQuery = string.Empty;
+        model.SelectionCount.Should().Be(3);
     }
 
     [Fact]

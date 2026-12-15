@@ -193,7 +193,7 @@ Select **All tenants** for the role list, or one tenant in the sidebar to see on
 
 ![The role list: the search field, the All, Entra, Azure, Groups and Apps control with Status beside it, and roles grouped by tenant](images/tutorials/panel-entra.png)
 
-- The header has two buttons: **select roles** (for activating several at once) and **refresh**.
+- The header has two buttons: **Select** (for activating several at once) and **refresh**.
   The filter field below it already has the keyboard focus when the panel opens (⌘F, or Ctrl+F on
   Windows, jumps back to it).
 - **All, Entra, Azure, Groups, Apps** sit under the search field. They narrow the list to
@@ -209,7 +209,7 @@ Select **All tenants** for the role list, or one tenant in the sidebar to see on
   packages, and remove. The tenant menu's **Open…** submenu opens the Azure Portal, the Entra and
   Intune admin centers, and the Defender and Purview portals in that tenant; the browser decides
   which account, so a sign-in prompt may appear with the tenant already chosen.
-- On a tenant's own view the header shows its name, its account and an **Access packages…**
+- On a tenant's own view the header shows its name, its account and a **Packages**
   button when the tenant offers them, and the tenant menu is the **⋯** beside it; see
   [Requesting access packages](access-packages.md).
 

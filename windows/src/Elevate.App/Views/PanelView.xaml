@@ -358,7 +358,7 @@
         </Grid.RowDefinitions>
 
         <!-- Header: title, offline pill, tools. On a tenant view the title is the tenant, with its account beneath, Access packages… and the tenant menu. -->
-        <Grid Grid.Row="0" Padding="14,10,8,6" ColumnSpacing="6">
+        <Grid Grid.Row="0" x:Name="HeaderGrid" Padding="14,10,8,6" ColumnSpacing="6" SizeChanged="OnHeaderSizeChanged">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
@@ -366,7 +366,9 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
+            <!-- The third row is where the controls go when the title row has no room for both (LayoutHeader). -->
             <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
@@ -375,7 +377,7 @@
                  line rather than an inline suffix. The caption spans the star column and the ones
                  after it rather than sitting under the title in an Auto column, which would grow to the
                  caption's full width and push the tools off the right edge for a long name. -->
-            <StackPanel Grid.Row="0" Grid.Column="0" Orientation="Horizontal" Spacing="6">
+            <StackPanel Grid.Row="0" Grid.Column="0" x:Name="HeaderIdentity" Orientation="Horizontal" Spacing="6">
                 <!-- Access packages and the request form: one step back, as Escape does. -->
                 <Button x:Name="BackButton" Visibility="Collapsed" Style="{StaticResource SubtleButtonStyle}" Width="24" Height="24" Padding="0"
                         Margin="-6,0,0,0" VerticalAlignment="Center" Click="OnBack" ToolTipService.ToolTip="Back" AutomationProperties.Name="Back">
@@ -383,7 +385,7 @@
                 </Button>
                 <FontIcon x:Name="ProfileIcon" Glyph="&#xE945;" FontSize="14" Visibility="Collapsed" VerticalAlignment="Center"
                           Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
-                <TextBlock x:Name="HeaderTitle" Text="Elevate" FontSize="16" FontWeight="SemiBold" MaxWidth="170"
+                <TextBlock x:Name="HeaderTitle" Text="Elevate" FontSize="16" FontWeight="SemiBold"
                            TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" VerticalAlignment="Center" />
                 <TextBlock x:Name="HomeTag" Text="home" Visibility="Collapsed" FontSize="11" VerticalAlignment="Center"
                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
@@ -398,9 +400,9 @@
                 <TextBlock Text="offline" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
             </Border>
             <!-- A real button (bordered, small), not text beside the name; opens the tenant's access packages in the main view. -->
-            <Button Grid.Row="0" Grid.RowSpan="2" Grid.Column="2" x:Name="AccessPackagesButton" Content="Access packages…" Visibility="Collapsed"
+            <Button Grid.Row="0" Grid.RowSpan="2" Grid.Column="2" x:Name="AccessPackagesButton" Content="Packages" Visibility="Collapsed"
                     Style="{StaticResource SmallButtonStyle}" VerticalAlignment="Center" Click="OnHeaderAccessPackages"
-                    ToolTipService.ToolTip="Request access packages in this tenant" />
+                    ToolTipService.ToolTip="Request access packages in this tenant" AutomationProperties.Name="Access packages" />
             <Button Grid.Row="0" Grid.RowSpan="2" Grid.Column="2" x:Name="PinButton" Visibility="Collapsed" Style="{StaticResource SubtleButtonStyle}"
                     Width="32" Height="32" Padding="0" VerticalAlignment="Center" Click="OnPinProfile">
                 <FontIcon x:Name="PinGlyph" Glyph="&#xE734;" FontSize="14" />
@@ -409,10 +411,14 @@
                     Width="32" Height="32" Padding="0" VerticalAlignment="Center" Click="OnHeaderTenantMenu" ToolTipService.ToolTip="Tenant actions" AutomationProperties.Name="Tenant menu">
                 <FontIcon Glyph="&#xE712;" FontSize="14" />
             </Button>
-            <StackPanel Grid.Row="0" Grid.RowSpan="2" Grid.Column="4" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
-                <ToggleButton x:Name="SelectToggle" Width="32" Height="32" Padding="0" Click="OnSelectToggle"
+            <StackPanel Grid.Row="0" Grid.RowSpan="2" Grid.Column="4" x:Name="HeaderTools" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                <!-- Named, not an icon alone. -->
+                <ToggleButton x:Name="SelectToggle" Height="32" Padding="8,0" Click="OnSelectToggle"
                               ToolTipService.ToolTip="Select several roles to activate together" AutomationProperties.Name="Select roles">
-                    <FontIcon Glyph="&#xE762;" FontSize="14" />
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xE762;" FontSize="14" />
+                        <TextBlock Text="Select" FontSize="13" />
+                    </StackPanel>
                 </ToggleButton>
                 <Button x:Name="RefreshButton" Style="{StaticResource SubtleButtonStyle}" Width="32" Height="32" Padding="0"
                         Click="OnRefresh" AutomationProperties.Name="Refresh">

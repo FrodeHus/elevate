@@ -48,6 +48,50 @@ struct AppModelManagedProfilesTests {
         return model
     }
 
+    /// Three checked across two tenants, one of them already active; a search down to one match,
+    /// then a name the organization publishes, then a free one.
+    @Test func aSelectionSurvivesSearchAndIsSavedOnceAfterARefusedName() async {
+        let other = "bbbbbbbb-0000-0000-0000-000000000002"
+        var state = AppState()
+        state.identities = [Sample.identity()]
+        state.tenants = [Sample.tenant(tenantId: Self.tenantId), Sample.tenant(tenantId: other, name: "Fabrikam")]
+        let model = await makeModel(state: state, managed: Self.managed(["ManagedProfiles": Self.document()]))
+        defer { cleanup(model) }
+        let owner = Sample.key(.azureResource(scope: "/subscriptions/s1", roleDefinitionId: "owner-def"), tenantId: Self.tenantId)
+        let userAdmin = Sample.key(.entraDirectory(roleDefinitionId: "user-admin", directoryScopeId: "/"), tenantId: other)
+        model.roles[Self.tenantKey] = [Sample.role(Self.entraKey, name: "Global Reader"), Sample.role(owner, name: "Owner")]
+        model.roles[TenantKey(identityId: Sample.identityId, tenantId: other)] = [Sample.role(userAdmin, name: "User Administrator")]
+        model.active.upsert(ActiveAssignment(roleKey: owner, assignmentId: "a1", startDateTime: .now.addingTimeInterval(-600),
+                                             endDateTime: .now.addingTimeInterval(3600), status: .active, scheduleId: "s1"))
+        model.browsing = true
+        model.selectMode = true
+        for key in [Self.entraKey, owner, userAdmin] { model.toggleSelection(key) }
+        model.highlightedRole = owner
+
+        model.searchQuery = "global"
+        #expect(model.selection == [Self.entraKey, owner, userAdmin])
+        #expect(model.highlightedRole == nil)
+        #expect(model.selectionSummary == SelectionSummary(selected: 3, hidden: 2, ready: 2))
+        #expect(model.selectionSummary.text == "3 selected · 2 hidden · 2 ready")
+        model.searchQuery = ""
+        #expect(model.selection.count == 3)
+        #expect(model.selectionSummary == SelectionSummary(selected: 3, hidden: 0, ready: 2))
+        #expect(Set(model.selectionToActivate) == [Self.entraKey, userAdmin])
+
+        let keys = Array(model.selection)
+        #expect(model.saveSelectedProfile(name: "prod incident", keys: keys) == AppModel.managedProfileRefusal("Prod incident"))
+        #expect(model.selectMode)
+        #expect(model.selection.count == 3)
+        #expect(model.notice == nil)
+        #expect(model.profiles.filter { $0.source == .user }.isEmpty)
+
+        #expect(model.saveSelectedProfile(name: "My incident", keys: keys) == nil)
+        let saved = model.profiles.filter { $0.source == .user }
+        #expect(saved.map(\.name) == ["My incident"])
+        #expect(Set(saved[0].entries.map(\.roleKey)) == [Self.entraKey, owner, userAdmin])
+        #expect(!model.selectMode)
+    }
+
     @Test func inlineProfilesJoinTheUsersOwnAndAreReadOnly() async {
         let model = await loadedModel()
         defer { cleanup(model) }

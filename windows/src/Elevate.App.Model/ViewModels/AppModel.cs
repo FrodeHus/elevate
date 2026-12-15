@@ -87,7 +87,7 @@ public sealed partial class AppModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>Panel search. Not persisted; changing it drops the bulk selection since rows may disappear.</summary>
+    /// <summary>Panel search. Not persisted. It only hides rows: what is checked in select mode stays checked.</summary>
     public string SearchQuery
     {
         get => _searchQuery;
@@ -95,7 +95,6 @@ public sealed partial class AppModel : ObservableObject, IDisposable
         {
             if (SetProperty(ref _searchQuery, value ?? string.Empty))
             {
-                Selection.Clear();
                 Touch();
             }
         }

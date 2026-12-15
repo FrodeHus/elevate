@@ -48,6 +48,20 @@ extension AppModel {
         return Self.managedProfileRefusal(published.name)
     }
 
+    /// Saves the bulk selection as a profile and leaves select mode. Returns nil on success, else
+    /// why the name was refused, with the selection and select mode untouched for another try.
+    func saveSelectedProfile(name: String, keys: [RoleKey]) -> String? {
+        let before = notice
+        guard saveProfile(name: name, keys: keys) != nil else {
+            // The dialog shows the refusal itself; the panel's notice stays as it was.
+            let refusal = notice ?? "The profile could not be saved."
+            notice = before
+            return refusal
+        }
+        selectMode = false
+        return nil
+    }
+
     /// Saves a new profile, or returns nil having set `notice` when the organization publishes a
     /// profile by that name.
     @discardableResult

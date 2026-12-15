@@ -429,6 +429,16 @@ public sealed partial class AppModel
             .OrderBy(k => k.ToString(), StringComparer.Ordinal),
     ];
 
+    /// <summary>What the bulk bar counts: checked, checked but not listed under the search and filters, and what a bulk activation acts on.</summary>
+    public SelectionSummary SelectionSummary
+    {
+        get
+        {
+            var listed = ListTenants.SelectMany(t => RolesFor(t.Key, PanelTab)).Select(r => r.Key).ToHashSet();
+            return new SelectionSummary(Selection.Count, Selection.Count(k => !listed.Contains(k)), SelectionToActivate.Count);
+        }
+    }
+
     public SubtreeSelection SubtreeState(ScopeNode node)
     {
         var keys = SubtreeKeys(node);

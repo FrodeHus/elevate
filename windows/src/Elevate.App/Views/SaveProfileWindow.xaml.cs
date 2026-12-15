@@ -58,7 +58,10 @@ public sealed partial class SaveProfileWindow : Window
                 var row = new Grid { ColumnSpacing = 10 };
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                row.Children.Add(TenantGroupBox.RoleName(_model.SummaryName(key), _model.IsPrivileged(key)));
+                // Each target with where it applies; the account and tenant are the heading above.
+                row.Children.Add(_model.Role(key) is { } role
+                    ? TenantGroupBox.NameCell(_model.SummaryName(key), RoleCaption.Text(role, null, _model.SubscriptionName(key)), key, _model.IsPrivileged(key))
+                    : TenantGroupBox.RoleName(_model.SummaryName(key), _model.IsPrivileged(key)));
                 var duration = new TextBlock { Text = Countdown.Label(ResolvedDuration(key)), FontSize = 12, Foreground = secondary };
                 Grid.SetColumn(duration, 1);
                 row.Children.Add(duration);
@@ -67,7 +70,11 @@ public sealed partial class SaveProfileWindow : Window
         }
     }
 
-    private void OnNameChanged(object sender, TextChangedEventArgs e) => SaveButton.IsEnabled = !string.IsNullOrWhiteSpace(NameBox.Text);
+    private void OnNameChanged(object sender, TextChangedEventArgs e)
+    {
+        SaveButton.IsEnabled = !string.IsNullOrWhiteSpace(NameBox.Text);
+        Refusal.Visibility = Visibility.Collapsed;
+    }
 
     private void OnCancel(object sender, RoutedEventArgs e) => Close();
 
@@ -78,8 +85,16 @@ public sealed partial class SaveProfileWindow : Window
             return;
         }
 
-        _model.SaveProfile(NameBox.Text, _keys);
-        _model.SelectMode = false;
+        // Closes, and leaves select mode, only once the profile exists.
+        if (_model.SaveSelectedProfile(NameBox.Text, _keys) is { } refusal)
+        {
+            Refusal.Text = refusal;
+            Refusal.Visibility = Visibility.Visible;
+            NameBox.Focus(FocusState.Programmatic);
+            NameBox.SelectAll();
+            return;
+        }
+
         Close();
     }
 }

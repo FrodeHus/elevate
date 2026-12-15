@@ -511,6 +511,13 @@ extension AppModel {
         }.sorted { "\($0)" < "\($1)" }
     }
 
+    /// What the bulk bar counts: checked, checked but not listed under the search and filters, and
+    /// what a bulk activation acts on.
+    var selectionSummary: SelectionSummary {
+        let listed = Set(listTenants.flatMap { roles(for: $0.id, tab: panelTab) }.map(\.key))
+        return SelectionSummary(selected: selection.count, hidden: selection.count { !listed.contains($0) }, ready: selectionToActivate.count)
+    }
+
     func subtreeState(_ node: ScopeNode) -> SubtreeSelection {
         let keys = subtreeKeys(node)
         guard !keys.isEmpty else { return .none }

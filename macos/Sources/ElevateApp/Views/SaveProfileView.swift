@@ -6,6 +6,8 @@ struct SaveProfileView: View {
     @Environment(\.dismiss) private var dismiss
     let keys: [RoleKey]
     @State private var name = ""
+    /// Why the last Save was refused; shown under the name until it is edited.
+    @State private var refusal: String?
 
     private var grouped: [(TenantKey, [RoleKey])] {
         var order: [TenantKey] = []; var map: [TenantKey: [RoleKey]] = [:]
@@ -23,13 +25,24 @@ struct SaveProfileView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             TextField("Profile name", text: $name).textFieldStyle(.roundedBorder)
+                .onChange(of: name) { refusal = nil }
+            if let refusal {
+                Label(refusal, systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+            }
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(grouped, id: \.0) { tk, tkeys in
                     Text("\(model.identity(tk.identityId)?.upn ?? tk.identityId) · \(model.tenant(tk)?.displayName ?? tk.tenantId)")
                         .font(.caption.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 4)
                     ForEach(tkeys, id: \.self) { k in
                         HStack {
-                            RoleNameLabel(model.summaryName(for: k), isPrivileged: model.isPrivileged(k))
+                            VStack(alignment: .leading, spacing: 0) {
+                                RoleNameLabel(model.summaryName(for: k), isPrivileged: model.isPrivileged(k))
+                                if let role = model.role(for: k) {
+                                    Text(RoleCaption.text(role: role, parent: model.subscriptionName(for: k)))
+                                        .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                                }
+                            }
                             Spacer()
                             Text(Countdown.label(resolvedDuration(for: k))).font(.caption).foregroundStyle(.secondary)
                         }
@@ -40,7 +53,11 @@ struct SaveProfileView: View {
             HStack {
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Save") { model.saveProfile(name: name, keys: keys); model.selectMode = false; dismiss() }
+                // Closes, and leaves select mode, only once the profile exists.
+                Button("Save") {
+                    refusal = model.saveSelectedProfile(name: name, keys: keys)
+                    if refusal == nil { dismiss() }
+                }
                     .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
                     .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }

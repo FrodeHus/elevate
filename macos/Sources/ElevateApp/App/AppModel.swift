@@ -72,8 +72,9 @@ final class AppModel {
     // MARK: Panel — AppModel+Panel
 
     var selectMode = false { didSet { if selectMode { collapseActivation() } else { selection.removeAll() } } }
-    /// Panel search. Not persisted; changing it drops the bulk selection since rows may disappear.
-    var searchQuery = "" { didSet { if searchQuery != oldValue { selection.removeAll(); highlightedRole = nil } } }
+    /// Panel search. Not persisted. It only hides rows: what is checked in select mode stays
+    /// checked, while the keyboard highlight goes, since its row may no longer be listed.
+    var searchQuery = "" { didSet { if searchQuery != oldValue { highlightedRole = nil } } }
     /// The row the arrow keys are on; nil while the keyboard is still in the filter field.
     var highlightedRole: RoleKey?
     /// Collapsed state lives here, not in view @State: rows inside the lazy panel list are recreated as they scroll.

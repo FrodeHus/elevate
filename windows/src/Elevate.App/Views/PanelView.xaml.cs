@@ -337,6 +337,7 @@ public sealed partial class PanelView : UserControl
 
         Sidebar.Draw(model);
         DrawNotice(model);
+        LayoutHeader();
 
         BulkBar.Visibility = model.SelectMode && profileId is null && !inPackages && !inSettings ? Visibility.Visible : Visibility.Collapsed;
         if (model.SelectMode)
@@ -344,9 +345,12 @@ public sealed partial class PanelView : UserControl
             var count = model.SelectionCount;
             var noun = model.SelectionNoun;
             var tenants = model.Selection.Select(k => k.TenantKey).Distinct().Count();
+            // What is checked, how much of it the search or filters hide, and what Activate acts on.
             BulkCaption.Text = count == 0
                 ? "Pick the roles to activate together"
-                : $"{count} {noun}{(count == 1 ? "" : "s")} selected · {tenants} tenant{(tenants == 1 ? "" : "s")}";
+                : $"{model.SelectionSummary.Text} · {tenants} tenant{(tenants == 1 ? "" : "s")}";
+            ToolTipService.SetToolTip(BulkCaption, count == 0 ? null
+                : "Hidden roles stay selected. Roles that are already active are saved to a profile but not activated again.");
             // Already active (or scheduled, or pending) roles stay selectable for a profile; activation skips them.
             var toActivate = model.SelectionToActivate.Count;
             BulkActivate.Content = count == 0 ? "Activate" : $"Activate {toActivate} {noun}{(toActivate == 1 ? "" : "s")}";
@@ -644,6 +648,43 @@ public sealed partial class PanelView : UserControl
         {
             FocusSearch();
         }
+    }
+
+    private void OnHeaderSizeChanged(object sender, SizeChangedEventArgs e) => LayoutHeader();
+
+    /// <summary>The controls take a line of their own before the tenant's or the account's name is cut.</summary>
+    private void LayoutHeader()
+    {
+        var unbounded = new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity);
+        FrameworkElement[] tools = [OfflinePill, AccessPackagesButton, PinButton, TenantMenuButton, HeaderTools];
+        var toolsWidth = 0.0;
+        foreach (var tool in tools)
+        {
+            if (tool.Visibility == Visibility.Visible)
+            {
+                tool.Measure(unbounded);
+                toolsWidth += tool.DesiredSize.Width + HeaderGrid.ColumnSpacing;
+            }
+        }
+
+        HeaderIdentity.Measure(unbounded);
+        var needed = HeaderIdentity.DesiredSize.Width;
+        if (OrganizationCaption.Visibility == Visibility.Visible)
+        {
+            OrganizationCaption.Measure(unbounded);
+            needed = Math.Max(needed, OrganizationCaption.DesiredSize.Width);
+        }
+
+        var available = HeaderGrid.ActualWidth - HeaderGrid.Padding.Left - HeaderGrid.Padding.Right;
+        var wrap = available > 0 && needed + toolsWidth > available;
+        foreach (var tool in tools)
+        {
+            Grid.SetRow(tool, wrap ? 2 : 0);
+            Grid.SetRowSpan(tool, wrap ? 1 : 2);
+        }
+
+        Grid.SetColumnSpan(HeaderIdentity, wrap ? 5 : 1);
+        Grid.SetColumnSpan(OrganizationCaption, wrap ? 5 : 4);
     }
 
     private void OnSearchChanged(object sender, TextChangedEventArgs e)

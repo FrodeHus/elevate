@@ -289,6 +289,11 @@ struct PanelView: View {
                             .disabled(toActivate.isEmpty)
                             .help(toActivate.count < model.selectionCount ? "Roles that are already active are skipped" : "")
                         }
+                        if model.selectionCount > 0 {
+                            // What is checked, how much of it the search or filters hide, and what Activate acts on.
+                            Text(model.selectionSummary.text).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                .help("Hidden roles stay selected. Roles that are already active are saved to a profile but not activated again.")
+                        }
                         if let hint = selectionHint {
                             Text(hint).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                         }
@@ -311,8 +316,8 @@ struct PanelView: View {
         if b.azure > 0 { parts.append("\(b.azure) Azure") }
         if b.groups > 0 { parts.append("\(b.groups) group\(b.groups == 1 ? "" : "s")") }
         if b.apps > 0 { parts.append("\(b.apps) app role\(b.apps == 1 ? "" : "s")") }
-        guard !parts.isEmpty else { return nil }
-        return "\(model.selectionCount) selected · \(parts.joined(separator: ", ")) — switch tabs to add more"
+        guard parts.count > 1 else { return nil }
+        return "\(parts.joined(separator: ", ")) — switch tabs to add more"
     }
 
     private func open(_ route: PanelRoute) {

@@ -21,6 +21,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   say) is one row per assignment, each with its own time left and its own **Deactivate**. Where
   the service gives no way to tell two apart, the row says so instead of guessing. **Extend** is
   not offered for such a role, since it would have to end one of the assignments first.
+- macOS, Windows: in select mode, searching no longer clears what you ticked. The bar counts what
+  is selected, what the search or filters hide, and what is ready to activate; the activation
+  window and **Save as profile** list every role with where it applies.
+- macOS, Windows: **Save as profile** stays open with your name and selection when the name is
+  one your organization publishes, and says why, instead of closing without saving.
+- macOS, Windows: the header's **Select** and **Packages** buttons carry their names, and move to
+  a line of their own before a tenant or account name is cut.
 - CLI: `elevate active` lists every assignment of such a role, and `elevate deactivate` and
   `elevate extend` refuse a role with more than one instead of ending whichever came first.
 

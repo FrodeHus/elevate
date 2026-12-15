@@ -10,7 +10,7 @@ run, edit and trigger them.
 
 ## Save a profile
 
-1. Click the **select roles** button in the panel header.
+1. Click **Select** in the panel header.
 2. Tick the roles you want, in any tenant and on any of the All, Entra, Azure and Groups views.
    The footer counts what you have selected.
 3. Click **Save as profile…**.
@@ -22,7 +22,9 @@ remembers for each role, or the policy default, and which roles need approval.
 
 ![The Save as profile sheet with a name field and the three roles with their durations](images/tutorials/save-profile.png)
 
-Click **Save**. The reason you type on a run is remembered per role, so later runs are pre-filled
+Click **Save**. Every ticked role is saved, including ones that are active right now. If your
+organization publishes a profile with the name you chose, the sheet says so and stays open with
+your name and selection, so you can change the name and save again. The reason you type on a run is remembered per role, so later runs are pre-filled
 with it. You can also start from an empty profile in the Profiles window and add roles there.
 
 ## Pin the profiles you use most
