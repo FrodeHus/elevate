@@ -519,6 +519,12 @@ public sealed partial class PanelView : UserControl
         SelectCount.Text = $"{model.SelectionCount} selected";
         ClearButton.IsEnabled = model.SelectionCount > 0;
         PinButton.Visibility = Visibility.Collapsed;
+        // Only where the title is the tenant's name: the packages page names the tenant below its own title.
+        var titled = tenant is not null && profile is null && !packageList && !review;
+        HeaderMonogram.Content = titled ? TenantMonogram.Create(tenant!.DisplayName, tenant.TenantId, 24) : null;
+        HeaderMonogram.Visibility = titled ? Visibility.Visible : Visibility.Collapsed;
+        // The account sits under the name, beside the monogram rather than beneath it.
+        OrganizationCaption.Margin = titled ? new Thickness(30, -3, 0, 0) : new Thickness(0);
         if (profile is not null)
         {
             DrawProfileHeader(model, profile);

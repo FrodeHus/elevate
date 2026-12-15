@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   blue, waiting is amber. Escape clears the package search before leaving the page.
 - macOS: in a tenant's header, **Packages** and **Select** are bordered buttons and the tenant
   menu comes last, after **Refresh**.
+- Windows: a tenant's header shows the tenant's monogram beside its name, as macOS does.
 
 - macOS, Windows: **Add account** is a sign-in flow instead of nested radio buttons. It opens on
   the registration configured in Settings, named for what it is, with one **Sign in with

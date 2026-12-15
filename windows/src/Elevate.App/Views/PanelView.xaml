@@ -402,6 +402,8 @@
                 </Button>
                 <FontIcon x:Name="ProfileIcon" Glyph="&#xE945;" FontSize="14" Visibility="Collapsed" VerticalAlignment="Center"
                           Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                <!-- A tenant's own view: its monogram, as in the sidebar and the lists. -->
+                <ContentPresenter x:Name="HeaderMonogram" Visibility="Collapsed" VerticalAlignment="Center" />
                 <TextBlock x:Name="HeaderTitle" Text="Elevate" FontSize="16" FontWeight="SemiBold"
                            TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" VerticalAlignment="Center" />
                 <TextBlock x:Name="HomeTag" Text="home" Visibility="Collapsed" FontSize="11" VerticalAlignment="Center"
