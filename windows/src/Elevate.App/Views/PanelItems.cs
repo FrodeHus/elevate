@@ -135,7 +135,6 @@ public sealed class RoleRow : PanelItem
     private bool _showDeactivate;
     private bool _deactivateEnabled;
     private string? _deactivateTooltip;
-    private string? _extendSummary;
     private bool _showCancel;
     private bool _showCancelPending;
     private ActivationIconPhase _deactivationPhase;
@@ -187,17 +186,6 @@ public sealed class RoleRow : PanelItem
 
     public bool ShowExtend { get => _showExtend; set => SetProperty(ref _showExtend, value); }
 
-    /// <summary>What a one-click Extend would send; null when Extend opens the form instead.</summary>
-    public string? ExtendSummary { get => _extendSummary; set => SetProperty(ref _extendSummary, value); }
-
-    public string ExtendTooltip => ExtendSummary is null ? "Extend by activating again" : "Extend with the last settings: " + ExtendSummary;
-
-    public string ExtendSummaryText => "Extend re-uses " + ExtendSummary;
-
-    public Visibility ExtendSummaryVisibility => ShowExtend && ExtendSummary is not null ? Visibility.Visible : Visibility.Collapsed;
-
-    // The form is the only way when nothing can be re-used: a second button would do the same.
-    public Visibility ChangeVisibility => ExtendSummary is not null ? ExtendVisibility : Visibility.Collapsed;
 
     public bool ShowDeactivate { get => _showDeactivate; set => SetProperty(ref _showDeactivate, value); }
 
@@ -354,7 +342,6 @@ public sealed class RoleRow : PanelItem
         FailedText = other.FailedText;
         ShowActivate = other.ShowActivate;
         ShowExtend = other.ShowExtend;
-        ExtendSummary = other.ExtendSummary;
         ShowDeactivate = other.ShowDeactivate;
         DeactivateEnabled = other.DeactivateEnabled;
         DeactivateTooltip = other.DeactivateTooltip;
@@ -1513,7 +1500,6 @@ public static class PanelListBuilder
         row.ViewOnlyReason = viewOnlyReason;
         row.ShowActivate = false;
         row.ShowExtend = false;
-        row.ExtendSummary = null;
         row.ShowDeactivate = false;
         row.ShowCancel = false;
         row.ShowCancelPending = false;
@@ -1551,7 +1537,6 @@ public static class PanelListBuilder
 
                 // Extend re-activates the role; it is offered once, on the assignment that speaks for it.
                 row.ShowExtend = model.Assignment(key)?.Id == assignment.Id && model.CanExtendNow(key, now);
-                row.ExtendSummary = row.ShowExtend ? model.ExtendSummary(key) : null;
 
                 // PIM calls it active; only a probe can call it usable. Until one does, the row says
                 // so rather than showing the plain green that means "go ahead".

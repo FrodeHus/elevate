@@ -1004,16 +1004,8 @@ public sealed partial class PanelView : UserControl
 
     private void OnCollapseClick(object sender, RoutedEventArgs e) => _model?.CollapseActivation();
 
-    /// <summary>Extend re-uses the last duration and reason in one click, and opens the form when they cannot be re-used.</summary>
-    private async void OnExtendClick(object sender, RoutedEventArgs e)
-    {
-        if ((sender as FrameworkElement)?.DataContext is RoleRow row && _model is not null && !await _model.QuickActivateAsync(row.RoleKey))
-        {
-            _model.ExpandActivation(row.RoleKey, row.Place);
-        }
-    }
-
-    private void OnChangeExtendClick(object sender, RoutedEventArgs e)
+    /// <summary>Extend ends the current access first, so it always opens its review: no one-click path.</summary>
+    private void OnExtendClick(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is RoleRow row)
         {
@@ -1021,18 +1013,59 @@ public sealed partial class PanelView : UserControl
         }
     }
 
+    /// <summary>Deactivate asks first, anchored to the assignment's own row, with Cancel focused.</summary>
     private void OnDeactivateClick(object sender, RoutedEventArgs e)
     {
-        if (Row(sender) is { } row && _model is not null)
+        if (Row(sender) is not { } row || sender is not FrameworkElement anchor)
         {
-            // Exactly the assignment on this row, looked up again now: never whichever comes first for the role.
-            if (row.Instance is not { } id)
-                _ = _model.DeactivateAsync(row.RoleKey);
-            else if (_model.Active.Instance(id) is { Status.Kind: Elevate.Core.Models.AssignmentStatusKind.Active } assignment)
-                _ = DeactivateRowAsync(assignment);
-            else
-                _ = _model.DeactivateAsync(id);
+            return;
         }
+
+        var cancel = new Button { Content = "Cancel" };
+        var confirm = new Button { Content = "Deactivate" };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(confirm, $"Deactivate {row.Name}");
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
+        buttons.Children.Add(cancel);
+        buttons.Children.Add(confirm);
+        var content = new StackPanel { Spacing = 8, MaxWidth = 300 };
+        content.Children.Add(new TextBlock { Text = "End this access now?", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+        // The exact assignment: its role, where it applies and how it is held, and the time it has left.
+        var target = string.Join(" · ", new[] { row.Name, row.Detail, row.Countdown }.Where(x => !string.IsNullOrEmpty(x)));
+        content.Children.Add(new TextBlock { Text = $"{target}. Other assignments stay as they are.", FontSize = 12, TextWrapping = TextWrapping.Wrap });
+        content.Children.Add(buttons);
+        var flyout = new Flyout { Content = content };
+        cancel.Click += (_, _) => flyout.Hide();
+        confirm.Click += (_, _) =>
+        {
+            flyout.Hide();
+            DeactivateRow(row);
+        };
+        flyout.Opened += (_, _) => cancel.Focus(FocusState.Programmatic);
+        flyout.ShowAt(anchor);
+    }
+
+    private void OnCancelScheduledClick(object sender, RoutedEventArgs e)
+    {
+        if (Row(sender) is { } row)
+        {
+            DeactivateRow(row);
+        }
+    }
+
+    private void DeactivateRow(RoleRow row)
+    {
+        if (_model is null)
+        {
+            return;
+        }
+
+        // Exactly the assignment on this row, looked up again now: never whichever comes first for the role.
+        if (row.Instance is not { } id)
+            _ = _model.DeactivateAsync(row.RoleKey);
+        else if (_model.Active.Instance(id) is { Status.Kind: Elevate.Core.Models.AssignmentStatusKind.Active } assignment)
+            _ = DeactivateRowAsync(assignment);
+        else
+            _ = _model.DeactivateAsync(id);
     }
 
     private async Task DeactivateRowAsync(Elevate.Core.Models.ActiveAssignment assignment)
@@ -1046,7 +1079,11 @@ public sealed partial class PanelView : UserControl
     {
         if (Row(sender) is { } row && _model is not null)
         {
-            _ = _model.CancelPendingAsync(row.RoleKey);
+            // Exactly the request on this row; a row without an instance names the role's only one.
+            if ((row.Instance ?? _model.Assignment(row.RoleKey)?.Id) is { } id)
+            {
+                _ = _model.CancelPendingAsync(id);
+            }
         }
     }
 

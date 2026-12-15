@@ -12,15 +12,6 @@ extension AppModel {
         return ExtendWindow.canExtend(a, policy: role(for: key)?.policy ?? .manualDefault, now: now)
     }
 
-    /// What a one-click Extend would send ("4 h · the reason"); nil when Extend opens the form instead.
-    func extendSummary(for key: RoleKey) -> String? {
-        guard let role = role(for: key),
-              case .ready(let requests) = QuickActivate.decide(role: role, memory: remembered(for: key),
-                                                               minimumJustification: managed.minimumJustificationLength),
-              let request = requests.first else { return nil }
-        return [Countdown.label(request.duration), request.justification].filter { !$0.isEmpty }.joined(separator: " · ")
-    }
-
     /// The soonest-expiring active row, when it is the one Extend applies to.
     var heroAssignment: ActiveAssignment? {
         activeAssignments(in: nil).first.flatMap { canExtendNow($0.roleKey) ? $0 : nil }

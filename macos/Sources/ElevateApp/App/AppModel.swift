@@ -457,9 +457,7 @@ final class AppModel {
             model.logError("Sign-in setup: \((initError as? PIMError)?.userMessage ?? initError.localizedDescription)")
         }
         notifier.onExtend = { [weak model] key in model?.pendingExtend = key }
-        notifier.onQuickExtend = { [weak model] key in
-            Task { if let model, await !model.quickActivate(key) { model.pendingExtend = key } }
-        }
+        // `onQuickExtend` is left unset: every Extend, a legacy one-click alert included, opens the review.
         notifier.onAuthorizationDenied = { [weak model] in
             model?.notice = "Notifications are off for Elevate; enable them in System Settings to get expiry alerts."
             model?.logError("Notifications are not authorised for Elevate")

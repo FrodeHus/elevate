@@ -36,6 +36,8 @@ struct AppModelUsageTests {
 
     private func activateDirectly(_ model: AppModel, _ key: RoleKey, times: Int) async {
         for _ in 0..<times {
+            // Each is an activation of its own: one that is still active would be left alone.
+            model.active[key] = nil
             _ = await model.activate([ActivationRequest(roleKey: key, duration: .seconds(3600), justification: "j")])
         }
     }

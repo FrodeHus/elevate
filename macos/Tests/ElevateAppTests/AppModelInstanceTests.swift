@@ -69,7 +69,9 @@ struct AppModelInstanceTests {
         let http = StubHTTPClient()
         let model = try await setup(http)
         defer { cleanup(model) }
-        await model.activate([ActivationRequest(roleKey: Sample.entraKey, duration: .seconds(3600), justification: "again")])
+        let request = ActivationRequest(roleKey: Sample.entraKey, duration: .seconds(3600), justification: "again")
+        let ops = try #require(model.active.instances(for: Sample.entraKey).first { $0.scheduleId == "s-ops" })
+        await model.extend(request, replacing: ops.id)
         #expect(await http.requests.filter { $0.method == "POST" }.isEmpty)
         #expect(model.active.instances(for: Sample.entraKey).count == 2)
         guard case .failed = model.progress[Sample.entraKey] else { Issue.record("expected a refusal"); return }

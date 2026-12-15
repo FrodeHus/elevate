@@ -99,7 +99,9 @@ public sealed partial class AppModel
         Touch();
     }
 
-    public bool IsExtend(RoleKey key) => Assignment(key)?.Status.Kind == AssignmentStatusKind.Active;
+    /// <summary>The live assignment an Extend of this role would end; null when the role is not active.</summary>
+    public ActiveAssignment? ExtensionTarget(RoleKey key) =>
+        Assignment(key) is { Status.Kind: AssignmentStatusKind.Active } a ? a : null;
 
     /// <summary>The role's form moves to its window.</summary>
     public void ActivationWindowOpened(RoleKey key)
@@ -134,14 +136,17 @@ public sealed partial class AppModel
     public async Task SubmitActivationAsync(RoleKey key, bool animationsEnabled = false)
     {
         // Enter in the reason field and the default button can both land here.
-        if (!_activationSessions.TryGetValue(key, out var session) || !session.CanSubmit(IsExtend(key), DateTimeOffset.Now) || !IsOnline)
+        // Read once: what is sent is what the form showed when the button was pressed.
+        var extending = ExtensionTarget(key);
+        if (!_activationSessions.TryGetValue(key, out var session) || !session.CanSubmit(extending?.Id, DateTimeOffset.Now) || !IsOnline)
         {
             return;
         }
 
         session.Result = null;
         session.Failure = null;
-        session.Extending = IsExtend(key) ? Assignment(key) : null;
+        session.Extending = extending;
+        session.Acknowledged = null;
         session.Running = true;
         Touch();
         var ticket = session.NeedsTicket && !string.IsNullOrWhiteSpace(session.TicketNumber)
@@ -149,14 +154,14 @@ public sealed partial class AppModel
             : null;
         // Two minutes of headroom: a start the service sees as "now" would activate immediately.
         var earliest = DateTimeOffset.Now.AddMinutes(2);
-        DateTimeOffset? start = session.ScheduleStart && !IsExtend(key) ? (session.StartAt > earliest ? session.StartAt : earliest) : null;
+        DateTimeOffset? start = session.ScheduleStart && extending is null ? (session.StartAt > earliest ? session.StartAt : earliest) : null;
         var request = new ActivationRequest(
             key, session.Duration, session.Justification.Trim(), ticket, session.Role.Policy.AuthenticationContext, start);
         IReadOnlyList<ActivationOutcome> outcomes = [];
         var threw = false;
         try
         {
-            outcomes = await ActivateAsync([request]);
+            outcomes = extending is null ? await ActivateAsync([request]) : await ExtendAsync(request, extending.Id);
             // Progress first: activation rewrites some failures there that the outcomes do not carry.
             // A manual Azure role is rekeyed by its activation; the session stays under the key it was asked for.
             session.Result = Progress.TryGetValue(key, out var shown) ? shown : outcomes.FirstOrDefault()?.Result;
@@ -193,8 +198,11 @@ public sealed partial class AppModel
 
         if (session.Result is null && session.Failure is null)
         {
-            // Abandoned (the configuration changed under it): say so, not a silent return to idle.
-            session.Failure = "Not completed. Try again.";
+            // Left out at dispatch (the role gained access or a request while the form was open), or
+            // abandoned (the configuration changed under it): say so, not a silent return to idle.
+            session.Failure = ActivationSkipReason(key) is { } reason
+                ? $"Not sent: {reason.ToLowerInvariant()}. Nothing was changed."
+                : "Not completed. Try again.";
         }
 
         // An Extend deactivates first. If the re-activation then failed the role is no longer active, so

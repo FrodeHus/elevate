@@ -65,13 +65,6 @@ public sealed partial class AppModel
         && DeactivationLock - (now - a.StartDateTime) <= TimeSpan.Zero
         && ExtendWindow.CanExtend(a, Role(key)?.Policy ?? RolePolicy.ManualDefault, now);
 
-    /// <summary>What a one-click Extend would send ("4 h · the reason"); null when Extend opens the form instead.</summary>
-    public string? ExtendSummary(RoleKey key) =>
-        Role(key) is { } role
-        && QuickActivate.Decide(role, Remembered(key), Managed.MinimumJustificationLength) is QuickActivateDecision.Ready { Requests: [var request, ..] }
-            ? string.Join(" · ", new[] { Countdown.Label(request.Duration), request.Justification }.Where(s => s.Length > 0))
-            : null;
-
     /// <summary>The soonest-expiring active row, when it is the one Extend applies to.</summary>
     public ActiveAssignment? HeroAssignment(DateTimeOffset now) =>
         ActiveAssignments(null).FirstOrDefault() is { } first && CanExtendNow(first.RoleKey, now) ? first : null;

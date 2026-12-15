@@ -57,7 +57,7 @@ rename, pin, bind the global shortcut, change the duration each role proposes, r
 "Add roles…" picks more from every account and tenant. Profiles are stored with the rest of the app
 state in `state.json`.
 
-**Shortcuts.** Option-click on Activate, Extend or a profile in the sidebar activates immediately
+**Shortcuts.** Option-click on Activate or a profile in the sidebar activates immediately
 with the last reason and duration, skipping the dialog; the dialog (or the profile view) still opens
 when a reason is missing, a ticket is required, approval is required (single roles), or a profile's
 roles have not loaded. A notification reports the outcome. "Start at" in the activation dialog and

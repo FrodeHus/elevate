@@ -177,18 +177,25 @@ public class AppModelActivationSessionTests
     {
         var now = DateTimeOffset.Now;
         var session = new ActivationSession(Role(A, "R", Policy(justification: true, ticket: true)), TimeSpan.FromHours(1), " ");
-        session.CanSubmit(false, now).Should().BeFalse();
+        session.CanSubmit(null, now).Should().BeFalse();
         session.Justification = "why";
-        session.CanSubmit(false, now).Should().BeFalse("the ticket is still missing");
+        session.CanSubmit(null, now).Should().BeFalse("the ticket is still missing");
         session.TicketNumber = "INC-1";
-        session.CanSubmit(false, now).Should().BeTrue();
+        session.CanSubmit(null, now).Should().BeTrue();
         session.ScheduleStart = true;
         session.StartAt = now.AddSeconds(-1);
-        session.CanSubmit(false, now).Should().BeFalse("the start slipped into the past");
-        session.CanSubmit(true, now).Should().BeTrue("scheduling is ignored on an Extend");
+        session.CanSubmit(null, now).Should().BeFalse("the start slipped into the past");
+        // An Extend ignores scheduling, and waits for the acknowledgement of exactly the assignment it ends.
+        var target = new AssignmentId(A, "one");
+        session.CanSubmit(target, now).Should().BeFalse();
+        session.Acknowledged = target;
+        session.CanSubmit(target, now).Should().BeTrue();
+        session.CanSubmit(new AssignmentId(A, "other"), now).Should().BeFalse("the target changed");
+        session.Duration = TimeSpan.FromMinutes(30);
+        session.CanSubmit(target, now).Should().BeFalse("so did the terms");
         session.ScheduleStart = false;
         session.Running = true;
-        session.CanSubmit(false, now).Should().BeFalse();
+        session.CanSubmit(null, now).Should().BeFalse();
     }
 
     // Submit
@@ -389,9 +396,11 @@ public class AppModelActivationSessionTests
         test.Model.Active[A] = Sample.Assignment(A);
         test.Model.PanelOpened();
         test.Model.ExpandActivation(A, ActivationCardPlace.ActiveNow);
+        test.Model.ActivationSessions[A].Acknowledged = test.Model.Active[A].Id;
         await test.Model.SubmitActivationAsync(A);
         test.Model.Assignment(A).Should().BeNull();
         test.Model.ActivationSessions[A].Failed.Should().BeTrue();
+        test.Model.ActivationSessions[A].FailureMessage.Should().Contain("Access ended · Replacement failed");
         test.Model.ExpandedActivation.Should().BeNull();
         test.Notifier.Posted.Should().ContainSingle();
     }
@@ -484,5 +493,147 @@ public class AppModelActivationSessionTests
         test.Model.PruneActivationSessions();
         session.NeedsTicket.Should().BeTrue();
         session.Duration.Should().Be(TimeSpan.FromHours(2));
+    }
+
+    // Activation never ends access
+
+    /// <summary>A model whose role A is active. The service answers every request; the test counts what was asked of it.</summary>
+    private static async Task<(TestModel Test, StubHttpClient Http)> ActiveModelAsync(int deactivation = 201, string activation = "Provisioned")
+    {
+        var http = new StubHttpClient();
+        http.On("GET", "roleAssignmentSchedule", """{"value":[]}""");
+        http.On("GET", "/me", """{"id":"principal-1"}""");
+        http.On("POST", "roleAssignmentScheduleRequests", request =>
+        {
+            var ending = System.Text.Encoding.UTF8.GetString(request.Body ?? []).Contains("selfDeactivate", StringComparison.Ordinal);
+            var (status, body) = ending
+                ? (deactivation, deactivation == 201 ? """{"id":"req-2","status":"Revoked","action":"selfDeactivate"}""" : """{"error":{"code":"BadRequest","message":"no"}}""")
+                : (201, Fixtures.Text("entra-activate-response").Replace("Provisioned", activation, StringComparison.Ordinal));
+            return new HttpResponseData(status, new Dictionary<string, string>(), System.Text.Encoding.UTF8.GetBytes(body));
+        });
+        var state = new AppState { Identities = [Sample.Identity()], Tenants = [Sample.Tenant()] };
+        var test = await TestModel.BootstrappedAsync(state, http: http, online: true);
+        test.Model.Roles[Sample.TenantKey] = [Role(A, "Global Reader"), Role(B, "Owner")];
+        test.Model.LastRefresh = DateTimeOffset.UtcNow;
+        test.Model.ActivationInEffectHold = TimeSpan.Zero;
+        test.Model.Active[A] = Sample.Assignment(A);
+        return (test, http);
+    }
+
+    private static List<string> PostBodies(StubHttpClient http) =>
+        [.. http.Requests.Where(r => r.Method == "POST").Select(r => System.Text.Encoding.UTF8.GetString(r.Body ?? []))];
+
+    private static ActivationRequest Again(RoleKey key) => new(key, TimeSpan.FromHours(1), "again");
+
+    [Fact]
+    public async Task NoOrdinaryPathTouchesARoleThatIsActiveOrWaiting()
+    {
+        var (test, http) = await ActiveModelAsync();
+        using var _ = test;
+        var model = test.Model;
+        foreach (var status in new[] { AssignmentStatus.Active, AssignmentStatus.PendingApproval, AssignmentStatus.PendingProvisioning, AssignmentStatus.Scheduled })
+        {
+            model.Active.Replace(A, [Sample.Assignment(A) with { Status = status }]);
+            (await model.ActivateAsync([Again(A), Again(A)])).Should().BeEmpty();
+            (await model.ActivateAsync([Again(A)], profileRunId: Guid.NewGuid())).Should().BeEmpty();
+            (await model.QuickActivateAsync(A)).Should().BeFalse("the caller opens the form instead");
+            // The form, sent without the acknowledgement: Enter, a double click, a retry.
+            model.ExpandActivation(A, ActivationCardPlace.ActiveNow);
+            await model.SubmitActivationAsync(A);
+            await model.SubmitActivationAsync(A);
+            model.CancelActivation(A);
+        }
+
+        PostBodies(http).Should().BeEmpty();
+        model.Active.Instances(A).Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task ARoleThatBecameActiveDuringReviewIsLeftOutAndItsSiblingSent()
+    {
+        var (test, http) = await ActiveModelAsync();
+        using var _ = test;
+        var outcomes = await test.Model.ActivateAsync([Again(A), Again(B)]);
+        outcomes.Should().ContainSingle();
+        PostBodies(http).Should().NotContain(b => b.Contains("selfDeactivate", StringComparison.Ordinal));
+        test.Model.ActivationSkipReason(A).Should().Be("Already active");
+        test.Model.Assignment(A)!.Status.Kind.Should().Be(AssignmentStatusKind.Active);
+    }
+
+    [Fact]
+    public async Task AnExtensionEndsOnlyTheAssignmentThatWasConfirmed()
+    {
+        var (test, http) = await ActiveModelAsync();
+        using var _ = test;
+        var model = test.Model;
+        // A different instance, another role's id and an expired assignment: nothing is ended.
+        await model.ExtendAsync(Again(A), new AssignmentId(A, "someone-else"));
+        model.Progress[A].Should().BeOfType<ActivationResult.Failed>().Which.Error.UserMessage.Should().Be(AppModel.ExtensionTargetChanged);
+        await model.ExtendAsync(Again(A), new AssignmentId(B, model.Active[A].Id.Instance));
+        model.Active.Replace(A, [Sample.Assignment(A, DateTimeOffset.UtcNow.AddSeconds(-1))]);
+        await model.ExtendAsync(Again(A), model.Active[A].Id);
+        PostBodies(http).Should().BeEmpty();
+        model.Active.Instances(A).Should().ContainSingle();
+
+        model.Active.Replace(A, [Sample.Assignment(A)]);
+        (await model.ExtendAsync(Again(A), model.Active[A].Id)).Should().ContainSingle();
+        var sent = PostBodies(http);
+        sent.Should().HaveCount(2);
+        sent[0].Should().Contain("selfDeactivate");
+        sent[1].Should().NotContain("selfDeactivate");
+    }
+
+    [Fact]
+    public async Task WhenTheRemovalFailsNoReplacementIsRequested()
+    {
+        var (test, http) = await ActiveModelAsync(deactivation: 400);
+        using var _ = test;
+        var model = test.Model;
+        model.PanelOpened();
+        model.ExpandActivation(A, ActivationCardPlace.ActiveNow);
+        model.ActivationSessions[A].Acknowledged = model.Active[A].Id;
+        await model.SubmitActivationAsync(A);
+        // One request, the removal. (Whether A still stands is the follow-up read's to say; this stub lists nothing.)
+        PostBodies(http).Should().ContainSingle();
+        model.ActivationSessions[A].FailureMessage.Should().Contain("Could not end access").And.Contain("No replacement was requested");
+        // The acknowledgement was for that attempt: trying again asks again.
+        model.ActivationSessions[A].Acknowledged.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task AReplacementThatWaitsForApprovalSaysTheAccessEnded()
+    {
+        var (test, _) = await ActiveModelAsync(activation: "PendingApproval");
+        using var __ = test;
+        var model = test.Model;
+        await model.ExtendAsync(Again(A), model.Active[A].Id);
+        model.Active.Instances(A).Select(a => a.Status.Kind).Should().Equal(AssignmentStatusKind.PendingApproval);
+        model.Notice.Should().Contain("access ended").And.Contain("awaiting approval");
+    }
+
+    [Fact]
+    public async Task CancellingARequestNeverTargetsAnActiveAssignment()
+    {
+        var (test, http) = await ActiveModelAsync();
+        using var _ = test;
+        await test.Model.CancelPendingAsync(test.Model.Active[A].Id);
+        await test.Model.CancelPendingAsync(new AssignmentId(A, "gone"));
+        PostBodies(http).Should().BeEmpty();
+        test.Model.Assignment(A)!.Status.Kind.Should().Be(AssignmentStatusKind.Active);
+    }
+
+    [Fact]
+    public void ALocalStartTheClockChangeSkipsOrRepeatsIsRefused()
+    {
+        var oslo = TimeZoneInfo.FindSystemTimeZoneById("Europe/Oslo");
+        var session = new ActivationSession(Role(A, "R"), TimeSpan.FromHours(1), "why") { ScheduleStart = true };
+        var now = new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        session.SetLocalStart(new DateTime(2027, 3, 28, 2, 30, 0), oslo);
+        session.Problem(null, now).Should().Contain("skipped");
+        session.SetLocalStart(new DateTime(2027, 10, 31, 2, 30, 0), oslo);
+        session.Problem(null, now).Should().Contain("twice");
+        session.SetLocalStart(new DateTime(2027, 10, 31, 4, 0, 0), oslo);
+        session.Problem(null, now).Should().BeNull();
+        session.StartAt.Should().Be(new DateTimeOffset(2027, 10, 31, 4, 0, 0, TimeSpan.FromHours(1)));
     }
 }

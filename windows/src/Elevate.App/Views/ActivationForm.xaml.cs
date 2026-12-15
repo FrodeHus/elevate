@@ -28,7 +28,7 @@ public sealed partial class ActivationForm : UserControl
     public ActivationForm()
     {
         InitializeComponent();
-        DialogWindows.ReasonFirst(Reason, SubmitButton);
+        DialogWindows.ReasonFirst(Reason, SubmitButton, enterSubmits: false);
         // In a row template nobody calls Bind: the form binds itself to its row while its card shows.
         DataContextChanged += (_, _) => SyncWithRow();
         RegisterPropertyChangedCallback(VisibilityProperty, (_, _) => SyncWithRow());
@@ -132,7 +132,8 @@ public sealed partial class ActivationForm : UserControl
                 DispatcherQueue.TryEnqueue(() =>
                 {
                     StartBringIntoView();
-                    Reason.Focus(FocusState.Programmatic);
+                    // A review that ends access opens on Cancel.
+                    (model.ExtensionTarget(row.RoleKey) is null ? (Control)Reason : CancelButton).Focus(FocusState.Programmatic);
                 });
             }
         }
@@ -154,7 +155,7 @@ public sealed partial class ActivationForm : UserControl
         var policy = session.Role.Policy;
         Duration.Maximum = policy.MaximumDuration;
         Duration.Duration = session.Duration;
-        ScheduleToggle.IsOn = session.ScheduleStart;
+        StartMode.SelectedIndex = session.ScheduleStart ? 1 : 0;
         StartDate.Date = session.StartAt;
         StartTime.Time = new TimeSpan(session.StartAt.Hour, session.StartAt.Minute - session.StartAt.Minute % 5, 0);
         Reason.Text = session.Justification;
@@ -179,16 +180,37 @@ public sealed partial class ActivationForm : UserControl
         MfaNotice.Visibility = current.RequiresMfa ? Visibility.Visible : Visibility.Collapsed;
         ConditionalAccessNotice.Visibility = current.AuthenticationContext is null ? Visibility.Collapsed : Visibility.Visible;
         ConditionalAccessText.Text = $"Conditional Access applies (context {current.AuthenticationContext}); a step-up sign-in may follow";
-        SubmitButton.Content = PolicyNotes.ActionTitle(current);
-        var isExtend = model.IsExtend(key);
+        ApprovalText.Text = "Requires approval. " + (session.ScheduleStart ? "The requested start is not guaranteed." : "Access starts only after approval.");
+        // The live assignment, not a flag from when the form opened: a role that became active under
+        // an open form turns into an extension review, unacknowledged.
+        var extending = model.ExtensionTarget(key);
+        SubmitButton.Content = PolicyNotes.SubmitTitle(current, session.ScheduleStart, extending is not null);
+        // Ending access is not styled as a routine activation.
+        SubmitButton.Style = (Style)Application.Current.Resources[extending is null ? "AccentButtonStyle" : "DefaultButtonStyle"];
+        DurationLabel.Text = extending is null ? "Duration" : "New duration";
+        ExtendWarning.IsOpen = extending is not null;
+        ExtendWarning.Message = extending is null ? string.Empty
+            : $"{(extending.EndDateTime is { } ends ? Countdown.Until(ends, DateTimeOffset.UtcNow) + " left. " : string.Empty)}Elevate will then request a new activation. You may lose access if approval is delayed or the request fails. The new duration starts at the replacement, not when the current access would have expired.";
+        Acknowledge.Visibility = extending is null ? Visibility.Collapsed : Visibility.Visible;
+        _loading = true;
+        Acknowledge.IsChecked = extending is not null && session.Acknowledged == extending.Id;
+        _loading = false;
+        Target.Visibility = _compact ? Visibility.Visible : Visibility.Collapsed;
+        Target.Text = $"{model.Tenant(key.TenantKey)?.DisplayName ?? key.TenantId} · {model.Identity(key.IdentityId)?.Upn ?? key.IdentityId} · {RoleCaption.Text(session.Role, extending, model.SubscriptionName(key))}";
+        Reason.Header = session.JustificationRequired || session.MinimumJustification > 0 ? "Justification" : "Justification (optional)";
         // Extend re-activates by deactivating first, so a scheduled start would revoke access now.
-        ScheduleRow.Visibility = isExtend ? Visibility.Collapsed : Visibility.Visible;
-        StartDate.Visibility = StartTime.Visibility = session.ScheduleStart ? Visibility.Visible : Visibility.Collapsed;
+        ScheduleRow.Visibility = extending is not null ? Visibility.Collapsed : Visibility.Visible;
+        var scheduling = extending is null && session.ScheduleStart;
+        StartDate.Visibility = StartTime.Visibility = scheduling ? Visibility.Visible : Visibility.Collapsed;
+        var now = DateTimeOffset.Now;
+        Timing.Text = (scheduling ? $"Requested start · {ActivationSession.Timing(session.StartAt)}\n" : string.Empty)
+            + $"Requested end · {ActivationSession.Timing((scheduling ? session.StartAt : now) + session.Duration)}";
         var running = session.Running;
-        Duration.IsEnabled = ScheduleToggle.IsEnabled = StartDate.IsEnabled = StartTime.IsEnabled = !running;
+        Duration.IsEnabled = StartMode.IsEnabled = StartDate.IsEnabled = StartTime.IsEnabled = Acknowledge.IsEnabled = !running;
         Reason.IsEnabled = TicketNumber.IsEnabled = TicketSystem.IsEnabled = !running;
         CancelButton.Visibility = running ? Visibility.Collapsed : Visibility.Visible;
-        SubmitButton.IsEnabled = session.CanSubmit(isExtend, DateTimeOffset.Now) && model.IsOnline;
+        var problem = !model.IsOnline ? "Offline. Reconnect to submit." : session.Problem(extending?.Id, now);
+        SubmitButton.IsEnabled = !running && problem is null;
         var counter = JustificationCounter.Text(session.Justification, session.MinimumJustification);
         ReasonCounter.Text = counter ?? string.Empty;
         ReasonCounter.Visibility = counter is null ? Visibility.Collapsed : Visibility.Visible;
@@ -213,6 +235,8 @@ public sealed partial class ActivationForm : UserControl
             ActivationResult.Scheduled => "Scheduled",
             ActivationResult.PendingApproval => "Pending approval",
             null when running && !_compact => "Activating…",
+            // A disabled button says why, beside it.
+            null when !running && session.FailureMessage is null => problem ?? string.Empty,
             _ => string.Empty,
         };
     }
@@ -225,7 +249,7 @@ public sealed partial class ActivationForm : UserControl
         }
     }
 
-    private void OnScheduleChanged(object sender, RoutedEventArgs e) => WriteStart();
+    private void OnScheduleChanged(object sender, SelectionChangedEventArgs e) => WriteStart();
 
     private void OnStartDateChanged(object? sender, DatePickerValueChangedEventArgs e) => WriteStart();
 
@@ -238,8 +262,9 @@ public sealed partial class ActivationForm : UserControl
             return;
         }
 
+        var later = StartMode.SelectedIndex == 1;
         // A start that passed while the form sat open is no start: begin an hour out again.
-        if (ScheduleToggle.IsOn && !session.ScheduleStart && session.StartAt <= DateTimeOffset.Now)
+        if (later && !session.ScheduleStart && session.StartAt <= DateTimeOffset.Now)
         {
             session.ScheduleStart = true;
             session.StartAt = DateTimeOffset.Now.AddHours(1);
@@ -248,10 +273,20 @@ public sealed partial class ActivationForm : UserControl
             return;
         }
 
-        session.ScheduleStart = ScheduleToggle.IsOn;
+        session.ScheduleStart = later;
         var date = StartDate.Date;
-        session.StartAt = new DateTimeOffset(date.Year, date.Month, date.Day, StartTime.Time.Hours, StartTime.Time.Minutes, 0, DateTimeOffset.Now.Offset);
+        // Rejects a local time the clock change skips or repeats, until another is chosen.
+        session.SetLocalStart(new DateTime(date.Year, date.Month, date.Day, StartTime.Time.Hours, StartTime.Time.Minutes, 0, DateTimeKind.Unspecified));
         Refresh();
+    }
+
+    private void OnAcknowledgeChanged(object sender, RoutedEventArgs e)
+    {
+        if (!_loading && _model is { } model && _key is { } key && _session is { } session)
+        {
+            session.Acknowledged = Acknowledge.IsChecked == true ? model.ExtensionTarget(key)?.Id : null;
+            Refresh();
+        }
     }
 
     private void OnReasonChanged(object sender, TextChangedEventArgs e)

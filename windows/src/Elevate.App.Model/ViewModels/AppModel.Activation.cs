@@ -76,13 +76,57 @@ public sealed partial class AppModel
     // MARK: Activation
 
     /// <summary>
-    /// Activates the requests. Roles that are already active are deactivated first so "Extend" works.
-    /// Returns the coordinator's outcomes so callers can report on them; empty when the run was
-    /// abandoned because the configuration changed under it.
+    /// Why an ordinary activation leaves this role out, or null when it can be asked for. Access that
+    /// exists, or a request that is still open, is never touched by anything but its own action.
     /// </summary>
-    public async Task<IReadOnlyList<ActivationOutcome>> ActivateAsync(IReadOnlyList<ActivationRequest> requests, CancellationToken ct = default, Guid? profileRunId = null)
+    public string? ActivationSkipReason(RoleKey key)
     {
-        ArgumentNullException.ThrowIfNull(requests);
+        if (InFlight.Contains(key)) return "Request in progress";
+        if (!CanActivate(key)) return "View-only";
+        foreach (var a in Active.Instances(key))
+        {
+            switch (a.Status.Kind)
+            {
+                case AssignmentStatusKind.Active: return "Already active";
+                case AssignmentStatusKind.PendingApproval: return "Awaiting approval";
+                case AssignmentStatusKind.PendingProvisioning: return "Provisioning";
+                case AssignmentStatusKind.Scheduled: return "Scheduled";
+            }
+        }
+
+        return null;
+    }
+
+    public const string ExtensionTargetChanged = "This assignment changed since you reviewed it. Nothing was ended. Refresh and review again.";
+
+    /// <summary>
+    /// Activates the requests. Never ends access: a role that is active, waiting, scheduled or in
+    /// flight is left out, whatever the caller reviewed. Returns the outcomes of the requests that
+    /// were sent; empty when the run was abandoned because the configuration changed under it.
+    /// </summary>
+    public Task<IReadOnlyList<ActivationOutcome>> ActivateAsync(IReadOnlyList<ActivationRequest> requests, CancellationToken ct = default, Guid? profileRunId = null) =>
+        DispatchAsync(requests, null, ct, profileRunId);
+
+    /// <summary>
+    /// The one path that ends access: ends exactly <paramref name="replacing"/>, the assignment the user
+    /// confirmed, then asks for the role again. Nothing is ended when it is gone, expired, or no longer the only one.
+    /// </summary>
+    public Task<IReadOnlyList<ActivationOutcome>> ExtendAsync(ActivationRequest request, AssignmentId replacing, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return replacing.RoleKey == request.RoleKey
+            ? DispatchAsync([request], replacing, ct, null)
+            : Task.FromResult<IReadOnlyList<ActivationOutcome>>([]);
+    }
+
+    private async Task<IReadOnlyList<ActivationOutcome>> DispatchAsync(IReadOnlyList<ActivationRequest> requested, AssignmentId? replacing, CancellationToken ct, Guid? profileRunId)
+    {
+        ArgumentNullException.ThrowIfNull(requested);
+        // Read here, after every caller's preflight: another run may have finished while it yielded.
+        var seen = new HashSet<RoleKey>();
+        var requests = requested
+            .Where(r => seen.Add(r.RoleKey) && !InFlight.Contains(r.RoleKey) && (replacing is not null || ActivationSkipReason(r.RoleKey) is null))
+            .ToList();
         var generation = ConfigGeneration;
         foreach (var r in requests)
         {
@@ -95,7 +139,7 @@ public sealed partial class AppModel
         Touch();
         try
         {
-            return await ActivateCoreAsync(requests, generation, ct, profileRunId);
+            return await ActivateCoreAsync(requests, replacing, generation, ct, profileRunId);
         }
         finally
         {
@@ -108,63 +152,67 @@ public sealed partial class AppModel
         }
     }
 
-    private async Task<IReadOnlyList<ActivationOutcome>> ActivateCoreAsync(IReadOnlyList<ActivationRequest> requests, int generation, CancellationToken ct, Guid? profileRunId)
+    private async Task<IReadOnlyList<ActivationOutcome>> ActivateCoreAsync(IReadOnlyList<ActivationRequest> requests, AssignmentId? replacing, int generation, CancellationToken ct, Guid? profileRunId)
     {
-        if (profileRunId is not null) requests = requests.Where(r => !Active.ContainsKey(r.RoleKey)).ToList();
         var extended = new Dictionary<RoleKey, ActiveAssignment>();
-        var skipped = new HashSet<RoleKey>();
-        foreach (var r in requests)
+        if (replacing is { } target && requests is [var replacement])
         {
-            if (Active.GetValueOrDefault(r.RoleKey) is not { } existing
-                || existing.Status.Kind != AssignmentStatusKind.Active
-                || Identity(r.RoleKey.IdentityId) is not { } identity)
+            var key = replacement.RoleKey;
+            // An extension's refusals outlive this call: the form reads them from Progress.
+            string? refused = null;
+            if (Active.Instance(target) is { } existing
+                && existing.Status.Kind == AssignmentStatusKind.Active
+                && !Active.HasSeveralActive(key)
+                && !Active.IsAmbiguous(existing)
+                && (existing.EndDateTime is not { } end || end > DateTimeOffset.UtcNow)
+                && Identity(key.IdentityId) is { } identity)
             {
-                continue;
-            }
-
-            if (Active.HasSeveralActive(r.RoleKey))
-            {
-                // Ending "the" assignment would pick one the user never named.
-                Progress[r.RoleKey] = new ActivationResult.Failed(new PimException(PimErrorKind.Unexpected, ActiveStore.ExtendNeedsOneAssignment));
-                LogError($"{SummaryName(r.RoleKey)}: {ActiveStore.ExtendNeedsOneAssignment}");
-                skipped.Add(r.RoleKey);
-                continue;
-            }
-
-            try
-            {
-                await Coordinator.DeactivateAsync(existing, identity, ct);
-                if (generation != ConfigGeneration)
+                try
                 {
-                    return [];
-                }
+                    await Coordinator.DeactivateAsync(existing, identity, ct);
+                    if (generation != ConfigGeneration)
+                    {
+                        return [];
+                    }
 
-                Active.Remove(existing.Id);
-                extended[r.RoleKey] = existing;
-            }
-            catch (OperationCanceledException)
-            {
-                throw;
-            }
-            catch (Exception e)
-            {
-                if (generation != ConfigGeneration)
+                    Active.Remove(existing.Id);
+                    extended[key] = existing;
+                }
+                catch (OperationCanceledException)
                 {
-                    return [];
+                    throw;
                 }
+                catch (Exception e)
+                {
+                    if (generation != ConfigGeneration)
+                    {
+                        return [];
+                    }
 
-                var message = Describe(e);
-                TenantErrors[r.RoleKey.TenantKey] = message;
-                Progress[r.RoleKey] = new ActivationResult.Failed(
-                    new PimException(PimErrorKind.Unexpected, $"Could not deactivate before re-activating: {message}"));
-                LogError($"{SummaryName(r.RoleKey)}: could not deactivate before re-activating: {message}");
-                skipped.Add(r.RoleKey);
+                    var message = Describe(e);
+                    TenantErrors[key.TenantKey] = message;
+                    refused = $"Could not end access: {message} No replacement was requested. Refresh to verify the original assignment.";
+                    // Whether the old assignment still stands is the service's to say.
+                    _ = RefreshAsync(key.TenantKey, interactive: false);
+                }
+            }
+            else
+            {
+                refused = Active.HasSeveralActive(key) ? ActiveStore.ExtendNeedsOneAssignment : ExtensionTargetChanged;
+            }
+
+            if (refused is not null)
+            {
+                Progress[key] = new ActivationResult.Failed(new PimException(PimErrorKind.Unexpected, refused));
+                LogError($"{SummaryName(key)}: {refused}");
+                Touch();
+                return [];
             }
 
             Touch();
         }
 
-        var attempted = requests.Where(r => !skipped.Contains(r.RoleKey)).ToList();
+        var attempted = requests;
         var outcomes = await Coordinator.ActivateAsync(attempted, State.Identities, outcome => Post(() =>
         {
             // This hop can land after the final loop below, which is authoritative; only fill a gap.
@@ -210,6 +258,14 @@ public sealed partial class AppModel
                     State.Remember(a.RoleKey, request.Justification, request.Duration);
                     // Activated some other way (quick activate, a profile run, the window): a draft for it is moot.
                     DropActivationSession(request.RoleKey);
+                    if (extended.TryGetValue(request.RoleKey, out var ended) && a.Status.Kind != AssignmentStatusKind.Active)
+                    {
+                        // The old access is gone whatever a read begun before the removal says, and the
+                        // new one is not here yet: said outright, since the row now only reads "pending".
+                        Deactivated[request.RoleKey] = (ended, DateTimeOffset.UtcNow);
+                        Notice = $"{SummaryName(request.RoleKey)}: access ended. The new request is {(a.Status.Kind == AssignmentStatusKind.Scheduled ? "scheduled" : "awaiting approval")}.";
+                    }
+
                     break;
                 case ActivationResult.Failed { Error: var error }:
                     // The failed request's own leftovers go; another instance that is still active stays.
@@ -220,7 +276,7 @@ public sealed partial class AppModel
                         // The role is off now, whatever a read begun before the deactivation says.
                         Deactivated[request.RoleKey] = (old, DateTimeOffset.UtcNow);
                         Progress[request.RoleKey] = new ActivationResult.Failed(new PimException(
-                            PimErrorKind.Unexpected, $"Deactivated, but re-activation failed: {error.UserMessage}"));
+                            PimErrorKind.Unexpected, $"Access ended · Replacement failed: {error.UserMessage} Review eligibility before making a new request."));
                     }
 
                     // Typically a row from the launch cache for a role the user has since lost: say so, and re-read the list.
@@ -356,7 +412,8 @@ public sealed partial class AppModel
             return true;
         }
 
-        if (Role(key) is not { } role)
+        // No shortcut extends: a role with access or an open request goes to its form.
+        if (ActivationSkipReason(key) is not null || Role(key) is not { } role)
         {
             return false;
         }
@@ -537,18 +594,22 @@ public sealed partial class AppModel
 
     // MARK: Deactivation
 
-    /// <summary>Withdraws a request that is still waiting for an approver.</summary>
-    public async Task CancelPendingAsync(RoleKey key, CancellationToken ct = default)
+    /// <summary>Withdraws exactly this request, and only while it still waits for an approver.</summary>
+    public async Task CancelPendingAsync(AssignmentId id, CancellationToken ct = default)
     {
+        var key = id.RoleKey;
+        if (InFlight.Contains(key)
+            || Active.Instance(id) is not { Status.Kind: AssignmentStatusKind.PendingApproval } a
+            || Identity(key.IdentityId) is not { } identity)
+        {
+            return;
+        }
+
         var generation = ConfigGeneration;
         InFlight.Add(key);
         Touch();
         try
         {
-            if (Active.GetValueOrDefault(key) is not { } a || Identity(key.IdentityId) is not { } identity)
-            {
-                return;
-            }
 
             try
             {

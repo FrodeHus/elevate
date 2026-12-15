@@ -49,18 +49,21 @@ in place, with the form directly under it; the rest of the list stays where it w
 
 ![A role row opened in the panel, with duration, Start at, the reason field and an MFA note under it](images/tutorials/activate-single.png)
 
-On Windows the row opens the same way in the flyout, where the scheduling switch reads **Start
-later**:
+On Windows the row opens the same way in the flyout:
 
-![A role row opened in the Windows flyout, with duration, Start later and the reason field under it](images/tutorials/windows-activate-single.png)
+![A role row opened in the Windows flyout, with duration, start and the justification field under it](images/tutorials/windows-activate-single.png)
 
 1. **Duration** defaults to what the policy allows, in 30-minute steps up to the policy maximum.
-2. **Reason** is remembered per role, so the next activation is pre-filled. Change it when the
-   reason changed.
-3. Turn on **Start at** to schedule the activation for later; the role shows as scheduled with
-   "starts in" on its row until then, and can be canceled from the row.
-4. Click **Activate**, or press **Return** in the reason field. If MFA or Conditional Access
-   applies, your browser opens for a step-up sign-in and Elevate continues when you return.
+2. **Start** is **Now** or **Later**. Later asks for a requested start; the role then shows as
+   scheduled with "starts in" on its row, and **Cancel scheduled** on the row withdraws it.
+   Under the pickers, **Requested end** shows the local date, time and time zone the request
+   asks for. The service decides the actual dates.
+3. **Justification** is remembered per role, so the next activation is pre-filled. It is marked
+   optional when the policy does not ask for one. **Return** adds a line; only the button sends.
+4. The button says what it will do: **Activate**, **Schedule activation** for a later start, or
+   **Request approval** when an approver must accept first. While something is missing, the
+   line beside it says what. If MFA or Conditional Access applies, your browser opens for a
+   step-up sign-in and Elevate continues when you return; your draft stays where it was.
 
 One row is open at a time. The arrow that replaces the button closes the row and keeps what you
 typed; **Cancel** and **Esc** close it and discard that. The panel closing changes nothing: open it
@@ -68,8 +71,9 @@ again and the row is as you left it, whether you were still typing or the activa
 If an activation ends while you are not looking at it, a notification tells you how it went, and a
 row whose activation failed reads **failed** until you open it to see why.
 
-**Change…** beside **Extend** on an active role opens the same form under that row. Activating
-several roles at once, and clicking an expiry notification, still open a window.
+**Extend** on an active role opens its review under that row (see
+[Extend, deactivate, cancel](#extend-deactivate-cancel)). Activating several roles at once, and
+clicking an expiry notification, still open a window.
 
 The row turns green with a countdown. Roles that need approval show **awaiting approval** with a
 **Cancel** button to withdraw the request; Elevate polls every minute and flips the row to active
@@ -101,7 +105,9 @@ Some roles cannot be checked from here — one scoped to an administrative unit,
 
 Hold **Option** (**Ctrl** on Windows) and click **Activate** to skip the sheet. Elevate reuses the last reason and
 duration for that role and posts a notification with the outcome. The sheet opens as usual when
-the role requires approval or a ticket number, or when there is no remembered reason yet.
+the role requires approval or a ticket number, or when there is no remembered reason yet. The
+quick way only ever activates: a role that is active, scheduled or awaiting approval is never
+ended or asked for again by a shortcut.
 
 ## Activate several at once
 
@@ -137,26 +143,49 @@ longer available" and both buttons wait until you untick it.
 The window that **Activate** then opens lists every role it will ask for under its tenant and
 account, with where the role applies, before anything is sent.
 
-The sheet groups the roles by account and tenant, with a duration per role and one reason for
-all of them. Progress shows next to each row as Elevate works through them, one tenant at a time.
+The review groups the roles by account and tenant, with a duration per role and one
+justification for all of them. A role that is already active, awaiting approval or scheduled
+stays in the list as **Skipped** with the reason, and is not part of the run: its ticket or
+justification rule asks nothing of you. The button counts what will really be sent, **Activate
+2 roles** when both activate directly and **Submit 2 requests** when any of them waits for an
+approver or a later start, and the line beside it breaks that down ("1 activation · 1 approval
+request · 1 skipped"). If a role changes state while the review is open, the review says so and
+asks you to **Confirm changes** before anything is sent.
 
-![The bulk activation sheet with three roles, their durations, and MFA and approval notes](images/tutorials/activate-bulk.png)
+Progress shows next to each row as Elevate works through them, one tenant at a time. The window
+closes by itself only when every role was granted. Otherwise it stays as **Activation results**
+until you click **Done**, which never withdraws a request the service accepted. **Retry N
+failed** sends only the requests that failed; a role that was granted, is awaiting approval or
+is scheduled is never sent again. An outcome the service never reported reads **Unknown**, with
+**Refresh** to find out before you try again.
+
+![The activation review with three roles: one to activate with its duration, two skipped as already active](images/tutorials/activate-bulk.png)
 
 If you activate the same set regularly, save it as a profile instead. See
 [Profiles and shortcuts](profiles-and-shortcuts.md).
 
 ## Extend, deactivate, cancel
 
-- **Deactivate** ends an active role now. Entra enforces a five-minute minimum, so the button
-  waits, with a tooltip counting down, when a role was activated less than five minutes ago.
-- **Extend** appears during the last fifteen minutes of an activation. One click activates the
-  role again with the last duration and reason. **Change…** beside it (a sliders icon on a plain
-  row) opens the form, so you can pick another duration or reason. When there is nothing to
-  re-use (no remembered reason, a ticket is required, or the reason is shorter than your
-  organization's minimum) Extend opens the form itself. Roles that need approval do not offer
-  Extend, since the re-activation would only be pending.
-- **Cancel** withdraws a request that is awaiting approval, or a scheduled activation that has not
-  started.
+- **Deactivate** ends exactly the assignment on that row, after you confirm on the row itself
+  (**Cancel** has the focus). Other assignments of the same role, in another scope or through a
+  group, stay as they are. Entra enforces a five-minute minimum, so the button waits, with a
+  tooltip counting down, when a role was activated less than five minutes ago.
+- **Extend** appears during the last fifteen minutes of an activation and always opens a review.
+  Entra has no "add time": Elevate ends the current access and requests the role again, and the
+  new duration starts then, not when the old access would have expired. The review shows the
+  time left and the new duration, and **End and request again** stays disabled until you tick
+  **I understand access may be interrupted**. Changing the duration, or the assignment changing
+  under the review, unticks it. There is no one-click or scheduled extension. If the current
+  access cannot be ended, nothing is requested and it is left alone. If it ends and the new
+  request fails, the form says **Access ended · Replacement failed** and stays open as an
+  ordinary activation. Roles that need approval do not offer Extend on their row.
+- **Cancel request** withdraws a request that is awaiting approval. **Cancel scheduled**
+  withdraws a scheduled activation that has not started. Neither touches anything that is
+  active.
+
+Activating never ends access. A role that is already active, awaiting approval, being
+provisioned or scheduled is left out of every activation, whether it comes from a row, a
+shortcut, a notification, a selection or a profile.
 
 **Active access** in the sidebar collects every active role across all accounts, grouped by
 tenant, with the same controls; requests that are pending or scheduled sit in their own
@@ -277,8 +306,8 @@ upgrade, so the Rarely used row stays empty for the first 90 days.
 
 Elevate sends macOS notifications:
 
-- **"<Role> expires in 5 minutes"** with an **Extend** button, which extends with the last
-  duration and reason; clicking the notification itself opens the form.
+- **"<Role> expires in 5 minutes"** with an **Extend** button, which opens the extension
+  review; so does clicking the notification itself.
 - **"<Role> expired"** with an **Activate again** button.
 - The outcome of a quick activation or a profile run.
 - **"Approval requested"** when someone needs your decision.

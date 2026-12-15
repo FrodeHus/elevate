@@ -44,18 +44,22 @@
             </Grid>
         </StackPanel>
 
-        <!-- Start at -->
+        <!-- Start: now, or a requested later time -->
         <StackPanel Grid.Row="3" x:Name="ScheduleRow" Orientation="Horizontal" Spacing="12">
-            <ToggleSwitch x:Name="ScheduleToggle" Header="" OnContent="Start later" OffContent="Start later" Toggled="OnScheduleToggled" MinWidth="0" />
-            <DatePicker x:Name="StartDate" Visibility="Collapsed" />
-            <TimePicker x:Name="StartTime" Visibility="Collapsed" MinuteIncrement="5" />
+            <TextBlock x:Name="StartLabel" Text="Start" VerticalAlignment="Center" FontSize="13" />
+            <ComboBox x:Name="StartMode" SelectedIndex="0" SelectionChanged="OnScheduleToggled" AutomationProperties.LabeledBy="{x:Bind StartLabel}">
+                <ComboBoxItem Content="Now" />
+                <ComboBoxItem Content="Later" />
+            </ComboBox>
+            <DatePicker x:Name="StartDate" Visibility="Collapsed" DateChanged="OnStartDateChanged" AutomationProperties.Name="Requested start date" />
+            <TimePicker x:Name="StartTime" Visibility="Collapsed" MinuteIncrement="5" TimeChanged="OnStartTimeChanged" AutomationProperties.Name="Requested start time" />
         </StackPanel>
 
-        <!-- Reason -->
-        <StackPanel Grid.Row="4" Spacing="6">
-            <TextBlock Text="Reason" FontSize="13" />
+        <!-- Justification; Enter adds a line, only the button sends -->
+        <StackPanel Grid.Row="4" x:Name="ReasonRow" Spacing="6">
+            <TextBlock x:Name="ReasonLabel" Text="Justification" FontSize="13" />
             <TextBox x:Name="Reason" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" MaxHeight="120" TextChanged="OnInputChanged"
-                     PlaceholderText="Why you need this access" />
+                     PlaceholderText="Why you need this access" AutomationProperties.LabeledBy="{x:Bind ReasonLabel}" />
             <TextBlock x:Name="ReasonCounter" Visibility="Collapsed" FontSize="12" TextWrapping="Wrap"
                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.LiveSetting="Polite" />
         </StackPanel>
@@ -71,18 +75,28 @@
                 <TextBox x:Name="TicketNumber" TextChanged="OnInputChanged" PlaceholderText="Required by policy" />
             </StackPanel>
             <StackPanel Grid.Column="1" Spacing="6">
-                <TextBlock Text="Ticket system" FontSize="13" />
+                <TextBlock Text="Ticket system (optional)" FontSize="13" />
                 <TextBox x:Name="TicketSystem" PlaceholderText="e.g. ServiceNow" />
             </StackPanel>
         </Grid>
 
         <InfoBar Grid.Row="6" x:Name="Failure" IsOpen="False" IsClosable="False" Severity="Error" />
 
-        <StackPanel Grid.Row="7" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" TabFocusNavigation="Local">
-            <!-- Tab reaches the default button first, although Cancel is drawn first. -->
-            <ProgressRing x:Name="Running" Width="20" Height="20" IsActive="False" Visibility="Collapsed" VerticalAlignment="Center" />
-            <Button x:Name="CancelButton" TabIndex="1" Content="Cancel" Click="OnCancel" MinWidth="90" />
-            <Button x:Name="SubmitButton" TabIndex="0" Content="Activate" Style="{StaticResource AccentButtonStyle}" Click="OnSubmit" MinWidth="120" />
-        </StackPanel>
+        <!-- Pinned under the rows: what the button will send, or why it cannot. -->
+        <Grid Grid.Row="7" ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="Summary" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"
+                       AutomationProperties.LiveSetting="Polite" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" TabFocusNavigation="Local">
+                <!-- Tab reaches the default button first, although Cancel is drawn first. -->
+                <ProgressRing x:Name="Running" Width="20" Height="20" IsActive="False" Visibility="Collapsed" VerticalAlignment="Center" />
+                <Button x:Name="RefreshButton" TabIndex="2" Content="Refresh" Click="OnRefresh" Visibility="Collapsed" />
+                <Button x:Name="CancelButton" TabIndex="1" Content="Cancel" Click="OnCancel" MinWidth="90" />
+                <Button x:Name="SubmitButton" TabIndex="0" Content="Activate" Style="{StaticResource AccentButtonStyle}" Click="OnSubmit" MinWidth="120" />
+            </StackPanel>
+        </Grid>
     </Grid>
 </Window>

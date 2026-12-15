@@ -71,4 +71,37 @@ public static class PolicyNotes
         ArgumentNullException.ThrowIfNull(policy);
         return policy.RequiresApproval ? "Request" : "Activate";
     }
+
+    /// <summary>The single form's commit verb: what pressing it will actually do.</summary>
+    public static string SubmitTitle(RolePolicy policy, bool scheduled, bool extending)
+    {
+        ArgumentNullException.ThrowIfNull(policy);
+        return extending ? "End and request again" : policy.RequiresApproval ? "Request approval" : scheduled ? "Schedule activation" : "Activate";
+    }
+
+    /// <summary>
+    /// The bulk form's counted verb, over the roles that will be sent: plain activations are
+    /// "roles", anything that waits on an approver or a start time is a "request".
+    /// </summary>
+    public static string SubmitTitle(IReadOnlyCollection<RolePolicy> policies, bool scheduled)
+    {
+        ArgumentNullException.ThrowIfNull(policies);
+        var n = policies.Count;
+        var direct = !scheduled && !policies.Any(p => p.RequiresApproval);
+        return direct ? $"Activate {n} role{(n == 1 ? "" : "s")}" : $"Submit {n} request{(n == 1 ? "" : "s")}";
+    }
+
+    /// <summary>"1 activation · 1 approval request · 1 skipped", leaving out what there is none of.</summary>
+    public static string SubmitSummary(IReadOnlyCollection<RolePolicy> policies, int skipped)
+    {
+        ArgumentNullException.ThrowIfNull(policies);
+        var approvals = policies.Count(p => p.RequiresApproval);
+        var direct = policies.Count - approvals;
+        return string.Join(" · ", new[]
+        {
+            direct > 0 ? $"{direct} activation{(direct == 1 ? "" : "s")}" : null,
+            approvals > 0 ? $"{approvals} approval request{(approvals == 1 ? "" : "s")}" : null,
+            skipped > 0 ? $"{skipped} skipped" : null,
+        }.Where(x => x is not null));
+    }
 }

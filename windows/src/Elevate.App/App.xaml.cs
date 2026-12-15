@@ -63,14 +63,7 @@ public partial class App : Application
                 Model.PendingExtend = key;
             }
         };
-        _notifier.OnQuickExtend = async key =>
-        {
-            // Roles not read yet (the toast launched the app) or nothing to re-use: the form.
-            if (Model is not null && !await Model.QuickActivateAsync(key))
-            {
-                Model.PendingExtend = key;
-            }
-        };
+        // OnQuickExtend is left unset: every Extend, a legacy one-click toast included, opens the review.
         try
         {
             _notifier.Register();

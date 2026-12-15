@@ -7,17 +7,29 @@
     <!-- One role's activation form over the model's ActivationSession. The card under a role row and
          the single-role activation window both host it, so the two cannot drift. -->
     <StackPanel x:Name="Root" Spacing="8">
+        <!-- Tenant, account, exact scope and source, repeated in the card: the list around it scrolls.
+             The window hosting the detached form has its own heading. -->
+        <TextBlock x:Name="Target" Visibility="Collapsed" FontSize="12" TextWrapping="Wrap"
+                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
         <InfoBar x:Name="Error" IsOpen="False" IsClosable="False" Severity="Error" />
+        <InfoBar x:Name="ExtendWarning" IsOpen="False" IsClosable="False" Severity="Warning"
+                 Title="Your current access will end first" />
         <StackPanel Orientation="Horizontal" Spacing="12">
-            <TextBlock Text="Duration" VerticalAlignment="Center" FontSize="13" />
-            <views:DurationPicker x:Name="Duration" SelectionChanged="OnDurationChanged" />
+            <TextBlock x:Name="DurationLabel" Text="Duration" VerticalAlignment="Center" FontSize="13" />
+            <views:DurationPicker x:Name="Duration" SelectionChanged="OnDurationChanged" AutomationProperties.LabeledBy="{x:Bind DurationLabel}" />
         </StackPanel>
         <StackPanel x:Name="ScheduleRow" Orientation="Horizontal" Spacing="12">
-            <ToggleSwitch x:Name="ScheduleToggle" Header="" OnContent="Start later" OffContent="Start later" Toggled="OnScheduleChanged" MinWidth="0" />
-            <DatePicker x:Name="StartDate" Visibility="Collapsed" DateChanged="OnStartDateChanged" />
-            <TimePicker x:Name="StartTime" Visibility="Collapsed" MinuteIncrement="5" TimeChanged="OnStartTimeChanged" />
+            <TextBlock x:Name="StartLabel" Text="Start" VerticalAlignment="Center" FontSize="13" />
+            <ComboBox x:Name="StartMode" SelectionChanged="OnScheduleChanged" AutomationProperties.LabeledBy="{x:Bind StartLabel}">
+                <ComboBoxItem Content="Now" />
+                <ComboBoxItem Content="Later" />
+            </ComboBox>
+            <DatePicker x:Name="StartDate" Visibility="Collapsed" DateChanged="OnStartDateChanged" AutomationProperties.Name="Requested start date" />
+            <TimePicker x:Name="StartTime" Visibility="Collapsed" MinuteIncrement="5" TimeChanged="OnStartTimeChanged" AutomationProperties.Name="Requested start time" />
         </StackPanel>
-        <TextBox x:Name="Reason" Header="Reason" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="56" MaxHeight="120"
+        <!-- Requested, not granted: the service decides the actual dates. -->
+        <TextBlock x:Name="Timing" FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+        <TextBox x:Name="Reason" Header="Justification" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="56" MaxHeight="120"
                  TextChanged="OnReasonChanged" PlaceholderText="Why you need this access" />
         <TextBlock x:Name="ReasonCounter" Visibility="Collapsed" FontSize="12" TextWrapping="Wrap"
                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.LiveSetting="Polite" />
@@ -27,23 +39,26 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <TextBox Grid.Column="0" x:Name="TicketNumber" Header="Ticket number" TextChanged="OnTicketChanged" PlaceholderText="Required by policy" />
-            <TextBox Grid.Column="1" x:Name="TicketSystem" Header="Ticket system" TextChanged="OnTicketChanged" PlaceholderText="e.g. ServiceNow" />
+            <TextBox Grid.Column="1" x:Name="TicketSystem" Header="Ticket system (optional)" TextChanged="OnTicketChanged" PlaceholderText="e.g. ServiceNow" />
         </Grid>
         <!-- What the policy will ask for, one line each; shared wording with the flyout's policy notes. -->
         <StackPanel Spacing="4">
             <StackPanel x:Name="ApprovalNotice" Orientation="Horizontal" Spacing="6" Visibility="Collapsed">
                 <FontIcon Glyph="&#xE823;" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
-                <TextBlock Text="Requires approval before it becomes active" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" />
+                <TextBlock x:Name="ApprovalText" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" />
             </StackPanel>
             <StackPanel x:Name="MfaNotice" Orientation="Horizontal" Spacing="6" Visibility="Collapsed">
                 <FontIcon Glyph="&#xE72E;" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
-                <TextBlock Text="Requires MFA; you may be asked to sign in again" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" />
+                <TextBlock Text="Requires MFA; you may need to sign in again. Your draft stays here." FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" />
             </StackPanel>
             <StackPanel x:Name="ConditionalAccessNotice" Orientation="Horizontal" Spacing="6" Visibility="Collapsed">
                 <FontIcon Glyph="&#xEA18;" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
                 <TextBlock x:Name="ConditionalAccessText" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" />
             </StackPanel>
         </StackPanel>
+        <!-- Starts unchecked, and unchecks itself when the assignment or the duration changes. -->
+        <CheckBox x:Name="Acknowledge" Visibility="Collapsed" Content="I understand access may be interrupted."
+                  Checked="OnAcknowledgeChanged" Unchecked="OnAcknowledgeChanged" />
         <Grid ColumnSpacing="8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
@@ -52,7 +67,7 @@
             </Grid.ColumnDefinitions>
             <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                 <views:ActivationStatusIcon x:Name="Ring" VerticalAlignment="Center" />
-                <TextBlock x:Name="Status" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                <TextBlock x:Name="Status" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap"
                            AutomationProperties.LiveSetting="Polite" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
             </StackPanel>
             <!-- Tab reaches the default button first, although Cancel is drawn first. -->

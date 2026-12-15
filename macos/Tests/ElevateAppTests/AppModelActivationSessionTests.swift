@@ -142,18 +142,25 @@ struct AppModelActivationSessionTests {
         let now = Date.now
         let needy = EligibleRole(key: a, displayName: "R", source: .discovered, policy: policy(justification: true, ticket: true))
         let session = ActivationSession(role: needy, duration: .seconds(3600), justification: " ")
-        #expect(!session.canSubmit(isExtend: false, now: now))
+        #expect(!session.canSubmit(now: now))
         session.justification = "why"
-        #expect(!session.canSubmit(isExtend: false, now: now))   // ticket still missing
+        #expect(!session.canSubmit(now: now))   // ticket still missing
         session.ticketNumber = "INC-1"
-        #expect(session.canSubmit(isExtend: false, now: now))
+        #expect(session.canSubmit(now: now))
         session.scheduleStart = true
         session.startAt = now.addingTimeInterval(-1)
-        #expect(!session.canSubmit(isExtend: false, now: now))   // the start slipped into the past
-        #expect(session.canSubmit(isExtend: true, now: now))     // scheduling is ignored on an Extend
+        #expect(!session.canSubmit(now: now))   // the start slipped into the past
+        // An Extend ignores scheduling, and waits for the acknowledgement of exactly the assignment it ends.
+        let target = AssignmentID(roleKey: a, instance: "one")
+        #expect(!session.canSubmit(extending: target, now: now))
+        session.acknowledged = target
+        #expect(session.canSubmit(extending: target, now: now))
+        #expect(!session.canSubmit(extending: AssignmentID(roleKey: a, instance: "other"), now: now))   // the target changed
+        session.duration = .seconds(1800)
+        #expect(!session.canSubmit(extending: target, now: now))   // so did the terms
         session.scheduleStart = false
         session.running = true
-        #expect(!session.canSubmit(isExtend: false, now: now))
+        #expect(!session.canSubmit(now: now))
     }
 
     // MARK: Submit
@@ -365,8 +372,11 @@ struct AppModelActivationSessionTests {
         model.active[a] = Sample.assignment(a)
         model.panelOpened()
         model.expandActivation(a, in: .activeNow)
+        model.activationSessions[a]?.acknowledged = model.active[a]?.id
         await model.submitActivation(a, reduceMotion: true)
         #expect(model.assignment(for: a) == nil)
+        guard case .failed(let error) = model.activationSessions[a]?.result else { Issue.record("expected a failure"); return }
+        #expect(error.userMessage.contains("Access ended · Replacement failed"))
         #expect(model.activationSessions[a]?.failed == true)
         #expect(model.expandedActivation == nil)
         #expect(await notifier.notifications.count == 1)
@@ -468,6 +478,116 @@ struct AppModelActivationSessionTests {
         model.pruneActivationSessions()
         #expect(session?.needsTicket == true)
         #expect(session?.duration == .seconds(2 * 3600))
+        cleanup(model)
+    }
+
+    // MARK: Activation never ends access
+
+    /// The service answers every request; the test counts what was asked of it.
+    private func activeModel(deactivation: Int = 201, activation: String = "Provisioned") async -> (AppModel, StubHTTPClient) {
+        let http = StubHTTPClient()
+        await http.on("GET", "/me?", body: Data(#"{"id":"user-obj-1"}"#.utf8))
+        await http.on("POST", "roleAssignmentScheduleRequests") { request in
+            let ending = String(decoding: request.body ?? Data(), as: UTF8.self).contains("selfDeactivate")
+            if ending && deactivation != 201 { return HTTPResponse(status: deactivation, body: Data(#"{"error":{"code":"BadRequest","message":"no"}}"#.utf8)) }
+            return HTTPResponse(status: 201, body: Data(#"{"id":"req-2","targetScheduleId":"s-2","status":"\#(ending ? "Revoked" : activation)","action":"\#(ending ? "selfDeactivate" : "selfActivate")","principalId":"user-obj-1","roleDefinitionId":"role-def","directoryScopeId":"/","createdDateTime":"2026-09-04T09:00:00Z","scheduleInfo":{"startDateTime":"2026-09-04T09:00:00Z","expiration":{"type":"afterDuration","duration":"PT1H","endDateTime":null}}}"#.utf8))
+        }
+        let model = await loadedModel(http: http, online: true)
+        model.activationInEffectHold = 0
+        model.active[a] = Sample.assignment(a)
+        return (model, http)
+    }
+
+    private func posts(_ http: StubHTTPClient) async -> [String] {
+        await http.requests.filter { $0.method == "POST" }.map { String(decoding: $0.body ?? Data(), as: UTF8.self) }
+    }
+
+    @Test func noOrdinaryPathTouchesARoleThatIsActiveOrWaiting() async {
+        let (model, http) = await activeModel()
+        let request = ActivationRequest(roleKey: a, duration: .seconds(3600), justification: "again")
+        for status in [ActiveAssignment.Status.active, .pendingApproval, .pendingProvisioning, .scheduled] {
+            var current = Sample.assignment(a)
+            current.status = status
+            model.active.replace(a, with: [current])
+            #expect(await model.activate([request, request]).isEmpty)
+            #expect(await model.activate([request], profileRunId: UUID()).isEmpty)
+            #expect(await model.quickActivate(a) == false)   // the caller opens the form instead
+            // The form, sent without the acknowledgement: Return, a double click, a retry.
+            model.expandActivation(a, in: .activeNow)
+            await model.submitActivation(a, reduceMotion: true)
+            await model.submitActivation(a, reduceMotion: true)
+            model.cancelActivation(a)
+        }
+        #expect(await posts(http).isEmpty)
+        #expect(model.active.instances(for: a).count == 1)
+        cleanup(model)
+    }
+
+    @Test func aRoleThatBecameActiveDuringReviewIsLeftOutAndItsSiblingSent() async {
+        let (model, http) = await activeModel()
+        let outcomes = await model.activate([ActivationRequest(roleKey: a, duration: .seconds(3600), justification: "j"),
+                                             ActivationRequest(roleKey: b, duration: .seconds(3600), justification: "j")])
+        #expect(outcomes.map(\.roleKey) == [b])
+        #expect(await posts(http).allSatisfy { !$0.contains("selfDeactivate") })
+        #expect(model.activationSkipReason(a) == "Already active")
+        #expect(model.assignment(for: a)?.status == .active)
+        cleanup(model)
+    }
+
+    @Test func anExtensionEndsOnlyTheAssignmentThatWasConfirmed() async {
+        let (model, http) = await activeModel()
+        let request = ActivationRequest(roleKey: a, duration: .seconds(3600), justification: "again")
+        // A different instance, an expired one and another role's id: nothing is ended.
+        await model.extend(request, replacing: AssignmentID(roleKey: a, instance: "someone-else"))
+        guard case .failed(let error) = model.progress[a] else { Issue.record("expected a refusal"); return }
+        #expect(error.userMessage == AppModel.extensionTargetChanged)
+        await model.extend(request, replacing: AssignmentID(roleKey: b, instance: model.active[a]!.id.instance))
+        model.active.replace(a, with: [Sample.assignment(a, ends: Date().addingTimeInterval(-1))])
+        await model.extend(request, replacing: model.active[a]!.id)
+        #expect(await posts(http).isEmpty)
+        #expect(model.active.instances(for: a).count == 1)
+
+        model.active.replace(a, with: [Sample.assignment(a)])
+        let outcomes = await model.extend(request, replacing: model.active[a]!.id)
+        #expect(outcomes.count == 1)
+        let sent = await posts(http)
+        #expect(sent.count == 2)
+        #expect(sent[0].contains("selfDeactivate") && !sent[1].contains("selfDeactivate"))
+        cleanup(model)
+    }
+
+    @Test func whenTheRemovalFailsNoReplacementIsRequested() async {
+        let (model, http) = await activeModel(deactivation: 400)
+        model.panelOpened()
+        model.expandActivation(a, in: .activeNow)
+        model.activationSessions[a]?.acknowledged = model.active[a]?.id
+        await model.submitActivation(a, reduceMotion: true)
+        #expect(await posts(http).count == 1)
+        #expect(model.assignment(for: a)?.status == .active)
+        guard case .failed(let error) = model.activationSessions[a]?.result else { Issue.record("expected a failure"); return }
+        #expect(error.userMessage.contains("Could not end access"))
+        #expect(error.userMessage.contains("No replacement was requested"))
+        // The acknowledgement was for that attempt: trying again asks again.
+        #expect(model.activationSessions[a]?.acknowledged == nil)
+        cleanup(model)
+    }
+
+    @Test func aReplacementThatWaitsForApprovalSaysTheAccessEnded() async {
+        let (model, _) = await activeModel(activation: "PendingApproval")
+        let old = model.active[a]!
+        await model.extend(ActivationRequest(roleKey: a, duration: .seconds(3600), justification: "again"), replacing: old.id)
+        #expect(model.active.instances(for: a).map(\.status) == [.pendingApproval])
+        #expect(model.notice?.contains("access ended") == true)
+        #expect(model.notice?.contains("awaiting approval") == true)
+        cleanup(model)
+    }
+
+    @Test func cancellingARequestNeverTargetsAnActiveAssignment() async {
+        let (model, http) = await activeModel()
+        await model.cancelPending(model.active[a]!.id)
+        await model.cancelPending(AssignmentID(roleKey: a, instance: "gone"))
+        #expect(await http.requests.filter { $0.method == "POST" }.isEmpty)
+        #expect(model.assignment(for: a)?.status == .active)
         cleanup(model)
     }
 }

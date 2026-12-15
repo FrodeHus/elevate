@@ -12,6 +12,7 @@ struct ActivationForm: View {
     var compact = false
     var onDone: (() -> Void)?
     @FocusState private var reasonFocused: Bool
+    @FocusState private var cancelFocused: Bool
 
     var body: some View {
         // Read, never created, here: a session is made by whoever opens the form.
@@ -21,65 +22,107 @@ struct ActivationForm: View {
     @ViewBuilder private func form(_ session: ActivationSession) -> some View {
         @Bindable var session = session
         let role = session.role
-        let isExtend = model.isExtend(key)
+        // The live assignment, not a flag from when the form opened: a role that became active
+        // under an open form turns into an extension review, unacknowledged.
+        let extending = model.extensionTarget(key)
         VStack(alignment: .leading, spacing: compact ? 8 : 12) {
-            if !compact, let detail = role.detail {
-                Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(2).help(scopeTooltip ?? detail)
-            }
+            target(role, extending: extending)
             if case .failed(let error) = shownResult(session) {
                 Label(error.userMessage, systemImage: "exclamationmark.triangle")
-                    .font(.caption).foregroundStyle(.red).textSelection(.enabled)
+                    .font(.caption).foregroundStyle(PanelTheme.danger).textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            if extending != nil {
+                VStack(alignment: .leading, spacing: 2) {
+                    Label("Your current access will end first", systemImage: "exclamationmark.triangle")
+                        .font(.caption.weight(.semibold)).foregroundStyle(PanelTheme.attention)
+                    Text("Elevate will then request a new activation. You may lose access if approval is delayed or the request fails. The new duration starts at the replacement, not when the current access would have expired.")
+                        .font(.caption).fixedSize(horizontal: false, vertical: true)
+                }
+            }
             HStack(spacing: 12) {
-                DurationPicker(duration: $session.duration, maximum: role.policy.maximumDuration).fixedSize()
+                LabeledContent(extending == nil ? "Duration" : "New duration") {
+                    DurationPicker(duration: $session.duration, maximum: role.policy.maximumDuration).labelsHidden().fixedSize()
+                }
+                .fixedSize()
                 // Extend re-activates by deactivating first, so a scheduled start would revoke access now.
-                if !isExtend {
-                    Toggle("Start at", isOn: $session.scheduleStart)
-                        // A start that passed while the form sat open is no start: begin an hour out again.
-                        .onChange(of: session.scheduleStart) { _, on in
-                            if on, session.startAt <= .now { session.startAt = Date.now.addingTimeInterval(3600) }
-                        }
-                    if session.scheduleStart {
-                        // The lower bound is "now", so it is recomputed on every render rather than captured once.
-                        DatePicker("", selection: $session.startAt, in: Date.now..., displayedComponents: [.date, .hourAndMinute])
-                            .labelsHidden()
+                if extending == nil {
+                    Picker("Start", selection: $session.scheduleStart) {
+                        Text("Now").tag(false)
+                        Text("Later").tag(true)
+                    }
+                    .pickerStyle(.segmented).fixedSize()
+                    // A start that passed while the form sat open is no start: begin an hour out again.
+                    .onChange(of: session.scheduleStart) { _, on in
+                        if on, session.startAt <= .now { session.startAt = Date.now.addingTimeInterval(3600) }
                     }
                 }
             }
-            TextField("Reason", text: $session.justification, axis: .vertical).lineLimit(2...4)
-                .focused($reasonFocused)
-                .onSubmit { submit() }
-            JustificationCounter(text: session.justification)
+            if extending == nil, session.scheduleStart {
+                // The lower bound is "now", so it is recomputed on every render rather than captured once.
+                // A DatePicker yields an instant, so a local time that does not exist or occurs twice cannot be entered.
+                DatePicker("Requested start", selection: $session.startAt, in: Date.now..., displayedComponents: [.date, .hourAndMinute])
+                    .fixedSize()
+            }
+            // The preview follows the clock: "now" moves while the form sits open.
+            TimelineView(.periodic(from: .now, by: 30)) { context in
+                let start = extending == nil && session.scheduleStart ? session.startAt : context.date
+                Text("Requested end · \(Self.timing(start.addingTimeInterval(TimeInterval(session.duration.components.seconds))))")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(session.justificationRequired || session.minimumJustification > 0 ? "Justification" : "Justification (optional)")
+                    .font(.caption).foregroundStyle(.secondary)
+                // A text editor, so Return adds a line; only the button sends.
+                TextEditor(text: $session.justification)
+                    .font(.body).frame(height: 44).scrollContentBackground(.hidden)
+                    .padding(4)
+                    .background(PanelTheme.surface, in: RoundedRectangle(cornerRadius: 6))
+                    .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(PanelTheme.border))
+                    .focused($reasonFocused)
+                    .accessibilityLabel("Justification")
+                JustificationCounter(text: session.justification)
+            }
             if session.needsTicket {
                 HStack {
-                    TextField("Ticket number", text: $session.ticketNumber)
-                    TextField("Ticket system", text: $session.ticketSystem)
+                    LabeledContent("Ticket number") { TextField("", text: $session.ticketNumber) }
+                    LabeledContent("Ticket system (optional)") { TextField("", text: $session.ticketSystem) }
                 }
+                .font(.caption)
             }
             if role.policy.requiresApproval {
-                note("Requires approval before it becomes active", "person.badge.clock")
+                note("Requires approval. \(extending == nil && session.scheduleStart ? "The requested start is not guaranteed." : "Access starts only after approval.")", "person.badge.clock")
             }
             if role.policy.requiresMFA {
-                note("Requires MFA; you may be asked to sign in again", "lock.shield")
+                note("Requires MFA; you may need to sign in again. Your draft stays here.", "lock.shield")
             }
             if let ctx = role.policy.authenticationContext {
                 note("Conditional Access applies (context \(ctx)); a step-up sign-in may follow", "checkmark.shield")
             }
+            if let extending {
+                Toggle("I understand access may be interrupted.", isOn: Binding(
+                    get: { session.acknowledged == extending.id },
+                    set: { session.acknowledged = $0 ? extending.id : nil }))
+                    .toggleStyle(.checkbox).font(.callout)
+            }
             HStack {
                 // The failure label above already presents the full, selectable message.
-                if case .failed = shownResult(session) { EmptyView() } else {
+                if case .failed = shownResult(session) { EmptyView() } else if session.running || session.result != nil {
                     ActivationProgressLabel(result: shownResult(session), running: session.running,
                                             propagation: model.propagation[key], checking: session.checking,
                                             showsWorking: !compact)
+                } else if let problem = !model.isOnline ? "Offline. Reconnect to submit." : session.problem(extending: extending?.id) {
+                    // A disabled button says why, beside it.
+                    Text(problem).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer()
                 if !session.running {
-                    if compact { Button("Cancel") { cancel() } }
-                    else { Button("Cancel") { cancel() }.keyboardShortcut(.cancelAction) }
+                    if compact { Button("Cancel") { cancel() }.focused($cancelFocused) }
+                    else { Button("Cancel") { cancel() }.keyboardShortcut(.cancelAction).focused($cancelFocused) }
                 }
-                if compact { submitButton(session, isExtend: isExtend) }
-                else { submitButton(session, isExtend: isExtend).keyboardShortcut(.defaultAction) }
+                // An extension is never the default action: Return must not end access.
+                if compact || extending != nil { submitButton(session, extending: extending) }
+                else { submitButton(session, extending: extending).keyboardShortcut(.defaultAction) }
             }
         }
         // One switch for every input; the buttons carry their own rule.
@@ -88,15 +131,42 @@ struct ActivationForm: View {
         .onAppear {
             if session.wantsFocus {
                 session.wantsFocus = false
-                reasonFocused = true
+                // A review that ends access opens on Cancel.
+                if extending != nil { cancelFocused = true } else { reasonFocused = true }
             }
         }
     }
 
-    private func submitButton(_ session: ActivationSession, isExtend: Bool) -> some View {
-        Button(PolicyNotes.actionTitle(for: session.role.policy)) { submit() }
-            .buttonStyle(.borderedProminent)
-            .disabled(!session.canSubmit(isExtend: isExtend) || !model.isOnline)
+    /// Tenant, account, exact scope and source, repeated in the form: the list around an inline
+    /// card can scroll, and a detached window has no list at all.
+    @ViewBuilder private func target(_ role: EligibleRole, extending: ActiveAssignment?) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if !compact { Text(extending == nil ? role.displayName : "Extend \(role.displayName)").font(.headline) }
+            Text("\(model.tenant(key.tenantKey)?.displayName ?? key.tenantId) · \(model.identity(key.identityId)?.upn ?? key.identityId)")
+                .lineLimit(1).truncationMode(.middle)
+            // Under a row the row itself names the scope, the source and the time left.
+            if !compact {
+                HStack(spacing: 6) {
+                    Text(RoleCaption.text(role: role, assignment: extending, parent: model.subscriptionName(for: key)))
+                        .lineLimit(2).help(scopeTooltip ?? "")
+                    if let extending { RemainingTime(assignment: extending) }
+                }
+            }
+        }
+        .font(.caption).foregroundStyle(.secondary)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Local date, time and zone; the date is always there, so an end past midnight reads as tomorrow.
+    static func timing(_ date: Date) -> String {
+        date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).year().hour().minute().timeZone())
+    }
+
+    @ViewBuilder private func submitButton(_ session: ActivationSession, extending: ActiveAssignment?) -> some View {
+        let button = Button(PolicyNotes.submitTitle(for: session.role.policy, scheduled: session.scheduleStart, extending: extending != nil)) { submit() }
+            .disabled(!session.canSubmit(extending: extending?.id) || !model.isOnline)
+        // Ending access is not styled as a routine activation.
+        if extending != nil { button.buttonStyle(.bordered).tint(PanelTheme.critical) } else { button.buttonStyle(.borderedProminent) }
     }
 
     private func note(_ text: String, _ symbol: String) -> some View {
