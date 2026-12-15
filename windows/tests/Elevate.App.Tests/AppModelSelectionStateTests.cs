@@ -196,6 +196,279 @@ public class AppModelSelectionStateTests
         model.PanelSelection.Should().Be(new PanelSelection.AllTenants());
     }
 
+    // MARK: Acceptance fixture (handoff §5)
+
+    private static readonly TenantKey Lab = new("sam", "reothor-lab");
+    private static readonly TenantKey Lyse = new("ops", "lyse");
+
+    private static RoleKey Azure(string sub, string role, string? rg = null) =>
+        Sample.Key(new AzureResourceScope($"/subscriptions/{sub}" + (rg is null ? "" : $"/resourceGroups/{rg}"), role), "sam", "reothor-lab");
+
+    private static readonly RoleKey ProdOwner = Azure("prod", "owner"), ProdContributor = Azure("prod", "contributor");
+    private static readonly RoleKey ProdReader = Azure("prod", "reader", "RG-Networking");
+    private static readonly RoleKey DevOwner = Azure("dev", "owner"), DevReader = Azure("dev", "reader");
+    private static readonly RoleKey SecAdmin = Sample.Key(new EntraDirectoryScope("sec-admin", "/"), "ops", "lyse");
+
+    private static async Task<TestModel> FixtureAsync()
+    {
+        var state = new AppState
+        {
+            Identities = [Sample.Identity("sam"), Sample.Identity("ops")],
+            Tenants = [Sample.Tenant("sam", "reothor-lab", "Reothor Lab"), Sample.Tenant("ops", "lyse", "Lyse AS")],
+        };
+        var test = await TestModel.BootstrappedAsync(state);
+        var model = test.Model;
+        model.Roles[Lab] =
+        [
+            Sample.Role(ProdOwner, "Owner"), Sample.Role(ProdContributor, "Contributor"), Sample.Role(ProdReader, "Reader"),
+            Sample.Role(DevOwner, "Owner"), Sample.Role(DevReader, "Reader"),
+        ];
+        model.Roles[Lyse] = [Sample.Role(SecAdmin, "Security Administrator")];
+        model.Active.Upsert(Sample.Assignment(ProdOwner, DateTimeOffset.UtcNow.AddMinutes(135)));
+        model.Active.Upsert(Sample.Assignment(DevOwner, DateTimeOffset.UtcNow.AddMinutes(200)));
+        return test;
+    }
+
+    [Fact]
+    public async Task FixtureCountsReviewAndActionSets()
+    {
+        using var test = await FixtureAsync();
+        var model = test.Model;
+        model.Select(new PanelSelection.Tenant(Lyse));
+        model.SelectMode = true;
+        model.ToggleSelection(SecAdmin);
+        model.Select(new PanelSelection.Tenant(Lab));
+        model.ToggleSelection(ProdOwner);
+        model.ToggleSelection(ProdContributor);
+
+        var summary = model.SelectionSummary;
+        summary.Text.Should().Be("3 selected · 2 ready to activate · 1 already active");
+        summary.OffscreenText.Should().Be("1 selected in another tenant");
+        model.ActivationNeedsReview.Should().BeTrue();
+
+        model.SearchQuery = "Contributor";
+        summary = model.SelectionSummary;
+        (summary.Selected - summary.Hidden).Should().Be(1);
+        summary.Hidden.Should().Be(2);
+        summary.OffscreenText.Should().Be("1 selected in other tenants · 1 hidden by search or filters");
+        model.SearchQuery = string.Empty;
+
+        model.ReviewingSelection = true;
+        model.PanelContent.Should().Be(new PanelContent.ReviewSelection());
+        model.ReviewGroups.Select(g => g.Tenant).Should().Equal(Lab, Lyse);
+        model.ReviewGroups[0].Keys.Should().Equal(ProdOwner, ProdContributor);
+        model.ReviewGroups[1].Keys.Should().Equal(SecAdmin);
+        model.ReviewCaption.Should().Be("3 roles · 2 tenants · 2 accounts");
+        model.ReviewNote.Should().Be("A profile includes all 3 roles. Activation skips 1 that is already active or on its way.");
+        model.SelectionState(ProdOwner).Should().Be(SelectionState.Active);
+        // From the review page Activate goes on to the confirmation window.
+        model.ActivationNeedsReview.Should().BeFalse();
+
+        // Save takes all three, the active Owner included; activation skips it.
+        model.SelectionToSave.Should().BeEquivalentTo([ProdOwner, ProdContributor, SecAdmin]);
+        model.SelectionToActivate.Should().BeEquivalentTo([ProdContributor, SecAdmin]);
+
+        // Back restores the list with the selection as it was.
+        model.HandleEscape().Should().BeTrue();
+        model.PanelContent.Should().Be(new PanelContent.Tenant(Lab));
+        model.Selection.Should().HaveCount(3);
+
+        // The sidebar leaves the review page too, and keeps the selection.
+        model.ReviewingSelection = true;
+        model.Select(new PanelSelection.Tenant(Lyse));
+        model.PanelContent.Should().Be(new PanelContent.Tenant(Lyse));
+        model.Selection.Should().HaveCount(3);
+
+        model.SaveSelectedProfile("Fixture", model.SelectionToSave).Should().BeNull();
+        var saved = model.State.Profiles.Single(p => p.Name == "Fixture");
+        saved.Entries.Select(e => e.RoleKey).Should().BeEquivalentTo([ProdOwner, ProdContributor, SecAdmin]);
+        model.InFlight.Should().BeEmpty();   // saving never starts an activation
+        model.Assignment(ProdOwner)!.Status.Kind.Should().Be(AssignmentStatusKind.Active);
+    }
+
+    [Fact]
+    public async Task ASelectionInOneTenantWithNothingHiddenActivatesWithoutReview()
+    {
+        using var test = await FixtureAsync();
+        var model = test.Model;
+        model.Select(new PanelSelection.Tenant(Lab));
+        model.SelectMode = true;
+        model.ToggleSelection(ProdContributor);
+        model.ActivationNeedsReview.Should().BeFalse();
+        model.SelectionSummary.OffscreenText.Should().BeNull();
+        model.ReviewNote.Should().Be("A profile includes the 1 role.");
+    }
+
+    [Fact]
+    public async Task OnlyActiveRolesCanBeSavedButNotActivated()
+    {
+        using var test = await FixtureAsync();
+        var model = test.Model;
+        model.SelectMode = true;
+        model.ToggleSelection(ProdOwner);
+        model.ToggleSelection(DevOwner);
+        model.Selection.Should().BeEquivalentTo([ProdOwner, DevOwner]);   // two subscriptions, two keys
+        model.SelectionToActivate.Should().BeEmpty();
+        model.SelectionToSave.Should().HaveCount(2);
+        model.SelectionSummary.Text.Should().Be("2 selected · 0 ready to activate · 2 already active");
+    }
+
+    [Fact]
+    public async Task EachAssignmentStateSavesAndActivatesAsTheTableSays()
+    {
+        using var test = await FixtureAsync();
+        var model = test.Model;
+        void Put(RoleKey key, AssignmentStatus status) =>
+            model.Active.Upsert(new ActiveAssignment(key, "x-" + key, DateTimeOffset.UtcNow, null, status));
+        Put(ProdContributor, AssignmentStatus.Scheduled);
+        Put(ProdReader, AssignmentStatus.PendingApproval);
+        Put(DevReader, AssignmentStatus.Failed("nope"));
+        // An assignment with no eligibility behind it: listed, never selectable.
+        var activeOnly = Azure("prod", "permanent");
+        Put(activeOnly, AssignmentStatus.Active);
+        model.SelectMode = true;
+        foreach (var key in new[] { ProdContributor, ProdReader, DevReader, activeOnly }) model.ToggleSelection(key);
+
+        model.CanSelect(activeOnly).Should().BeFalse();
+        model.Selection.Should().BeEquivalentTo([ProdContributor, ProdReader, DevReader]);
+        model.SelectionToActivate.Should().Equal(DevReader);   // only the failed one is tried again
+        model.SelectionSummary.Waiting.Should().Be(2);
+        model.SelectionState(ProdContributor).Label().Should().Be("Scheduled");
+        model.SelectionState(ProdReader).Label().Should().Be("Pending approval");
+        model.SelectionState(DevReader).Label().Should().Be("Failed · will retry");
+        model.SelectionSummary.Text.Should().Be("3 selected · 1 ready to activate · 2 scheduled or pending");
+    }
+
+    [Fact]
+    public async Task AStaleRefreshKeepsTheEntryAndBlocksBothActionsUntilRemoved()
+    {
+        using var test = await FixtureAsync();
+        var model = test.Model;
+        model.SelectMode = true;
+        model.ToggleSelection(ProdContributor);
+        model.ToggleSelection(SecAdmin);
+        model.Roles[Lab] = [.. model.Roles[Lab].Where(r => r.Key != ProdContributor)];   // the refresh no longer lists it
+
+        model.Selection.Should().Contain(ProdContributor);
+        model.SelectionState(ProdContributor).Should().Be(SelectionState.Unavailable);
+        model.SelectionState(ProdContributor).Label().Should().Be("No longer available");
+        model.SelectionBlocked.Should().BeTrue();
+        model.SelectionToActivate.Should().BeEmpty();
+        model.SelectionSummary.Text.Should().Be("2 selected · 1 ready to activate · 1 unavailable");
+        model.ReviewGroups.SelectMany(g => g.Keys).Should().Contain(ProdContributor);
+
+        model.ToggleSelection(ProdContributor);   // removal is always allowed
+        model.SelectionBlocked.Should().BeFalse();
+        model.SelectionToActivate.Should().Equal(SecAdmin);
+    }
+
+    [Fact]
+    public async Task RemovingATenantOrAccountDropsItsSelection()
+    {
+        using var test = await FixtureAsync();
+        var model = test.Model;
+        model.SelectMode = true;
+        model.ToggleSelection(ProdContributor);
+        model.ToggleSelection(SecAdmin);
+        model.ForgetTenant(Lab);
+        model.Selection.Should().Equal(SecAdmin);
+        model.ForgetIdentity("ops");
+        model.Selection.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task DoneAndEscapeAskBeforeDiscardingASelection()
+    {
+        using var test = await FixtureAsync();
+        var model = test.Model;
+        model.SelectMode = true;
+        model.LeaveSelectMode();
+        model.SelectMode.Should().BeFalse();   // nothing checked: nothing to ask
+
+        model.SelectMode = true;
+        model.ToggleSelection(ProdContributor);
+        model.HandleEscape().Should().BeTrue();
+        model.SelectMode.Should().BeTrue();
+        model.ConfirmingDiscardSelection.Should().BeTrue();
+        model.Selection.Should().Equal(ProdContributor);
+
+        // Clear unchecks everything and stays in select mode.
+        model.ConfirmingDiscardSelection = false;
+        model.ClearSelection();
+        model.SelectMode.Should().BeTrue();
+        model.Selection.Should().BeEmpty();
+        model.SelectionSummary.Text.Should().Be("Nothing selected");
+    }
+
+    [Fact]
+    public async Task EscapeClearsThePackageQueryBeforeLeavingThePage()
+    {
+        using var test = await TwoTenantsAsync();
+        var model = test.Model;
+        model.OpenAccessPackages(One);
+        model.AccessPackagesQuery = "finance";
+
+        model.HandleEscape().Should().BeTrue();
+        model.AccessPackagesQuery.Should().BeEmpty();
+        model.PanelContent.Should().Be(new PanelContent.AccessPackages(One));
+        model.HandleEscape().Should().BeTrue();
+        model.PanelContent.Should().Be(new PanelContent.Tenant(One));
+
+        // Opening the page again starts from Available with an empty search.
+        model.OpenAccessPackages(One);
+        model.AccessPackagesTab = AccessPackageTab.Declined;
+        model.AccessPackagesQuery = "x";
+        model.OpenAccessPackages(One);
+        model.AccessPackagesTab.Should().Be(AccessPackageTab.Available);
+        model.AccessPackagesQuery.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task PackageTabCountsComeFromTheRowsAndAnUnknownCountIsNeverZero()
+    {
+        using var test = await TwoTenantsAsync();
+        var model = test.Model;
+        AccessPackage[] catalogue = [new("p1", "Finance Reporting"), new("p2", "Incident Response"), new("p3", "Lab Access")];
+        string Title(AccessPackageTab tab, IReadOnlyList<AccessPackage>? packages) =>
+            AppModel.AccessPackageTabTitle(tab, model.AccessPackageCount(One, tab, packages));
+
+        // Nothing read yet, catalogue still loading or failed: the names alone.
+        foreach (var tab in Enum.GetValues<AccessPackageTab>())
+        {
+            Title(tab, null).Should().Be(tab.ToString());
+        }
+
+        static AccessPackageRequest Request(string id, AccessPackageRequestState state) => new(id, "p-" + id, "Package " + id, "userAdd", state);
+        var now = DateTimeOffset.UtcNow;
+        model.State.SetAccessPackages(One, new AccessPackageSnapshot(
+            [Request("r1", AccessPackageRequestState.PendingApproval), Request("r2", AccessPackageRequestState.Delivering)],
+            [
+                new AccessPackageAssignment("a1", "p1", "Finance Reporting", AccessPackageAssignmentState.Delivered),
+                new AccessPackageAssignment("a2", "p2", "Incident Response", AccessPackageAssignmentState.Delivered, ExpiresAt: now.AddDays(2)),
+                new AccessPackageAssignment("a3", "p3", "Lab Access", AccessPackageAssignmentState.Expired),
+            ]), now);
+
+        Title(AccessPackageTab.Available, catalogue).Should().Be("Available · 3");
+        Title(AccessPackageTab.Requested, catalogue).Should().Be("Requested · 2");
+        Title(AccessPackageTab.Assigned, catalogue).Should().Be("Assigned · 2");
+        Title(AccessPackageTab.Declined, catalogue).Should().Be("Declined · 0");
+        // The catalogue failing leaves the other three known.
+        Title(AccessPackageTab.Available, null).Should().Be("Available");
+        Title(AccessPackageTab.Requested, null).Should().Be("Requested · 2");
+        // Another tenant has no snapshot of its own.
+        model.AccessPackageCount(Two, AccessPackageTab.Requested, catalogue).Should().BeNull();
+
+        model.State.SetAccessPackages(One, new AccessPackageSnapshot(
+            [
+                Request("r1", AccessPackageRequestState.PendingApproval), Request("d1", AccessPackageRequestState.Denied),
+                Request("d2", AccessPackageRequestState.DeliveryFailed), Request("d3", AccessPackageRequestState.Canceled),
+            ]), now);
+        Title(AccessPackageTab.Declined, catalogue).Should().Be("Declined · 3");
+        model.DeclinedPackageRequests(One).Select(r => r.State).Should().BeEquivalentTo(
+            [AccessPackageRequestState.Denied, AccessPackageRequestState.DeliveryFailed, AccessPackageRequestState.Canceled]);
+        model.OpenPackageRequests(One).Select(r => r.Id).Should().Equal("r1");
+    }
+
     [Fact]
     public async Task SelectModeAndBrowsingEachTakeOnePress()
     {

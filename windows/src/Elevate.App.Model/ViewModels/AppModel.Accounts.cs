@@ -668,6 +668,7 @@ public sealed partial class AppModel
         TenantsAwaitingSignIn.Remove(key);
         State.RemoveTenant(key);
         Roles.Remove(key);
+        Selection.RemoveWhere(k => k.TenantKey == key);
         PruneActivationSessions();
         SaveRolesCache();
         foreach (var roleKey in Active.Keys.Where(k => k.TenantKey == key).ToList())

@@ -268,56 +268,20 @@ struct PanelView: View {
                 case .home: HomeView()
                 case .profile(let id): ProfilePanelView(profileId: id)
                 case .roleList: RoleListView(tenant: nil)
+                case .reviewSelection: ReviewSelectionView()
                 case .accessPackages, .requestPackage, .settings: EmptyView()   // drawn above
                 }
             }
             VStack(spacing: 0) {
-                if model.selectMode && model.panelContent.isRoleView {
+                if model.selectMode && (model.panelContent.isRoleView || model.panelContent == .reviewSelection) {
                     Divider()
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack(spacing: 8) {
-                            Button("Save as profile…") { open(.saveProfile(Array(model.selection).sorted { "\($0)" < "\($1)" })) }
-                                .disabled(model.selection.isEmpty)
-                            // Already active (or scheduled, or pending) roles stay selectable for a profile; activation skips them.
-                            let toActivate = model.selectionToActivate
-                            Button {
-                                open(.activate(toActivate))
-                            } label: {
-                                Text("Activate \(toActivate.count) \(model.selectionNoun)\(toActivate.count == 1 ? "" : "s")").frame(maxWidth: .infinity)
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .disabled(toActivate.isEmpty)
-                            .help(toActivate.count < model.selectionCount ? "Roles that are already active are skipped" : "")
-                        }
-                        if model.selectionCount > 0 {
-                            // What is checked, how much of it the search or filters hide, and what Activate acts on.
-                            Text(model.selectionSummary.text).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                                .help("Hidden roles stay selected. Roles that are already active are saved to a profile but not activated again.")
-                        }
-                        if let hint = selectionHint {
-                            Text(hint).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-                        }
-                    }
-                    .padding(10)
+                    SelectionBar(open: open)
                 }
                 Divider()
                 footer
             }
             .fixedSize(horizontal: false, vertical: true)
         }
-    }
-
-    /// One line under the bulk bar naming what is picked per tab, so a selection spanning tabs is
-    /// visible from whichever tab is showing. Nil when nothing is selected.
-    private var selectionHint: String? {
-        let b = model.selectionBreakdown
-        var parts: [String] = []
-        if b.entra > 0 { parts.append("\(b.entra) Entra") }
-        if b.azure > 0 { parts.append("\(b.azure) Azure") }
-        if b.groups > 0 { parts.append("\(b.groups) group\(b.groups == 1 ? "" : "s")") }
-        if b.apps > 0 { parts.append("\(b.apps) app role\(b.apps == 1 ? "" : "s")") }
-        guard parts.count > 1 else { return nil }
-        return "\(parts.joined(separator: ", ")) — switch tabs to add more"
     }
 
     private func open(_ route: PanelRoute) {
@@ -365,6 +329,15 @@ struct PanelView: View {
             if !model.identities.isEmpty {
                 // Re-read each half minute so "N min ago" keeps moving while the panel stays open.
                 TimelineView(.periodic(from: .now, by: 30)) { context in
+                    if let key = packagesTenant {
+                        // The packages page reports its own data's age, not the roles'.
+                        let at = model.accessPackagesPolledAt(key)
+                        HStack(spacing: 7) {
+                            Circle().fill(at == nil || model.accessPackageErrors[key] != nil ? PanelTheme.attention : PanelTheme.active)
+                                .frame(width: 7, height: 7).accessibilityHidden(true)
+                            Text(AccessPackagesView.syncCaption(at, now: context.date)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                    } else {
                     let status = model.syncStatus(now: context.date)
                     HStack(spacing: 7) {
                         Circle().fill(status.state == .synced ? PanelTheme.active : status.state == .syncing ? Color.secondary : PanelTheme.attention)
@@ -372,6 +345,7 @@ struct PanelView: View {
                         Text(status.text).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     }
                     .help("↑↓ Navigate · ↩ Activate · ⌥ Click Quick activate · ⌘F Search")
+                    }
                 }
             }
             Spacer()

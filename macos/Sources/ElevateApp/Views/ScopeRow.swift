@@ -80,24 +80,9 @@ struct ScopeRow: View {
     private var subtreeCheckbox: some View {
         let state = model.subtreeState(node)
         let empty = model.subtreeKeys(node).isEmpty
-        return Button { model.toggleSubtree(node) } label: {
-            Image(systemName: glyph(state))
-                .font(.body)
-                .foregroundStyle(state == .none ? AnyShapeStyle(.secondary) : AnyShapeStyle(Color.accentColor))
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(empty)
-        .accessibilityLabel(node.roleCount == 1
+        return SelectionCheckbox(state: state, label: node.roleCount == 1
             ? "Select the role under \(node.title)"
-            : "Select all \(node.roleCount) roles under \(node.title)")
-    }
-
-    private func glyph(_ state: AppModel.SubtreeSelection) -> String {
-        switch state {
-        case .all: "checkmark.square.fill"
-        case .some: "minus.square.fill"
-        case .none: "square"
-        }
+            : "Select all \(node.roleCount) roles under \(node.title)") { model.toggleSubtree(node) }
+            .disabled(empty)
     }
 }

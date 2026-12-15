@@ -21,6 +21,9 @@ public abstract record PanelContent
 
     public sealed record RoleList : PanelContent;
 
+    /// <summary>Every checked role, grouped by account and tenant, before saving or activating.</summary>
+    public sealed record ReviewSelection : PanelContent;
+
     public sealed record Tenant(TenantKey Key) : PanelContent;
 
     public sealed record Profile(Guid Id) : PanelContent;

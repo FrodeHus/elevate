@@ -71,11 +71,12 @@ struct AppModelManagedProfilesTests {
         model.searchQuery = "global"
         #expect(model.selection == [Self.entraKey, owner, userAdmin])
         #expect(model.highlightedRole == nil)
-        #expect(model.selectionSummary == SelectionSummary(selected: 3, hidden: 2, ready: 2))
-        #expect(model.selectionSummary.text == "3 selected · 2 hidden · 2 ready")
+        #expect(model.selectionSummary == SelectionSummary(selected: 3, hidden: 2, ready: 2, active: 1))
+        #expect(model.selectionSummary.text == "3 selected · 2 ready to activate · 1 already active")
+        #expect(model.selectionSummary.offscreenText == "2 hidden by search or filters")
         model.searchQuery = ""
         #expect(model.selection.count == 3)
-        #expect(model.selectionSummary == SelectionSummary(selected: 3, hidden: 0, ready: 2))
+        #expect(model.selectionSummary == SelectionSummary(selected: 3, hidden: 0, ready: 2, active: 1))
         #expect(Set(model.selectionToActivate) == [Self.entraKey, userAdmin])
 
         let keys = Array(model.selection)

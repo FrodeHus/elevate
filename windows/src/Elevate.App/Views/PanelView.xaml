@@ -6,6 +6,22 @@
     xmlns:views="using:Elevate.App.Views">
     <UserControl.Resources>
         <CollectionViewSource x:Name="GroupedSource" IsSourceGrouped="True" />
+        <!-- The review page's own groups, so the role list underneath keeps its rows and its scroll position. -->
+        <CollectionViewSource x:Name="ReviewSource" IsSourceGrouped="True" />
+
+        <!-- A tenant on the review page: its mark, then "Tenant · account". -->
+        <DataTemplate x:Key="ReviewHeaderTemplate" x:DataType="views:PanelGroup">
+            <StackPanel Orientation="Horizontal" Spacing="8" Padding="14,8,14,6" BorderBrush="{ThemeResource ElevateDividerBrush}" BorderThickness="0,0,0,1">
+                <Border Width="24" Height="24" CornerRadius="6" Background="{x:Bind MonogramBrush, Mode=OneWay}">
+                    <TextBlock Text="{x:Bind Monogram, Mode=OneWay}" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Center"
+                               VerticalAlignment="Center" Foreground="White" />
+                </Border>
+                <TextBlock Text="{x:Bind Title, Mode=OneWay}" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" />
+                <TextBlock Text="·" Foreground="{ThemeResource TextFillColorTertiaryBrush}" VerticalAlignment="Center" />
+                <TextBlock Text="{x:Bind Caption, Mode=OneWay}" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+            </StackPanel>
+        </DataTemplate>
 
         <!-- One eligible role, or one active assignment in the summary. -->
         <DataTemplate x:Key="RoleRowTemplate" x:DataType="views:RoleRow">
@@ -386,6 +402,8 @@
                 </Button>
                 <FontIcon x:Name="ProfileIcon" Glyph="&#xE945;" FontSize="14" Visibility="Collapsed" VerticalAlignment="Center"
                           Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                <!-- A tenant's own view: its monogram, as in the sidebar and the lists. -->
+                <ContentPresenter x:Name="HeaderMonogram" Visibility="Collapsed" VerticalAlignment="Center" />
                 <TextBlock x:Name="HeaderTitle" Text="Elevate" FontSize="16" FontWeight="SemiBold"
                            TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" VerticalAlignment="Center" />
                 <TextBlock x:Name="HomeTag" Text="home" Visibility="Collapsed" FontSize="11" VerticalAlignment="Center"
@@ -401,18 +419,42 @@
                 <TextBlock Text="offline" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
             </Border>
             <!-- A real button (bordered, small), not text beside the name; opens the tenant's access packages in the main view. -->
-            <Button Grid.Row="0" Grid.RowSpan="2" Grid.Column="2" x:Name="AccessPackagesButton" Content="Packages" Visibility="Collapsed"
-                    Style="{StaticResource SmallButtonStyle}" VerticalAlignment="Center" Click="OnHeaderAccessPackages"
-                    ToolTipService.ToolTip="Request access packages in this tenant" AutomationProperties.Name="Access packages" />
+            <Button Grid.Row="0" Grid.RowSpan="2" Grid.Column="2" x:Name="AccessPackagesButton" Visibility="Collapsed"
+                    Height="32" Padding="8,0" VerticalAlignment="Center" Click="OnHeaderAccessPackages"
+                    ToolTipService.ToolTip="Request access packages in this tenant" AutomationProperties.Name="Access packages">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <FontIcon Glyph="&#xE7B8;" FontSize="14" />
+                    <TextBlock Text="Packages" FontSize="13" />
+                </StackPanel>
+            </Button>
             <Button Grid.Row="0" Grid.RowSpan="2" Grid.Column="2" x:Name="PinButton" Visibility="Collapsed" Style="{StaticResource SubtleButtonStyle}"
                     Width="32" Height="32" Padding="0" VerticalAlignment="Center" Click="OnPinProfile">
                 <FontIcon x:Name="PinGlyph" Glyph="&#xE734;" FontSize="14" />
             </Button>
-            <Button Grid.Row="0" Grid.RowSpan="2" Grid.Column="3" x:Name="TenantMenuButton" Visibility="Collapsed" Style="{StaticResource SubtleButtonStyle}"
+            <Button Grid.Row="0" Grid.RowSpan="2" Grid.Column="4" x:Name="TenantMenuButton" Visibility="Collapsed" Style="{StaticResource SubtleButtonStyle}"
                     Width="32" Height="32" Padding="0" VerticalAlignment="Center" Click="OnHeaderTenantMenu" ToolTipService.ToolTip="Tenant actions" AutomationProperties.Name="Tenant menu">
                 <FontIcon Glyph="&#xE712;" FontSize="14" />
             </Button>
-            <StackPanel Grid.Row="0" Grid.RowSpan="2" Grid.Column="4" x:Name="HeaderTools" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+            <!-- Select mode: the tenant's actions give way to the count across every tenant, Clear and Done. -->
+            <StackPanel Grid.Row="0" Grid.RowSpan="2" Grid.Column="3" x:Name="SelectTools" Visibility="Collapsed" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <TextBlock x:Name="SelectCount" FontSize="13" VerticalAlignment="Center" Margin="0,0,4,0" AutomationProperties.LiveSetting="Polite" />
+                <Button x:Name="ClearButton" Content="Clear" Height="32" Padding="12,0" Click="OnClearSelection"
+                        ToolTipService.ToolTip="Uncheck every role, in every tenant" />
+                <Button Content="Done" Style="{StaticResource AccentButtonStyle}" Height="32" Padding="12,0" Click="OnDoneSelection"
+                        ToolTipService.ToolTip="Leave selection without saving or activating" />
+            </StackPanel>
+            <StackPanel Grid.Row="0" Grid.RowSpan="2" Grid.Column="3" x:Name="HeaderTools" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                <!-- Access packages: what the page is, a click away rather than a paragraph above the list. -->
+                <Button x:Name="InfoButton" Visibility="Collapsed" Style="{StaticResource SubtleButtonStyle}" Width="32" Height="32" Padding="0"
+                        AutomationProperties.Name="About access packages" ToolTipService.ToolTip="About access packages">
+                    <Button.Flyout>
+                        <Flyout>
+                            <TextBlock Text="Packages you can request through Entra entitlement management. Approvals and delivery happen in Entra."
+                                       FontSize="12" TextWrapping="Wrap" MaxWidth="280" />
+                        </Flyout>
+                    </Button.Flyout>
+                    <FontIcon Glyph="&#xE946;" FontSize="14" />
+                </Button>
                 <!-- Named, not an icon alone. -->
                 <ToggleButton x:Name="SelectToggle" Height="32" Padding="8,0" Click="OnSelectToggle"
                               ToolTipService.ToolTip="Select several roles to activate together" AutomationProperties.Name="Select roles">
@@ -537,7 +579,44 @@
                 <views:RequestPackageContent x:Name="RequestForm" />
             </ScrollViewer>
 
-            <ListView x:Name="List" Visibility="Collapsed" SelectionMode="None" IsItemClickEnabled="False"
+            <!-- Every checked role, per tenant, before saving or activating; the bulk bar below stays in place. -->
+            <ListView x:Name="ReviewList" Visibility="Collapsed" SelectionMode="None" IsItemClickEnabled="True" ItemClick="OnListItemClick"
+                      PreviewKeyDown="OnListKeyDown" AutomationProperties.Name="Selected roles"
+                      ItemsSource="{x:Bind ReviewSource.View, Mode=OneWay}" ItemTemplateSelector="{StaticResource ItemSelector}">
+                <ListView.ItemContainerStyle>
+                    <Style TargetType="ListViewItem">
+                        <Setter Property="Padding" Value="0" />
+                        <Setter Property="MinHeight" Value="0" />
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                    </Style>
+                </ListView.ItemContainerStyle>
+                <ListView.GroupStyle>
+                    <GroupStyle HeaderTemplate="{StaticResource ReviewHeaderTemplate}" HidesIfEmpty="True">
+                        <GroupStyle.HeaderContainerStyle>
+                            <Style TargetType="ListViewHeaderItem">
+                                <Setter Property="Padding" Value="0" />
+                                <Setter Property="Margin" Value="0" />
+                                <Setter Property="MinHeight" Value="0" />
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                <Setter Property="Background" Value="{ThemeResource ElevateRaisedBrush}" />
+                            </Style>
+                        </GroupStyle.HeaderContainerStyle>
+                    </GroupStyle>
+                </ListView.GroupStyle>
+                <ListView.Footer>
+                    <Grid Padding="14,10,14,10" ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon Glyph="&#xE946;" FontSize="14" VerticalAlignment="Top" Margin="0,1,0,0" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Grid.Column="1" x:Name="ReviewInfo" FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </Grid>
+                </ListView.Footer>
+            </ListView>
+
+            <!-- In select mode a click anywhere on a role's row checks it (IsItemClickEnabled follows the mode). -->
+            <ListView x:Name="List" Visibility="Collapsed" SelectionMode="None" IsItemClickEnabled="False" ItemClick="OnListItemClick"
                       PreviewKeyDown="OnListKeyDown"
                       ItemsSource="{x:Bind GroupedSource.View, Mode=OneWay}" ItemTemplateSelector="{StaticResource ItemSelector}">
                 <ListView.ItemContainerStyle>
@@ -567,12 +646,28 @@
         <StackPanel Grid.Row="6" x:Name="BulkBar" Visibility="Collapsed" Padding="14,8,14,10" Spacing="8"
                     Background="{ThemeResource ElevateRaisedBrush}"
                     BorderBrush="{ThemeResource ElevateDividerBrush}" BorderThickness="0,1,0,0">
-            <TextBlock x:Name="BulkCaption" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
-            <TextBlock x:Name="BulkHint" FontSize="11" Foreground="{ThemeResource TextFillColorTertiaryBrush}" TextTrimming="CharacterEllipsis" Visibility="Collapsed" Margin="0,-6,0,0" />
-            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-                <Button x:Name="BulkProfile" Content="Save as profile…" Click="OnBulkProfile" />
-                <Button x:Name="BulkActivate" Style="{StaticResource AccentButtonStyle}" Content="Activate" Click="OnBulkActivate" />
-            </StackPanel>
+            <!-- What is checked but not on screen, each role counted once, and the way to see all of it. -->
+            <Grid x:Name="BulkOffscreenRow" ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="BulkOffscreen" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <HyperlinkButton Grid.Column="1" Content="Review selection ›" Click="OnReviewSelection" FontSize="12" Padding="4,2"
+                                 AutomationProperties.Name="Review selection" />
+            </Grid>
+            <TextBlock x:Name="BulkCaption" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis"
+                       AutomationProperties.LiveSetting="Polite" />
+            <!-- Two actions of one width: neither reads as the afterthought. -->
+            <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Button x:Name="BulkProfile" Content="Save as profile…" Click="OnBulkProfile" HorizontalAlignment="Stretch" />
+                <Button Grid.Column="1" x:Name="BulkActivate" Style="{StaticResource AccentButtonStyle}" Content="Activate" Click="OnBulkActivate" HorizontalAlignment="Stretch" />
+            </Grid>
         </StackPanel>
 
         <!-- Footer -->

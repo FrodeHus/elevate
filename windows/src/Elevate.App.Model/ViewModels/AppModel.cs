@@ -80,10 +80,51 @@ public sealed partial class AppModel : ObservableObject, IDisposable
                 else
                 {
                     Selection.Clear();
+                    _reviewingSelection = false;
+                    _confirmingDiscardSelection = false;
                 }
             }
 
             Touch();
+        }
+    }
+
+    private bool _reviewingSelection;
+    private bool _confirmingDiscardSelection;
+    private string _accessPackagesQuery = string.Empty;
+
+    /// <summary>The review page of the bulk selection is showing instead of the role list.</summary>
+    public bool ReviewingSelection
+    {
+        get => _reviewingSelection;
+        set
+        {
+            _reviewingSelection = value;
+            Touch();
+        }
+    }
+
+    /// <summary>Done or Escape was pressed with roles checked: the panel asks before letting them go.</summary>
+    public bool ConfirmingDiscardSelection
+    {
+        get => _confirmingDiscardSelection;
+        set
+        {
+            _confirmingDiscardSelection = value;
+            Touch();
+        }
+    }
+
+    /// <summary>The access packages search; held here so Escape can clear it before stepping back.</summary>
+    public string AccessPackagesQuery
+    {
+        get => _accessPackagesQuery;
+        set
+        {
+            if (SetProperty(ref _accessPackagesQuery, value ?? string.Empty))
+            {
+                Touch();
+            }
         }
     }
 
@@ -412,6 +453,8 @@ public sealed partial class AppModel : ObservableObject, IDisposable
             Roles.Remove(key);
         }
 
+        // A selection never outlives the sign-in session it was made in.
+        Selection.RemoveWhere(k => k.IdentityId == identityId);
         PruneActivationSessions();
 
         SaveRolesCache();

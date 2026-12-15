@@ -30,6 +30,7 @@ extension AppModel {
     /// only the highlighted row goes, since it may no longer be listed.
     func select(_ selection: PanelSelection) {
         closeAccessPackages()
+        reviewingSelection = false
         showActiveOverview = false
         showingSettings = selection == .settings
         switch selection {
@@ -65,6 +66,7 @@ extension AppModel {
         select(.tenant(key))
         accessPackagesTenant = key
         accessPackagesTab = .available
+        accessPackagesQuery = ""
     }
 
     /// Inline confirmation cards on screen. While one is open its own Cancel is the only Escape handler.
@@ -80,7 +82,13 @@ extension AppModel {
         requestingPackage = nil
     }
 
+    /// Done and Escape: leaves select mode at once when nothing is checked, else asks first.
+    func leaveSelectMode() {
+        if selection.isEmpty { selectMode = false } else { confirmingDiscardSelection = true }
+    }
+
     var panelContent: PanelContent {
+        if selectMode && reviewingSelection { return .reviewSelection }
         if let key = accessPackagesTenant, panelSelection == .tenant(key) {
             if let package = requestingPackage { return .requestPackage(key, package) }
             return .accessPackages(key)
@@ -111,8 +119,11 @@ extension AppModel {
         let content = panelContent
         if case .requestPackage = content {
             endPackageRequest()
+        } else if case .reviewSelection = content {
+            reviewingSelection = false   // back to the list, selection as it was
         } else if case .accessPackages = content {
-            closeAccessPackages()
+            // The query first, then the page.
+            if accessPackagesQuery.isEmpty { closeAccessPackages() } else { accessPackagesQuery = "" }
         } else if case .profile = content {
             selectedProfile = nil   // the filter field is hidden on a profile view
         } else if let host = expandedActivation, activationCardOnScreen == host {   // a form drawn elsewhere keeps its draft
@@ -120,7 +131,7 @@ extension AppModel {
         } else if !searchQuery.isEmpty {
             searchQuery = ""
         } else if selectMode {
-            selectMode = false
+            leaveSelectMode()
         } else if browsing && panelSelection == .allTenants {
             browsing = false
         } else {

@@ -415,27 +415,98 @@ public sealed partial class AppModel
     /// <summary>
     /// Whether a role's own checkbox would be enabled. An active, scheduled or pending role can be
     /// chosen too, so it can be saved to a profile; a bulk activation skips it (<see cref="SelectionToActivate"/>).
+    /// Only a real eligibility counts: an assignment with none behind it (active-only, permanent)
+    /// is not something a profile could activate again.
     /// </summary>
-    public bool CanSelect(RoleKey key) => CanActivate(key);
+    public bool CanSelect(RoleKey key) => CanActivate(key) && Role(key) is not null;
+
+    /// <summary>Where a checked role stands: what saving and activating would each do with it.</summary>
+    public SelectionState SelectionState(RoleKey key) => !CanSelect(key) ? ViewModels.SelectionState.Unavailable : Assignment(key)?.Status.Kind switch
+    {
+        null => ViewModels.SelectionState.Ready,
+        AssignmentStatusKind.Active => ViewModels.SelectionState.Active,
+        AssignmentStatusKind.Scheduled => ViewModels.SelectionState.Scheduled,
+        AssignmentStatusKind.PendingApproval => ViewModels.SelectionState.PendingApproval,
+        AssignmentStatusKind.PendingProvisioning => ViewModels.SelectionState.Provisioning,
+        _ => ViewModels.SelectionState.Retry,
+    };
+
+    /// <summary>What Save as profile takes: every checked role, in a stable order. Blocked (<see cref="SelectionBlocked"/>) while one of them no longer resolves to an eligibility.</summary>
+    public IReadOnlyList<RoleKey> SelectionToSave => [.. Selection.OrderBy(k => k.ToString(), StringComparer.Ordinal)];
+
+    /// <summary>A checked role no longer resolves to an eligibility: neither action runs until it is removed.</summary>
+    public bool SelectionBlocked => Selection.Any(k => !CanSelect(k));
 
     /// <summary>
     /// The part of the selection a bulk activation acts on: roles already active, scheduled or
     /// awaiting approval are skipped. A failed one is tried again.
     /// </summary>
     public IReadOnlyList<RoleKey> SelectionToActivate =>
-    [
-        .. Selection
-            .Where(key => Assignment(key) is not { } assignment || assignment.Status.Kind == AssignmentStatusKind.Failed)
-            .OrderBy(k => k.ToString(), StringComparer.Ordinal),
-    ];
+        SelectionBlocked ? [] : [.. SelectionToSave.Where(k => SelectionState(k).Activates())];
 
-    /// <summary>What the bulk bar counts: checked, checked but not listed under the search and filters, and what a bulk activation acts on.</summary>
+    /// <summary>The checked roles as the review page lists them: per tenant in sidebar order, roles in list order.</summary>
+    public IReadOnlyList<(TenantKey Tenant, IReadOnlyList<RoleKey> Keys)> ReviewGroups
+    {
+        get
+        {
+            var byTenant = Selection.GroupBy(k => k.TenantKey).ToDictionary(g => g.Key, g => g.ToList());
+            var known = State.Tenants.Select(t => t.Key).Where(byTenant.ContainsKey).ToList();
+            var gone = byTenant.Keys.Except(known).OrderBy(k => k.ToString(), StringComparer.Ordinal);
+            return [.. known.Concat(gone).Select(tenant =>
+            {
+                var order = RolesFor(tenant).Select(r => r.Key).ToList();
+                int At(RoleKey k) => order.IndexOf(k) is var i && i < 0 ? int.MaxValue : i;
+                IReadOnlyList<RoleKey> keys = [.. byTenant[tenant].OrderBy(At).ThenBy(k => k.ToString(), StringComparer.Ordinal)];
+                return (tenant, keys);
+            })];
+        }
+    }
+
+    /// <summary>"3 roles · 2 tenants · 2 accounts" under the review page's title.</summary>
+    public string ReviewCaption
+    {
+        get
+        {
+            static string N(int n, string noun) => $"{n} {noun}{(n == 1 ? "" : "s")}";
+            return string.Join(" · ",
+                N(Selection.Count, "role"),
+                N(Selection.Select(k => k.TenantKey).Distinct().Count(), "tenant"),
+                N(Selection.Select(k => k.IdentityId).Distinct().Count(), "account"));
+        }
+    }
+
+    /// <summary>The line under the review list: what saving takes and what activating leaves alone.</summary>
+    public string ReviewNote
+    {
+        get
+        {
+            var summary = SelectionSummary;
+            var skipped = summary.Active + summary.Waiting;
+            var all = summary.Selected == 1 ? "A profile includes the 1 role." : $"A profile includes all {summary.Selected} roles.";
+            return skipped == 0 ? all : $"{all} Activation skips {skipped} that {(skipped == 1 ? "is" : "are")} already active or on {(skipped == 1 ? "its" : "their")} way.";
+        }
+    }
+
+    /// <summary>
+    /// A press of Activate on the role list goes to the review page first when part of what it
+    /// would act on is out of sight: in another tenant, or hidden by the search and filters.
+    /// </summary>
+    public bool ActivationNeedsReview =>
+        !ReviewingSelection && (SelectionSummary.Hidden > 0 || Selection.Select(k => k.TenantKey).Distinct().Count() > 1);
+
+    /// <summary>What the bulk bar counts: checked, checked but out of view, and what a bulk activation acts on or skips.</summary>
     public SelectionSummary SelectionSummary
     {
         get
         {
             var listed = ListTenants.SelectMany(t => RolesFor(t.Key, PanelTab)).Select(r => r.Key).ToHashSet();
-            return new SelectionSummary(Selection.Count, Selection.Count(k => !listed.Contains(k)), SelectionToActivate.Count);
+            var states = Selection.Select(SelectionState).ToList();
+            return new SelectionSummary(
+                Selection.Count, Selection.Count(k => !listed.Contains(k)), states.Count(s => s.Activates()),
+                Active: states.Count(s => s == ViewModels.SelectionState.Active),
+                Waiting: states.Count(s => s is ViewModels.SelectionState.Scheduled or ViewModels.SelectionState.PendingApproval or ViewModels.SelectionState.Provisioning),
+                Unavailable: states.Count(s => s == ViewModels.SelectionState.Unavailable),
+                Elsewhere: ScopeTenant is { } scoped ? Selection.Count(k => k.TenantKey != scoped) : 0);
         }
     }
 
@@ -493,18 +564,21 @@ public sealed partial class AppModel
         return changed;
     }
 
+    /// <summary>A checked role can always be let go, even one that has since become unavailable.</summary>
     public void ToggleSelection(RoleKey key)
     {
-        if (!CanActivate(key))
-        {
-            return;
-        }
-
-        if (!Selection.Remove(key))
+        if (!Selection.Remove(key) && CanSelect(key))
         {
             Selection.Add(key);
         }
 
+        Touch();
+    }
+
+    /// <summary>Clear: unchecks everything and stays in select mode.</summary>
+    public void ClearSelection()
+    {
+        Selection.Clear();
         Touch();
     }
 }

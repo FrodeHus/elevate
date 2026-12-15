@@ -12,8 +12,9 @@ run, edit and trigger them.
 
 1. Click **Select** in the panel header.
 2. Tick the roles you want, in any tenant and on any of the All, Entra, Azure and Groups views.
-   The footer counts what you have selected.
-3. Click **Save as profile…**.
+   The footer counts what you have selected, including roles in other tenants or hidden by a
+   search; **Review selection** lists them all.
+3. Click **Save as profile…**. Nothing is activated.
 
 ![Select mode with three roles ticked and the Save as profile button](images/tutorials/panel-select.png)
 

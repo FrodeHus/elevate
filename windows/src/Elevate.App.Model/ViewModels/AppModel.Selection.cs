@@ -90,6 +90,7 @@ public sealed partial class AppModel
         ArgumentNullException.ThrowIfNull(selection);
         _activeOverview = false;
         CloseAccessPackages();
+        _reviewingSelection = false;
         _showingSettings = selection is PanelSelection.Settings;
         switch (selection)
         {
@@ -138,6 +139,7 @@ public sealed partial class AppModel
         Select(new PanelSelection.Tenant(key));
         AccessPackagesTenant = key;
         _accessPackagesTab = AccessPackageTab.Available;
+        _accessPackagesQuery = string.Empty;
         Touch();
     }
 
@@ -172,7 +174,21 @@ public sealed partial class AppModel
         Touch();
     }
 
-    public PanelContent PanelContent => AccessPackagesTenant is { } packages && PanelSelection is PanelSelection.Tenant tenant && tenant.Key == packages
+    /// <summary>Done and Escape: leaves select mode at once when nothing is checked, else asks first.</summary>
+    public void LeaveSelectMode()
+    {
+        if (Selection.Count == 0)
+        {
+            SelectMode = false;
+        }
+        else
+        {
+            ConfirmingDiscardSelection = true;
+        }
+    }
+
+    public PanelContent PanelContent => SelectMode && ReviewingSelection ? new PanelContent.ReviewSelection()
+        : AccessPackagesTenant is { } packages && PanelSelection is PanelSelection.Tenant tenant && tenant.Key == packages
         ? RequestingPackage is { } package ? new PanelContent.RequestPackage(packages, package) : new PanelContent.AccessPackages(packages)
         : PanelSelection switch
     {
@@ -202,9 +218,22 @@ public sealed partial class AppModel
         {
             EndPackageRequest();
         }
+        else if (content is PanelContent.ReviewSelection)
+        {
+            // Back to the list, selection as it was.
+            ReviewingSelection = false;
+        }
         else if (content is PanelContent.AccessPackages)
         {
-            CloseAccessPackages();
+            // The query first, then the page.
+            if (AccessPackagesQuery.Length > 0)
+            {
+                AccessPackagesQuery = string.Empty;
+            }
+            else
+            {
+                CloseAccessPackages();
+            }
         }
         else if (PanelSelection is PanelSelection.Profile)
         {
@@ -221,7 +250,7 @@ public sealed partial class AppModel
         }
         else if (SelectMode)
         {
-            SelectMode = false;
+            LeaveSelectMode();
         }
         else if (Browsing && PanelSelection is PanelSelection.AllTenants)
         {
