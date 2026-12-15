@@ -19,8 +19,10 @@ extension AppModel {
         }
     }
 
-    var panelSelection: PanelSelection {
-        if showingSettings { return .settings }
+    var panelSelection: PanelSelection { showingSettings ? .settings : rolesSelection }
+
+    /// What is selected underneath Settings, and what Back to roles returns to.
+    var rolesSelection: PanelSelection {
         if let selectedProfile, profile(id: selectedProfile) != nil { return .profile(selectedProfile) }
         if let scopeTenant { return .tenant(scopeTenant) }
         return .allTenants
@@ -29,10 +31,13 @@ extension AppModel {
     /// Switching tenant or going back to all tenants leaves the query and bulk selection alone;
     /// only the highlighted row goes, since it may no longer be listed.
     func select(_ selection: PanelSelection) {
+        // Settings sits on top of the view it was opened from and moves nothing, so Back to roles
+        // returns to the same route, filters, search and selection.
+        if selection == .settings { showingSettings = true; return }
+        closeSettings()
         closeAccessPackages()
         reviewingSelection = false
         showActiveOverview = false
-        showingSettings = selection == .settings
         switch selection {
         case .settings: break
         case .allTenants:
@@ -87,13 +92,17 @@ extension AppModel {
         if selection.isEmpty { selectMode = false } else { confirmingDiscardSelection = true }
     }
 
-    var panelContent: PanelContent {
+    var panelContent: PanelContent { showingSettings ? .settings : rolesContent }
+
+    /// The view underneath Settings. The panel keeps it alive while Settings is open, so its
+    /// scroll position is still there afterwards.
+    var rolesContent: PanelContent {
         if selectMode && reviewingSelection { return .reviewSelection }
-        if let key = accessPackagesTenant, panelSelection == .tenant(key) {
+        if let key = accessPackagesTenant, rolesSelection == .tenant(key) {
             if let package = requestingPackage { return .requestPackage(key, package) }
             return .accessPackages(key)
         }
-        switch panelSelection {
+        switch rolesSelection {
         case .profile(let id): return .profile(id)
         case .tenant(let key): return .tenant(key)
         case .settings: return .settings
@@ -117,7 +126,11 @@ extension AppModel {
     func handleEscape() -> Bool {
         // Branch on what is on screen: leftover fields of a view that is not shown must not swallow a press.
         let content = panelContent
-        if case .requestPackage = content {
+        if content == .settings {
+            // Only the discovery page is transient here; the views underneath keep their state.
+            guard settingsDiscover != nil else { return false }
+            settingsDiscover = nil
+        } else if case .requestPackage = content {
             endPackageRequest()
         } else if case .reviewSelection = content {
             reviewingSelection = false   // back to the list, selection as it was

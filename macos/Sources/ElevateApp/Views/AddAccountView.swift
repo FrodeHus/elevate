@@ -273,7 +273,7 @@ struct AddAccountView: View {
                   systemImage: "info.circle")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Button("Open Settings") {
-                model.select(.settings)
+                model.openSettings(.registration)
                 dismiss()
             }
         }

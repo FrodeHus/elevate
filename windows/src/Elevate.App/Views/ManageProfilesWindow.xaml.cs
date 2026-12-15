@@ -568,7 +568,7 @@ public sealed partial class ManageProfilesWindow : Window
         _model.SetHotKeyProfile(HotKeySwitch.IsOn ? profile.Id : null);
     }
 
-    private void OnSettings(object sender, RoutedEventArgs e) => App.Current.OpenSettings();
+    private void OnSettings(object sender, RoutedEventArgs e) => App.Current.OpenSettings(SettingsSection.Shortcut);
 
     private void OnRun(object sender, RoutedEventArgs e)
     {

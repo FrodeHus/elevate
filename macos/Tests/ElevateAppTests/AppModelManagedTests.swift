@@ -251,11 +251,12 @@ struct AppModelManagedTenantTests {
         ])
         #expect(model.tenants(for: Sample.identityId).map(\.tenantId).count { $0 == Self.fabrikamId } == 1)
 
-        // A manual add of the pinned tenant, for another identity entirely, is not refused either.
+        // A manual add of the pinned tenant, for another identity entirely, is not refused by policy
+        // either: that account tracks it already, which is all the refusal says.
         do {
             try await model.addTenant(identityId: "id-2", domainOrId: Self.fabrikamId)
         } catch {
-            Issue.record("adding a pinned tenant should not throw: \(error)")
+            #expect((error as? PIMError)?.userMessage.contains("already tracked") == true)
         }
         #expect(model.tenants(for: "id-2").map(\.tenantId).contains(Self.fabrikamId))
     }

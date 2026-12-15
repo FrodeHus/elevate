@@ -8,7 +8,7 @@ The user-facing guide to the app's own warnings is
 
 Three places answer that, in increasing detail.
 
-1. **Settings**, at the bottom: a **Managed by your organization** section, present only when
+1. **Settings → Organization**: a **Managed by your organization** page, present only when
    something is managed. It lists the keys in effect with their values as you wrote them (tenant
    entries also show the tenant id they resolved to), the source they came from, and any warnings
    in orange.
@@ -122,7 +122,7 @@ restriction is applied; Elevate runs the lookup again as soon as the network com
 ## A user asks why a field is greyed out
 
 Because you pushed that key. The caption under it says **Managed by your organization**, the
-Settings section at the bottom of the window lists what is in effect, and the app refuses writes to
+**Organization** page of Settings lists what is in effect, and the app refuses writes to
 it — including through the CLI, where `elevate config set client-id …` answers `client-id is
 managed by your organization.`
 

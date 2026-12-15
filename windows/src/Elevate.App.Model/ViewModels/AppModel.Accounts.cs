@@ -574,9 +574,9 @@ public sealed partial class AppModel
         }
 
         var key = new TenantKey(identityId, tenantId);
-        if (Tenant(key) is not null)
+        if (Tenant(key) is { } tracked)
         {
-            return;
+            throw new PimException(PimErrorKind.Unexpected, $"{tracked.DisplayName} is already tracked for {identity.Upn}");
         }
 
         string name;

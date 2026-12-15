@@ -46,6 +46,10 @@ struct ChangeRegistrationView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            if let identity {
+                LabeledContent("Account") { Text(identity.upn).textSelection(.enabled) }
+                LabeledContent("Signs in with") { Text(identity.signInMethod.detailedName) }
+            }
             Text(introText)
                 .font(.callout).fixedSize(horizontal: false, vertical: true)
             Picker("", selection: Binding(get: { chosen }, set: { registration = $0 })) {

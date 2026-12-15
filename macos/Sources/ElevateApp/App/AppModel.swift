@@ -141,6 +141,9 @@ final class AppModel {
     var showActiveOverview = false
     /// Settings is shown in the main view. Never persisted: the panel does not reopen on it by itself.
     var showingSettings = false
+    /// The settings page on screen, and the account whose tenants are being discovered on it.
+    var settingsSection: SettingsSection = .general
+    var settingsDiscover: String?
     var startupError: String?
     /// The clock the usage log reads; tests replace it. Used by AppModel+Usage, +Refresh and +Activation.
     var usageNow: () -> Date = Date.init

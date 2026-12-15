@@ -369,7 +369,9 @@ extension AppModel {
             throw PIMError.unexpected(status: 0, body: Self.disallowedTenantMessage(domainOrId))
         }
         let key = TenantKey(identityId: identityId, tenantId: tenantId)
-        guard tenant(key) == nil else { return }
+        if let tracked = tenant(key) {
+            throw PIMError.unexpected(status: 0, body: "\(tracked.displayName) is already tracked for \(identity.upn)")
+        }
         let name = (try? await InteractionRetry.run(tokens: tokens, identity: identity, tenantId: tenantId, scopes: [GraphScopes.userRead]) { @Sendable in
             try await discovery.tenantDisplayName(identity: identity, tenantId: tenantId)
         }) ?? domainOrId

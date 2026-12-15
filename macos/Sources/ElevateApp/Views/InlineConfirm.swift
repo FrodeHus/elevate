@@ -14,9 +14,11 @@ extension View {
         message: String,
         confirmTitle: String,
         isPresented: Binding<Bool>,
+        linksActiveAccess: Bool = false,
         confirm: @escaping () -> Void
     ) -> some View {
         modifier(InlineConfirmationModifier(title: title, message: message, confirmTitle: confirmTitle,
+                                             linksActiveAccess: linksActiveAccess,
                                              isPresented: isPresented, confirm: confirm))
     }
 }
@@ -25,6 +27,8 @@ private struct InlineConfirmationModifier: ViewModifier {
     let title: String
     let message: String
     let confirmTitle: String
+    /// Removing local information ends no access: the card then offers the place that does.
+    let linksActiveAccess: Bool
     @Binding var isPresented: Bool
     let confirm: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -34,6 +38,7 @@ private struct InlineConfirmationModifier: ViewModifier {
             content
             if isPresented {
                 InlineConfirmCard(title: title, message: message, confirmTitle: confirmTitle,
+                                   linksActiveAccess: linksActiveAccess,
                                    cancel: { isPresented = false },
                                    confirm: { isPresented = false; confirm() })
                 .transition(.opacity.combined(with: .move(edge: .top)))
@@ -47,6 +52,7 @@ private struct InlineConfirmCard: View {
     let title: String
     let message: String
     let confirmTitle: String
+    let linksActiveAccess: Bool
     let cancel: () -> Void
     let confirm: () -> Void
     @Environment(AppModel.self) private var model
@@ -58,6 +64,10 @@ private struct InlineConfirmCard: View {
             Text(message).font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
+                if linksActiveAccess {
+                    Button("Show active access") { cancel(); model.openActiveOverview() }
+                        .buttonStyle(.link).font(.caption)
+                }
                 Spacer()
                 // Cancel is the default (emphasized, focused) button, matching how the dialogs it
                 // replaces read; Return activates it, never the destructive action beside it.

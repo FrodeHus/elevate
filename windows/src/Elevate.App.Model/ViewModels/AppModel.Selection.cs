@@ -65,9 +65,11 @@ public sealed partial class AppModel
         }
     }
 
-    public PanelSelection PanelSelection =>
-        _showingSettings ? new PanelSelection.Settings()
-        : SelectedProfile is { } id && Profile(id) is not null ? new PanelSelection.Profile(id)
+    public PanelSelection PanelSelection => _showingSettings ? new PanelSelection.Settings() : RolesSelection;
+
+    /// <summary>What is selected underneath Settings, and what Back to roles returns to.</summary>
+    public PanelSelection RolesSelection =>
+        SelectedProfile is { } id && Profile(id) is not null ? new PanelSelection.Profile(id)
         : ScopeTenant is { } key ? new PanelSelection.Tenant(key)
         : new PanelSelection.AllTenants();
 
@@ -88,15 +90,22 @@ public sealed partial class AppModel
     public void Select(PanelSelection selection)
     {
         ArgumentNullException.ThrowIfNull(selection);
+        // Settings sits on top of the view it was opened from and moves nothing, so Back to roles
+        // returns to the same route, filters, search and selection.
+        if (selection is PanelSelection.Settings)
+        {
+            _showingSettings = true;
+            Touch();
+            return;
+        }
+
+        _showingSettings = false;
+        _settingsDiscover = null;
         _activeOverview = false;
         CloseAccessPackages();
         _reviewingSelection = false;
-        _showingSettings = selection is PanelSelection.Settings;
         switch (selection)
         {
-            case PanelSelection.Settings:
-                Touch();
-                break;
             case PanelSelection.AllTenants:
                 Settings.PanelTenant = null;
                 _browsing = false;
@@ -187,10 +196,13 @@ public sealed partial class AppModel
         }
     }
 
-    public PanelContent PanelContent => SelectMode && ReviewingSelection ? new PanelContent.ReviewSelection()
-        : AccessPackagesTenant is { } packages && PanelSelection is PanelSelection.Tenant tenant && tenant.Key == packages
+    public PanelContent PanelContent => _showingSettings ? new PanelContent.Settings() : RolesContent;
+
+    /// <summary>The view underneath Settings; the flyout leaves it as it was while Settings is open.</summary>
+    public PanelContent RolesContent => SelectMode && ReviewingSelection ? new PanelContent.ReviewSelection()
+        : AccessPackagesTenant is { } packages && RolesSelection is PanelSelection.Tenant tenant && tenant.Key == packages
         ? RequestingPackage is { } package ? new PanelContent.RequestPackage(packages, package) : new PanelContent.AccessPackages(packages)
-        : PanelSelection switch
+        : RolesSelection switch
     {
         PanelSelection.Profile p => new PanelContent.Profile(p.Id),
         PanelSelection.Tenant t => new PanelContent.Tenant(t.Key),
@@ -214,7 +226,17 @@ public sealed partial class AppModel
     {
         // Judged by what is on screen, so packages left behind by a vanished tenant cannot swallow a press.
         var content = PanelContent;
-        if (content is PanelContent.RequestPackage)
+        if (content is PanelContent.Settings)
+        {
+            // Only the discovery page is transient here; the views underneath keep their state.
+            if (SettingsDiscover is null)
+            {
+                return false;
+            }
+
+            SettingsDiscover = null;
+        }
+        else if (content is PanelContent.RequestPackage)
         {
             EndPackageRequest();
         }

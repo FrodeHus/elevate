@@ -230,6 +230,11 @@ public partial class App : Application
             case "settings":
                 OpenSettings();
                 break;
+            // settings-accounts, settings-registration, ...: one page of Settings, for screenshots.
+            case var page when page.StartsWith("settings-", StringComparison.Ordinal)
+                && Enum.TryParse<SettingsSection>(page["settings-".Length..], ignoreCase: true, out var section):
+                OpenSettings(section);
+                break;
             case "add-account":
                 OpenAddAccount();
                 break;
@@ -333,9 +338,9 @@ public partial class App : Application
     }
 
     /// <summary>Settings is a destination in the flyout, not a window: select it and make sure the flyout is showing.</summary>
-    public void OpenSettings()
+    public void OpenSettings(SettingsSection section = SettingsSection.General)
     {
-        Model!.Select(new PanelSelection.Settings());
+        Model!.OpenSettings(section);
         if (_flyout is { IsOpen: false })
         {
             _flyout.Show(_tray?.IconRect);
@@ -374,9 +379,14 @@ public partial class App : Application
     public void OpenChangeRegistration(string identityId) =>
         Open("registration:" + identityId, () => new ChangeRegistrationWindow(Model!, identityId));
 
-    public void OpenAddTenant(string identityId) => Open("add-tenant:" + identityId, () => new TenantWindow(Model!, identityId, TenantWindowMode.Add));
+    public void OpenAddTenant(string identityId) => Open("add-tenant:" + identityId, () => new TenantWindow(Model!, identityId));
 
-    public void OpenDiscoverTenants(string identityId) => Open("discover:" + identityId, () => new TenantWindow(Model!, identityId, TenantWindowMode.Discover));
+    /// <summary>Discovery is a page of Settings' Accounts, scoped to the one account.</summary>
+    public void OpenDiscoverTenants(string identityId)
+    {
+        OpenSettings(SettingsSection.Accounts);
+        Model!.SettingsDiscover = identityId;
+    }
 
     public void OpenSaveProfile(IReadOnlyList<RoleKey> keys)
     {

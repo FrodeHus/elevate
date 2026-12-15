@@ -192,7 +192,7 @@ Two different outcomes, and Elevate distinguishes them:
   to a mixed audience.
 - **No signed-in account tracks that tenant at all.** The role is dropped and the resolution warns,
   naming the profile and the tenant — for example `Prod incident: no account in tenant
-  fabrikam.com`. The warning shows in Settings' managed section, in Diagnostics, and in
+  fabrikam.com`. The warning shows on the Organization page of Settings, in Diagnostics, and in
   `elevate config managed`. Pinning the tenant with `PinnedTenants` is usually the fix, so every
   account that can reach it tracks it automatically.
 

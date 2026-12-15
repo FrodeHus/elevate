@@ -9,6 +9,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- macOS, Windows: **Settings** has pages of its own (**General**, **Accounts**, **App
+  registration**, **Shortcut**, **Organization** when your organization manages Elevate, **About &
+  support**) and **Back to roles**, which returns to the view you left with its search, filters and
+  selection intact.
+- macOS, Windows: **Settings → Accounts** lists and searches every account and its tenants. Each
+  account shows its own reading, failed and sign-in-needed state with **Sign in** beside it,
+  **Manage** for its app registration and sign-out, and **Discover tenants…** and **Add tenant…**
+  for that account alone.
+- macOS, Windows: **Discover tenants** separates available from already tracked tenants, keeps
+  what you ticked while you search, re-reads the account's memberships when you click **Track N
+  tenants**, and reports a tenant that could not be tracked on its own row so **Retry** tries only
+  those. **Add tenant…** names the account and refuses a tenant it already tracks.
+- macOS, Windows: the default app registration changes only when you click **Change
+  registration**, after Elevate has listed the accounts that will need to sign in again. Pressing
+  Return or leaving the field no longer applies it.
+- macOS, Windows: removing a tenant and signing out name the account, the tenant and the
+  configured roles and profile entries Elevate forgets, say that active access is not ended, and
+  link to **Active access**.
 - macOS, Windows: **Save as profile** shows the account, tenant and scope of every role, keeps
   what a role is doing now (**Active now**, **Pending approval**, **Scheduled**) apart from the
   **Next run** duration, and saves a duration changed in the form with the profile. **Pin to

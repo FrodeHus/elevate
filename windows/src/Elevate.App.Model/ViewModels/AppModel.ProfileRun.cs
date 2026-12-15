@@ -158,6 +158,7 @@ public sealed partial class AppModel
     {
         PanelIsOpen = false;
         _showingSettings = false;
+        _settingsDiscover = null;
         Touch();
     }
 

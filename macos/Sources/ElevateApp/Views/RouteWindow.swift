@@ -9,7 +9,7 @@ struct RouteWindow: View {
         case .activate(let keys): ActivationView(keys: keys)
         case .configureRoles(let tenantKey): ConfigureRolesView(tenantKey: tenantKey)
         case .addTenant(let identityId): AddTenantView(identityId: identityId)
-        case .discoverTenants(let identityId): DiscoverTenantsView(identityId: identityId)
+        case .discoverTenants(let identityId): DiscoverTenantsView(identityId: identityId).frame(width: 460, height: 420)
         case .changeRegistration(let identityId): ChangeRegistrationView(identityId: identityId)
         case .addAccount: AddAccountView()
         case .saveProfile(let keys): SaveProfileView(keys: keys)

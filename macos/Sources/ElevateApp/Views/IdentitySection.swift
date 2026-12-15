@@ -192,12 +192,13 @@ private struct SignOutConfirmation: ViewModifier {
     func body(content: Content) -> some View {
         if let identity = model.signOutRequest.flatMap({ model.identity($0) }) {
             let n = model.tenants(for: identity.id).count
-            let tenants = n == 1 ? "its tenant" : "its \(n) tenants"
+            let entries = model.localEntries { $0.identityId == identity.id }.map { ", \($0)" } ?? ""
             content.inlineConfirmation(
                 "Sign out \(identity.upn)?",
-                message: "Elevate forgets \(tenants), configured roles and profile entries for this account. Active assignments in Entra are not changed. You can add the account again later.",
+                message: "Elevate removes this account's saved sign-in and forgets \(n == 1 ? "its tenant" : "its \(n) tenants")\(entries). This does not end active access: deactivate it under Active access first. You can add the account again later.",
                 confirmTitle: "Sign out",
-                isPresented: Binding(get: { true }, set: { if !$0 { model.signOutRequest = nil } })
+                isPresented: Binding(get: { true }, set: { if !$0 { model.signOutRequest = nil } }),
+                linksActiveAccess: true
             ) { model.signOut(identity) }
         } else {
             content

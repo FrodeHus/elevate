@@ -6,6 +6,7 @@ enum DocsLinks {
     static let appRegistration = URL(string: "https://github.com/FrodeHus/elevate/blob/main/docs/entra-app-registration.md")!
     static let website = URL(string: "https://frodehus.github.io/elevate/")!
     static let repository = URL(string: "https://github.com/FrodeHus/elevate")!
+    static let releases = URL(string: "https://github.com/FrodeHus/elevate/releases")!
     static let issues = URL(string: "https://github.com/FrodeHus/elevate/issues")!
     static let license = URL(string: "https://github.com/FrodeHus/elevate/blob/main/LICENSE")!
 }

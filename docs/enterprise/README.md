@@ -101,7 +101,7 @@ Every page ends with these. On a machine the policy reached:
 
 1. **In the app**, open Settings. A managed setting is disabled and captioned "Managed by your
    organization"; with `DisableUpdateCheck` pushed, the update button reads "Updates are managed by
-   your organization". A "Managed by your organization" section at the bottom of Settings lists the
+   your organization". The **Organization** page of Settings lists the
    keys in effect, their values as you wrote them, the source, and any warnings.
 2. **In Diagnostics** (Settings → Copy diagnostics), a "Managed configuration:" section names the
    source and the keys in effect, plus warnings. It lists key *names* only — never values — so the

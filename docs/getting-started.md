@@ -73,7 +73,8 @@ You have three routes:
   (client) ID. The guide covers both the portal and the Azure CLI route, with a
   [script](entra-app/create-app-registration.sh) and a
   [permissions manifest](entra-app/required-resource-access.json) for `az ad app create`.
-  Click **Open Settings**, paste the ID into the app registration field and press Return. This
+  Click **Open Settings**, paste the ID into **Application (client) ID** and click **Change
+  registration**. This
   route supports everything: Entra roles, Azure roles, groups and access packages. If your organization rolls Elevate out with Intune, Jamf or Group Policy, the ID may
   already be filled in and marked "Managed by your organization"; skip to step 3.
 - **The shared Elevate app (quickest).** The Elevate project publishes a multi-tenant
@@ -134,11 +135,14 @@ account cannot be added twice with different methods; sign it out first.
 ## 4. Reach other tenants
 
 An account often has access to more than its home tenant, as a guest or through a
-partner setup. Open the account menu (the **⋯** beside the account's address in the sidebar) and choose:
+partner setup. Open **Settings → Accounts** and use the buttons under the account (the same two are
+in the account menu, the **⋯** beside the account's address in the sidebar):
 
-- **Discover tenants…** lists every tenant Microsoft says the account can reach; tick the ones
-  you want and click **Track selected**.
-- **Add tenant…** takes a tenant ID or domain name directly.
+- **Discover tenants…** lists every tenant Microsoft says that account can reach, apart from the
+  ones it already tracks. Tick the ones you want and click **Track N tenants**; searching keeps
+  what you ticked. A tenant that cannot be tracked says why on its own row and stays ticked, so
+  **Retry** tries only those. Nothing changes for your other accounts.
+- **Add tenant…** takes a tenant ID or domain name directly, for the account named in the dialog.
 
 ![The Add tenant dialog asking for a tenant ID or domain](images/tutorials/add-tenant.png)
 
@@ -235,30 +239,36 @@ closes the panel.
 ## 6. Settings worth knowing
 
 Select **Settings** at the bottom of the sidebar (on Windows, also from the tray icon's right-click
-menu). It opens inside the panel; pick anything else in the sidebar to leave it.
+menu). Settings takes over the panel with a list of its own pages; **Back to roles** returns to the
+view you came from, with its search, filters and selection as you left them.
 
-![Settings with General, Entra app registration, Global shortcut and About sections](images/tutorials/settings.png)
+![Settings showing the Accounts page: two accounts with their tenants, one asking to sign in again](images/tutorials/settings.png)
 
-- **Launch at login** (on Windows: **Start Elevate when I sign in**) keeps Elevate in the menu
-  bar or tray after a restart. macOS may ask you to approve it under System Settings, and Elevate
-  says so under the toggle.
-- **Check for updates** looks for a newer release. Elevate also checks once a day on its own and
-  shows a banner in the panel when one is available.
-- **Copy diagnostics** puts a plain-text report on the clipboard for bug reports: accounts,
-  tenants, profiles and recent errors, never tokens or client IDs.
-- **Entra app registration** (on Windows: **App registration**) is where the client ID lives.
-  Changing it keeps the accounts that use it — they keep their tenants, roles and
-  profiles and show **Sign in** so you can sign in again with the new ID. Accounts with their own
-  registration, and Azure CLI and Azure PowerShell accounts, are unaffected. Elevate asks before
-  applying the change. On macOS it
-  also has **Quick start with the shared Elevate app…**, and shows **Shared Elevate app — no
-  SLA** with a **Grant admin consent…** button while the shared ID is in effect; see
-  [shared-app-registration.md](shared-app-registration.md). On Windows it lists the two redirect
-  URIs your registration must carry.
-- **Global shortcut** runs a profile from anywhere; see
+- **General** has **Launch at login** (on Windows: **Start Elevate when I sign in**), which keeps
+  Elevate in the menu bar or tray after a restart; macOS may ask you to approve it under System
+  Settings, and Elevate says so under the toggle. **Check for updates** looks for a newer release;
+  Elevate also checks once a day on its own and shows a banner in the panel when one is available.
+- **Accounts** lists every account with its tenants, and searches both. Each account shows its own
+  state: a progress mark while it is read, the error of a tenant that could not be read, and
+  **Sign in** on the account that needs it. **Manage** changes the account's app registration or
+  signs it out; the **⋯** on a tenant configures its roles, opens a portal or removes it. Removing
+  a tenant or signing out only removes what Elevate stores: it does not end active access, so
+  deactivate that under **Active access** first.
+- **App registration** is where the default client ID lives. Type a new one and Elevate lists the
+  accounts that will need to sign in again before you click **Change registration**; nothing
+  changes until then, and leaving the page drops the draft. Those accounts keep their tenants,
+  roles and profiles and show **Sign in**. Accounts with their own registration, and Azure CLI and
+  Azure PowerShell accounts, are unaffected. **Quick start with the shared Elevate app…** fills in
+  the shared ID, and **Shared Elevate app** with **No SLA** and a **Grant admin consent…** button
+  shows while it is in effect; see [shared-app-registration.md](shared-app-registration.md).
+  **Setup requirements** lists the redirect URIs your registration must carry.
+- **Shortcut** runs a profile from anywhere; see
   [Profiles and shortcuts](profiles-and-shortcuts.md).
-- **About** names who makes Elevate and its license, and links to the website, the GitHub
-  repository, the issue tracker and the license.
+- **Organization** appears when your organization manages Elevate, and lists what it set.
+- **About & support** names who makes Elevate and its license, links to the website, the GitHub
+  repository, the issue tracker and the license, and has **Copy diagnostics**: a plain-text report
+  for bug reports with your accounts, tenants, profiles and recent errors, never tokens or client
+  IDs. It goes to the clipboard only.
 
 Settings that your organization manages are locked with a "Managed by your organization"
 caption; see [enterprise/README.md](enterprise/README.md).
