@@ -70,3 +70,7 @@ Use shared semantics with native geometry. Do not ship the HTML as the productio
 3. Check the same synthetic data on both platforms at minimum/default/large sizes and enlarged text. Include long names, duplicate names, 100 subscriptions, no assignments, partial failures and lost connectivity.
 4. Exercise fast scroll, hover, favorite, secondary click, switch tenant, expand editor, background/foreground, display wake, authentication return and repeated submit. No stalls, jump in window size, accidental requests, lost drafts or focus theft.
 5. Capture sanitized screenshots by state and platform. Record keyboard and assistive technology results independently of automated tests. Identify any untested host.
+
+## Elevate artwork
+
+Use the existing blue double-chevron app icon. The catalogue embeds the original `macos/Sources/ElevateApp/Assets.xcassets/AppIcon.appiconset/icon_128.png` from the repository. Use the corresponding packaged asset for each platform and retain the native menu bar template icon. This rule supersedes any substitute branding in earlier mockups. Never redraw the mark.
