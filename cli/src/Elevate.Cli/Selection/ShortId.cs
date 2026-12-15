@@ -20,7 +20,8 @@ public static class ShortId
     public static string For(ApprovalRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return For(request.TenantKey, request.Id);
+        // The kind is part of the key: the same request id can come from two providers in one tenant.
+        return For(request.TenantKey, request.Kind + "|" + request.Id);
     }
 
     /// <summary>For an access package, request or assignment id inside one tenant.</summary>

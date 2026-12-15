@@ -60,6 +60,9 @@ public class EntraApprovalProviderTests
         items[0].CreatedAt.Should().Be(Fixtures.Date("2026-09-05T08:00:00Z"));
         items[0].DecisionRef.Should().Be("areq-1");
         items.Should().OnlyContain(i => i.Kind == RoleScopeKind.EntraDirectory && i.TenantKey == ApprovalTestSupport.Tenant.Key);
+        items[0].TargetId.Should().Be("62e90394-69f5-4237-9190-012177145e10");
+        items[0].ScopePath.Should().Be("/");
+        items[0].CanDecide.Should().BeTrue();
 
         var url = Uri.UnescapeDataString(http.Requests[0].Url.AbsoluteUri);
         url.Should().Contain("/v1.0/roleManagement/directory/roleAssignmentScheduleRequests/filterByCurrentUser(on='approver')");

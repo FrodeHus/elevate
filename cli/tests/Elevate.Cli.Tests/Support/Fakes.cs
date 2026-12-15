@@ -114,8 +114,20 @@ public sealed class FakeProvider(RoleScopeKind kind) : IPimProvider
         return Task.CompletedTask;
     }
 
+    /// <summary>Runs before a cancel; a test changes what the service holds here, or throws to refuse it.</summary>
+    public Action<ActiveAssignment>? OnCancel { get; set; }
+
     public Task CancelPendingRequestAsync(ActiveAssignment assignment, Identity identity, CancellationToken ct = default)
     {
+        try
+        {
+            OnCancel?.Invoke(assignment);
+        }
+        catch (Exception e)
+        {
+            return Task.FromException(e);
+        }
+
         Cancelled.Add(assignment);
         Assignments.RemoveAll(a => a.RoleKey == assignment.RoleKey);
         return Task.CompletedTask;
@@ -132,13 +144,24 @@ public sealed class FakeApprovalProvider(RoleScopeKind kind) : IApprovalProvider
 
     public List<(string Id, bool Approve, string Justification)> Decisions { get; } = [];
 
+    public Queue<PimException> ReadFailures { get; } = new();
+
+    public Queue<PimException> DecideFailures { get; } = new();
+
     public Task<IReadOnlyList<ApprovalRequest>> PendingApprovalsAsync(Identity identity, TenantContext tenant, CancellationToken ct = default) =>
-        Task.FromResult<IReadOnlyList<ApprovalRequest>>([.. Pending.Where(p => p.TenantKey == tenant.Key)]);
+        ReadFailures.Count > 0
+            ? Task.FromException<IReadOnlyList<ApprovalRequest>>(ReadFailures.Dequeue())
+            : Task.FromResult<IReadOnlyList<ApprovalRequest>>([.. Pending.Where(p => p.TenantKey == tenant.Key)]);
 
     public Task DecideAsync(ApprovalRequest request, bool approve, string justification, Identity identity, CancellationToken ct = default)
     {
+        if (DecideFailures.Count > 0)
+        {
+            return Task.FromException(DecideFailures.Dequeue());
+        }
+
         Decisions.Add((request.Id, approve, justification));
-        Pending.RemoveAll(p => p.Id == request.Id);
+        Pending.RemoveAll(p => p.Key == request.Key);
         return Task.CompletedTask;
     }
 }

@@ -10,7 +10,7 @@ User guides for the macOS and Windows apps, with screenshots of the macOS app:
   and group roles; quick activation; search; notifications and the menu bar icon.
 - [Profiles and shortcuts](profiles-and-shortcuts.md) — save role sets, run them with one click
   or a global shortcut, edit and manage them.
-- [Approving requests](approvals.md) — decide other people's activation requests from the panel.
+- [Requests and approvals](approvals.md) — follow your own requests and decide other people's.
 - [Troubleshooting](troubleshooting.md) — manual roles and consent, Azure-only accounts, sign-in
   banners, refused activations, diagnostics.
 

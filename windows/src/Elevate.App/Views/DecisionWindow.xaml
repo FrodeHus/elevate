@@ -10,18 +10,39 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <TextBlock Grid.Row="0" x:Name="Heading" FontSize="18" FontWeight="SemiBold" />
+        <TextBlock Grid.Row="0" x:Name="Heading" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" />
         <StackPanel Grid.Row="1" x:Name="Details" Spacing="4" />
-        <StackPanel Grid.Row="2" x:Name="Inputs" Spacing="6">
-            <TextBlock Text="Justification" FontSize="13" />
+        <StackPanel Grid.Row="2" x:Name="ReasonBlock" Spacing="4">
+            <TextBlock Text="Requester’s reason" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <Border BorderBrush="{ThemeResource ElevateBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="10,8">
+                <ScrollViewer MaxHeight="180" VerticalScrollBarVisibility="Auto">
+                    <TextBlock x:Name="RequesterReason" FontSize="13" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                </ScrollViewer>
+            </Border>
+        </StackPanel>
+        <StackPanel Grid.Row="3" x:Name="Inputs" Spacing="6" Visibility="Collapsed">
+            <TextBlock x:Name="ReasonLabel" FontSize="13" />
             <TextBox x:Name="Justification" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" MaxHeight="120" TextChanged="OnInputChanged" />
         </StackPanel>
-        <InfoBar Grid.Row="3" x:Name="Error" IsOpen="False" IsClosable="False" Severity="Error" />
-        <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-            <ProgressRing x:Name="Running" Width="20" Height="20" IsActive="False" Visibility="Collapsed" VerticalAlignment="Center" />
-            <Button x:Name="CancelButton" Content="Cancel" Click="OnCancel" MinWidth="90" />
-            <Button x:Name="SubmitButton" Style="{StaticResource AccentButtonStyle}" Click="OnSubmit" MinWidth="110" />
-        </StackPanel>
+        <InfoBar Grid.Row="4" x:Name="Error" IsOpen="False" IsClosable="False" Severity="Error" />
+        <Grid Grid.Row="5" ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Button x:Name="CloseButton" Content="Close" Click="OnClose" MinWidth="90" />
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+                <ProgressRing x:Name="Running" Width="20" Height="20" IsActive="False" Visibility="Collapsed" VerticalAlignment="Center" />
+                <TextBlock x:Name="Sending" Text="Sending…" VerticalAlignment="Center" Visibility="Collapsed" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <Button x:Name="RefreshButton" Content="Refresh" Click="OnRefresh" Visibility="Collapsed" />
+                <Button x:Name="PortalButton" Click="OnPortal" Visibility="Collapsed" />
+                <Button x:Name="DenyButton" Content="Deny…" Click="OnBeginDeny" MinWidth="90" />
+                <Button x:Name="ApproveButton" Content="Approve…" Style="{StaticResource AccentButtonStyle}" Click="OnBeginApprove" MinWidth="90" />
+                <Button x:Name="SubmitButton" Style="{StaticResource AccentButtonStyle}" Click="OnSubmit" MinWidth="110" Visibility="Collapsed" />
+            </StackPanel>
+        </Grid>
     </Grid>
 </Window>

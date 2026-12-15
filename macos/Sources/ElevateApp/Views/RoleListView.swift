@@ -74,7 +74,7 @@ struct RoleListView: View {
 
     @ViewBuilder private func tenantContent(_ key: TenantKey) -> some View {
         // Decisions waiting on this user stay; the tenant's active rows are in the list below.
-        ApprovalsSection(tenant: key)
+        TenantReviewSummary(tenant: key)
         if let context = model.tenant(key) {
             let others = model.otherTenantMatchCount
             if model.isNarrowing && model.listTenants.isEmpty {

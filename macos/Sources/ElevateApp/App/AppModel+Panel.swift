@@ -32,9 +32,6 @@ extension AppModel {
     var collapsedActive: Bool { settings.collapsedActive }
     func toggleActive() { settings.collapsedActive.toggle() }
 
-    var collapsedApprovals: Bool { settings.collapsedApprovals }
-    func toggleApprovals() { settings.collapsedApprovals.toggle() }
-
     static func kinds(for tab: PanelTab) -> Set<RoleScopeKind> {
         switch tab {
         case .all: [.entraDirectory, .azureResource, .group, .appRole]
@@ -430,18 +427,15 @@ extension AppModel {
         let current = active.values.filter { $0.status == .active }
         let extending = activationSessions.values.compactMap { $0.running ? $0.extending : nil }
         let lingering = (Array(recentlyDeactivated.values) + extending).filter { a in !current.contains { $0.id == a.id } }
-        let rows = (ActiveSummary.order(current) + ActiveSummary.order(lingering)).filter(matchesQuery)
+        let scope = accessScope
+        let rows = (ActiveSummary.order(current) + ActiveSummary.order(lingering))
+            .filter { scope == nil || $0.roleKey.tenantKey == scope }.filter(matchesQuery)
         let order = identities.flatMap { tenants(for: $0.id).map(\.id) }
         let grouped = Dictionary(grouping: rows, by: \.roleKey.tenantKey)
         let known = order.compactMap { key in grouped[key].map { (tenant: key, rows: $0) } }
         // A tenant no longer tracked still shows what is active in it.
         let unknown = grouped.keys.filter { !order.contains($0) }.sorted { "\($0)" < "\($1)" }.map { (tenant: $0, rows: grouped[$0]!) }
         return known + unknown
-    }
-
-    /// Requests on their way: scheduled, awaiting approval, provisioning. Listed apart from what is active.
-    var requestRows: [ActiveAssignment] {
-        ActiveSummary.order(active.values.filter { $0.status != .active }).filter(matchesQuery)
     }
 
     /// Instances in effect now; requests, schedules and failures are not access.

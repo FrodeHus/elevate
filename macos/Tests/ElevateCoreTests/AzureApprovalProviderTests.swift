@@ -27,6 +27,8 @@ import Foundation
         #expect(items.map(\.scopeCaption).prefix(2) == ["rg-ops · resource group", "Contoso Production · subscription"])
         #expect(items.map(\.decisionRef) == ["appr-1", "appr-2", "appr-4", "appr-5"])
         #expect(items[0].targetName == "Reader")
+        #expect(items[0].scopePath == "/subscriptions/sub-1/resourceGroups/rg-ops" && items[0].subscriptionId == "sub-1")
+        #expect(items.map(\.canDecide) == [true, false, false, false])
         #expect(items[1].targetName == "/subscriptions/sub-1/providers/Microsoft.Authorization/roleDefinitions/b24988ac-6180-42a0-ab88-20f7382dd24c")
         #expect(items[0].requestedDuration == .seconds(4 * 3600))
         #expect(items[0].justification == "Incident 4711")

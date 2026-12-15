@@ -19,6 +19,9 @@ public interface IExpiryNotifier
 
     /// <summary>Posts a notification immediately.</summary>
     Task NotifyAsync(string title, string body);
+
+    /// <summary>A new request to review; clicking it opens To review at <paramref name="request"/>.</summary>
+    Task NotifyApprovalAsync(string title, string body, ApprovalKey request) => NotifyAsync(title, body);
 }
 
 public sealed class NoopNotifier : IExpiryNotifier

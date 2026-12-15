@@ -27,6 +27,8 @@ public sealed class EntraApprovalProvider : IApprovalProvider
         string? Action,
         string? PrincipalId,
         string? RoleDefinitionId,
+        string? DirectoryScopeId,
+        string? AppScopeId,
         string? Justification,
         DateTimeOffset? CreatedDateTime,
         ScheduleInfo? ScheduleInfo,
@@ -49,7 +51,9 @@ public sealed class EntraApprovalProvider : IApprovalProvider
             justification: r.Justification,
             requestedDuration: GraphApprovals.Duration(r.ScheduleInfo),
             createdAt: r.CreatedDateTime,
-            decisionRef: r.Id))];
+            decisionRef: r.Id,
+            targetId: r.RoleDefinitionId,
+            scopePath: r.DirectoryScopeId ?? r.AppScopeId))];
     }
 
     public Task DecideAsync(ApprovalRequest request, bool approve, string justification, Identity identity, CancellationToken ct = default)

@@ -70,7 +70,7 @@ public sealed partial class AppModel
         ActiveAssignments(null).FirstOrDefault() is { } first && CanExtendNow(first.RoleKey, now) ? first : null;
 
     /// <remarks>Whatever the search says: a query filters Active access, it does not empty it.</remarks>
-    public bool HomeIsEmpty => ApprovalsIn(null).Count == 0 && !Active.All.Any();
+    public bool HomeIsEmpty => PendingApprovalCount == 0 && !Active.All.Any();
 
     /// <summary>Every entry Active now can show, whatever the filter, so it matches the per-tenant marks.</summary>
     public int TotalActiveCount => ActiveNowCount();

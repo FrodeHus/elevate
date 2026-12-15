@@ -55,7 +55,9 @@ On Windows the row opens the same way in the flyout:
 
 1. **Duration** defaults to what the policy allows, in 30-minute steps up to the policy maximum.
 2. **Start** is **Now** or **Later**. Later asks for a requested start; the role then shows as
-   scheduled with "starts in" on its row, and **Cancel scheduled** on the row withdraws it.
+   scheduled with "in …" on its row and is listed under **Active access → My requests**, where
+   **Cancel schedule…** withdraws it after you confirm. Once the start time has passed, Elevate
+   no longer offers to cancel it: deactivate it instead.
    Under the pickers, **Requested end** shows the local date, time and time zone the request
    asks for. The service decides the actual dates.
 3. **Justification** is remembered per role, so the next activation is pre-filled. It is marked

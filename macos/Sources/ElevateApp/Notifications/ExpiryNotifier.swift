@@ -15,6 +15,8 @@ final class ExpiryNotifier: NSObject, ExpiryNotifying, UNUserNotificationCenterD
     @MainActor var onExtend: ((RoleKey) -> Void)?
     /// The notification's Extend button, as against a click on its body.
     @MainActor var onQuickExtend: ((RoleKey) -> Void)?
+    /// A click on an approval notification.
+    @MainActor var onReview: ((ApprovalKey) -> Void)?
     /// Called when the user has refused notification permission, so the panel can explain the silence.
     @MainActor var onAuthorizationDenied: (() -> Void)?
     /// Access package end dates, re-added after every `reschedule` (which clears the center).
@@ -97,10 +99,18 @@ final class ExpiryNotifier: NSObject, ExpiryNotifying, UNUserNotificationCenterD
     }
 
     /// Immediate, untriggered notification reporting the outcome of a quick activation.
-    func notify(title: String, body: String) async {
+    func notify(title: String, body: String) async { await post(title: title, body: body) }
+
+    func notifyApproval(title: String, body: String, request: ApprovalKey) async {
+        let data = try? JSONEncoder().encode(request)
+        await post(title: title, body: body, userInfo: data.map { ["approval": String(decoding: $0, as: UTF8.self)] } ?? [:])
+    }
+
+    private func post(title: String, body: String, userInfo: [String: String] = [:]) async {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
+        content.userInfo = userInfo
         content.sound = .default
         let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
         try? await UNUserNotificationCenter.current().add(request)
@@ -120,6 +130,12 @@ final class ExpiryNotifier: NSObject, ExpiryNotifying, UNUserNotificationCenterD
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        if response.actionIdentifier == UNNotificationDefaultActionIdentifier,
+           let json = response.notification.request.content.userInfo["approval"] as? String,
+           let key = try? JSONDecoder().decode(ApprovalKey.self, from: Data(json.utf8)) {
+            await MainActor.run { onReview?(key) }
+            return
+        }
         guard response.actionIdentifier == Self.extendAction || response.actionIdentifier == Self.activateAgainAction || response.actionIdentifier == UNNotificationDefaultActionIdentifier,
               let json = response.notification.request.content.userInfo["roleKey"] as? String,
               let key = try? JSONDecoder().decode(RoleKey.self, from: Data(json.utf8)) else { return }

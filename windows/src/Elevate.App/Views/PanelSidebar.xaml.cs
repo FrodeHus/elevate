@@ -138,7 +138,7 @@ public sealed partial class PanelSidebar : UserControl
     private static string Signature(AppModel model)
     {
         var sb = new StringBuilder();
-        sb.Append(model.SettingsSection).Append(model.SettingsSections.Count).Append(model.IsConfigured).Append('#').Append(model.PanelSelection).Append(model.PanelContent.GetType().Name).Append('#').Append(model.TotalActiveCount)
+        sb.Append(model.SettingsSection).Append(model.SettingsSections.Count).Append(model.IsConfigured).Append('#').Append(model.PanelSelection).Append(model.PanelContent.GetType().Name).Append('#').Append(model.TotalActiveCount).Append('#').Append(model.AccessView).Append(model.PendingApprovalCount)
             .Append('#').Append(model.ProfilesCollapsed).Append(model.TenantsCollapsed).Append(model.TenantsNeedAttention);
         var hotKey = model.Settings.HotKeyProfileId is { } hk && model.Settings.HotKey is { } binding ? $"{hk}:{binding.Display}" : string.Empty;
         sb.Append("#hk:").Append(hotKey).Append("#profiles:").Append(model.Profiles.Count);
@@ -174,12 +174,25 @@ public sealed partial class PanelSidebar : UserControl
 
     private void DrawOverview(AppModel model)
     {
-        var active = model.PanelContent is PanelContent.Home;
+        var home = model.PanelContent is PanelContent.Home;
+        var active = home && model.AccessView != AccessView.Review;
         var all = model.PanelContent is PanelContent.RoleList;
         var activeRow = Row(active, 32, $"Active access, {model.TotalActiveCount}", model.OpenActiveOverview);
         var fg = active ? OnAccent : "TextFillColorPrimaryBrush";
         activeRow.Content = Line(Icon("\uE823", 12, fg), Label("Active access", fg, false), Count(model.TotalActiveCount, active));
         OverviewPanel.Children.Add(activeRow);
+        // Requests waiting for you, every account and tenant; there only while there are some.
+        if (model.PendingApprovalCount is > 0 and var waiting)
+        {
+            var reviewing = home && model.AccessView == AccessView.Review;
+            var reviewRow = Row(reviewing, 32, $"To review, {waiting}", () => model.OpenReview());
+            fg = reviewing ? OnAccent : "TextFillColorPrimaryBrush";
+            var count = Count(waiting, reviewing);
+            count.Foreground = Res("ElevateAttentionBrush");
+            reviewRow.Content = Line(Icon("\uE8FA", 12, fg), Label("To review", fg, false), count);
+            OverviewPanel.Children.Add(reviewRow);
+        }
+
         var allRow = Row(all, 32, "All tenants", model.BrowseAllTenants);
         fg = all ? OnAccent : "TextFillColorPrimaryBrush";
         allRow.Content = Line(Icon("\uE80F", 12, fg), Label("All tenants", fg, false), null);

@@ -44,7 +44,9 @@ public static class Dto
 
     public sealed record Approval(
         string Id, string RequestId, string Requester, string Target, string Kind, string Action, string? Scope, string TenantId, string Tenant,
-        string Account, string? Duration, DateTimeOffset? RequestedAt, string? Justification, bool Decidable);
+        string Account, string? Duration, DateTimeOffset? RequestedAt, string? Justification, bool Decidable,
+        string? ScopePath = null, string? TargetId = null, bool CanDecide = false, string? PortalReason = null,
+        string? ScopeText = null, string? ExactReference = null, string? Request = null);
 
     public sealed record CatalogueEntry(string TemplateId, string DisplayName, string Description, bool IsPrivileged);
 
@@ -258,7 +260,8 @@ public static class Views
         return new Dto.Approval(
             ShortId.For(r), r.Id, r.RequesterName, r.TargetName, KindName(r.Kind), r.Action.ToString().ToLowerInvariant(), r.ScopeCaption,
             r.TenantKey.TenantId, session.TenantName(r.TenantKey), session.AccountName(r.TenantKey.IdentityId),
-            r.RequestedDuration is { } d ? Iso(d) : null, r.CreatedAt, r.Justification, r.Action == ApprovalAction.Activate);
+            r.RequestedDuration is { } d ? Iso(d) : null, r.CreatedAt, r.Justification, r.CanDecide,
+            r.ScopePath, r.TargetId, r.CanDecide, r.PortalReason, session.ScopeText(r), r.ExactReference, r.ActionTitle);
     }
 
     public static Dto.Outcome Outcome(ElevateSession session, ActivationOutcome outcome, DateTimeOffset now)
@@ -461,35 +464,39 @@ public static class Views
         table.AddColumn("[grey]ID[/]");
         table.AddColumn("Requester");
         table.AddColumn("Role / group");
-        table.AddColumn("Tenant");
+        table.AddColumn("Tenant · account");
+        table.AddColumn("Request");
         table.AddColumn("Duration");
-        table.AddColumn("Requested");
+        table.AddColumn("Submitted");
         table.AddColumn("Reason");
         foreach (var r in requests)
         {
-            var target = Markup.Escape(r.TargetName);
-            if (r.ScopeCaption is { } caption)
-            {
-                target += $" [grey]{Markup.Escape(caption)}[/]";
-            }
-
-            if (r.Action != ApprovalAction.Activate)
-            {
-                target += " [yellow](decide in the portal)[/]";
-            }
-
             table.AddRow(
                 $"[grey]{ShortId.For(r)}[/]",
                 Markup.Escape(r.RequesterName),
-                target,
-                Markup.Escape(session.TenantName(r.TenantKey)),
+                ApprovalTarget(session, r),
+                Markup.Escape($"{session.TenantName(r.TenantKey)} · {session.AccountName(r.TenantKey.IdentityId)}"),
+                Markup.Escape(r.ActionTitle) + (r.CanDecide ? string.Empty : " [yellow](decide in the portal)[/]"),
                 r.RequestedDuration is { } d ? Markup.Escape(Countdown.Label(d)) : "—",
-                r.CreatedAt is { } at ? Markup.Escape(Countdown.Label(now - at) + " ago") : "—",
+                Markup.Escape(Submitted(r, now)),
                 Markup.Escape(r.Justification ?? "—"));
         }
 
         return table;
     }
+
+    /// <summary>Target, scope in words and, where two targets could share a name, the exact reference.</summary>
+    public static string ApprovalTarget(ElevateSession session, ApprovalRequest r)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(r);
+        var text = $"{Markup.Escape(r.TargetName)}\n[grey]{Markup.Escape(session.ScopeText(r))}[/]";
+        return r.ExactReference is { } exact ? text + $"\n[grey]{Markup.Escape(exact)}[/]" : text;
+    }
+
+    public static string Submitted(ApprovalRequest r, DateTimeOffset now) => r.CreatedAt is { } at
+        ? $"{at.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)} ({Countdown.Label(now - at)} ago)"
+        : "Time unavailable";
 
     // MARK: Access packages
 

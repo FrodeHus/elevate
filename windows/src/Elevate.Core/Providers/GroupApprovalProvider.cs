@@ -51,7 +51,9 @@ public sealed class GroupApprovalProvider : IApprovalProvider
             justification: r.Justification,
             requestedDuration: GraphApprovals.Duration(r.ScheduleInfo),
             createdAt: r.CreatedDateTime,
-            decisionRef: r.Id))];
+            decisionRef: r.Id,
+            targetId: r.GroupId,
+            scopePath: r.AccessId))];
     }
 
     public Task DecideAsync(ApprovalRequest request, bool approve, string justification, Identity identity, CancellationToken ct = default)

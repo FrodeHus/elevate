@@ -13,6 +13,7 @@ public struct AzureApprovalProvider: ApprovalProvider {
     // MARK: Wire models
 
     struct RequestProperties: Decodable {
+        let scope: String?
         let roleDefinitionId: String?
         let principalId: String?
         let requestType: String?
@@ -52,6 +53,7 @@ public struct AzureApprovalProvider: ApprovalProvider {
                 id: r.name, tenantKey: tenant.id, kind: kind, action: GraphApprovals.action(r.properties.requestType),
                 targetName: expanded?.roleDefinition?.displayName ?? r.properties.roleDefinitionId ?? r.name,
                 scopeCaption: AzureResourceProvider.caption(expanded),
+                targetId: r.properties.roleDefinitionId, scopePath: r.properties.scope,
                 requesterName: expanded?.principal?.displayName ?? r.properties.principalId ?? "Unknown",
                 justification: r.properties.justification,
                 requestedDuration: r.properties.scheduleInfo?.expiration?.duration.flatMap(ISO8601Duration.parse),

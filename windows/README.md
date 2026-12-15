@@ -110,9 +110,11 @@ and their durations in place, and deletes; clicking a profile shows it in the fl
 duration for each entry, the remembered reason, ticket and start time, and the run window shows the
 same form for the global shortcut), **Ctrl-click** Activate or a profile to go straight
 through with the last reason and duration when the policy allows it, and a **global shortcut**
-(Settings) that runs one profile the same way. Requests waiting for *your* approval appear in an
-**Approvals** group above the active roles in **Active access** with Approve and Deny; a toast announces each new
-request once, and the tray icon carries an orange dot while any are pending. Confirmations (sign
+(Settings) that runs one profile the same way. **Active access** has
+three lists, **Active**, **My requests** and **To review**, with counts and a menu for one account
+and tenant. **Review** on a request opens its window, which reads it again before sending
+**Approve** or **Deny**; a toast announces each new request once and opens To review, and the tray
+icon carries an orange dot while any are pending. Confirmations (sign
 out, remove a tenant, delete a profile) are dialogs rather than cards inside the flyout.
 
 The **Azure** view groups its eligibilities by scope instead of listing them flat: management

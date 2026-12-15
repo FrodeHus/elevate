@@ -159,6 +159,7 @@ public sealed partial class PanelView : UserControl
 
         // The filter is always there while there is a list to filter.
         SearchRow.Visibility = List.Visibility;
+        DrawAccessBar(_model);
         var eligible = List.Visibility == Visibility.Visible ? _groups.FirstOrDefault(g => g.Kind == GroupKind.Eligible) : null;
         EligibleBar.Visibility = eligible is null ? Visibility.Collapsed : Visibility.Visible;
         EligibleCount.Text = eligible?.Title ?? string.Empty;
@@ -197,9 +198,79 @@ public sealed partial class PanelView : UserControl
         }];
     }
 
+    /// <summary>Active access: the three lists with their counts, and the account and tenant they show.</summary>
+    private void DrawAccessBar(AppModel model)
+    {
+        var shown = List.Visibility == Visibility.Visible && model.PanelContent is PanelContent.Home && model.Identities.Count > 0;
+        AccessBar.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
+        if (!shown)
+        {
+            return;
+        }
+
+        foreach (var (button, view, title) in new[]
+        {
+            (AccessActiveButton, AccessView.Active, "Active"),
+            (AccessMineButton, AccessView.Mine, "My requests"),
+            (AccessReviewButton, AccessView.Review, "To review"),
+        })
+        {
+            var count = model.AccessCount(view);
+            button.Content = $"{title} {count}";
+            button.IsChecked = model.AccessView == view;
+            AutomationProperties.SetName(button, $"{title}, {count}");
+        }
+
+        var scope = model.AccessScope is { } key ? model.AccessScopeLabel(key) : "All accounts and tenants";
+        AccessScopeButton.Content = scope;
+        AutomationProperties.SetName(AccessScopeButton, "Showing: " + scope);
+        AccessScopeButton.Visibility = model.AccessScopeChoices.Count > 1 || model.AccessScope is not null ? Visibility.Visible : Visibility.Collapsed;
+        AllTenantsButton.Visibility = model.AccessScope is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void OnAccessViewClick(object sender, RoutedEventArgs e)
+    {
+        if (_model is not null && sender is FrameworkElement { Tag: string tag } && Enum.TryParse<AccessView>(tag, out var view))
+        {
+            _model.AccessView = view;
+        }
+
+        Refresh();
+    }
+
+    private void OnAllTenants(object sender, RoutedEventArgs e)
+    {
+        if (_model is not null)
+        {
+            _model.AccessScope = null;
+        }
+    }
+
     /// <summary>Status and Subscription menus, filled when opened so they always show the model's current choices.</summary>
     private void BuildFilterMenus()
     {
+        var access = new MenuFlyout();
+        access.Opening += (_, _) =>
+        {
+            access.Items.Clear();
+            if (_model is not { } model)
+            {
+                return;
+            }
+
+            var all = new RadioMenuFlyoutItem { Text = "All accounts and tenants", GroupName = "access", IsChecked = model.AccessScope is null };
+            all.Click += (_, _) => model.AccessScope = null;
+            access.Items.Add(all);
+            foreach (var tenant in model.AccessScopeChoices)
+            {
+                var key = tenant.Key;
+                var item = new RadioMenuFlyoutItem { Text = model.AccessScopeLabel(key), GroupName = "access", IsChecked = model.AccessScope == key };
+                item.Click += (_, _) => model.AccessScope = key;
+                access.Items.Add(item);
+            }
+        };
+        AccessScopeButton.Flyout = access;
+
         var status = new MenuFlyout();
         status.Opening += (_, _) =>
         {
@@ -547,7 +618,9 @@ public sealed partial class PanelView : UserControl
         OfflinePill.Visibility = tenant is null && !model.IsOnline ? Visibility.Visible : Visibility.Collapsed;
         AccessPackagesButton.Visibility = tenant?.AccessPackagesAvailable == true && !inPackages && !selecting ? Visibility.Visible : Visibility.Collapsed;
         TenantMenuButton.Visibility = tenant is null || selecting ? Visibility.Collapsed : Visibility.Visible;
-        SearchBox.PlaceholderText = tenant is null ? "Search roles" : $"Search roles in {tenant.DisplayName}";
+        SearchBox.PlaceholderText = tenant is not null ? $"Search roles in {tenant.DisplayName}"
+            : model.PanelContent is PanelContent.Home && model.AccessView != AccessView.Active ? "Search requester, role, scope, tenant or account"
+            : "Search roles";
     }
 
     /// <summary>The profile's title block: name, "N roles · M tenants" with the shortcut when bound, pin and the profile menu.</summary>
@@ -632,6 +705,9 @@ public sealed partial class PanelView : UserControl
             case PanelAction.ResetFilters:
                 _model.ResetFilters();
                 ResetSearch();
+                break;
+            case PanelAction.ShowReview:
+                _model.OpenReview(_model.PanelContent is PanelContent.Tenant t ? t.Key : _model.AccessScope);
                 break;
             default:
                 break;
@@ -950,19 +1026,11 @@ public sealed partial class PanelView : UserControl
 
     private static ApprovalRow? ApprovalOf(object sender) => (sender as FrameworkElement)?.DataContext as ApprovalRow;
 
-    private void OnApproveClick(object sender, RoutedEventArgs e)
+    private void OnReviewClick(object sender, RoutedEventArgs e)
     {
         if (ApprovalOf(sender) is { } row)
         {
-            App.Current.OpenDecision(row.RequestId, approve: true);
-        }
-    }
-
-    private void OnDenyClick(object sender, RoutedEventArgs e)
-    {
-        if (ApprovalOf(sender) is { } row)
-        {
-            App.Current.OpenDecision(row.RequestId, approve: false);
+            App.Current.OpenDecision(row.Request);
         }
     }
 
@@ -1044,12 +1112,58 @@ public sealed partial class PanelView : UserControl
         flyout.ShowAt(anchor);
     }
 
-    private void OnCancelScheduledClick(object sender, RoutedEventArgs e)
+    private void OnCancelScheduledClick(object sender, RoutedEventArgs e) =>
+        ConfirmWithdraw(sender, scheduled: true);
+
+    /// <summary>
+    /// Withdrawing or canceling asks first, naming the account, tenant, role and scope, with Keep
+    /// focused. Exactly the request on the row: a row without an instance names the role's only one.
+    /// </summary>
+    private void ConfirmWithdraw(object sender, bool scheduled)
     {
-        if (Row(sender) is { } row)
+        if (Row(sender) is not { } row || sender is not FrameworkElement anchor || _model is not { } model
+            || (row.Instance ?? model.Assignment(row.RoleKey)?.Id) is not { } id)
         {
-            DeactivateRow(row);
+            return;
         }
+
+        var keep = new Button { Content = scheduled ? "Keep schedule" : "Keep request" };
+        var confirm = new Button { Content = scheduled ? "Cancel schedule" : "Withdraw request" };
+        AutomationProperties.SetName(confirm, $"{confirm.Content} for {row.Name}");
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
+        buttons.Children.Add(keep);
+        buttons.Children.Add(confirm);
+        var content = new StackPanel { Spacing = 8, MaxWidth = 320 };
+        content.Children.Add(new TextBlock { Text = scheduled ? "Cancel this schedule?" : "Withdraw this request?", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+        var key = row.RoleKey;
+        var tenantName = model.Tenant(key.TenantKey)?.DisplayName ?? key.TenantId;
+        var caption = row.Detail?.EndsWith(" · " + tenantName, StringComparison.Ordinal) == true
+            ? row.Detail[..^(" · " + tenantName).Length]
+            : row.Detail;
+        var lines = new[]
+        {
+            model.SummaryName(key),
+            caption,
+            model.AccessScopeLabel(key.TenantKey),
+        };
+        content.Children.Add(new TextBlock { Text = string.Join("\n", lines.Where(x => !string.IsNullOrEmpty(x))), FontSize = 12, TextWrapping = TextWrapping.Wrap });
+        content.Children.Add(new TextBlock
+        {
+            Text = scheduled ? "Only a schedule that has not started is canceled." : "The approvers no longer see it.",
+            FontSize = 12,
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+        });
+        content.Children.Add(buttons);
+        var flyout = new Flyout { Content = content };
+        keep.Click += (_, _) => flyout.Hide();
+        confirm.Click += (_, _) =>
+        {
+            flyout.Hide();
+            _ = scheduled ? model.CancelScheduleAsync(id) : model.CancelPendingAsync(id);
+        };
+        flyout.Opened += (_, _) => keep.Focus(FocusState.Programmatic);
+        flyout.ShowAt(anchor);
     }
 
     private void DeactivateRow(RoleRow row)
@@ -1075,17 +1189,8 @@ public sealed partial class PanelView : UserControl
         if (error is not null) _model.Notice = error;
     }
 
-    private void OnCancelPendingClick(object sender, RoutedEventArgs e)
-    {
-        if (Row(sender) is { } row && _model is not null)
-        {
-            // Exactly the request on this row; a row without an instance names the role's only one.
-            if ((row.Instance ?? _model.Assignment(row.RoleKey)?.Id) is { } id)
-            {
-                _ = _model.CancelPendingAsync(id);
-            }
-        }
-    }
+    private void OnCancelPendingClick(object sender, RoutedEventArgs e) =>
+        ConfirmWithdraw(sender, scheduled: false);
 
     private void OnSelectClick(object sender, RoutedEventArgs e)
     {
@@ -1156,9 +1261,6 @@ public sealed partial class PanelView : UserControl
 
         switch (group.Kind)
         {
-            case GroupKind.Approvals:
-                _model.ToggleApprovals();
-                break;
             case GroupKind.ActiveNow when group.TenantKey is { } tenant:
                 _model.ToggleActiveGroup(tenant);
                 break;

@@ -1,3 +1,4 @@
+using Elevate.Core.Auth;
 using Elevate.Core.Coordination;
 using Elevate.Core.Models;
 
@@ -159,18 +160,95 @@ public sealed partial class ElevateSession
         }
 
         var assignment = Active.GetValueOrDefault(key) ?? throw new PimException(PimErrorKind.Unexpected, "That role is not active");
+        if (assignment.Status.Kind != AssignmentStatusKind.Active)
+        {
+            // Deactivating a schedule or a request would be a different act from the one asked for.
+            throw new PimException(PimErrorKind.Unexpected, "That role is not active yet; use 'elevate cancel' to withdraw a request or a schedule.");
+        }
+
         var identity = Identity(key.IdentityId) ?? throw new PimException(PimErrorKind.Unexpected, "Unknown account");
         await Coordinator.DeactivateAsync(assignment, identity, ct).ConfigureAwait(false);
         Mutate(() => Active.Remove(assignment.Id));
     }
 
-    public async Task CancelPendingAsync(RoleKey key, CancellationToken ct = default)
+    public const string ScheduleStarted = "This schedule has already started; nothing was changed.";
+    public const string ScheduleTooClose = "The schedule could not be canceled and starts within a minute, so nothing else was tried. Check it again once it starts.";
+
+    /// <summary>A fallback deactivation is sent only this far ahead of the start, so it can never land after it.</summary>
+    private static readonly TimeSpan ScheduleMargin = TimeSpan.FromMinutes(1);
+
+    /// <summary>
+    /// Withdraws the role's request awaiting approval, or its schedule before the start. The
+    /// assignment is read again first. Null when withdrawn; otherwise why nothing was sent.
+    /// </summary>
+    public async Task<string?> CancelPendingAsync(RoleKey key, CancellationToken ct = default)
     {
-        var assignment = Active.Instances(key).FirstOrDefault(a => a.Status.Kind != AssignmentStatusKind.Active) ?? Active.GetValueOrDefault(key)
-            ?? throw new PimException(PimErrorKind.Unexpected, "That role has no pending request");
+        // Provisioning is not offered: the request has been granted and only the service can finish it.
+        var a = Active.Instances(key).FirstOrDefault(x => x.Status.Kind is AssignmentStatusKind.PendingApproval or AssignmentStatusKind.Scheduled)
+            ?? throw new PimException(PimErrorKind.Unexpected, "That role has no request awaiting approval and no schedule");
         var identity = Identity(key.IdentityId) ?? throw new PimException(PimErrorKind.Unexpected, "Unknown account");
-        await Coordinator.CancelPendingRequestAsync(assignment, identity, ct).ConfigureAwait(false);
-        Mutate(() => Active.Remove(assignment.Id));
+        if (a.Status.Kind == AssignmentStatusKind.PendingApproval)
+        {
+            if (await ReadAgainAsync(a, identity, ct).ConfigureAwait(false) is { } live && live.Status.Kind != AssignmentStatusKind.PendingApproval)
+            {
+                return NoLongerPending;
+            }
+
+            await Coordinator.CancelPendingRequestAsync(a, identity, ct).ConfigureAwait(false);
+        }
+        else
+        {
+            // Once access is in effect a cancel or deactivation would end it, which nobody asked for.
+            bool Started(ActiveAssignment x) => x.Status.Kind != AssignmentStatusKind.Scheduled || x.StartDateTime <= Clock();
+            if (Started(a) || (await ReadAgainAsync(a, identity, ct).ConfigureAwait(false) is { } live && Started(live)))
+            {
+                return ScheduleStarted;
+            }
+
+            try
+            {
+                await Coordinator.CancelPendingRequestAsync(a, identity, ct).ConfigureAwait(false);
+            }
+            catch (PimException e) when (e.Kind != PimErrorKind.Network)
+            {
+                // Providers differ on whether cancel is accepted once the schedule exists, so a
+                // deactivation is tried instead, but only on a schedule just seen still waiting and
+                // well before its start. A network failure may have delivered the cancel: no fallback.
+                var again = await ReadAgainAsync(a, identity, ct).ConfigureAwait(false);
+                if (again is null)
+                {
+                    throw;
+                }
+
+                if (Started(again))
+                {
+                    return ScheduleStarted;
+                }
+
+                if (again.StartDateTime <= Clock() + ScheduleMargin)
+                {
+                    return ScheduleTooClose;
+                }
+
+                await Coordinator.DeactivateAsync(again, identity, ct).ConfigureAwait(false);
+            }
+        }
+
+        Mutate(() => Active.Remove(a.Id));
+        return null;
+    }
+
+    /// <summary>The same assignment as its provider lists it now; null when it lists none (it can lag behind a fresh request).</summary>
+    private async Task<ActiveAssignment?> ReadAgainAsync(ActiveAssignment a, Identity identity, CancellationToken ct)
+    {
+        if (Coordinator.Provider(a.RoleKey.Scope.Kind) is not { } provider || Tenant(a.RoleKey.TenantKey) is not { } tenant)
+        {
+            return null;
+        }
+
+        var live = await InteractionRetry.RunAsync(Tokens, identity, tenant.TenantId, provider.Scopes,
+            () => provider.ActiveAssignmentsAsync(identity, tenant, ct), ct: ct).ConfigureAwait(false);
+        return live.FirstOrDefault(x => x.IsSameInstance(a));
     }
 
     public static ActiveAssignment? AssignmentOf(ActivationResult result) => result switch

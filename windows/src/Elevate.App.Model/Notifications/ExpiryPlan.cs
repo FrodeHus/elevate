@@ -167,4 +167,34 @@ public static class ExpiryPlan
             return null;
         }
     }
+
+    /// <summary>A click on an approval toast: open To review at the request it names.</summary>
+    public const string ReviewAction = "review";
+
+    public const string RequestArgument = "request";
+
+    public static string EncodeRequest(ApprovalKey key)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        return Json.Serialize(key);
+    }
+
+    /// <summary>The request an approval toast names, or null when the arguments are not one.</summary>
+    public static ApprovalKey? RequestFor(IDictionary<string, string> arguments)
+    {
+        ArgumentNullException.ThrowIfNull(arguments);
+        if (!arguments.TryGetValue(ActionArgument, out var action) || action != ReviewAction || !arguments.TryGetValue(RequestArgument, out var json))
+        {
+            return null;
+        }
+
+        try
+        {
+            return Json.Deserialize<ApprovalKey>(json);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
 }

@@ -42,6 +42,9 @@ public class AzureApprovalProviderTests
         items.Select(i => i.ScopeCaption).Take(2).Should().Equal("rg-ops · resource group", "Contoso Production · subscription");
         items.Select(i => i.DecisionRef).Should().Equal("appr-1", "appr-2", "appr-4", "appr-5");
         items[0].TargetName.Should().Be("Reader");
+        items[0].ScopePath.Should().Be("/subscriptions/sub-1/resourceGroups/rg-ops");
+        items[0].SubscriptionId.Should().Be("sub-1");
+        items.Select(i => i.CanDecide).Should().Equal(true, false, false, false);
         items[1].TargetName.Should().Be("/subscriptions/sub-1/providers/Microsoft.Authorization/roleDefinitions/b24988ac-6180-42a0-ab88-20f7382dd24c");
         items[0].RequestedDuration.Should().Be(TimeSpan.FromHours(4));
         items[0].Justification.Should().Be("Incident 4711");

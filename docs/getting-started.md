@@ -11,7 +11,7 @@ and Windows. This guide takes you from a fresh install to a panel full of roles.
 > and confirmations open as dialogs instead of cards inside the panel.
 
 Other guides: [Activating roles](activating-roles.md), [Profiles and shortcuts](profiles-and-shortcuts.md),
-[Approving requests](approvals.md), [Requesting access packages](access-packages.md),
+[Requests and approvals](approvals.md), [Requesting access packages](access-packages.md),
 [Troubleshooting](troubleshooting.md), [The shared Elevate app](shared-app-registration.md).
 
 ## 1. Install
@@ -154,12 +154,16 @@ the role list, with a **home** tag on the account's own tenant.
 The panel has two parts: a **sidebar** that is always there, and a **main view** that shows one
 thing at a time.
 
-![The panel on Active access: the sidebar with Quick access and tenants, an approval, active roles grouped by tenant with their time left, and requests below](images/tutorials/panel-home.png)
+![The panel on Active access: the sidebar with To review, Quick access and tenants, then the Active, My requests and To review lists with active roles grouped by tenant and their time left](images/tutorials/panel-home.png)
 
 **The sidebar** (left) holds what you move between:
 
 - **Active access** shows everything in effect right now, with the number of active assignments
-  beside it.
+  beside it. Above the list, **Active**, **My requests** (your requests that wait for approval, a
+  later start or provisioning) and **To review** (other people's requests that wait for you) each
+  have their own count, and a menu narrows them to one account and tenant.
+- **To review** appears when requests wait for your decision, with their number. See
+  [Requests and approvals](approvals.md).
 - **All tenants** is the list of every role you can activate.
 - **Quick access** holds your starred roles (favorites) and your pinned profiles, saved
   selections you run with one click, with **All N** for the rest. See
@@ -181,15 +185,15 @@ the profile on screen is not pinned, the **All N** control is tinted instead.
 **The main view** (right) opens on **Active access**, or on a tenant when that was the last thing
 you looked at:
 
-- **Approvals** appears only when someone is waiting for your decision. See
-  [Approving requests](approvals.md).
-- Active roles come next, grouped by tenant and account, each with its time left and
+- **Active**, **My requests** and **To review** switch between access in effect, your own requests
+  and other people's requests waiting for you. See [Requests and approvals](approvals.md).
+- Under **Active**, roles are grouped by tenant and account, each with its time left and
   **Deactivate**. A role in its last fifteen minutes also offers **Extend**, which opens a review
   before the current access is ended and requested again. A role you hold through more than one assignment has a row for
   each.
-- **Requests** lists what is awaiting approval or scheduled to start, apart from what is active
-  and not counted with it.
-- The search field here covers active access only. With nothing active you get a short note and
+- **My requests** lists what is awaiting approval, scheduled to start or being provisioned, apart
+  from what is active and not counted with it.
+- The search field here covers the list you are on. With nothing active you get a short note and
   **Browse all roles**.
 - The line at the bottom of the panel says when the roles were last read, or what needs you: a
   sign-in, or a tenant that could not be read.
@@ -222,7 +226,7 @@ Select **All tenants** for the role list, or one tenant in the sidebar to see on
   button when the tenant offers them, and the tenant menu is the **⋯** beside it; see
   [Requesting access packages](access-packages.md).
 
-![One tenant selected: its header with the Access packages button, then its approvals, active roles and eligible roles](images/tutorials/panel-tenant.png)
+![One tenant selected: its header with the Access packages button, how many requests wait for review there, then its active and eligible roles](images/tutorials/panel-tenant.png)
 
 Click a tenant header in the list to collapse or expand it. The pills next to a tenant name tell
 you about limits, for example **manual roles** or **Azure roles only**; hover for the reason. A

@@ -13,11 +13,12 @@ extension View {
         _ title: String,
         message: String,
         confirmTitle: String,
+        cancelTitle: String = "Cancel",
         isPresented: Binding<Bool>,
         linksActiveAccess: Bool = false,
         confirm: @escaping () -> Void
     ) -> some View {
-        modifier(InlineConfirmationModifier(title: title, message: message, confirmTitle: confirmTitle,
+        modifier(InlineConfirmationModifier(title: title, message: message, confirmTitle: confirmTitle, cancelTitle: cancelTitle,
                                              linksActiveAccess: linksActiveAccess,
                                              isPresented: isPresented, confirm: confirm))
     }
@@ -27,6 +28,7 @@ private struct InlineConfirmationModifier: ViewModifier {
     let title: String
     let message: String
     let confirmTitle: String
+    let cancelTitle: String
     /// Removing local information ends no access: the card then offers the place that does.
     let linksActiveAccess: Bool
     @Binding var isPresented: Bool
@@ -37,7 +39,7 @@ private struct InlineConfirmationModifier: ViewModifier {
         VStack(alignment: .leading, spacing: 0) {
             content
             if isPresented {
-                InlineConfirmCard(title: title, message: message, confirmTitle: confirmTitle,
+                InlineConfirmCard(title: title, message: message, confirmTitle: confirmTitle, cancelTitle: cancelTitle,
                                    linksActiveAccess: linksActiveAccess,
                                    cancel: { isPresented = false },
                                    confirm: { isPresented = false; confirm() })
@@ -52,6 +54,7 @@ private struct InlineConfirmCard: View {
     let title: String
     let message: String
     let confirmTitle: String
+    let cancelTitle: String
     let linksActiveAccess: Bool
     let cancel: () -> Void
     let confirm: () -> Void
@@ -71,7 +74,7 @@ private struct InlineConfirmCard: View {
                 Spacer()
                 // Cancel is the default (emphasized, focused) button, matching how the dialogs it
                 // replaces read; Return activates it, never the destructive action beside it.
-                Button("Cancel", action: cancel)
+                Button(cancelTitle, action: cancel)
                     .keyboardShortcut(.cancelAction)
                     .buttonStyle(.borderedProminent)
                     .focused($cancelFocused)

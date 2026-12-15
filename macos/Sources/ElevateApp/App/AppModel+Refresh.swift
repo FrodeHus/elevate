@@ -8,13 +8,25 @@ extension AppModel {
     /// Called when the menu bar panel opens. Runs in its own task so closing the panel cannot cancel it.
     func panelOpened() {
         // A stale filter must never survive a reopen: the panel always opens showing everything.
-        searchQuery = ""
+        // The one exception is a return from reviewing a request, which comes back to its list.
+        let returning = keepsAccessView
+        keepsAccessView = false
+        if !returning {
+            searchQuery = ""
+            showActiveOverview = false
+            accessView = .active
+            accessScope = nil
+            accessOutcome = nil
+            lastReviewed = nil
+            reviewAnchor = nil
+        }
+        confirmingRequest = nil
+        requestErrors = [:]
         highlightedRole = nil
         // Nor an old deactivation outcome: "Connect to the internet…" means nothing an hour later.
         deactivationProgress = deactivationProgress.filter { $0.value == .working }
         panelIsOpen = true
         browsing = false
-        showActiveOverview = false
         // A "Sign out …?" card or the all-profiles popover must not be waiting when the panel comes back.
         signOutRequest = nil
         allProfilesOpen = false
@@ -104,6 +116,7 @@ extension AppModel {
         guard timedOut, generation == configGeneration, self.tenant(key) != nil else { return }
         let message = "Refresh timed out: nothing was read for \(Countdown.label(deadline)). Try again."
         tenantErrors[key] = message
+        for source in sources.keys where source.tenant == key { sources[source]?.problem = .failed(message) }
         logError("\(tenant.displayName): \(message)")
     }
 
@@ -166,6 +179,9 @@ extension AppModel {
         var kindsWithActive: Set<RoleScopeKind> = []
         var current: [ActiveAssignment] = []
         var azureOff = false
+        // Told apart from `kindsWithActive`, which a refused group read joins only to drop its rows.
+        var readAssignments: Set<RoleScopeKind> = []
+        var failedAssignments: [RoleScopeKind: any Error] = [:]
 
         for provider in providers {
             let kind = provider.kind
@@ -249,9 +265,13 @@ extension AppModel {
                 refreshProgress[key, default: 0] += 1
                 current += found
                 kindsWithActive.insert(kind)
+                readAssignments.insert(kind)
             } catch PIMError.interactionRequired where isEntra && consentBlocked {
+                failedAssignments[kind] = PIMError.consentRequired
             } catch PIMError.consentRequired where isEntra && consentBlocked {
-            } catch PIMError.signInDeclined, PIMError.interactionRequired {
+                failedAssignments[kind] = PIMError.consentRequired
+            } catch let error as PIMError where error == .signInDeclined || error == .interactionRequired {
+                failedAssignments[kind] = error
                 if interactive, !errors.contains(PIMError.signInDeclined.userMessage) { errors.append(PIMError.signInDeclined.userMessage) }
             } catch is CancellationError {
                 return
@@ -267,30 +287,49 @@ extension AppModel {
                 state.upsertTenant(tenant)
                 persist()
             } catch {
+                failedAssignments[kind] = error
                 errors.append("\(Self.label(kind)): \((error as? PIMError)?.userMessage ?? error.localizedDescription)")
             }
         }
 
         // Approvals are opportunistic: a 403, a missing consent or a network failure leaves the
-        // previous list for that tenant and kind untouched and surfaces nothing to the user.
+        // previous list for that tenant and kind untouched. To review says so beside that list; it
+        // is not a failure of the refresh.
         // `kinds` already excludes Entra and groups for a first-party sign-in, so those accounts
         // read only the Azure approvals.
         var readApprovals: [RoleScopeKind: [ApprovalRequest]] = [:]
+        var failedApprovals: [RoleScopeKind: any Error] = [:]
+        let readsBefore = approvalReads
         for kind in kinds where !(kind == .azureResource && azureOff) && !(kind == .entraDirectory && consentBlocked) {
             guard let provider = approvalProviders[kind] else { continue }
             let snapshot = tenant
-            if let found = try? await acquire(provider.scopes, { @Sendable in
-                try await provider.pendingApprovals(identity: identity, tenant: snapshot)
-            }) {
+            do {
+                readApprovals[kind] = try await acquire(provider.scopes) { @Sendable in
+                    try await provider.pendingApprovals(identity: identity, tenant: snapshot)
+                }
                 refreshProgress[key, default: 0] += 1
-                readApprovals[kind] = found
+            } catch {
+                failedApprovals[kind] = error
             }
         }
         // Given up on: the approvals reads above swallow the cancellation, and a half-read must not land.
         guard generation == configGeneration, !Task.isCancelled else { return }
-        if self.tenant(key) != nil, !readApprovals.isEmpty {
-            for (kind, list) in readApprovals { approvals[key, default: [:]][kind] = list }
-            await announceNewApprovals()
+        if self.tenant(key) != nil {
+            for (kind, error) in failedAssignments { markFailed(AccessSource(tenant: key, kind: kind, list: .mine), error) }
+            for (kind, error) in failedApprovals { markFailed(AccessSource(tenant: key, kind: kind, list: .review), error) }
+            for (kind, list) in readApprovals {
+                let source = AccessSource(tenant: key, kind: kind, list: .review)
+                // A decision replaced this list while it was being read: the newer one stands.
+                guard approvalReads[source] == readsBefore[source] else { continue }
+                storeApprovals(list, from: source)
+            }
+            // Kinds this sign-in can no longer read keep their last list, which can no longer be trusted.
+            if requestedKinds == nil {
+                for kind in (approvals[key] ?? [:]).keys where readApprovals[kind] == nil && failedApprovals[kind] == nil {
+                    markFailed(AccessSource(tenant: key, kind: kind, list: .review), PIMError.consentRequired)
+                }
+            }
+            if !readApprovals.isEmpty { await announceNewApprovals() }
         }
 
         guard generation == configGeneration else { return }
@@ -317,6 +356,7 @@ extension AppModel {
         active.removeAll { $0.roleKey.tenantKey == key && kindsWithActive.contains($0.roleKey.scope.kind) }
         // Every instance is kept; a second representation of one instance replaces the first.
         for a in current where !Self.isStaleRead(a, deactivated: deactivated[a.roleKey]) { active.upsert(a) }
+        for kind in readAssignments { markRead(AccessSource(tenant: key, kind: kind, list: .mine)) }
         if errors.isEmpty { latchScopeDefaults(key) }
         // Seen active, e.g. activated in the portal: it is in use even though we did not activate it.
         // A day's precision is ample against the 90-day window, and keeps a refresh from rewriting the state every time.
@@ -382,7 +422,7 @@ extension AppModel {
         }
     }
 
-    private static func label(_ kind: RoleScopeKind) -> String {
+    static func label(_ kind: RoleScopeKind) -> String {
         switch kind {
         case .entraDirectory: "Entra"
         case .azureResource: "Azure"

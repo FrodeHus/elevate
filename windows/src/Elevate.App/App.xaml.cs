@@ -64,6 +64,16 @@ public partial class App : Application
             }
         };
         // OnQuickExtend is left unset: every Extend, a legacy one-click toast included, opens the review.
+        _notifier.OnReview = key =>
+        {
+            if (Model is null)
+            {
+                return;
+            }
+
+            Model.OpenReview(key);
+            _flyout?.Show(_tray?.IconRect);
+        };
         try
         {
             _notifier.Register();
@@ -271,7 +281,12 @@ public partial class App : Application
                 OpenRunProfile(model.Profiles[0].Id);
                 break;
             case "decision" when model.ApprovalsOrdered.Count > 0:
-                OpenDecision(model.ApprovalsOrdered[0].Id, approve: true);
+                OpenDecision(model.ApprovalsOrdered[0].Key);
+                break;
+            case "review":
+                // After Show: opening the panel starts it on Active.
+                _flyout?.Show(_tray?.IconRect);
+                model.OpenReview();
                 break;
             default:
                 Log("Nothing to show for --show " + name);
@@ -412,8 +427,12 @@ public partial class App : Application
 
     public void OpenRunProfile(Guid profileId) => Open("run-profile:" + profileId, () => new RunProfileWindow(Model!, profileId));
 
-    public void OpenDecision(string requestId, bool approve) =>
-        Open($"decision:{requestId}:{approve}", () => new DecisionWindow(Model!, requestId, approve));
+    /// <summary>One review window per request, whichever list or window asked for it.</summary>
+    public void OpenDecision(ApprovalKey request)
+    {
+        Model!.ReviewOpened(request);
+        Open($"decision:{request.TenantKey.IdentityId}:{request.TenantKey.TenantId}:{request.Kind}:{request.RequestId}", () => new DecisionWindow(Model!, request));
+    }
 
     public void Quit()
     {

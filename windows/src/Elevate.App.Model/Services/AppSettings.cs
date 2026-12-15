@@ -49,9 +49,8 @@ public sealed class AppSettings : ObservableObject
     private string _pinnedClientId = string.Empty;
     private PanelTab _panelTab = PanelTab.All;
     private bool _collapsedActive;
-    private bool _collapsedApprovals;
-    private string _lastApprovalJustification = string.Empty;
     private HashSet<string> _seenApprovalIds = new(StringComparer.Ordinal);
+    private HashSet<ApprovalKey> _seenApprovals = [];
     private HotKeyBinding? _hotKey;
     private Guid? _hotKeyProfileId;
     private DateTimeOffset? _lastUpdateCheck;
@@ -95,9 +94,8 @@ public sealed class AppSettings : ObservableObject
         string? PinnedClientId = null,
         PanelTab? PanelTab = null,
         bool? CollapsedActive = null,
-        bool? CollapsedApprovals = null,
-        string? LastApprovalJustification = null,
         List<string>? SeenApprovalIds = null,
+        List<ApprovalKey>? SeenApprovals = null,
         HotKeyBinding? HotKey = null,
         Guid? HotKeyProfileId = null,
         DateTimeOffset? LastUpdateCheck = null,
@@ -329,35 +327,28 @@ public sealed class AppSettings : ObservableObject
         }
     }
 
-    /// <summary>Whether the flyout's pinned "Approvals" group is collapsed; remembered between launches.</summary>
-    public bool CollapsedApprovals
+    /// <summary>
+    /// Requests already notified about, by their full key, so a relaunch does not notify again.
+    /// Pruned after each full refresh to what is still pending or could not be read.
+    /// </summary>
+    public IReadOnlySet<ApprovalKey> SeenApprovals
     {
-        get => _collapsedApprovals;
+        get => _seenApprovals;
         set
         {
-            if (SetProperty(ref _collapsedApprovals, value))
+            ArgumentNullException.ThrowIfNull(value);
+            if (!_seenApprovals.SetEquals(value))
             {
-                Save();
-            }
-        }
-    }
-
-    /// <summary>The justification typed into the last decision window, used to prefill the next one.</summary>
-    public string LastApprovalJustification
-    {
-        get => _lastApprovalJustification;
-        set
-        {
-            if (SetProperty(ref _lastApprovalJustification, value ?? string.Empty))
-            {
+                _seenApprovals = [.. value];
+                OnPropertyChanged();
                 Save();
             }
         }
     }
 
     /// <summary>
-    /// Ids of approval requests already notified about, so a relaunch does not re-notify. Pruned
-    /// after each full refresh to the ids still pending.
+    /// Bare request ids older versions stored. Read only, so those requests are not announced
+    /// again; emptied once every list has been read under the new keys.
     /// </summary>
     public IReadOnlySet<string> SeenApprovalIds
     {
@@ -500,9 +491,10 @@ public sealed class AppSettings : ObservableObject
             // The previous release wrote "roles" on every save and had no collapsedProfiles, so that pair is "never chose".
             _panelTab = model.PanelTab is null || (model.PanelTab == PanelTab.Roles && model.CollapsedProfiles is null) ? PanelTab.All : model.PanelTab.Value;
             _collapsedActive = model.CollapsedActive ?? false;
-            _collapsedApprovals = model.CollapsedApprovals ?? false;
-            _lastApprovalJustification = model.LastApprovalJustification ?? string.Empty;
+            // collapsedApprovals and lastApprovalJustification of older versions are left unread: a
+            // stored reason must never fill in the next decision.
             _seenApprovalIds = new HashSet<string>(model.SeenApprovalIds ?? [], StringComparer.Ordinal);
+            _seenApprovals = [.. model.SeenApprovals ?? []];
             _hotKey = model.HotKey;
             _hotKeyProfileId = model.HotKeyProfileId;
             _lastUpdateCheck = model.LastUpdateCheck;
@@ -529,8 +521,9 @@ public sealed class AppSettings : ObservableObject
     private void Save()
     {
         var model = new FileModel(
-            _clientId, _customClientId, _pinnedClientId, PersistedTab(_panelTab), _collapsedActive, _collapsedApprovals, _lastApprovalJustification,
+            _clientId, _customClientId, _pinnedClientId, PersistedTab(_panelTab), _collapsedActive,
             _seenApprovalIds.Count == 0 ? null : [.. _seenApprovalIds.Order(StringComparer.Ordinal)],
+            _seenApprovals.Count == 0 ? null : [.. _seenApprovals.OrderBy(k => k.TenantKey.IdentityId, StringComparer.Ordinal).ThenBy(k => k.TenantKey.TenantId, StringComparer.Ordinal).ThenBy(k => k.Kind).ThenBy(k => k.RequestId, StringComparer.Ordinal)],
             _hotKey, _hotKeyProfileId, _lastUpdateCheck, _dismissedUpdateVersion,
             _dismissedTokenHintAccounts.Count == 0 ? null : [.. _dismissedTokenHintAccounts.Order(StringComparer.Ordinal)],
             _managedProfilesFetchedAt, _panelTenant, _collapsedProfiles, _collapsedTenants,

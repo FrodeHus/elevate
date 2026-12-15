@@ -47,7 +47,7 @@ struct PanelSidebar: View {
 
     private var overview: some View {
         VStack(alignment: .leading, spacing: 2) {
-            SidebarRowButton(selected: model.panelContent == .home,
+            SidebarRowButton(selected: model.panelContent == .home && model.accessView != .review,
                              accessibilityLabel: "Active access, \(model.totalActiveCount)", action: {
                 model.openActiveOverview()
             }) {
@@ -56,6 +56,18 @@ struct PanelSidebar: View {
                 Spacer(minLength: 0)
                 Text("\(model.totalActiveCount)").fontWeight(.semibold).monospacedDigit()
                     .foregroundStyle(model.totalActiveCount > 0 ? AnyShapeStyle(PanelTheme.active) : AnyShapeStyle(.secondary))
+            }
+            // Its own line: what waits on this user is not access they hold.
+            if model.pendingApprovalCount > 0 {
+                SidebarRowButton(selected: model.panelContent == .home && model.accessView == .review,
+                                 accessibilityLabel: "To review, \(model.pendingApprovalCount)", action: {
+                    model.openReview()
+                }) {
+                    Image(systemName: "person.badge.clock").frame(width: 14)
+                    Text("To review").lineLimit(1)
+                    Spacer(minLength: 0)
+                    Text("\(model.pendingApprovalCount)").fontWeight(.semibold).monospacedDigit().foregroundStyle(PanelTheme.attention)
+                }
             }
             SidebarRowButton(selected: model.panelContent == .roleList, accessibilityLabel: "All tenants", action: {
                 model.select(.allTenants)

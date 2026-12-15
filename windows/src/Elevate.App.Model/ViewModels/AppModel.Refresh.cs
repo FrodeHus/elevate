@@ -15,8 +15,20 @@ public sealed partial class AppModel
     public void PanelOpened()
     {
         // A stale filter must never survive a reopen: the panel always opens showing everything.
-        SearchQuery = string.Empty;
-        _activeOverview = false;
+        // The one exception is a return from reviewing a request, which comes back to its list.
+        var returning = _keepsAccessView;
+        _keepsAccessView = false;
+        if (!returning)
+        {
+            SearchQuery = string.Empty;
+            _activeOverview = false;
+            _accessView = AccessView.Active;
+            _accessScope = null;
+            _accessOutcome = null;
+            LastReviewed = null;
+        }
+
+        RequestErrors.Clear();
         Browsing = false;
         ForgetVanishedProfiles();
         ReopenProfileSelection();
@@ -137,6 +149,11 @@ public sealed partial class AppModel
                 {
                     var message = $"Refresh timed out: nothing was read for {Countdown.Label(RefreshDeadline)}. Try again.";
                     TenantErrors[key] = message;
+                    foreach (var source in Sources.Keys.Where(s => s.Tenant == key).ToList())
+                    {
+                        Sources[source] = Sources[source] with { Problem = new AccessProblem(AccessProblemKind.Failed, message) };
+                    }
+
                     LogError($"{tenant.DisplayName}: {message}");
                 }
             }
@@ -241,6 +258,8 @@ public sealed partial class AppModel
         var kindsWithActive = new HashSet<RoleScopeKind>();
         var current = new List<ActiveAssignment>();
         var azureOff = false;
+        var failedAssignments = new Dictionary<RoleScopeKind, Exception>();
+        var readAssignments = new HashSet<RoleScopeKind>();
 
         foreach (var provider in providers)
         {
@@ -385,12 +404,15 @@ public sealed partial class AppModel
 
                 current.AddRange(found);
                 kindsWithActive.Add(kind);
+                readAssignments.Add(kind);
             }
             catch (PimException e) when (isEntra && consentBlocked && e.Kind is PimErrorKind.InteractionRequired or PimErrorKind.ConsentRequired)
             {
+                failedAssignments[kind] = new PimException(PimErrorKind.ConsentRequired);
             }
             catch (PimException e) when (e.Kind is PimErrorKind.SignInDeclined or PimErrorKind.InteractionRequired)
             {
+                failedAssignments[kind] = e;
                 if (interactive)
                 {
                     AddDeclined(errors);
@@ -425,6 +447,7 @@ public sealed partial class AppModel
             }
             catch (Exception e)
             {
+                failedAssignments[kind] = e;
                 errors.Add($"{Label(kind)}: {Describe(e)}");
             }
         }
@@ -435,10 +458,12 @@ public sealed partial class AppModel
         }
 
         // Approvals are opportunistic: a 403, a missing consent or a network failure leaves the
-        // previous list for that tenant and kind untouched and surfaces nothing to the user.
-        // `kinds` already excludes Entra and groups for a first-party sign-in, so those accounts
-        // read only the Azure approvals.
+        // previous list for that tenant and kind in place. To review says so beside that list; it is
+        // not a failure of the refresh. `kinds` already excludes Entra and groups for a first-party
+        // sign-in, so those accounts read only the Azure approvals.
         var readApprovals = new Dictionary<RoleScopeKind, List<ApprovalRequest>>();
+        var failedApprovals = new Dictionary<RoleScopeKind, Exception>();
+        var readsBefore = new Dictionary<AccessSource, int>(ApprovalReads);
         foreach (var kind in kinds)
         {
             if ((kind == RoleScopeKind.AzureResource && azureOff) || (kind == RoleScopeKind.EntraDirectory && consentBlocked)
@@ -454,36 +479,65 @@ public sealed partial class AppModel
                 NoteRefreshProgress(key);
                 readApprovals[kind] = [.. found];
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (Tenant(key) is null || abandoned.IsCancellationRequested)
             {
-                // The tenant was removed while it was being read.
+                // The tenant was removed while it was being read, or the read was given up on.
                 return;
             }
-            catch (Exception)
+            catch (Exception e)
             {
-                // Keep the previous list; nothing to show the user.
+                // A timeout lands here too: the list stays, marked as not read again.
+                failedApprovals[kind] = e;
             }
         }
 
-        if (generation != ConfigGeneration)
+        if (generation != ConfigGeneration || abandoned.IsCancellationRequested)
         {
             return;
         }
 
-        if (Tenant(key) is not null && readApprovals.Count > 0)
+        if (Tenant(key) is not null)
         {
-            if (!Approvals.TryGetValue(key, out var byKind))
+            foreach (var kind in readAssignments)
             {
-                byKind = [];
-                Approvals[key] = byKind;
+                MarkRead(new AccessSource(key, kind, AccessList.Mine));
+            }
+
+            foreach (var (kind, error) in failedAssignments)
+            {
+                MarkFailed(new AccessSource(key, kind, AccessList.Mine), error);
+            }
+
+            foreach (var (kind, error) in failedApprovals)
+            {
+                MarkFailed(new AccessSource(key, kind, AccessList.Review), error);
             }
 
             foreach (var (kind, list) in readApprovals)
             {
-                byKind[kind] = list;
+                var source = new AccessSource(key, kind, AccessList.Review);
+                // A decision replaced this list while it was being read: the newer one stands.
+                if (ApprovalReads.GetValueOrDefault(source) != readsBefore.GetValueOrDefault(source))
+                {
+                    continue;
+                }
+
+                StoreApprovals(list, source);
             }
 
-            await AnnounceNewApprovalsAsync();
+            // Kinds this sign-in can no longer read keep their last list, which can no longer be trusted.
+            if (requestedKinds is null && Approvals.TryGetValue(key, out var byKind))
+            {
+                foreach (var kind in byKind.Keys.Where(k => !readApprovals.ContainsKey(k) && !failedApprovals.ContainsKey(k)).ToList())
+                {
+                    MarkFailed(new AccessSource(key, kind, AccessList.Review), new PimException(PimErrorKind.ConsentRequired));
+                }
+            }
+
+            if (readApprovals.Count > 0)
+            {
+                await AnnounceNewApprovalsAsync();
+            }
         }
 
         // Given up on: a newer refresh may have run since, and a late result must not land on top of it.

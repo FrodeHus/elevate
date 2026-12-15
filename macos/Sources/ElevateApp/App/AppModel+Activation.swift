@@ -339,26 +339,79 @@ extension AppModel {
 
     // MARK: Deactivation
 
+    static let scheduleStarted = "This activation has already started, so there is no schedule left to cancel. Nothing was ended."
+    static let scheduleTooClose = "The schedule could not be canceled and starts within a minute, so nothing else was tried. Check it again once it starts."
+    /// A fallback deactivation is sent only this far ahead of the start, so it can never land after it.
+    static let scheduleMargin: TimeInterval = 60
+
     /// Withdraws exactly this request, and only while it still waits for an approver.
     func cancelPending(_ id: AssignmentID) async {
-        let key = id.roleKey
-        guard !inFlight.contains(key), let a = active.instance(id), a.status == .pendingApproval,
-              let identity = self.identity(key.identityId) else { return }
+        guard let a = active.instance(id), a.status == .pendingApproval else { return }
+        await withdraw(a, done: "Request withdrawn") { identity in
+            if let live = try await self.readAgain(a, identity: identity), live.status != .pendingApproval { return Self.noLongerPending }
+            try await self.coordinator.cancelPendingRequest(a, identity: identity)
+            return nil
+        }
+    }
+
+    /// Cancels exactly this schedule, and only before it starts: once access is in effect the same
+    /// call would end it, which nobody asked for.
+    func cancelSchedule(_ id: AssignmentID) async {
+        guard let a = active.instance(id), a.status == .scheduled else { return }
+        func started(_ live: ActiveAssignment) -> Bool { live.status != .scheduled || live.startDateTime <= .now }
+        await withdraw(a, done: "Schedule canceled") { identity in
+            if started(a) { return Self.scheduleStarted }
+            if let live = try await self.readAgain(a, identity: identity), started(live) { return Self.scheduleStarted }
+            do {
+                try await self.coordinator.cancelPendingRequest(a, identity: identity)
+            } catch {
+                // Providers differ on whether cancel is accepted once the schedule exists, so a
+                // deactivation is tried instead, but only on a schedule just seen still waiting and
+                // well before its start. A network failure may have delivered the cancel: no fallback.
+                if case PIMError.network = error { throw error }
+                guard let live = try await self.readAgain(a, identity: identity) else { throw error }
+                if started(live) { return Self.scheduleStarted }
+                guard live.startDateTime > .now.addingTimeInterval(Self.scheduleMargin) else { return Self.scheduleTooClose }
+                try await self.coordinator.deactivate(live, identity: identity)
+            }
+            return nil
+        }
+    }
+
+    /// The same assignment as the service has it now; nil when it lists none. The service can lag
+    /// behind a request sent a moment ago, so nil alone does not mean the request is gone.
+    private func readAgain(_ a: ActiveAssignment, identity: Identity) async throws -> ActiveAssignment? {
+        guard let provider = coordinator.provider(for: a.roleKey.scope.kind), let tenant = self.tenant(a.roleKey.tenantKey) else { return nil }
+        return try await InteractionRetry.run(tokens: tokens, identity: identity, tenantId: tenant.tenantId, scopes: provider.scopes) { @Sendable in
+            try await provider.activeAssignments(identity: identity, tenant: tenant)
+        }.first { $0.isSameInstance(as: a) }
+    }
+
+    /// Runs `send`, which returns why it sent nothing when the request turned out to be settled.
+    private func withdraw(_ a: ActiveAssignment, done: String, _ send: (Identity) async throws -> String?) async {
+        let key = a.roleKey
+        guard !inFlight.contains(key), let identity = self.identity(key.identityId) else { return }
+        guard isOnline else { requestErrors[a.id] = "Offline. Reconnect to make changes."; return }
         let generation = configGeneration
+        requestErrors[a.id] = nil
+        accessOutcome = nil
         inFlight.insert(key)
         defer { inFlight.remove(key) }
         do {
-            try await coordinator.cancelPendingRequest(a, identity: identity)
+            let settled = try await send(identity)
             guard generation == configGeneration else { return }
-            active.remove(a.id)
-            stopWatchingPropagation(key)
+            if settled == nil { active.remove(a.id) }
+            if active[key] == nil { stopWatchingPropagation(key) }
+            accessOutcome = settled ?? done
             await rescheduleNotifications()
         } catch {
             guard generation == configGeneration else { return }
-            let message = (error as? PIMError)?.userMessage ?? error.localizedDescription
-            tenantErrors[key.tenantKey] = message
+            let message = Self.message(error)
+            requestErrors[a.id] = message
             logError("\(summaryName(for: key)): \(message)")
         }
+        // The list, the role's row and the counts all follow what the service says next.
+        refreshWhenIdle(key.tenantKey, kinds: [key.scope.kind])
     }
 
     /// Why this assignment's Deactivate is withheld: the service is told which schedule to end,
@@ -381,7 +434,8 @@ extension AppModel {
         return await deactivate(AssignmentID(roleKey: key, instance: all.first?.id.instance ?? ""))
     }
 
-    /// Deactivates exactly this instance: account, tenant, scope and the provider's own identifier.
+    /// Ends exactly this active instance: account, tenant, scope and the provider's own identifier.
+    /// A schedule is not access yet; `cancelSchedule` takes that one.
     @discardableResult
     func deactivate(_ id: AssignmentID) async -> DeactivationPhase {
         let key = id.roleKey
@@ -400,29 +454,15 @@ extension AppModel {
         }
         guard !active.isAmbiguous(a) else { return blocked(Self.ambiguousDeactivation) }
         deactivationTargets[key] = id
-        guard a.status == .active || a.status == .scheduled else {
-            return blocked("This assignment cannot be deactivated yet")
-        }
-        if a.status == .active {
-            let remaining = 300 - Date.now.timeIntervalSince(a.startDateTime)
-            if remaining > 0 { return blocked("Can be deactivated in \(Int(remaining.rounded(.up))) s (minimum active duration)") }
-        }
+        guard a.status == .active else { return blocked("This assignment cannot be deactivated yet") }
+        let remaining = 300 - Date.now.timeIntervalSince(a.startDateTime)
+        if remaining > 0 { return blocked("Can be deactivated in \(Int(remaining.rounded(.up))) s (minimum active duration)") }
         deactivationProgress[key] = .working
         let generation = configGeneration
         inFlight.insert(key)
         defer { inFlight.remove(key) }
         do {
-            // A booked-ahead activation is still only a request: withdraw it. Providers differ on
-            // whether cancel is accepted once the schedule exists, so fall back to a deactivation.
-            if a.status == .scheduled {
-                do {
-                    try await coordinator.cancelPendingRequest(a, identity: identity)
-                } catch {
-                    try await coordinator.deactivate(a, identity: identity)
-                }
-            } else {
-                try await coordinator.deactivate(a, identity: identity)
-            }
+            try await coordinator.deactivate(a, identity: identity)
             guard generation == configGeneration else { return .blocked("Configuration changed during deactivation") }
             active.remove(a.id)
             deactivated[key] = (a, .now)

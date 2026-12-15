@@ -594,60 +594,169 @@ public sealed partial class AppModel
 
     // MARK: Deactivation
 
+    public const string ScheduleStarted = "This schedule has already started, so nothing was canceled. Deactivate it if you no longer need it.";
+    public const string ScheduleTooClose = "The schedule could not be canceled and starts within a minute, so nothing else was tried. Check it again once it starts.";
+
+    /// <summary>A fallback deactivation is sent only this far ahead of the start, so it can never land after it.</summary>
+    private static readonly TimeSpan ScheduleMargin = TimeSpan.FromMinutes(1);
+
+    /// <summary>The later of the model's clock and real time: a start is never taken as still ahead because a clock lags.</summary>
+    private DateTimeOffset Now => Clock > DateTimeOffset.UtcNow ? Clock : DateTimeOffset.UtcNow;
+
+    /// <summary>What went wrong withdrawing or canceling a request, under its row.</summary>
+    public Dictionary<AssignmentId, string> RequestErrors { get; } = [];
+
     /// <summary>Withdraws exactly this request, and only while it still waits for an approver.</summary>
-    public async Task CancelPendingAsync(AssignmentId id, CancellationToken ct = default)
+    public Task CancelPendingAsync(AssignmentId id, CancellationToken ct = default)
     {
-        var key = id.RoleKey;
-        if (InFlight.Contains(key)
-            || Active.Instance(id) is not { Status.Kind: AssignmentStatusKind.PendingApproval } a
-            || Identity(key.IdentityId) is not { } identity)
+        if (Active.Instance(id) is not { Status.Kind: AssignmentStatusKind.PendingApproval } a)
         {
-            return;
+            return Task.CompletedTask;
         }
 
-        var generation = ConfigGeneration;
-        InFlight.Add(key);
-        Touch();
-        try
+        return WithdrawAsync(a, "Request withdrawn", async identity =>
         {
+            if (await ReadAgainAsync(a, identity, ct) is { } live && live.Status.Kind != AssignmentStatusKind.PendingApproval)
+            {
+                return NoLongerPending;
+            }
+
+            await Coordinator.CancelPendingRequestAsync(a, identity, ct);
+            return null;
+        }, ct);
+    }
+
+    /// <summary>
+    /// Cancels exactly this schedule, and only before it starts: once access is in effect the same
+    /// call would end it, which nobody asked for.
+    /// </summary>
+    public Task CancelScheduleAsync(AssignmentId id, CancellationToken ct = default)
+    {
+        if (Active.Instance(id) is not { Status.Kind: AssignmentStatusKind.Scheduled } a)
+        {
+            return Task.CompletedTask;
+        }
+
+        bool Started(ActiveAssignment live) => live.Status.Kind != AssignmentStatusKind.Scheduled || live.StartDateTime <= Now;
+        return WithdrawAsync(a, "Schedule canceled", async identity =>
+        {
+            if (Started(a) || (await ReadAgainAsync(a, identity, ct) is { } seen && Started(seen)))
+            {
+                return ScheduleStarted;
+            }
 
             try
             {
                 await Coordinator.CancelPendingRequestAsync(a, identity, ct);
-                if (generation != ConfigGeneration)
+            }
+            catch (PimException e) when (e.Kind != PimErrorKind.Network)
+            {
+                // Providers differ on whether cancel is accepted once the schedule exists, so a
+                // deactivation is tried instead, but only on a schedule just seen still waiting and
+                // well before its start. A network failure may have delivered the cancel: no fallback.
+                if (await ReadAgainAsync(a, identity, ct) is not { } live)
                 {
-                    return;
+                    throw;
                 }
 
+                if (Started(live))
+                {
+                    return ScheduleStarted;
+                }
+
+                if (live.StartDateTime <= Now + ScheduleMargin)
+                {
+                    return ScheduleTooClose;
+                }
+
+                await Coordinator.DeactivateAsync(live, identity, ct);
+            }
+
+            return null;
+        }, ct);
+    }
+
+    /// <summary>
+    /// The same assignment as the service has it now; null when it lists none. The service can lag
+    /// behind a request sent a moment ago, so null alone does not mean the request is gone.
+    /// </summary>
+    private async Task<ActiveAssignment?> ReadAgainAsync(ActiveAssignment a, Identity identity, CancellationToken ct)
+    {
+        if (Coordinator.Provider(a.RoleKey.Scope.Kind) is not { } provider || Tenant(a.RoleKey.TenantKey) is not { } tenant)
+        {
+            return null;
+        }
+
+        var found = await InteractionRetry.RunAsync(Tokens, identity, tenant.TenantId, provider.Scopes,
+            () => provider.ActiveAssignmentsAsync(identity, tenant, ct), ct: ct);
+        return found.FirstOrDefault(x => x.IsSameInstance(a));
+    }
+
+    /// <summary>Runs <paramref name="send"/>, which returns why it sent nothing when the request turned out to be settled.</summary>
+    private async Task WithdrawAsync(ActiveAssignment a, string done, Func<Identity, Task<string?>> send, CancellationToken ct)
+    {
+        var key = a.RoleKey;
+        if (InFlight.Contains(key) || Identity(key.IdentityId) is not { } identity)
+        {
+            return;
+        }
+
+        if (!IsOnline)
+        {
+            RequestErrors[a.Id] = "Offline. Reconnect to make changes.";
+            Touch();
+            return;
+        }
+
+        var generation = ConfigGeneration;
+        RequestErrors.Remove(a.Id);
+        AccessOutcome = null;
+        InFlight.Add(key);
+        Touch();
+        try
+        {
+            var settled = await send(identity);
+            if (generation != ConfigGeneration)
+            {
+                return;
+            }
+
+            if (settled is null)
+            {
                 Active.Remove(a.Id);
-                if (!Active.ContainsKey(key))
-                {
-                    StopWatchingPropagation(key);
-                }
+            }
 
-                await RescheduleNotificationsAsync();
-            }
-            catch (OperationCanceledException)
+            if (!Active.ContainsKey(key))
             {
-                throw;
+                StopWatchingPropagation(key);
             }
-            catch (Exception e)
-            {
-                if (generation != ConfigGeneration)
-                {
-                    return;
-                }
 
-                var message = Describe(e);
-                TenantErrors[key.TenantKey] = message;
-                LogError($"{SummaryName(key)}: {message}");
+            AccessOutcome = settled ?? done;
+            await RescheduleNotificationsAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception e)
+        {
+            if (generation != ConfigGeneration)
+            {
+                return;
             }
+
+            var message = Describe(e);
+            RequestErrors[a.Id] = message;
+            LogError($"{SummaryName(key)}: {message}");
         }
         finally
         {
             InFlight.Remove(key);
             Touch();
         }
+
+        // The list, the role's row and the counts all follow what the service says next.
+        RefreshWhenIdle(key.TenantKey, key.Scope.Kind);
     }
 
     public const string AmbiguousDeactivation =
@@ -695,25 +804,16 @@ public sealed partial class AppModel
                 return;
             }
 
+            // A schedule is canceled through CancelScheduleAsync, which checks it has not started.
+            if (a.Status.Kind == AssignmentStatusKind.Scheduled)
+            {
+                LogError($"{SummaryName(key)}: a scheduled activation is canceled, not deactivated");
+                return;
+            }
+
             try
             {
-                // A booked-ahead activation is still only a request: withdraw it. Providers differ on
-                // whether cancel is accepted once the schedule exists, so fall back to a deactivation.
-                if (a.Status.Kind == AssignmentStatusKind.Scheduled)
-                {
-                    try
-                    {
-                        await Coordinator.CancelPendingRequestAsync(a, identity, ct);
-                    }
-                    catch (PimException)
-                    {
-                        await Coordinator.DeactivateAsync(a, identity, ct);
-                    }
-                }
-                else
-                {
-                    await Coordinator.DeactivateAsync(a, identity, ct);
-                }
+                await Coordinator.DeactivateAsync(a, identity, ct);
 
                 if (generation != ConfigGeneration)
                 {

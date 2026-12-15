@@ -55,6 +55,9 @@ extension AppModel {
     /// Explicit navigation keeps the overview visible even after the last assignment expires.
     func openActiveOverview() {
         select(.allTenants)
+        accessView = .active
+        accessScope = nil
+        accessOutcome = nil
         searchQuery = ""
         selectMode = false
         settings.collapsedActive = false

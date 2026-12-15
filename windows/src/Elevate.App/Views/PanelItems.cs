@@ -182,6 +182,13 @@ public sealed class RoleRow : PanelItem
 
     public string? FailedText { get => _failedText; set => SetProperty(ref _failedText, value); }
 
+    /// <summary>"Last read 10:25" while the list behind a request could not be read again; a note, not a failure.</summary>
+    public string? StaleText { get => _staleText; set => SetProperty(ref _staleText, value); }
+
+    private string? _staleText;
+
+    public Visibility StaleVisibility => string.IsNullOrEmpty(StaleText) || !string.IsNullOrEmpty(FailedText) ? Visibility.Collapsed : Visibility.Visible;
+
     public bool ShowActivate { get => _showActivate; set => SetProperty(ref _showActivate, value); }
 
     public bool ShowExtend { get => _showExtend; set => SetProperty(ref _showExtend, value); }
@@ -322,7 +329,10 @@ public sealed class RoleRow : PanelItem
 
     public bool ExtendEnabled => Online;
 
-    public bool CancelEnabled => Online;
+    /// <summary>False while the list behind a request could not be read again: it may be inspected, not changed.</summary>
+    public bool Actionable { get; set; } = true;
+
+    public bool CancelEnabled => Online && Actionable;
 
     /// <summary>Copies every displayed value from a freshly built row of the same key.</summary>
     public void CopyFrom(RoleRow other)
@@ -340,12 +350,14 @@ public sealed class RoleRow : PanelItem
         StatusText = other.StatusText;
         StatusTooltip = other.StatusTooltip;
         FailedText = other.FailedText;
+        StaleText = other.StaleText;
         ShowActivate = other.ShowActivate;
         ShowExtend = other.ShowExtend;
         ShowDeactivate = other.ShowDeactivate;
         DeactivateEnabled = other.DeactivateEnabled;
         DeactivateTooltip = other.DeactivateTooltip;
         ShowCancel = other.ShowCancel;
+        Actionable = other.Actionable;
         ShowCancelPending = other.ShowCancelPending;
         DeactivationPhase = other.DeactivationPhase;
         InFlight = other.InFlight;
@@ -485,65 +497,86 @@ public sealed class ScopeRow : PanelItem
     }
 }
 
-/// <summary>One request awaiting this user's decision, in the pinned "Approvals" group.</summary>
-public sealed class ApprovalRow(string requestId) : PanelItem
+/// <summary>
+/// One request from someone else that waits on this user, in To review. Nothing is decided from the
+/// row: its one button opens the request in full.
+/// </summary>
+public sealed class ApprovalRow(ApprovalKey request) : PanelItem
 {
     private string _requesterName = string.Empty;
-    private string _target = string.Empty;
-    private string _caption = string.Empty;
-    private string? _justification;
+    private string _summary = string.Empty;
+    private string _scope = string.Empty;
+    private string? _reference;
+    private string _owner = string.Empty;
+    private string _submitted = string.Empty;
+    private string? _stale;
     private string? _error;
     private bool _inFlight;
     private bool _canDecide;
-    private bool _online = true;
 
-    public override string Key { get; } = "approval:" + requestId;
+    public override string Key { get; } = $"approval:{request.TenantKey.IdentityId}:{request.TenantKey.TenantId}:{request.Kind}:{request.RequestId}";
 
-    public string RequestId { get; } = requestId;
+    public ApprovalKey Request { get; } = request;
 
     public string RequesterName { get => _requesterName; set => SetProperty(ref _requesterName, value); }
 
-    /// <summary>"Reader · rg-ops · resource group": the target with its scope caption.</summary>
-    public string Target { get => _target; set => SetProperty(ref _target, value); }
+    /// <summary>"Owner · 2 h · Activation".</summary>
+    public string Summary { get => _summary; set => SetProperty(ref _summary, value); }
 
-    /// <summary>"Contoso · 4 h · 2 hours ago".</summary>
-    public string Caption { get => _caption; set => SetProperty(ref _caption, value); }
+    /// <summary>"Azure · Production / rg-payments · Resource group".</summary>
+    public string Scope { get => _scope; set => SetProperty(ref _scope, value); }
 
-    public string? Justification { get => _justification; set => SetProperty(ref _justification, value); }
+    /// <summary>The exact path or id, shown only when another request would read the same.</summary>
+    public string? Reference { get => _reference; set => SetProperty(ref _reference, value); }
+
+    /// <summary>"Contoso · alex@contoso.com".</summary>
+    public string Owner { get => _owner; set => SetProperty(ref _owner, value); }
+
+    /// <summary>"Submitted 09:12", or "Time unavailable".</summary>
+    public string Submitted { get => _submitted; set => SetProperty(ref _submitted, value); }
+
+    /// <summary>"Last read 10:25" while the list behind the row could not be read again.</summary>
+    public string? Stale { get => _stale; set => SetProperty(ref _stale, value); }
 
     public string? Error { get => _error; set => SetProperty(ref _error, value); }
 
     public bool InFlight { get => _inFlight; set => SetProperty(ref _inFlight, value); }
 
-    /// <summary>Only an activation can be decided through the APIs; extend, renew and other point at the portal.</summary>
+    /// <summary>An activation Elevate can decide is reviewed here; anything else shows its details and the portal.</summary>
     public bool CanDecide { get => _canDecide; set => SetProperty(ref _canDecide, value); }
 
-    public bool Online { get => _online; set => SetProperty(ref _online, value); }
+    public string ButtonText => CanDecide ? "Review" : "Details";
+
+    public string AutomationName => $"{ButtonText}, {RequesterName}, {Summary}, {Scope}, {Owner}, {Submitted}";
 
     public Visibility InFlightVisibility => InFlight ? Visibility.Visible : Visibility.Collapsed;
 
-    public Visibility DecideVisibility => CanDecide && !InFlight ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility ButtonVisibility => InFlight ? Visibility.Collapsed : Visibility.Visible;
 
-    public Visibility PortalVisibility => !CanDecide && !InFlight ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility ReferenceVisibility => string.IsNullOrEmpty(Reference) ? Visibility.Collapsed : Visibility.Visible;
+
+    public Visibility StaleVisibility => string.IsNullOrEmpty(Stale) ? Visibility.Collapsed : Visibility.Visible;
 
     public Visibility ErrorVisibility => string.IsNullOrEmpty(Error) ? Visibility.Collapsed : Visibility.Visible;
 
     public void CopyFrom(ApprovalRow other)
     {
         RequesterName = other.RequesterName;
-        Target = other.Target;
-        Caption = other.Caption;
-        Justification = other.Justification;
+        Summary = other.Summary;
+        Scope = other.Scope;
+        Reference = other.Reference;
+        Owner = other.Owner;
+        Submitted = other.Submitted;
+        Stale = other.Stale;
         Error = other.Error;
         InFlight = other.InFlight;
         CanDecide = other.CanDecide;
-        Online = other.Online;
         OnPropertyChanged(string.Empty);
     }
 }
 
 /// <summary>What an <see cref="ActionRow"/> does when pressed.</summary>
-public enum PanelAction { BrowseAll, SearchAllTenants, SelectRoles, ResetFilters }
+public enum PanelAction { BrowseAll, SearchAllTenants, SelectRoles, ResetFilters, ShowReview }
 
 /// <summary>A row that is a button: Browse all roles on Home, "N more in other tenants", the Select roles hint.</summary>
 public sealed class ActionRow(PanelAction action, string text, string? caption) : PanelItem
@@ -566,7 +599,7 @@ public sealed class ActionRow(PanelAction action, string text, string? caption) 
 
     public Visibility BrowseVisibility => Action == PanelAction.BrowseAll ? Visibility.Visible : Visibility.Collapsed;
 
-    public Visibility LinkVisibility => Action is PanelAction.SearchAllTenants or PanelAction.ResetFilters ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility LinkVisibility => Action is PanelAction.SearchAllTenants or PanelAction.ResetFilters or PanelAction.ShowReview ? Visibility.Visible : Visibility.Collapsed;
 
     public Visibility HintVisibility => Action == PanelAction.SelectRoles ? Visibility.Visible : Visibility.Collapsed;
 
@@ -897,15 +930,39 @@ public static class PanelListBuilder
         ArgumentNullException.ThrowIfNull(model);
         var groups = new List<PanelGroup>();
         TenantKey? scope = model.PanelContent is PanelContent.Tenant t ? t.Key : null;
+        if (model.PanelContent is PanelContent.Home)
+        {
+            AddAccessNotices(groups, model);
+        }
+
         foreach (var block in model.PanelBlocks(now))
         {
             switch (block.Kind)
             {
                 case PanelBlockKind.Approvals:
-                    groups.Add(ApprovalsGroup(model, scope, now));
+                    groups.Add(ApprovalsGroup(model));
                     break;
                 case PanelBlockKind.ActiveNow:
                     AddActiveAccess(groups, model, now);
+                    break;
+                case PanelBlockKind.Requests:
+                    groups.Add(RequestsGroup(model, now));
+                    break;
+                case PanelBlockKind.AccessEmpty:
+                {
+                    var (title, detail) = model.EmptyText(model.AccessView);
+                    groups.Add(Plain("access-empty", new EmptyCardRow(title, detail ?? string.Empty)));
+                    if (model.AccessView == AccessView.Active && !model.IsFiltering && model.AccessCount(AccessView.Review) is > 0 and var waiting)
+                    {
+                        groups.Add(Plain("access-review", new ActionRow(PanelAction.ShowReview, $"{waiting} to review", null)));
+                    }
+
+                    break;
+                }
+
+                case PanelBlockKind.ReviewSummary:
+                    groups.Add(Plain("review-summary", new ActionRow(
+                        PanelAction.ShowReview, $"{block.Count} request{(block.Count == 1 ? "" : "s")} to review", "Show them in Active access, To review")));
                     break;
                 case PanelBlockKind.EmptyCard:
                     // A search filters Active access where it is; with nothing left it says so and offers the whole list.
@@ -991,30 +1048,54 @@ public static class PanelListBuilder
         return group;
     }
 
-    private static PanelGroup ApprovalsGroup(AppModel model, TenantKey? scope, DateTimeOffset now)
+    /// <summary>What happened last, then what could not be read: above the rows, in the same list.</summary>
+    private static void AddAccessNotices(List<PanelGroup> groups, AppModel model)
     {
-        var approvals = model.ApprovalsIn(scope);
-        var group = new PanelGroup("approvals", GroupKind.Approvals)
+        var group = new PanelGroup("access-notices", GroupKind.Plain);
+        if (model.AccessOutcome is { } outcome)
         {
-            Title = "Approvals",
-            PendingCount = approvals.Count,
-            Expanded = !model.CollapsedApprovals,
-        };
-        if (group.Expanded)
+            group.Add(new NoteRow("access-outcome:" + outcome, outcome));
+        }
+
+        foreach (var notice in model.AccessNotices(model.AccessView))
         {
-            foreach (var request in approvals)
-            {
-                group.Add(ApprovalRowFor(model, request, now));
-            }
+            group.Add(new NoteRow("access-notice:" + notice.Id, notice.Text));
+        }
+
+        if (group.Count > 0)
+        {
+            groups.Add(group);
+        }
+    }
+
+    /// <summary>To review: one row per request, oldest first, with no header of its own.</summary>
+    private static PanelGroup ApprovalsGroup(AppModel model)
+    {
+        var group = new PanelGroup("approvals", GroupKind.Plain);
+        foreach (var request in model.ApprovalsIn(model.AccessScope))
+        {
+            group.Add(ApprovalRowFor(model, request));
         }
 
         return group;
     }
 
-    /// <summary>Active access: one group per account and tenant, soonest to end first, then the requests on their way.</summary>
+    /// <summary>My requests: this user's own requests that are not access yet, each naming its account and tenant.</summary>
+    private static PanelGroup RequestsGroup(AppModel model, DateTimeOffset now)
+    {
+        var group = new PanelGroup("requests", GroupKind.Plain);
+        foreach (var assignment in model.AccessRequestRows)
+        {
+            group.Add(SummaryRow(model, assignment, now, withTenant: true));
+        }
+
+        return group;
+    }
+
+    /// <summary>Active access: one group per account and tenant, soonest to end first.</summary>
     private static void AddActiveAccess(List<PanelGroup> groups, AppModel model, DateTimeOffset now)
     {
-        foreach (var (tenantKey, rows) in model.ActiveAccessGroups)
+        foreach (var (tenantKey, rows) in model.ActiveAccessGroups.Where(g => model.AccessScope is not { } s || g.Tenant == s))
         {
             var group = new PanelGroup("active:" + tenantKey.IdentityId + ":" + tenantKey.TenantId, GroupKind.ActiveNow)
             {
@@ -1034,29 +1115,6 @@ public static class PanelListBuilder
 
             groups.Add(group);
         }
-
-        var requests = model.RequestRows;
-        if (requests.Count == 0)
-        {
-            return;
-        }
-
-        // Not access yet: listed apart and outside the active counts.
-        var pending = new PanelGroup("requests", GroupKind.ActiveNow)
-        {
-            Title = "Requests",
-            PendingCount = requests.Count,
-            Expanded = !model.CollapsedActive,
-        };
-        if (pending.Expanded)
-        {
-            foreach (var assignment in requests)
-            {
-                pending.Add(SummaryRow(model, assignment, now, withTenant: true));
-            }
-        }
-
-        groups.Add(pending);
     }
 
     /// <summary>
@@ -1419,29 +1477,27 @@ public static class PanelListBuilder
         return row;
     }
 
-    private static ApprovalRow ApprovalRowFor(AppModel model, ApprovalRequest request, DateTimeOffset now)
+    private static ApprovalRow ApprovalRowFor(AppModel model, ApprovalRequest request)
     {
-        var caption = new List<string> { model.ApprovalTenantName(request) };
+        var summary = new List<string> { request.TargetName };
         if (request.RequestedDuration is { } d)
         {
-            caption.Add(Countdown.Label(d));
+            summary.Add(Countdown.Label(d));
         }
 
-        if (request.CreatedAt is { } created)
-        {
-            caption.Add(Relative(created, now));
-        }
-
-        return new ApprovalRow(request.Id)
+        summary.Add(request.ActionTitle);
+        return new ApprovalRow(request.Key)
         {
             RequesterName = request.RequesterName,
-            Target = string.IsNullOrEmpty(request.ScopeCaption) ? request.TargetName : $"{request.TargetName} · {request.ScopeCaption}",
-            Caption = string.Join(" · ", caption),
-            Justification = request.Justification ?? "No reason given",
-            Error = model.ApprovalErrors.GetValueOrDefault(request.Id),
-            InFlight = model.DecisionInFlight.Contains(request.Id),
-            CanDecide = request.Action == ApprovalAction.Activate,
-            Online = model.IsOnline,
+            Summary = string.Join(" · ", summary),
+            Scope = model.ApprovalScopeText(request),
+            Reference = model.HasTwin(request) ? request.ExactReference : null,
+            Owner = model.AccessScopeLabel(request.TenantKey),
+            Submitted = request.CreatedAt is { } created ? $"Submitted {AppModel.Time(created)}" : "Time unavailable",
+            Stale = model.StaleCaption(AppModel.SourceOf(request.Key)),
+            Error = model.ApprovalErrors.GetValueOrDefault(request.Key),
+            InFlight = model.DecisionInFlight.Contains(request.Key),
+            CanDecide = request.CanDecide,
         };
     }
 
@@ -1553,7 +1609,8 @@ public static class PanelListBuilder
             case AssignmentStatusKind.Scheduled:
                 row.Status = RowStatus.Scheduled;
                 row.StatusText = $"starts in {Countdown.Until(assignment.StartDateTime, now)}";
-                row.ShowCancel = true;
+                // Once it has started the same call would end access: the row offers nothing then.
+                row.ShowCancel = assignment.StartDateTime > now;
                 break;
             case AssignmentStatusKind.PendingApproval:
                 row.Status = RowStatus.Pending;
@@ -1577,6 +1634,18 @@ public static class PanelListBuilder
         // Only a real eligibility can be checked; one already checked can always be let go.
         row.SelectEnabled = row.Selected || model.CanSelect(key);
         row.FailedText = model.DeactivationErrors.GetValueOrDefault(key) ?? row.FailedText;
+        if (assignment is not null && assignment.Status.Kind != AssignmentStatusKind.Active)
+        {
+            var source = AppModel.SourceOf(assignment);
+            row.Actionable = model.CanAct(source);
+            row.FailedText = model.RequestErrors.GetValueOrDefault(assignment.Id) ?? row.FailedText;
+            row.StaleText = model.StaleCaption(source);
+        }
+        else
+        {
+            row.Actionable = true;
+            row.StaleText = null;
+        }
         row.RaiseAll();
     }
 

@@ -12,7 +12,7 @@ enum PanelRoute: Codable, Hashable {
     case runProfile(UUID)
     case deactivateProfile(UUID)
     case manageProfiles
-    case decide(requestId: String, approve: Bool)
+    case review(ApprovalKey)
 }
 
 /// A scheduled "access package expired" notification: the assignment id keys it, so repeated
@@ -28,8 +28,14 @@ protocol ExpiryNotifying: Sendable {
     func reschedule(assignments: [ActiveAssignment], names: [RoleKey: String], tenantNames: [TenantKey: String]) async
     /// Posts a notification immediately; used to report the outcome of a quick activation.
     func notify(title: String, body: String) async
+    /// Posts a notification whose click opens To review at this request.
+    func notifyApproval(title: String, body: String, request: ApprovalKey) async
     /// Replaces the set of access package expiries to notify about at their end dates.
     func setPackageExpiries(_ expiries: [PackageExpiry]) async
+}
+
+extension ExpiryNotifying {
+    func notifyApproval(title: String, body: String, request: ApprovalKey) async { await notify(title: title, body: body) }
 }
 
 struct NoopNotifier: ExpiryNotifying {

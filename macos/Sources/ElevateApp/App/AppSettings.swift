@@ -30,8 +30,7 @@ final class AppSettings {
     static let collapsedActiveKey = "collapsedActive"
     static let sidebarProfilesCollapsedKey = "sidebarProfilesCollapsed"
     static let sidebarTenantsCollapsedKey = "sidebarTenantsCollapsed"
-    static let collapsedApprovalsKey = "collapsedApprovals"
-    static let lastApprovalJustificationKey = "lastApprovalJustification"
+    static let seenApprovalsKey = "seenApprovals"
     static let seenApprovalIdsKey = "seenApprovalIds"
     static let hotKeyKey = "hotKey"
     static let hotKeyProfileKey = "hotKeyProfileId"
@@ -137,26 +136,18 @@ final class AppSettings {
         didSet { defaults.set(sidebarTenantsCollapsed, forKey: Self.sidebarTenantsCollapsedKey) }
     }
 
-    /// Whether the panel's pinned "Approvals" section is collapsed; remembered between launches.
-    var collapsedApprovals: Bool {
-        didSet { defaults.set(collapsedApprovals, forKey: Self.collapsedApprovalsKey) }
-    }
-
-    /// The justification typed into the last decision sheet, used to prefill the next one.
-    var lastApprovalJustification: String {
-        didSet { defaults.set(lastApprovalJustification, forKey: Self.lastApprovalJustificationKey) }
-    }
-
-    /// Ids of approval requests already notified about, as JSON, so a relaunch does not re-notify.
-    /// Pruned after each refresh to the ids still pending.
-    var seenApprovalIds: Set<String> {
+    /// Approval requests already notified about, as JSON, so a relaunch does not re-notify.
+    var seenApprovals: Set<ApprovalKey> {
         didSet {
-            if let data = try? JSONEncoder().encode(seenApprovalIds) {
-                defaults.set(data, forKey: Self.seenApprovalIdsKey)
-            } else {
-                defaults.removeObject(forKey: Self.seenApprovalIdsKey)
-            }
+            guard seenApprovals != oldValue, let data = try? JSONEncoder().encode(seenApprovals) else { return }
+            defaults.set(data, forKey: Self.seenApprovalsKey)
         }
+    }
+
+    /// The bare request ids older versions stored. Only read, to keep an upgrade from announcing
+    /// the same requests again, and emptied once every list has been read.
+    var seenApprovalIds: Set<String> {
+        didSet { if seenApprovalIds.isEmpty { defaults.removeObject(forKey: Self.seenApprovalIdsKey) } }
     }
 
     /// The global shortcut, stored as JSON. Nil means no shortcut is registered.
@@ -286,8 +277,9 @@ final class AppSettings {
         collapsedActive = defaults.bool(forKey: Self.collapsedActiveKey)
         sidebarProfilesCollapsed = defaults.bool(forKey: Self.sidebarProfilesCollapsedKey)
         sidebarTenantsCollapsed = defaults.bool(forKey: Self.sidebarTenantsCollapsedKey)
-        collapsedApprovals = defaults.bool(forKey: Self.collapsedApprovalsKey)
-        lastApprovalJustification = defaults.string(forKey: Self.lastApprovalJustificationKey) ?? ""
+        // Older versions kept the last decision's reason to prefill the next one.
+        defaults.removeObject(forKey: "lastApprovalJustification")
+        seenApprovals = defaults.data(forKey: Self.seenApprovalsKey).flatMap { try? JSONDecoder().decode(Set<ApprovalKey>.self, from: $0) } ?? []
         seenApprovalIds = (defaults.data(forKey: Self.seenApprovalIdsKey)).flatMap { try? JSONDecoder().decode(Set<String>.self, from: $0) } ?? []
         hotKey = (defaults.data(forKey: Self.hotKeyKey)).flatMap { try? JSONDecoder().decode(HotKeyBinding.self, from: $0) }
         hotKeyProfileId = (defaults.string(forKey: Self.hotKeyProfileKey)).flatMap(UUID.init(uuidString:))

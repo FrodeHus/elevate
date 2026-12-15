@@ -9,6 +9,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- macOS, Windows: **Active access** has three lists, **Active**, **My requests** and **To
+  review**, each with its own count for the chosen account and tenant, and a menu to narrow them to
+  one with **Show all tenants** to go back. **To review** is also in the sidebar while requests
+  wait for you, and a tenant's own view says how many wait there. Search covers requester, role,
+  scope, tenant and account; requests are oldest first, with **Time unavailable** when the service
+  gives no time.
+- macOS, Windows: a request is decided from a review window that shows the requester, role or
+  group, scope, the account you decide as, tenant, duration, submission time and the full reason,
+  with the exact path or ID when two requests would read the same. **Approve…** and **Deny…** start
+  with an empty reason (Deny needs one), Return never sends, and Elevate reads the request again
+  before sending: a request someone else settled says **This request is no longer pending.**, a
+  changed one is shown again, and one decision is never sent twice. Extend, renew and unknown
+  requests open the Entra admin center or Azure Portal instead. The confirmation says **Approval
+  submitted** or **Denial submitted**, not that access was granted.
+- macOS, Windows: a notification for a new request opens **To review** on its account and tenant.
+  Requests are tracked by account, tenant, kind and ID, so the same ID in two tenants is two
+  requests; requests already announced by an earlier version are not announced again.
+- macOS, Windows: when a list of requests cannot be read, the last read stays visible with its
+  time and a note above it; you can open those requests, but deciding or withdrawing waits for a
+  refresh. The other lists keep working.
+- macOS, Windows: **Withdraw…** and **Cancel schedule…** ask first, naming the account, tenant,
+  role and scope, and check the request again before sending. A schedule that has started is never
+  canceled or ended by it.
+- CLI: `elevate approvals` lists requests oldest first with their scope, exact reference, tenant ·
+  account, request type and submission time; JSON adds `scopePath`, `targetId`, `canDecide`,
+  `portalReason`, `scopeText` and `exactReference`. An ID that matches requests in several tenants
+  or providers is refused with the candidates listed. A denial needs `--reason` (or asks for one),
+  portal-only requests are refused with the portal to use, and the request is read again before
+  sending. Short request IDs now include the kind, so IDs printed by earlier versions may differ.
+- CLI: `elevate cancel` asks first (`--yes` skips it), withdraws only a request that is still
+  waiting, and never cancels a schedule that has started.
+- macOS, Windows, CLI: the last approval reason is no longer remembered or filled in.
+- Docs: [Requests and approvals](docs/approvals.md) replaces "Approving requests", and the guide
+  pictures show the new lists.
 - macOS, Windows: **Settings** has pages of its own (**General**, **Accounts**, **App
   registration**, **Shortcut**, **Organization** when your organization manages Elevate, **About &
   support**) and **Back to roles**, which returns to the view you left with its search, filters and

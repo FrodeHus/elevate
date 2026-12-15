@@ -104,7 +104,7 @@
               width="516"
               height="532"
               fetchpriority="high"
-              alt="Elevate panel on Active access: a sidebar of quick access items and tenants beside a pending approval, active roles grouped by tenant with their time left, and requests."
+              alt="Elevate panel on Active access: a sidebar with To review and tenants, the Active, My requests and To review lists with their counts, and active roles grouped by tenant with their time left."
             />
             <figcaption>macOS panel · Sample data</figcaption>
           </figure>
@@ -305,11 +305,11 @@
                     <div class="ep-scene" data-beats="035">
                       <div data-beats="03">
                         <div class="ep-bar">
-                          <svg width="9" height="9"><use href="#ep-chevron" /></svg>Approvals<small class="is-orange">1</small>
+                          <svg width="9" height="9"><use href="#ep-chevron" /></svg>To review<small class="is-orange">1</small>
                         </div>
                         <div class="ep-approval">
-                          <span class="ep-text"><strong>Sam Chen</strong><span>Exchange Administrator</span><small>Contoso · 2 h · 14 minutes ago</small></span>
-                          <span class="ep-btn is-blue">Approve</span><span class="ep-btn">Deny</span>
+                          <span class="ep-text"><strong>Sam Chen</strong><span>Exchange Administrator · 2 h</span><small>Contoso · alex.rivera@contoso.com</small></span>
+                          <span class="ep-btn">Review</span>
                         </div>
                       </div>
                       <div class="ep-bar">
@@ -343,11 +343,6 @@
                         <i class="ep-dot"></i>
                         <span class="ep-text"><span>Key Vault Secrets Officer</span><small>Fabrikam · alex.rivera@contoso.com</small></span>
                         <span class="ep-right">58 min</span><span class="ep-btn">Deactivate</span>
-                      </div>
-                      <div class="ep-row ep-active">
-                        <i class="ep-dot is-orange"></i>
-                        <span class="ep-text"><span>Global Administrator<svg class="ep-shield"><use href="#ep-shield" /></svg></span><small>Contoso · alex.rivera@contoso.com</small></span>
-                        <span class="ep-right">awaiting approval</span><span class="ep-btn">Cancel</span>
                       </div>
                       <div class="ep-browse" data-beats="0">
                         <span class="ep-text"><span>Browse all roles</span><small>10 in 3 tenants</small></span>
@@ -499,7 +494,8 @@
                   system tray or terminal.
                 </p>
                 <p class="feature-detail">
-                  See active roles and pending approvals together on Home, jump
+                  See active roles, your own requests and approvals waiting on you
+                  under Active access, jump
                   to any tenant from the sidebar, and search by role, tenant or
                   account.
                 </p>
@@ -1005,7 +1001,7 @@
             ><span aria-hidden="true">↗</span></a
           ><a
             href="https://github.com/FrodeHus/elevate/blob/main/docs/approvals.md"
-            ><span>Approving requests</span
+            ><span>Requests and approvals</span
             ><span aria-hidden="true">↗</span></a
           ><a
             href="https://github.com/FrodeHus/elevate/blob/main/docs/access-packages.md"
