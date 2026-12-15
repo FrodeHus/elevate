@@ -10,7 +10,9 @@ struct PanelSidebar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 7) {
-                Image(systemName: "chevron.up.2").font(.title3.weight(.heavy)).foregroundStyle(Color.accentColor)
+                // The app's own mark (the menu bar icon's template), not a look-alike symbol.
+                Image("MenuBarIcon").renderingMode(.template).resizable().scaledToFit().frame(width: 18, height: 18)
+                    .foregroundStyle(Color.accentColor)
                     .accessibilityHidden(true)
                 Text("Elevate").font(.title2.bold())
             }
