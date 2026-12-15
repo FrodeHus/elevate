@@ -15,7 +15,13 @@ struct PanelHeader: View {
                 profileTitle(profile)
             } else {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(model.panelContent == .settings ? "Settings" : model.identities.isEmpty || model.startupError != nil ? "Elevate" : model.panelContent == .home ? "Active access" : "All tenants").font(.title3.bold())
+                    Text(model.panelContent == .settings ? "Settings" : model.identities.isEmpty || model.startupError != nil ? "Elevate" : model.panelContent == .home ? "Active access" : "All tenants").font(.title2.bold())
+                    if model.panelContent == .home, !model.identities.isEmpty {
+                        let n = model.totalActiveCount
+                        let tenants = model.state.tenants.count { model.activeNowCount(in: $0.id) > 0 }
+                        Text(n == 0 ? "No active assignments" : "\(n) active assignment\(n == 1 ? "" : "s") across \(tenants) tenant\(tenants == 1 ? "" : "s")")
+                            .font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                    }
                     if let caption = model.branding?.headerCaption {
                         Text(caption)
                             .font(.caption2)
@@ -64,11 +70,11 @@ struct PanelHeader: View {
 
     private func profileTitle(_ profile: ActivationProfile) -> some View {
         let tenants = Set(profile.entries.map(\.roleKey.tenantKey)).count
-        let caption = profile.isSidebarFavorite ? "Favorite" : "\(ProfileSummary.caption(entries: profile.entries)) · \(tenants) tenant\(tenants == 1 ? "" : "s")"
+        let caption = profile.isSidebarFavorite ? "Favorite" : "Activation profile · \(ProfileSummary.caption(entries: profile.entries)) in \(tenants) tenant\(tenants == 1 ? "" : "s")"
         return HStack(spacing: 8) {
-            if !profile.isSidebarFavorite { Image(systemName: "bolt.fill").foregroundStyle(Color.accentColor) }
+            if !profile.isSidebarFavorite { Image(systemName: "bolt").font(.title3).foregroundStyle(.purple) }
             VStack(alignment: .leading, spacing: 1) {
-                Text(profile.name).font(.headline).lineLimit(1)
+                Text(profile.name).font(.title3.bold()).lineLimit(1)
                 HStack(spacing: 6) {
                     Text(caption).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     if model.settings.hotKeyProfileId == profile.id, let hotKey = model.settings.hotKey {
@@ -97,6 +103,7 @@ struct PanelHeader: View {
                 Button { model.handleEscape() } label: { Image(systemName: "chevron.left") }
                     .help("Back").accessibilityLabel("Back")
             }
+            TenantMonogram(name: tenant.displayName, tenantId: tenant.id.tenantId, size: 30)
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 6) {
                     Text(tenant.displayName).font(.title3.bold()).lineLimit(1)
