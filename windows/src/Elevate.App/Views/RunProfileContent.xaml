@@ -30,6 +30,9 @@
                 <DatePicker x:Name="StartDate" Visibility="Collapsed" DateChanged="OnStartChanged" />
                 <TimePicker x:Name="StartTime" Visibility="Collapsed" MinuteIncrement="5" TimeChanged="OnStartTimeChanged" />
             </StackPanel>
+            <!-- Why Run is unavailable for the chosen start: a time the clock change skips or repeats. -->
+            <TextBlock x:Name="StartProblem" Visibility="Collapsed" FontSize="12" TextWrapping="Wrap"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.LiveSetting="Polite" />
             <StackPanel Spacing="6">
                 <TextBlock Text="Reason" FontSize="13" />
                 <TextBox x:Name="Reason" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" MaxHeight="120" TextChanged="OnInputChanged"

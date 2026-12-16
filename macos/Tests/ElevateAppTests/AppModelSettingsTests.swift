@@ -132,6 +132,36 @@ struct AppModelSettingsTests {
         #expect(model.tenants(for: "own").count == 1)
     }
 
+    @Test func defaultRegistrationWaitsForRequestsOfAnyAccount() async throws {
+        let settings = makeSettings()
+        settings.clientId = Self.savedId
+        let model = await makeModel(settings: settings, ownAppViaLoopback: true)
+        defer { cleanup(model) }
+        var state = AppState()
+        state.identities = [Sample.identity("own"), Sample.identity("pin", method: .pinned(Self.newId))]
+        for id in ["own", "pin"] { state.upsertTenant(Sample.tenant(identityId: id)) }
+        model.state = state
+        model.signInNeeded = []
+        // An account the change does not sign out still loses its running request to the reset.
+        let pinned = RoleKey(identityId: "pin", tenantId: "tenant-pin", scope: .entraDirectory(roleDefinitionId: "r", directoryScopeId: "/"))
+        func refused() -> Bool {
+            do { _ = try model.changeDefaultRegistration(to: Self.newId, reviewed: ["own"]); return false }
+            catch { return (error as? PIMError)?.userMessage == AppModel.requestInFlightNotice }
+        }
+        model.inFlight = [pinned]
+        #expect(refused())
+        model.inFlight = []
+        model.decisionInFlight = [ApprovalKey(tenantKey: pinned.tenantKey, kind: .entraDirectory, requestId: "req")]
+        #expect(refused())
+        model.decisionInFlight = []
+        model.signInsInFlight = 1
+        #expect(refused())
+        #expect(model.settings.clientId == Self.savedId)
+        #expect(model.inFlight.isEmpty && model.signInNeeded.isEmpty)
+        model.signInsInFlight = 0
+        #expect(try model.changeDefaultRegistration(to: Self.newId, reviewed: ["own"]))
+    }
+
     @Test func managedDefaultRegistrationCannotBeChanged() async {
         let managed = ManagedConfiguration.load(from: DictionaryManagedSource(["ClientId": Self.savedId]))
         let model = await makeModel(managed: managed)

@@ -223,12 +223,17 @@ public sealed partial class AppModel
     /// </summary>
     public IReadOnlyList<Identity> DefaultRegistrationAccounts => [.. State.Identities.Where(i => i.SignInMethod == SignInMethod.OwnApp)];
 
+    /// <summary>Whether an activation, deactivation, decision or sign-in is running for any account, so the default registration must not change now.</summary>
+    public bool IsRequestInFlight => InFlight.Count > 0 || DecisionInFlight.Count > 0 || SignInInFlight.Count > 0;
+
+    public const string RequestInFlightNotice = "Wait for the request in progress to finish.";
+
     /// <summary>
     /// Applies a reviewed change of the default registration. <paramref name="reviewed"/> is the ids
     /// of the accounts the user was shown; false, with nothing changed, when that list no longer
     /// holds, so the caller shows the new one and asks again.
     /// </summary>
-    /// <exception cref="InvalidOperationException">The organization manages the client id.</exception>
+    /// <exception cref="InvalidOperationException">The organization manages the client id, or a request is in flight.</exception>
     /// <exception cref="PimException">The id is not a GUID, or is already the default.</exception>
     public bool ChangeDefaultRegistration(string raw, IEnumerable<string> reviewed)
     {

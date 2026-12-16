@@ -160,11 +160,18 @@ public sealed partial class RunProfileContent : UserControl
             SetText(TicketSystem, session.TicketSystem);
             ScheduleToggle.IsOn = session.ScheduleStart;
             StartDate.Visibility = StartTime.Visibility = session.ScheduleStart ? Visibility.Visible : Visibility.Collapsed;
-            // The pickers show wall-clock time, whatever offset the start was stored with.
-            var start = session.StartAt.ToLocalTime();
-            if (StartDate.Date.Date != start.Date) StartDate.Date = start;
-            var time = new TimeSpan(start.Hour, start.Minute - start.Minute % 5, 0);
-            if (StartTime.Time != time) StartTime.Time = time;
+            // The pickers show wall-clock time, whatever offset the start was stored with. A refused
+            // time stays in the pickers, next to why, rather than snapping back to the kept start.
+            if (session.StartProblem is null)
+            {
+                var start = session.StartAt.ToLocalTime();
+                if (StartDate.Date.Date != start.Date) StartDate.Date = start;
+                var time = new TimeSpan(start.Hour, start.Minute - start.Minute % 5, 0);
+                if (StartTime.Time != time) StartTime.Time = time;
+            }
+
+            StartProblem.Text = session.StartProblem ?? string.Empty;
+            StartProblem.Visibility = session.ScheduleStart && session.StartProblem is not null ? Visibility.Visible : Visibility.Collapsed;
 
             foreach (var row in _rows)
             {

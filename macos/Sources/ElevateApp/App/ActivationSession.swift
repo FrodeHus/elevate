@@ -56,15 +56,15 @@ final class ActivationSession {
 
     /// Why the form cannot be sent, said beside its button; nil when it can. `extending` is the live
     /// assignment an Extend would end: it has no scheduling (a later start would revoke access now).
-    func problem(extending: AssignmentID? = nil, now: Date = .now) -> String? {
+    func problem(extending: AssignmentID? = nil, now: Date = .now, zone: TimeZone = .current) -> String? {
         if !ManagedPolicy.justificationAccepted(justification, required: justificationRequired, minimum: minimumJustification) {
             return minimumJustification > 0 ? "Enter a justification of at least \(minimumJustification) characters." : "Enter a justification."
         }
         if needsTicket && ticketNumber.trimmingCharacters(in: .whitespaces).isEmpty { return "Enter a ticket number." }
         if let extending { return acknowledged == extending ? nil : "Confirm that access may be interrupted." }
         // A start that has slipped into the past while the panel sat closed is not submittable.
-        if scheduleStart && startAt <= now { return "Choose a future start." }
-        return nil
+        guard scheduleStart else { return nil }
+        return LocalStart.problem(startAt, in: zone) ?? (startAt <= now ? "Choose a future start." : nil)
     }
 
     func canSubmit(extending: AssignmentID? = nil, now: Date = .now) -> Bool {

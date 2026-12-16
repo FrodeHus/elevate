@@ -300,7 +300,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   "open Elevate for details"; the reason stays in the panel.
 - Windows: retrying a profile run requests a role whose last attempt failed, instead of skipping
   it silently. A profile run's scheduled start uses the time zone offset of that date and refuses a
-  local time that a clock change skips or repeats. Deactivating while offline sends nothing.
+  local time that a clock change skips or repeats, saying why under the start and keeping the time
+  you chose. Deactivating while offline sends nothing.
+- macOS: a scheduled start in the activation form, bulk activation or a profile run refuses a local
+  time that a clock change skips or repeats, with the reason beside it, as on Windows.
+- macOS, Windows: the default app registration can't be changed while an activation, deactivation,
+  approval decision or sign-in is in progress, for any account. **Change registration** says "Wait
+  for the request in progress to finish." Before, the change dropped the result of a request
+  belonging to an account with its own registration.
 - macOS, Windows: a view-only role gets no favorite star, is not listed in **Add roles**, and a
   profile cannot be saved with a role that stopped being activatable while the page was open.
 - macOS, Windows: a role starred as a favorite and also pinned as a named one-role profile shows

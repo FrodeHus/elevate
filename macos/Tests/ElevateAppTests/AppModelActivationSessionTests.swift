@@ -163,6 +163,18 @@ struct AppModelActivationSessionTests {
         #expect(!session.canSubmit(now: now))
     }
 
+    @Test func aRepeatedLocalStartIsRefusedBeforeItIsSent() async {
+        let oslo = TimeZone(identifier: "Europe/Oslo")!
+        let now = ISO8601DateFormatter().date(from: "2026-10-24T12:00:00Z")!
+        let session = ActivationSession(role: EligibleRole(key: a, displayName: "R", source: .discovered, policy: policy()),
+                                        duration: .seconds(3600), justification: "why")
+        session.scheduleStart = true
+        session.startAt = ISO8601DateFormatter().date(from: "2026-10-25T01:30:00Z")!   // 02:30, the second time
+        #expect(session.problem(now: now, zone: oslo) == LocalStart.repeated)
+        session.startAt = ISO8601DateFormatter().date(from: "2026-10-25T02:30:00Z")!   // 03:30, once only
+        #expect(session.problem(now: now, zone: oslo) == nil)
+    }
+
     // MARK: Submit
 
     /// A Graph that accepts the self-activation of `a`.

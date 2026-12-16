@@ -61,6 +61,8 @@ struct RunRow<DurationControl: View, Trailing: View>: View {
 struct RunInputs: View {
     @Binding var scheduleStart: Bool
     @Binding var startAt: Date
+    /// Said under the picker where the form has no footer of its own to say it; nil otherwise.
+    var startProblem: String? = nil
     @Binding var justification: String
     let needsTicket: Bool
     @Binding var ticketNumber: String
@@ -77,6 +79,9 @@ struct RunInputs: View {
                 DatePicker("", selection: $startAt, in: notBefore..., displayedComponents: [.date, .hourAndMinute])
                     .labelsHidden()
             }
+        }
+        if let startProblem {
+            Text(startProblem).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         Text("Justification").font(.headline)
         TextField("Reason", text: $justification, axis: .vertical).lineLimit(2...4)

@@ -213,6 +213,44 @@ public class AppModelApprovalTests
         http.Requests.Should().NotContain(r => r.Method == "PATCH");
     }
 
+    /// <summary>Port of the macOS oneIdUnderTwoTenantsAndTwoProvidersIsFourRequests, at the decision.</summary>
+    [Fact]
+    public async Task OneIdInTwoTenantsIsTwoRequestsAndDecidingOneLeavesTheOther()
+    {
+        var http = EmptyGraph();
+        http.On("GET", EntraApprover, Fixtures.Text("entra-approver-requests"));
+        http.On("GET", "/steps", Fixtures.Text("entra-approval-steps"));
+        http.On("PATCH", "steps/step-1", """{"error":{"code":"Bad","message":"nope"}}""", 400);
+        var state = new AppState { Identities = [Sample.Identity()], Tenants = [Sample.Tenant(), Sample.Tenant(tenantId: "tenant-2", name: "Fabrikam")] };
+        var tokens = new FakeTokenProvider();
+        tokens.AddIdentity(Sample.Identity());
+        using var test = await TestModel.BootstrappedAsync(state, http: http, online: true, tokens: tokens);
+        var model = test.Model;
+        var first = Key("areq-1");
+        var second = first with { TenantKey = new TenantKey(Sample.IdentityId, "tenant-2") };
+        model.Approval(first).Should().NotBeNull();
+        model.Approval(second)!.Key.Should().Be(second);
+
+        // A refusal belongs to the request it was sent for.
+        (await model.DecideAsync(model.Approval(first)!, true, "")).Should().Be(DecisionOutcome.Failed);
+        model.ApprovalErrors.Keys.Should().Equal(first);
+
+        // One in flight does not hold up its namesake in the other tenant.
+        model.DecisionInFlight.Add(first);
+        http.On("PATCH", "steps/step-1", 204);
+        (await model.DecideAsync(model.Approval(second)!, true, "")).Should().Be(DecisionOutcome.Submitted);
+        model.DecisionInFlight.Should().Equal(first);
+        model.ApprovalErrors.Keys.Should().Equal(first);
+        http.Requests.Count(r => r.Method == "PATCH").Should().Be(2);
+
+        // Dropping one tenant takes its request and state, never the other's.
+        model.RemoveTenant(Sample.TenantKey);
+        model.Approval(first).Should().BeNull();
+        model.Approval(second).Should().NotBeNull();
+        model.ApprovalErrors.Should().BeEmpty();
+        model.DecisionInFlight.Should().BeEmpty();
+    }
+
     [Fact]
     public async Task DecideRefusesAnUnknownAccountOrKind()
     {
@@ -290,5 +328,79 @@ public class AppModelApprovalTests
         model.PanelContent.Should().NotBe(new PanelContent.ReviewRequest(Key("areq-1")));
         model.Select(new PanelSelection.AllTenants());
         model.ReviewingRequest.Should().BeNull();
+    }
+
+    // Personal requests: what the service says between the read and the write wins.
+
+    private static string Page(params object[] rows) => System.Text.Json.JsonSerializer.Serialize(new { value = rows });
+
+    private static object Own(string status, DateTimeOffset start) => new
+    {
+        id = "mine", status, action = "selfActivate", roleDefinitionId = "role-def", directoryScopeId = "/", targetScheduleId = "sched",
+        createdDateTime = "2026-12-15T09:00:00Z", scheduleInfo = new { startDateTime = start, expiration = new { type = "afterDuration", duration = "PT1H" } },
+    };
+
+    private static object Instance(DateTimeOffset start) => new
+    {
+        id = "i", roleAssignmentScheduleId = "sched", roleDefinitionId = "role-def", directoryScopeId = "/", assignmentType = "Activated",
+        startDateTime = start, endDateTime = start.AddHours(1),
+    };
+
+    /// <summary>Answers each call with the next body; the last one repeats.</summary>
+    private static Func<Elevate.Core.Networking.HttpRequestData, Elevate.Core.Networking.HttpResponseData> InTurn(params string[] bodies)
+    {
+        var next = 0;
+        return _ => new(200, new Dictionary<string, string>(), System.Text.Encoding.UTF8.GetBytes(bodies[Math.Min(next++, bodies.Length - 1)]));
+    }
+
+    /// <summary>Online with one own request of <paramref name="status"/>; the service's own requests and instances answer in turn.</summary>
+    private static async Task<(TestModel Test, StubHttpClient Http, AssignmentId Id)> PersonalAsync(
+        string[] requests, string[] instances, AssignmentStatus status, DateTimeOffset start, int cancel = 204)
+    {
+        var http = EmptyGraph();
+        http.On("GET", EntraApprover, """{"value":[]}""");
+        var test = await OnlineModelAsync(http);
+        http.On("GET", "roleAssignmentScheduleRequests/filterByCurrentUser(on='principal')", InTurn(requests));
+        http.On("GET", "roleAssignmentScheduleInstances", InTurn(instances));
+        http.On("POST", "roleAssignmentScheduleRequests", """{"id":"end","status":"Revoked"}""", 201);
+        http.On("POST", "/cancel", cancel == 204 ? "" : """{"error":{"code":"BadRequest","message":"no"}}""", cancel);
+        var a = new ActiveAssignment(Sample.EntraKey, "mine", start, null, status, "sched", "mine");
+        test.Model.Active.Replace(Sample.EntraKey, [a]);
+        return (test, http, a.Id);
+    }
+
+    private static List<string> Posts(StubHttpClient http) =>
+        [.. http.Requests.Where(r => r.Method == "POST").Select(r => r.Url.Segments[^1])];
+
+    [Fact]
+    public async Task AGrantFoundWhileWithdrawingIsLeftAloneAndMovesToActive()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var (test, http, id) = await PersonalAsync([Page(Own("Provisioned", now.AddMinutes(-1)))], [Page(Instance(now))], AssignmentStatus.PendingApproval, now);
+        using var _ = test;
+        var model = test.Model;
+
+        await model.CancelPendingAsync(id);
+
+        Posts(http).Should().BeEmpty();
+        model.AccessOutcome.Should().Be(AppModel.NoLongerPending);
+        await model.RefreshAsync(Sample.TenantKey, interactive: false);
+        model.Active.Instances(Sample.EntraKey).Select(a => a.Status.Kind).Should().Equal(AssignmentStatusKind.Active);
+    }
+
+    [Fact]
+    public async Task AScheduleTheServiceSaysStartedBetweenARefusedCancelAndTheFallbackIsNotEnded()
+    {
+        var later = DateTimeOffset.UtcNow.AddHours(1);
+        var (test, http, id) = await PersonalAsync(
+            [Page(Own("ScheduleCreated", later)), Page(Own("Provisioned", DateTimeOffset.UtcNow))],
+            [Page(), Page(Instance(DateTimeOffset.UtcNow))],
+            AssignmentStatus.Scheduled, later, cancel: 400);
+        using var _ = test;
+
+        await test.Model.CancelScheduleAsync(id);
+
+        Posts(http).Should().Equal("cancel");
+        test.Model.AccessOutcome.Should().Be(AppModel.ScheduleStarted);
     }
 }

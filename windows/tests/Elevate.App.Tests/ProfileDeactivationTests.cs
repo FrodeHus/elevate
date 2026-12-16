@@ -136,6 +136,41 @@ public class ProfileDeactivationTests
         test.Http.Requests.Where(r => r.Method == "POST").Should().BeEmpty();
     }
 
+    /// <summary>Port of the macOS deactivatingOneInstanceNamesItAndLeavesItsSibling.</summary>
+    [Fact]
+    public async Task DeactivatingTheDirectInstanceLeavesTheGroupOne()
+    {
+        var start = DateTimeOffset.UtcNow.AddMinutes(-10);
+        object Instance(string id, string schedule, string memberType, int minutes) => new
+        {
+            id, roleAssignmentScheduleId = schedule, roleDefinitionId = "role-def", directoryScopeId = "/",
+            assignmentType = "Activated", memberType, startDateTime = start, endDateTime = DateTimeOffset.UtcNow.AddMinutes(minutes),
+        };
+        var http = new StubHttpClient();
+        http.On("GET", "", """{"value":[]}""");
+        http.On("GET", "/me", """{"id":"principal-1"}""");
+        http.On("GET", "roleAssignmentScheduleInstances", JsonSerializer.Serialize(new
+        {
+            value = new[] { Instance("i-direct", "s-direct", "Direct", 42), Instance("i-ops", "s-ops", "Group", 18) },
+        }));
+        http.On("POST", "roleAssignmentScheduleRequests", """{"id":"done","status":"Provisioned"}""", 201);
+        using var test = await TestModel.BootstrappedAsync(new AppState { Identities = [Sample.Identity()], Tenants = [Sample.Tenant()] }, http, online: true);
+        var model = test.Model;
+        var key = Sample.Key(new EntraDirectoryScope("role-def", "/"));
+        await model.RefreshAsync(Sample.TenantKey, interactive: false);
+        model.Active.Instances(key).Select(a => a.Source).Should().BeEquivalentTo([AssignmentSource.Direct, new AssignmentSource(true)]);
+
+        var direct = model.Active.Instances(key).Single(a => a.ScheduleId == "s-direct");
+        await model.DeactivateAsync(direct.Id);
+
+        var posts = http.Requests.Where(r => r.Method == "POST").Select(r => System.Text.Encoding.UTF8.GetString(r.Body ?? [])).ToList();
+        posts.Should().ContainSingle().Which.Should().Contain("s-direct").And.NotContain("s-ops");
+        model.Active.Instances(key).Select(a => a.ScheduleId).Should().Equal("s-ops");
+        // A read that still lists the ended instance brings back neither it nor a copy of the sibling.
+        await model.RefreshAsync(Sample.TenantKey, interactive: false);
+        model.Active.Instances(key).Select(a => a.ScheduleId).Should().Equal("s-ops");
+    }
+
     [Fact]
     public async Task ADeactivatedRoleStaysGoneWhileTheServiceStillListsIt()
     {

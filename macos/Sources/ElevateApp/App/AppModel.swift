@@ -258,6 +258,8 @@ final class AppModel {
     /// skip them until "Sign in again" succeeds or the user signs them out. Session only:
     /// `bootstrap()` recomputes it from the token stores on every launch.
     var signInNeeded: Set<String> = []                // internal for AppModel+Accounts, AppModel+Refresh
+    /// Interactive sign-ins running now; the default registration must not change under one.
+    var signInsInFlight = 0                           // internal for AppModel+Accounts, AppModel+Settings
     /// Tenants whose silent token acquisition failed during a background refresh. Background
     /// work (timer, wake, launch, panel open) never prompts, so nothing opened a browser; the
     /// tenant keeps the rows it had and is flagged in the panel until a user-initiated refresh

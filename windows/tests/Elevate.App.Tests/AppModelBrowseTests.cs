@@ -171,6 +171,60 @@ public class AppModelBrowseTests
     }
 
     [Fact]
+    public async Task AllAndAzureListTheSameAzureRowsAndScopesStayWhereTheyAre()
+    {
+        using var test = await FixtureAsync();
+        var model = test.Model;
+        var rg = P + "/resourceGroups/RG-Networking";
+        const string mg = "/providers/Microsoft.Management/managementGroups/platform";
+        // A second subscription with the same display name.
+        const string twin = "/subscriptions/tttttttt-0000-0000-0000-000000000009";
+        static RoleKey Key(string scope) => new("A", "T1", new AzureResourceScope(scope, "reader"));
+        RoleKey onRg = Key(rg), onMg = Key(mg), onTwin = Key(twin);
+        model.Roles[AT1] =
+        [
+            .. model.Roles[AT1],
+            Role(Key(rg), "Reader", "RG-Networking · resource group"),
+            Role(Key(mg), "Reader", "Platform · management group"),
+            Role(Key(twin), "Reader", "Production · subscription"),
+        ];
+        model.Select(new PanelSelection.Tenant(AT1));
+
+        static (RoleKey, AssignmentId?) Id(BrowseRow r) => (r.Role.Key, r.Assignment?.Id);
+        var inAll = model.BrowseRows(AT1, PanelTab.All).Where(r => r.Role.Key.Scope is AzureResourceScope).Select(Id).ToList();
+        model.PanelTab = PanelTab.Azure;
+        model.BrowseRows(AT1, PanelTab.Azure).Select(Id).Should().BeEquivalentTo(inAll);
+        inAll.Should().HaveCount(6);
+
+        // Two subscriptions share a name: each is its own choice, told apart on sight.
+        var named = model.Subscriptions(AT1).Where(s => s.Name == "Production").ToList();
+        named.Should().HaveCount(2);
+        var labels = AppModel.SubscriptionLabels(model.Subscriptions(AT1));
+        named.Select(s => labels[s.Choice]).Should().OnlyHaveUniqueItems();
+        labels.Values.Should().Contain("Development");
+
+        // Production holds its own rows and its child scope's, never the management group's or its twin's.
+        var production = named.Single(s => s.Choice.Scope == P);
+        model.SubscriptionFilter = production.Choice;
+        var under = model.BrowseRows(AT1, PanelTab.Azure);
+        under.Should().HaveCount(3);
+        under.Should().Contain(r => r.Role.Key == onRg);
+        under.Should().NotContain(r => r.Role.Key == onMg || r.Role.Key == onTwin);
+
+        // All subscriptions lists the management group role under its own scope.
+        model.SubscriptionFilter = null;
+        model.AzureTree(model.RolesFor(AT1, PanelTab.Azure)).Should().Contain(n => n.Kind == ArmScopeKind.ManagementGroup);
+
+        // A search on the subscription's name finds the role on the scope beneath it.
+        model.SearchQuery = "Production";
+        model.BrowseRows(AT1, PanelTab.Azure).Should().Contain(r => r.Role.Key == onRg);
+        model.SearchQuery = "RG-Networking";
+        model.BrowseRows(AT1, PanelTab.Azure).Select(r => r.Role.Key).Should().Equal(onRg);
+        model.SearchQuery = "Ops";
+        model.BrowseRows(AT1, PanelTab.Azure).Select(r => r.Role.Key).Should().Equal(Owner(P, AT1), Owner(P, AT1));
+    }
+
+    [Fact]
     public async Task DeactivatingOneInstanceIsRefusedWhenTheRoleAloneIsNamed()
     {
         using var test = await FixtureAsync();

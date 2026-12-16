@@ -169,6 +169,41 @@ public class AppModelSettingsTests
     }
 
     [Fact]
+    public async Task DefaultRegistrationWaitsForRequestsInFlight()
+    {
+        var pinned = SignInMethod.PinnedApp(NewId);
+        var state = new AppState
+        {
+            Identities = [Sample.Identity("own", SignInMethod.OwnApp), Sample.Identity("pin", pinned)],
+            Tenants = [Sample.Tenant("own"), Sample.Tenant("pin")],
+        };
+        using var test = await TestModel.BootstrappedAsync(state, ownApp: new FakeOwnAppProvider(),
+            ownAppFactory: _ => new FakeOwnAppProvider(), clientId: SavedId, pinning: true);
+        var model = test.Model;
+
+        // The change clears every account's in-flight state, so a request for an account it does
+        // not affect (here the pinned one) would be thrown away: refused until it finishes.
+        model.InFlight.Add(Sample.EntraKey);
+        model.IsRequestInFlight.Should().BeTrue();
+        FluentActions.Invoking(() => model.ChangeDefaultRegistration(NewId, ["own"]))
+            .Should().Throw<InvalidOperationException>().WithMessage(AppModel.RequestInFlightNotice);
+        model.InFlight.Should().Contain(Sample.EntraKey);
+        model.InFlight.Clear();
+
+        model.SignInInFlight.Add("pin");
+        FluentActions.Invoking(() => model.ChangeDefaultRegistration(NewId, ["own"])).Should().Throw<InvalidOperationException>();
+        model.SignInInFlight.Clear();
+
+        model.DecisionInFlight.Add(new ApprovalKey(new TenantKey("pin", Sample.TenantId), RoleScopeKind.EntraDirectory, "req-1"));
+        FluentActions.Invoking(() => model.ChangeDefaultRegistration(NewId, ["own"])).Should().Throw<InvalidOperationException>();
+        model.DecisionInFlight.Clear();
+        model.Settings.ClientId.Should().Be(SavedId);
+
+        model.ChangeDefaultRegistration(NewId, ["own"]).Should().BeTrue();
+        model.Settings.ClientId.Should().Be(NewId);
+    }
+
+    [Fact]
     public void ManagedDefaultRegistrationCannotBeChanged()
     {
         var policy = ManagedConfiguration.Load(new DictionaryManagedSource(

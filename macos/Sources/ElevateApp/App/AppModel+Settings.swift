@@ -126,6 +126,12 @@ extension AppModel {
     /// with a registration of their own and tool sign-ins (Azure CLI, Azure PowerShell) are not here.
     var defaultRegistrationAccounts: [Identity] { state.identities.filter { $0.signInMethod == .ownApp } }
 
+    /// Whether an activation, deactivation, decision or sign-in is running for any account. A change
+    /// of the default registration resets that state for every account, so it waits.
+    var isRequestInFlight: Bool { !inFlight.isEmpty || !decisionInFlight.isEmpty || signInsInFlight > 0 }
+
+    static let requestInFlightNotice = "Wait for the request in progress to finish."
+
     /// Applies a reviewed change of the default registration. `reviewed` is the ids of the accounts
     /// the user was shown; false, with nothing changed, when that list no longer holds, so the
     /// caller shows the new one and asks again. Throws for a managed, malformed or unchanged id.
@@ -137,6 +143,7 @@ extension AppModel {
         guard SignInMethod.normalizedClientId(id) != SignInMethod.normalizedClientId(settings.clientId) else {
             throw PIMError.unexpected(status: 0, body: "That is already the default registration")
         }
+        guard !isRequestInFlight else { throw PIMError.unexpected(status: 0, body: Self.requestInFlightNotice) }
         guard defaultRegistrationAccounts.map(\.id) == reviewed else { return false }
         try applyClientId(id)
         return true

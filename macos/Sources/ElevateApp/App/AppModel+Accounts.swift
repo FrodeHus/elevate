@@ -193,6 +193,8 @@ extension AppModel {
         // The first account lands on its home tenant, unless the user moved elsewhere meanwhile.
         let firstAccount = state.identities.isEmpty
         let selectionBefore = panelSelection
+        signInsInFlight += 1
+        defer { signInsInFlight -= 1 }
         do {
             let identity = try await tokens.signIn(method: method)
             // The same account under a different method would fight over the same rows and tenants.
@@ -263,6 +265,8 @@ extension AppModel {
             logError("Sign in again (\(method.displayName)): \(notice ?? "unavailable")")
             return false
         }
+        signInsInFlight += 1
+        defer { signInsInFlight -= 1 }
         do {
             let signedIn = try await tokens.signIn(method: method)
             guard signedIn.id == identity.id else {
@@ -332,6 +336,8 @@ extension AppModel {
         // this provider must be discarded through it too, or it is orphaned in the old client's cache.
         let provider = tokens
         if case .pinnedApp(let id) = method { settings.pinnedClientId = id }
+        signInsInFlight += 1
+        defer { signInsInFlight -= 1 }
         do {
             let signedIn = try await provider.signIn(method: method)
             guard signedIn.id == identity.id else {
