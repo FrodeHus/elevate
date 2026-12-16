@@ -216,6 +216,7 @@ public partial class App : Application
             // Developer switches, for screenshots and smoke tests: `--flyout` opens the flyout at once,
             // `--show <settings|add-account|registration|configure|activation|bulk|add-tenant|discover|save-profile|manage-profiles|run-profile|decision>` opens one window, or the flyout on that page
             // (`access-packages` opens the flyout on the first tenant's packages),
+            // `--no-refresh` never re-reads tenants, so a seeded state.json and roles-cache.json show as they are,
             // `--test-toast <seconds>` schedules one Extend toast that far out (quit the app to prove the OS delivers it).
             var args = Environment.GetCommandLineArgs();
             var testToast = Array.IndexOf(args, "--test-toast");
@@ -296,6 +297,7 @@ public partial class App : Application
         var tokens = new CompositeTokenProvider(ownApp, firstParty, pinned);
         var model = new AppModel(tokens, http, new AppStateStore(), notifier, new NetworkMonitor(), settings,
             firstParty, ownApp, MakeOwnApp, hotKeys, pinned, new RunKeyStartupRegistration(), cache.Release);
+        model.RefreshDisabled = Environment.GetCommandLineArgs().Contains("--no-refresh", StringComparer.OrdinalIgnoreCase);
         if (initError is not null)
         {
             model.Notice = $"Could not initialise sign-in with the saved client ID: {initError}. Check it in Settings.";
