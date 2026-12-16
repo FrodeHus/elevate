@@ -120,21 +120,21 @@ account has not been tested.
 ### Review notes
 
 ```text
-Elevate is a menu bar app with no Dock icon and no main window. After launch, click the double-chevron icon in the menu bar to open its panel.
+Elevate is a menu bar app with no Dock icon and no main window. After launch, click the Elevate icon in the menu bar to open its panel.
 
 It activates roles a user is eligible for in Microsoft Entra Privileged Identity Management. It needs a Microsoft Entra work account; a demo account in a test tenant is provided above.
 
 To test:
-1. Launch Elevate and click its menu bar icon.
-2. In the setup panel choose "Quick start with the shared Elevate app…" and confirm.
-3. Click "Add account…" and sign in with the demo account. Sign-in opens Microsoft's sign-in page.
-4. The panel lists the tenant and the roles the account is eligible for.
-5. Click a role, choose a duration, type a reason and activate it. It appears under "Active access" with a countdown.
-6. Click "Deactivate" on the active role to end it.
+1. Launch Elevate and click its menu bar icon. The panel shows "Welcome to Elevate".
+2. Click "Add account…", choose "Use the shared Elevate app", read the terms and click "Use shared app".
+3. Click "Sign in with Microsoft" and sign in with the demo account in the browser. Enter the Temporary Access Pass given above where the sign-in page asks for it.
+4. The sidebar lists the demo tenant. Click it to see the roles the account is eligible for.
+5. Click "Activate" on a role, choose a duration, type a justification and activate it. The role appears under "Active access" with the time it has left.
+6. Click "Deactivate" on the active role and confirm to end it.
 
 Entitlements:
 - com.apple.security.network.client: calls to Microsoft sign-in, Microsoft Graph and Azure Resource Manager.
-- com.apple.security.network.server: one sign-in method completes in the browser and returns to a listener on 127.0.0.1, as OAuth for native apps (RFC 8252) describes. The listener accepts loopback connections only and is closed when sign-in ends.
+- com.apple.security.network.server: the "Azure CLI", "Azure PowerShell" and "Other application" sign-in methods (Add account… → Other sign-in options) use the OAuth flow for native apps with loopback redirection (RFC 8252, section 7.3). After sign-in in the browser, Microsoft redirects to http://localhost:<port>, where Elevate runs a temporary listener to receive the authorization code. The listener is bound to the loopback interface only, on a port the system chooses, is not reachable from the network, accepts one request, and closes when sign-in ends. To see it, choose Add account… → Other sign-in options → Azure CLI and sign in with the demo account.
 - keychain-access-groups: tokens are stored in the Keychain; the Microsoft shared group allows single sign-on with other Microsoft apps from the same team.
 
 The app has no account creation, purchases or ads, and collects no data. It is not affiliated with Microsoft; Microsoft product names are used only to describe what it works with.
@@ -146,6 +146,8 @@ The app has no account creation, purchases or ads, and collects no data. It is n
   [releasing.md](../releasing.md#mac-app-store-upload-optional).
 - Walk through the review notes on the uploaded build with the demo account; the steps were
   written from the guides, not from a Store build.
+- App Review flagged `com.apple.security.network.server` once. Answer with the
+  network.server paragraph of the review notes in the Resolution Center as well.
 - The Store build offers the Azure CLI and Azure PowerShell sign-in methods, like every other
   build. They sign in with Microsoft's public client IDs through the browser and call no
   external tool. If a reviewer asks, say so, and that the demo account does not need them.
