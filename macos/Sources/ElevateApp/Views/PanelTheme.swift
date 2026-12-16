@@ -46,12 +46,17 @@ enum PanelTheme {
     static let urgentSeconds: TimeInterval = 600
 }
 
-/// A tenant's two letters on its own colour. Both come from the tenant alone, so the same tenant
-/// looks the same in the sidebar, in a heading and across launches.
+/// A tenant's company-branding logo when it has one, else its two letters on its own colour. Both
+/// come from the tenant alone, so the same tenant looks the same in the sidebar, in a heading and
+/// across launches.
 struct TenantMonogram: View {
     let name: String
     let tenantId: String
     var size: CGFloat = 20
+    var logo: URL? = nil
+    /// The logo drawn for a dark background; preferred in dark mode, and the fallback in light mode.
+    var darkLogo: URL? = nil
+    @Environment(\.colorScheme) private var colorScheme
 
     private static let palette: [Color] = [.purple, .blue, .teal, .indigo, .pink, .orange, .green, .brown]
 
@@ -69,6 +74,25 @@ struct TenantMonogram: View {
     }
 
     var body: some View {
+        // Most tenants draw their logo for the white sign-in page, so dark mode needs the dark one.
+        if let shown = colorScheme == .dark ? darkLogo ?? logo : logo ?? darkLogo {
+            // The monogram stands in while loading and when the image cannot be read.
+            AsyncImage(url: shown) { phase in
+                if let image = phase.image {
+                    image.resizable().scaledToFit()
+                        .frame(width: size, height: size)
+                        .clipShape(RoundedRectangle(cornerRadius: size * 0.26, style: .continuous))
+                        .accessibilityHidden(true)
+                } else {
+                    letters
+                }
+            }
+        } else {
+            letters
+        }
+    }
+
+    private var letters: some View {
         Text(Self.initials(name))
             .font(.system(size: size * 0.46, weight: .semibold, design: .rounded))
             .foregroundStyle(.white)

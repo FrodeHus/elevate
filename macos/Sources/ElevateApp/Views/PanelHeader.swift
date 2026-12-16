@@ -220,7 +220,7 @@ struct PanelHeader: View {
 
     private func tenantTitle(_ tenant: TenantContext) -> some View {
         HStack(spacing: 8) {
-            TenantMonogram(name: tenant.displayName, tenantId: tenant.id.tenantId, size: 30)
+            TenantMonogram(name: tenant.displayName, tenantId: tenant.id.tenantId, size: 30, logo: tenant.logoURL, darkLogo: tenant.darkLogoURL)
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 6) {
                     Text(tenant.displayName).font(.title3.bold()).lineLimit(1)

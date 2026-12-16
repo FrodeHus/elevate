@@ -366,14 +366,14 @@ public static class TenantMonogram
     public static Brush Brush(string tenantId) =>
         new SolidColorBrush(Palette[Elevate.Core.Support.Monogram.ColorIndex(tenantId, Palette.Length)]);
 
-    public static Border Create(string name, string tenantId, double size) => new()
+    /// <summary>
+    /// The tenant's company-branding logo when it has one, else its two letters on its own colour.
+    /// The letters stay underneath until the logo has loaded, and when it cannot be.
+    /// </summary>
+    public static Border Create(string name, string tenantId, double size, Uri? logo = null, Uri? darkLogo = null)
     {
-        Width = size,
-        Height = size,
-        CornerRadius = new CornerRadius(size * 0.28),
-        Background = Brush(tenantId),
-        VerticalAlignment = VerticalAlignment.Center,
-        Child = new TextBlock
+        logo = Pick(logo, darkLogo);
+        var letters = new TextBlock
         {
             Text = Elevate.Core.Support.Monogram.Initials(name),
             FontSize = size * 0.42,
@@ -381,8 +381,37 @@ public static class TenantMonogram
             Foreground = new SolidColorBrush(Colors.White),
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
-        },
-    };
+        };
+        var mark = new Border
+        {
+            Width = size,
+            Height = size,
+            CornerRadius = new CornerRadius(size * 0.28),
+            Background = Brush(tenantId),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = letters,
+        };
+        if (logo is not null)
+        {
+            var image = new Image { Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(logo), Stretch = Stretch.Uniform };
+            image.ImageOpened += (_, _) =>
+            {
+                mark.Background = new SolidColorBrush(Colors.Transparent);
+                letters.Visibility = Visibility.Collapsed;
+            };
+            mark.Child = new Grid { Children = { letters, image } };
+        }
+
+        return mark;
+    }
+
+    /// <summary>
+    /// Most tenants draw their logo for the white sign-in page, so dark mode needs the dark one. Reads
+    /// the live system theme: the app's own RequestedTheme stays what it was at launch.
+    /// </summary>
+    public static Uri? Pick(Uri? logo, Uri? darkLogo) =>
+        new Windows.UI.ViewManagement.UISettings().GetColorValue(Windows.UI.ViewManagement.UIColorType.Background) == Colors.Black
+            ? darkLogo ?? logo : logo ?? darkLogo;
 }
 
 public static class TenantGroupBox
@@ -393,7 +422,7 @@ public static class TenantGroupBox
         ArgumentNullException.ThrowIfNull(model);
         var resources = Application.Current.Resources;
         var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Padding = new Thickness(10, 6, 10, 4) };
-        header.Children.Add(TenantMonogram.Create(model.Tenant(tenantKey)?.DisplayName ?? tenantKey.TenantId, tenantKey.TenantId, 18));
+        header.Children.Add(TenantMonogram.Create(model.Tenant(tenantKey)?.DisplayName ?? tenantKey.TenantId, tenantKey.TenantId, 18, model.Tenant(tenantKey)?.LogoUrl, model.Tenant(tenantKey)?.DarkLogoUrl));
         header.Children.Add(new TextBlock
         {
             Text = model.Tenant(tenantKey)?.DisplayName ?? tenantKey.TenantId,

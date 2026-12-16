@@ -77,7 +77,7 @@ struct ReviewSelectionView: View {
     private func heading(_ key: TenantKey) -> some View {
         let name = model.tenant(key)?.displayName ?? key.tenantId
         return HStack(spacing: 8) {
-            TenantMonogram(name: name, tenantId: key.tenantId, size: 24)
+            TenantMonogram(name: name, tenantId: key.tenantId, size: 24, logo: model.tenant(key)?.logoURL, darkLogo: model.tenant(key)?.darkLogoURL)
             Text(name).font(.callout.weight(.semibold)).lineLimit(1)
             Text("·").foregroundStyle(.tertiary)
             Text(account(key)).font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)

@@ -362,7 +362,7 @@ private struct AccountTenantRow: View {
     var body: some View {
         let error = model.tenantErrors[tenant.id] ?? tenant.lastDiscoveryError
         HStack(spacing: 8) {
-            TenantMonogram(name: tenant.displayName, tenantId: tenant.tenantId, size: 22)
+            TenantMonogram(name: tenant.displayName, tenantId: tenant.tenantId, size: 22, logo: tenant.logoURL, darkLogo: tenant.darkLogoURL)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 6) {
                     Text(tenant.displayName).fixedSize(horizontal: false, vertical: true)
