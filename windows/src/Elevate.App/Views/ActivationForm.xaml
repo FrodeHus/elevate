@@ -41,20 +41,23 @@
             <TextBox Grid.Column="0" x:Name="TicketNumber" Header="Ticket number" TextChanged="OnTicketChanged" PlaceholderText="Required by policy" />
             <TextBox Grid.Column="1" x:Name="TicketSystem" Header="Ticket system (optional)" TextChanged="OnTicketChanged" PlaceholderText="e.g. ServiceNow" />
         </Grid>
-        <!-- What the policy will ask for, one line each; shared wording with the flyout's policy notes. -->
+        <!-- What the policy will ask for, one note each (Grid, not a horizontal StackPanel, so long text wraps); shared wording with the flyout's policy notes. -->
         <StackPanel Spacing="4">
-            <StackPanel x:Name="ApprovalNotice" Orientation="Horizontal" Spacing="6" Visibility="Collapsed">
-                <FontIcon Glyph="&#xE823;" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
-                <TextBlock x:Name="ApprovalText" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" />
-            </StackPanel>
-            <StackPanel x:Name="MfaNotice" Orientation="Horizontal" Spacing="6" Visibility="Collapsed">
-                <FontIcon Glyph="&#xE72E;" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
-                <TextBlock Text="Requires MFA; you may need to sign in again. Your draft stays here." FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" />
-            </StackPanel>
-            <StackPanel x:Name="ConditionalAccessNotice" Orientation="Horizontal" Spacing="6" Visibility="Collapsed">
-                <FontIcon Glyph="&#xEA18;" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
-                <TextBlock x:Name="ConditionalAccessText" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" />
-            </StackPanel>
+            <Grid x:Name="ApprovalNotice" ColumnSpacing="6" Visibility="Collapsed">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                <FontIcon Grid.Column="0" Glyph="&#xE823;" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" x:Name="ApprovalText" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" />
+            </Grid>
+            <Grid x:Name="MfaNotice" ColumnSpacing="6" Visibility="Collapsed">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                <FontIcon Grid.Column="0" Glyph="&#xE72E;" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="Requires MFA; you may need to sign in again. Your draft stays here." FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" />
+            </Grid>
+            <Grid x:Name="ConditionalAccessNotice" ColumnSpacing="6" Visibility="Collapsed">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                <FontIcon Grid.Column="0" Glyph="&#xEA18;" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" x:Name="ConditionalAccessText" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" />
+            </Grid>
         </StackPanel>
         <!-- Starts unchecked, and unchecks itself when the assignment or the duration changes. -->
         <CheckBox x:Name="Acknowledge" Visibility="Collapsed" Content="I understand access may be interrupted."
