@@ -1590,6 +1590,7 @@ public sealed partial class PanelView : UserControl
         WelcomeTagText.Text = model.Settings.IsClientIdManaged ? "Managed by your organization"
             : model.UsesSharedApp ? "Shared Elevate app" : "Elevate app registration";
         WelcomeAddAccount.Visibility = state == EmptyPanelKind.Welcome ? Visibility.Visible : Visibility.Collapsed;
+        WelcomeImport.Visibility = state == EmptyPanelKind.Unavailable ? Visibility.Collapsed : Visibility.Visible;
         WelcomeOpenSettings.Visibility = state == EmptyPanelKind.NeedsSettings ? Visibility.Visible : Visibility.Collapsed;
         WelcomeConsent.Visibility = state == EmptyPanelKind.Welcome && model.SharedAppAdminConsentUrl() is not null
             ? Visibility.Visible : Visibility.Collapsed;
@@ -1603,6 +1604,16 @@ public sealed partial class PanelView : UserControl
     // MARK: Footer
 
     private void OnAddAccount(object sender, RoutedEventArgs e) => App.Current.OpenAddAccount();
+
+    private async void OnWelcomeImport(object sender, RoutedEventArgs e)
+    {
+        if (await App.Current.PickOpenFileAsync() is { } path)
+        {
+            var model = App.Current.Model!;
+            model.OpenSettings(SettingsSection.General);
+            await model.OpenImportFileAsync(path, fromWelcome: true);
+        }
+    }
 
     private void OnGrantSharedConsent(object sender, RoutedEventArgs e)
     {

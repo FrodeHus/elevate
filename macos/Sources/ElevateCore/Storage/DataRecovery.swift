@@ -134,7 +134,7 @@ public enum ResetRun {
 /// directory itself (removing it would re-arm the PimTray folder move) and never anything else in it.
 public enum AppDataFiles {
     public static let rolesCache = ["roles-cache.json", "roles-cache.json.tmp"]
-    public static let all = ["state.json", "state.json.bak", "state.json.tmp",
+    public static let all = ["state.json", "state.json.bak", "state.json.tmp", ImportJournal.fileName,
                              "managed-profiles.json", "managed-profiles.json.tmp"] + rolesCache
 
     /// Removes `name` from `directory`. Absent is success. Anything but a plain file (a link, a

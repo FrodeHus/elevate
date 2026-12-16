@@ -241,6 +241,19 @@ extension AppModel {
         }
     }
 
+    /// The account that signed in is the one listed: the same home account id and, for an account
+    /// imported from a file, the same home tenant. Never matched by UPN.
+    static func isSameAccount(_ signedIn: Identity, _ listed: Identity) -> Bool {
+        signedIn.id == listed.id && (listed.isConnected || signedIn.homeTenantId.lowercased() == listed.homeTenantId.lowercased())
+    }
+
+    /// An imported account has signed in as itself: from now on it is an ordinary account.
+    func markConnected(_ identityId: String) {
+        guard let i = state.identities.firstIndex(where: { $0.id == identityId }), state.identities[i].state != nil else { return }
+        state.identities[i].state = nil
+        persist()
+    }
+
     /// Whether `identityId` is kept in the list without a usable saved sign-in.
     func needsSignIn(_ identityId: String) -> Bool { signInNeeded.contains(identityId) }
 
@@ -269,7 +282,7 @@ extension AppModel {
         defer { signInsInFlight -= 1 }
         do {
             let signedIn = try await tokens.signIn(method: method)
-            guard signedIn.id == identity.id else {
+            guard Self.isSameAccount(signedIn, identity) else {
                 // A different account came back. Its token is keyed by its own id, so discarding it
                 // cannot touch the one we were waiting for — but it may be another listed account
                 // that has just signed in again (after a Settings client id change many need to),
@@ -282,6 +295,7 @@ extension AppModel {
                 return false
             }
             signInNeeded.remove(identity.id)
+            markConnected(identity.id)
             let store = loopbackStore(for: method)
             if let failure = await store?.persistenceError() {
                 notice = "Signed in, but the refresh token could not be saved to the Keychain: \(failure). You will be asked to sign in again after restart."
@@ -312,7 +326,8 @@ extension AppModel {
             notice = "Only an Entra app registration can be chosen here"
             return false
         }
-        guard method != current else { return true }
+        // An imported account still signs in to prove it is the same one.
+        guard method != current || !identity.isConnected else { return true }
         // Under a managed client id an account may still move *to* the managed registration.
         if case .pinnedApp = method, settings.isClientIdManaged {
             notice = "The app registration is managed by your organization"
@@ -340,7 +355,7 @@ extension AppModel {
         defer { signInsInFlight -= 1 }
         do {
             let signedIn = try await provider.signIn(method: method)
-            guard signedIn.id == identity.id else {
+            guard Self.isSameAccount(signedIn, identity) else {
                 // Keep a session that belongs to another account already in the list.
                 if !isListedSession(signedIn) {
                     await discardCachedSignIn(signedIn, via: provider)
@@ -363,6 +378,7 @@ extension AppModel {
             }
             let old = state.identities[index]
             state.identities[index].signInMethod = method
+            state.identities[index].state = nil
             // Upgrading from a limited method: the flags it left behind (view-only Entra, blocked
             // groups/Azure reads, a discovery error) no longer apply, and its cached policies were
             // learned under a method that could not activate what they cover.

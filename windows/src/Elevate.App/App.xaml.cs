@@ -438,6 +438,51 @@ public partial class App : Application
     }
 
     /// <summary>The flyout at Settings → Accounts → Add account.</summary>
+    /// <summary>
+    /// The native Save As dialog over the flyout, which stays open behind it so the step underneath
+    /// is still there on return. Null when cancelled.
+    /// </summary>
+    public async Task<string?> PickSaveFileAsync(string suggestedName, bool encrypted)
+    {
+        var picker = new Windows.Storage.Pickers.FileSavePicker
+        {
+            SuggestedFileName = Path.GetFileNameWithoutExtension(suggestedName),
+            SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.DocumentsLibrary,
+        };
+        picker.FileTypeChoices.Add(encrypted ? "Encrypted Elevate configuration" : "Elevate configuration", [encrypted ? ".elevate" : ".json"]);
+        return (await PickAsync(picker, p => p.PickSaveFileAsync().AsTask()))?.Path;
+    }
+
+    /// <summary>The native Open dialog for one .elevate or .json file. Null when cancelled.</summary>
+    public async Task<string?> PickOpenFileAsync()
+    {
+        var picker = new Windows.Storage.Pickers.FileOpenPicker { SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.DocumentsLibrary };
+        picker.FileTypeFilter.Add(".elevate");
+        picker.FileTypeFilter.Add(".json");
+        return (await PickAsync(picker, p => p.PickSingleFileAsync().AsTask()))?.Path;
+    }
+
+    private async Task<Windows.Storage.StorageFile?> PickAsync<T>(T picker, Func<T, Task<Windows.Storage.StorageFile?>> pick)
+        where T : class
+    {
+        // One dialog at a time: a second click while one is up must not open another.
+        if (_flyout is null || _flyout.HoldOpen)
+        {
+            return null;
+        }
+
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(_flyout));
+        _flyout.HoldOpen = true;
+        try
+        {
+            return await pick(picker);
+        }
+        finally
+        {
+            _flyout.HoldOpen = false;
+        }
+    }
+
     public void OpenAddAccount(SignInMethod? preselected = null)
     {
         Model!.OpenAddAccount(preselected);

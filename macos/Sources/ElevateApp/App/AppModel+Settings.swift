@@ -49,6 +49,8 @@ extension AppModel {
     func openSettings(_ section: SettingsSection) {
         settingsSection = section
         resetReview = nil
+        resetExportSaved = false
+        dropTransfer()
         accountPage = nil
         accountPageReturnsToCaller = false
         reviewingSharedApp = false
@@ -60,6 +62,8 @@ extension AppModel {
     func closeSettings() {
         showingSettings = false
         resetReview = nil
+        resetExportSaved = false
+        dropTransfer()
         accountPage = nil
         accountPageReturnsToCaller = false
         reviewingSharedApp = false
