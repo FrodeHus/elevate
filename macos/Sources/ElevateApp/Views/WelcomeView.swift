@@ -28,6 +28,10 @@ struct WelcomeView: View {
                     .background(PanelTheme.selected, in: RoundedRectangle(cornerRadius: 6))
             }
             primary.frame(width: 260).padding(.top, 4)
+            if state == .welcome {
+                Button("Import configuration") { TransferPanels.startImport(model, fromWelcome: true) }
+                    .buttonStyle(.link)
+            }
             // Opening the consent page proves nothing, so it never stands in for Add account.
             if state == .welcome, let consent = model.sharedAppAdminConsentURL() {
                 Button("Grant admin consent…") { NSWorkspace.shared.open(consent) }.buttonStyle(.link).font(.callout)

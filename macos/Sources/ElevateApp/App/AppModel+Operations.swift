@@ -31,7 +31,7 @@ extension AppModel {
     /// nothing to run, so this bails out quietly (beyond the log and the notice) when the bound id
     /// no longer resolves to anything.
     func runShortcutProfile() async {
-        guard let id = settings.hotKeyProfileId else { return }
+        guard resetPhase == nil, let id = settings.hotKeyProfileId else { return }
         guard profile(id: id) != nil else {
             logError("Shortcut profile is no longer available")
             notice = "The profile bound to the shortcut is no longer available"
@@ -140,6 +140,7 @@ extension AppModel {
         }
         do {
             let latest = try await UpdateChecker(http: http).latest()
+            guard !writesSuspended else { return }
             settings.lastUpdateCheck = .now
             guard let latest else {
                 updateCheckMessage = "No releases yet"

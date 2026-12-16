@@ -46,3 +46,27 @@ public static class StartupRegistration
         }
     }
 }
+
+/// <summary>The Run entry as a seam, so Reset Elevate can be tested without touching the registry.</summary>
+public interface IStartupRegistration
+{
+    bool IsEnabled { get; }
+
+    void Set(bool enabled);
+}
+
+/// <summary>The real per-user Run entry.</summary>
+public sealed class RunKeyStartupRegistration : IStartupRegistration
+{
+    public bool IsEnabled => StartupRegistration.IsEnabled;
+
+    public void Set(bool enabled) => StartupRegistration.Set(enabled);
+}
+
+/// <summary>For the model tests and builds that never register at login.</summary>
+public sealed class NoopStartupRegistration : IStartupRegistration
+{
+    public bool IsEnabled { get; set; }
+
+    public void Set(bool enabled) => IsEnabled = enabled;
+}

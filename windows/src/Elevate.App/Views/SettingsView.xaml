@@ -135,6 +135,116 @@
                     </StackPanel>
                     <!-- The bootstrap failure the flyout shows (see elevate.log). -->
                     <InfoBar x:Name="BootstrapError" IsOpen="False" IsClosable="False" Severity="Error" Title="Elevate cannot start" />
+
+                    <!-- Data & recovery, last on the page: only Clear cache acts at once; the other rows open their page here. -->
+                    <TextBlock Text="Data &amp; recovery" FontSize="15" FontWeight="SemiBold" Margin="0,4,0,-4"
+                               AutomationProperties.HeadingLevel="Level2" />
+                    <StackPanel Style="{StaticResource Card}" Spacing="10">
+                        <!-- Full-width rows: label, detail and chevron are one hit target. -->
+                        <Button x:Name="ExportRow" Style="{StaticResource LinkRow}" Click="OnOpenExport" Margin="-8,0"
+                                AutomationProperties.Name="Export configuration">
+                            <Grid ColumnSpacing="14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Spacing="2" Padding="0,4">
+                                    <TextBlock Text="Export configuration" Style="{StaticResource Heading}" />
+                                    <TextBlock x:Name="ExportDetail" Text="Save accounts, tenants, profiles and preferences." Style="{StaticResource Caption}" />
+                                </StackPanel>
+                                <FontIcon Grid.Column="1" Glyph="&#xE76C;" FontSize="10" VerticalAlignment="Center" />
+                            </Grid>
+                        </Button>
+                        <Rectangle Height="1" Fill="{ThemeResource ElevateDividerBrush}" />
+                        <Button x:Name="ImportRow" Style="{StaticResource LinkRow}" Click="OnImport" Margin="-8,0"
+                                AutomationProperties.Name="Import configuration">
+                            <Grid ColumnSpacing="14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Spacing="2" Padding="0,4">
+                                    <TextBlock Text="Import configuration" Style="{StaticResource Heading}" />
+                                    <TextBlock Text="Review a saved file before merging changes." Style="{StaticResource Caption}" />
+                                </StackPanel>
+                                <FontIcon Grid.Column="1" Glyph="&#xE76C;" FontSize="10" VerticalAlignment="Center" />
+                            </Grid>
+                        </Button>
+                        <Rectangle Height="1" Fill="{ThemeResource ElevateDividerBrush}" />
+                        <Grid ColumnSpacing="14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="Cached data" Style="{StaticResource Heading}" />
+                                <TextBlock Text="Reload roles and policies. Keep your accounts and preferences." Style="{StaticResource Caption}" />
+                            </StackPanel>
+                            <Button Grid.Column="1" x:Name="ClearCache" Content="Clear cache" Click="OnClearCache" VerticalAlignment="Center"
+                                    AutomationProperties.Name="Clear cache" />
+                        </Grid>
+                        <TextBlock x:Name="CacheMessage" Style="{StaticResource Caption}" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
+                        <!-- Stays until Retry succeeds or it is closed. -->
+                        <InfoBar x:Name="CacheFailed" IsOpen="False" Severity="Error" Message="Couldn't clear all cached data." Closed="OnCacheFailedClosed">
+                            <InfoBar.ActionButton>
+                                <Button Content="Retry" Click="OnClearCache" />
+                            </InfoBar.ActionButton>
+                        </InfoBar>
+                        <Rectangle Height="1" Fill="{ThemeResource ElevateDividerBrush}" />
+                        <!-- Destructive navigation: red text, no red fill until the confirmed action. -->
+                        <Button x:Name="ResetLink" Style="{StaticResource LinkRow}" Click="OnOpenResetReview" Margin="-8,0"
+                                AutomationProperties.Name="Reset Elevate">
+                            <Grid ColumnSpacing="14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Spacing="2" Padding="0,4">
+                                    <TextBlock Text="Reset Elevate" Style="{StaticResource Heading}" Foreground="{ThemeResource ElevateDangerBrush}" />
+                                    <TextBlock Text="Remove all personal data from this app." Style="{StaticResource Caption}" />
+                                </StackPanel>
+                                <FontIcon Grid.Column="1" Glyph="&#xE76C;" FontSize="10" Foreground="{ThemeResource ElevateDangerBrush}" VerticalAlignment="Center" />
+                            </Grid>
+                        </Button>
+                    </StackPanel>
+                    <!-- Shown only after the write finished. -->
+                    <InfoBar x:Name="ExportSavedBar" IsOpen="False" Severity="Success" Title="Configuration exported" Closed="OnExportSavedClosed" />
+                </StackPanel>
+
+                <!-- Reset Elevate's review, in place of General; General stays selected. -->
+                <StackPanel x:Name="ResetReviewPage" Spacing="12" Visibility="Collapsed">
+                    <TextBlock Text="Reset Elevate?" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2" />
+                    <TextBlock Text="This permanently removes your personal data from Elevate on this device. You'll need to sign in again."
+                               FontSize="13" TextWrapping="Wrap" />
+                    <StackPanel Style="{StaticResource Card}" Spacing="6">
+                        <TextBlock Text="What will be removed" Style="{StaticResource Heading}" AutomationProperties.HeadingLevel="Level3" />
+                        <StackPanel x:Name="ResetGroups" Spacing="4" />
+                        <TextBlock x:Name="ResetUnreadable" Style="{StaticResource Caption}" Visibility="Collapsed" />
+                    </StackPanel>
+                    <!-- Always shown, even when the access list cannot be read; the icon carries it without color. -->
+                    <Border Padding="12,10" CornerRadius="6" BorderThickness="1" BorderBrush="{ThemeResource ElevateAttentionBrush}"
+                            Background="{ThemeResource ElevateRaisedBrush}">
+                        <Grid ColumnSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <FontIcon Glyph="&#xE7BA;" FontSize="16" Foreground="{ThemeResource ElevateAttentionBrush}" VerticalAlignment="Top" Margin="0,2,0,0" />
+                            <StackPanel Grid.Column="1" Spacing="4">
+                                <TextBlock Text="Active access will continue" Style="{StaticResource Heading}" AutomationProperties.HeadingLevel="Level3" />
+                                <StackPanel x:Name="ResetWarnings" Spacing="4" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                    <TextBlock x:Name="ResetErrorText" FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource ElevateDangerBrush}"
+                               Visibility="Collapsed" AutomationProperties.LiveSetting="Assertive" />
+                    <!-- A last export before resetting; saving returns here, never into the reset. -->
+                    <HyperlinkButton x:Name="ResetExport" Content="Export configuration" Click="OnOpenExport" Padding="0" />
+                    <TextBlock x:Name="ResetExportUnavailable" Text="Export is unavailable because saved data can't be read." Style="{StaticResource Caption}" Visibility="Collapsed" />
+                    <StackPanel x:Name="ResetExportSaved" Orientation="Horizontal" Spacing="6" Visibility="Collapsed">
+                        <FontIcon Glyph="&#xE73E;" FontSize="12" Foreground="{ThemeResource ElevateActiveBrush}" />
+                        <TextBlock Text="File saved. Reset still requires confirmation." FontSize="12" TextWrapping="Wrap" />
+                    </StackPanel>
                 </StackPanel>
 
                 <!-- Accounts: the cards are built in code. -->
@@ -362,6 +472,22 @@
                 <Button x:Name="TrackButton" Content="Track tenants" Style="{StaticResource AccentButtonStyle}" Click="OnTrack" MinWidth="120" />
             </StackPanel>
         </Border>
+        <!-- The review's footer: Cancel has focus first, so Enter cancels. -->
+        <Border Grid.Row="1" x:Name="ResetFooter" Padding="12,8" BorderThickness="0,1,0,0" BorderBrush="{ThemeResource ElevateDividerBrush}" Visibility="Collapsed">
+            <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="This can't be undone." Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                <Button Grid.Column="1" x:Name="ResetCancel" Content="Cancel" Click="OnResetCancel" MinWidth="80" />
+                <Button Grid.Column="2" x:Name="ResetConfirm" Content="Reset Elevate" Style="{StaticResource AccentButtonStyle}" Click="OnResetConfirm" />
+            </Grid>
+        </Border>
+        <!-- Export and Import configuration: whole pages with their own footers, over General. -->
+        <ContentControl Grid.RowSpan="2" x:Name="TransferHost" Visibility="Collapsed"
+                        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
         <!-- Add account and an account's App registration: whole pages with their own footers, over the rest. -->
         <ContentControl Grid.RowSpan="2" x:Name="SetupHost" Visibility="Collapsed" Background="{ThemeResource ElevateSurfaceBrush}"
                         HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />

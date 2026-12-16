@@ -1,0 +1,45 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "const": "elevate.encrypted"
+    },
+    "version": {
+      "const": 1
+    },
+    "salt": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 24,
+      "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+    },
+    "nonce": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 16,
+      "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+    },
+    "ciphertext": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 14000000,
+      "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+    },
+    "tag": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 24,
+      "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+    }
+  },
+  "required": [
+    "format",
+    "version",
+    "salt",
+    "nonce",
+    "ciphertext",
+    "tag"
+  ],
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

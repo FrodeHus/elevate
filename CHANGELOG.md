@@ -9,6 +9,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- macOS, Windows: **Export configuration** and **Import configuration** in Settings → General →
+  Data & recovery. Import is also on the welcome screen. An export saves accounts, tracked tenants,
+  manual roles, personal profiles and favorites, and notification privacy. It never includes
+  sign-ins, tokens, active access, justifications or history. Protect with a password (on by
+  default) saves an encrypted `.elevate` file; without it the file is plain `.json`. Import shows
+  what is new, the same or needs review before anything changes. It merges and never replaces
+  everything: a profile conflict keeps yours unless you choose **Save as…** or **Replace existing
+  profile**, and an app registration from the file is only a proposal. Imported accounts stay
+  disconnected until the same account signs in. Nothing activates on its own, and an interrupted
+  import is undone at the next launch. Files from macOS and Windows read on both. The reset review
+  offers an export before you confirm. See
+  [Troubleshooting](docs/troubleshooting.md#move-your-setup-to-another-computer).
+- macOS, Windows: **Settings → General → Data & recovery**. **Clear cache** forgets the roles and
+  policies Elevate discovered and reads them again without asking you to sign in. Accounts, tenants,
+  manual roles, profiles and preferences stay. **Reset Elevate** opens a review counting the
+  accounts, tracked tenants, profiles and favorites it will remove, and says that active roles and
+  pending requests continue. Confirming removes saved sign-ins, app registration settings,
+  preferences, the shortcut, launch at login, alerts, history and cached data from this computer, then
+  returns to the welcome screen. If cleanup can't finish, Elevate shows what was removed and what
+  remains, with **Retry cleanup**, and resumes there at the next launch. Nothing changes in Entra or
+  Azure, and the command-line tool keeps its own data. When saved state can't be read, its notice
+  links to the same review. See [Troubleshooting](docs/troubleshooting.md#roles-look-out-of-date-or-you-want-to-start-over).
 - macOS, Windows: **Settings → General → Hide notification details**. Alerts then say only that
   access is expiring or expired, that an access package expired, that an approval was requested or
   that Elevate has an update, with **Open Elevate for details** and no Extend or Activate again

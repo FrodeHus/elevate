@@ -85,7 +85,9 @@ extension AppModel {
                abs(Date().timeIntervalSince(fetchedAt)) < Self.managedProfilesInterval { return }
         }
         do {
-            fetchedProfileSet = try await fetchManagedProfiles(from: url)
+            let fetched = try await fetchManagedProfiles(from: url)
+            guard !writesSuspended else { return }
+            fetchedProfileSet = fetched
             settings.managedProfilesFetchedAt = .now
             managedProfileFetchWarning = nil
             // The document just downloaded may name a tenant by a domain nobody has looked up yet;

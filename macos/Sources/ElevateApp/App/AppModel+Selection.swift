@@ -144,11 +144,15 @@ extension AppModel {
     /// opened from), select mode, browsing (All tenants only). False when none was left; the caller closes the panel.
     @discardableResult
     func handleEscape() -> Bool {
+        guard resetPhase == nil else { return false }   // closing the panel never stops a reset
         // Branch on what is on screen: leftover fields of a view that is not shown must not swallow a press.
         let content = panelContent
         if content == .settings {
             // Only account pages and the shared-app page are transient here; the views underneath keep their state.
-            if reviewingSharedApp { reviewingSharedApp = false }
+            // Never mid-write: the page shows how it ends.
+            if transferPage != nil { if !transferBusy { transferBack() } }
+            else if resetReview != nil { cancelResetReview() }
+            else if reviewingSharedApp { reviewingSharedApp = false }
             else if accountPage != nil { closeAccountPage() }
             else if addAccountDraft != nil, shownSettingsSection == .accounts { addAccountBack() }
             else { return false }

@@ -24,6 +24,17 @@ final class ExpiryNotifier: NSObject, ExpiryNotifying, UNUserNotificationCenterD
     /// Access package end dates, re-added after every `reschedule` (which clears the center).
     private let packageExpiries = PackageExpiryStore()
     private let hidesDetails = OSAllocatedUnfairLock(initialState: false)
+    /// Set by `removeAll()`: a late reschedule from before a reset must not bring alerts back.
+    private let closed = OSAllocatedUnfairLock(initialState: false)
+    private var isClosed: Bool { closed.withLock { $0 } }
+
+    func removeAll() async {
+        closed.withLock { $0 = true }
+        _ = await packageExpiries.replace([])
+        let center = UNUserNotificationCenter.current()
+        center.removeAllPendingNotificationRequests()
+        center.removeAllDeliveredNotifications()
+    }
 
     func setHidesDetails(_ hide: Bool) {
         hidesDetails.withLock { $0 = hide }
@@ -56,6 +67,7 @@ final class ExpiryNotifier: NSObject, ExpiryNotifying, UNUserNotificationCenterD
     }
 
     func reschedule(assignments: [ActiveAssignment], names: [RoleKey: String], tenantNames: [TenantKey: String]) async {
+        guard !isClosed else { return }
         let center = UNUserNotificationCenter.current()
         center.removeAllPendingNotificationRequests()
         for a in assignments where a.status == .active {
@@ -91,6 +103,7 @@ final class ExpiryNotifier: NSObject, ExpiryNotifying, UNUserNotificationCenterD
     }
 
     func setPackageExpiries(_ expiries: [PackageExpiry]) async {
+        guard !isClosed else { return }
         let previous = await packageExpiries.replace(expiries)
         let center = UNUserNotificationCenter.current()
         let stale = Self.staleIds(previous: previous.map(\.id), current: expiries.map(\.id))
@@ -109,7 +122,7 @@ final class ExpiryNotifier: NSObject, ExpiryNotifying, UNUserNotificationCenterD
 
     private func addPackageExpiry(_ center: UNUserNotificationCenter, _ e: PackageExpiry) async {
         let delay = e.at.addingTimeInterval(Self.expiredDelay).timeIntervalSinceNow
-        guard delay > 1 else { return }
+        guard delay > 1, !isClosed else { return }
         let content = UNMutableNotificationContent()
         let hide = isPrivate
         content.title = hide ? ExpiryAlert.privatePackageTitle : "\(e.packageName) expired"
@@ -130,6 +143,7 @@ final class ExpiryNotifier: NSObject, ExpiryNotifying, UNUserNotificationCenterD
     }
 
     private func post(title: String, body: String, privateTitle: String, userInfo: [String: String] = [:]) async {
+        guard !isClosed else { return }
         let content = UNMutableNotificationContent()
         let hide = isPrivate
         content.title = hide ? privateTitle : title
@@ -142,7 +156,7 @@ final class ExpiryNotifier: NSObject, ExpiryNotifying, UNUserNotificationCenterD
 
     private func add(_ center: UNUserNotificationCenter, id: String, title: String, body: String, category: String, key: RoleKey, assignment: String, expectedEnd: Date?, at fireAt: Date) async {
         let delay = fireAt.timeIntervalSinceNow
-        guard delay > 1 else { return }
+        guard delay > 1, !isClosed else { return }
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body

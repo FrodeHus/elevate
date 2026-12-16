@@ -5,6 +5,7 @@ using Elevate.App.ViewModels;
 using Elevate.Core.Discovery;
 using Elevate.Core.Managed;
 using Elevate.Core.Models;
+using Elevate.Core.Storage;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -36,6 +37,13 @@ public sealed partial class SettingsView : UserControl
     private bool _addingTenant;
     private string _accountsSignature = string.Empty;
 
+    // Reset Elevate's review: the summary on screen is the one a press confirms.
+    private bool _shownReview;
+    private TransferPage _shownTransfer;
+    private ResetInventory? _shownInventory;
+    private CacheClearOutcome? _shownOutcome;
+    private bool _shownClearing;
+
     // The accounts the review box listed; a change is applied only while they still hold.
     private IReadOnlyList<string> _reviewed = [];
     private bool _draftUsable;
@@ -60,6 +68,13 @@ public sealed partial class SettingsView : UserControl
         SharedAppGuide.NavigateUri = DocsLinks.AppRegistration;
         UseSharedApp.Content = SharedAppConsent.ConfirmLabel;
         VersionName.Text = AboutVersion.Text = $"Elevate {BuildInfo.Version}";
+        // The final destructive verb in the critical fill; Cancel stays neutral.
+        foreach (var state in (string[])["", "PointerOver", "Pressed"])
+        {
+            ResetConfirm.Resources["AccentButtonBackground" + state] = Application.Current.Resources["ElevateCriticalBrush"];
+            ResetConfirm.Resources["AccentButtonForeground" + state] = Application.Current.Resources["ElevateOnPrimaryBrush"];
+        }
+
         Version.Text = VersionText();
         SyncStartup();
         SyncNotifications();
@@ -118,9 +133,15 @@ public sealed partial class SettingsView : UserControl
         var discover = section == SettingsSection.Accounts ? _model.SettingsDiscover : null;
         var addTenant = section == SettingsSection.Accounts && _model.AccountPage is AccountPage.AddTenant a ? a.IdentityId : null;
         var sharedApp = section == SettingsSection.Registration && _model.ReviewingSharedApp;
-        if (section != _shown || discover != _shownDiscover || addTenant != _shownAddTenant || sharedApp != _shownSharedApp)
+        var transfer = _model.TransferPage;
+        SyncTransfer(transfer);
+        var review = section == SettingsSection.General && _model.ResetPhase == ResetPhase.Review && transfer == TransferPage.None;
+        if (section != _shown || discover != _shownDiscover || addTenant != _shownAddTenant || sharedApp != _shownSharedApp || review != _shownReview)
         {
+            var leftReview = _shownReview && !review && section == SettingsSection.General && transfer == TransferPage.None;
             _shown = section;
+            _shownReview = review;
+            _shownInventory = null;
             _shownDiscover = discover;
             _shownSharedApp = sharedApp;
             if (addTenant != _shownAddTenant)
@@ -129,7 +150,18 @@ public sealed partial class SettingsView : UserControl
                 ShowAddTenant(addTenant);
             }
 
-            GeneralPage.Visibility = Vis(section == SettingsSection.General);
+            GeneralPage.Visibility = Vis(section == SettingsSection.General && !review);
+            ResetReviewPage.Visibility = ResetFooter.Visibility = Vis(review);
+            // Cancel first, so Enter on the initial focus cancels; back on the link that opened it afterwards.
+            if (review)
+            {
+                DispatcherQueue.TryEnqueue(() => ResetCancel.Focus(FocusState.Programmatic));
+            }
+            else if (leftReview)
+            {
+                DispatcherQueue.TryEnqueue(() => ResetLink.Focus(FocusState.Programmatic));
+            }
+
             AccountsPage.Visibility = Vis(section == SettingsSection.Accounts && discover is null && addTenant is null);
             AddTenantPage.Visibility = AddTenantFooter.Visibility = Vis(addTenant is not null);
             DiscoverPage.Visibility = DiscoverFooter.Visibility = Vis(discover is not null);
@@ -156,6 +188,9 @@ public sealed partial class SettingsView : UserControl
 
         switch (section)
         {
+            case SettingsSection.General when review:
+                UpdateReview();
+                break;
             case SettingsSection.General:
                 UpdateGeneral();
                 break;
@@ -168,6 +203,53 @@ public sealed partial class SettingsView : UserControl
             case SettingsSection.Registration:
                 UpdateRegistration();
                 break;
+        }
+    }
+
+    /// <summary>Export or Import configuration over General; on the way out, focus returns to the row that opened it.</summary>
+    private void SyncTransfer(TransferPage page)
+    {
+        if (page == TransferPage.None)
+        {
+            if (_shownTransfer != TransferPage.None && _model.ResetPhase == ResetPhase.None && _model.SettingsSection == SettingsSection.General)
+            {
+                var row = _shownTransfer == TransferPage.Export ? ExportRow : ImportRow;
+                DispatcherQueue.TryEnqueue(() => row.Focus(FocusState.Programmatic));
+            }
+
+            TransferHost.Content = null;
+        }
+        else
+        {
+            TransferHost.Content ??= new TransferView(_model);
+            ((TransferView)TransferHost.Content).Sync();
+        }
+
+        _shownTransfer = page;
+        TransferHost.Visibility = Vis(TransferHost.Content is not null);
+    }
+
+    private void OnOpenExport(object sender, RoutedEventArgs e) => _model.OpenExport();
+
+    private async void OnImport(object sender, RoutedEventArgs e)
+    {
+        // The model refuses while another recovery action runs; the dialog is not even shown then.
+        if (_model.TransferBusy || _model.ClearingCache)
+        {
+            return;
+        }
+
+        if (await App.Current.PickOpenFileAsync() is { } path)
+        {
+            await _model.OpenImportFileAsync(path);
+        }
+    }
+
+    private void OnExportSavedClosed(InfoBar sender, InfoBarClosedEventArgs args)
+    {
+        if (args.Reason == InfoBarCloseReason.CloseButton)
+        {
+            _model.DismissExportSaved();
         }
     }
 
@@ -215,6 +297,110 @@ public sealed partial class SettingsView : UserControl
         ManagedNote.Visibility = Vis(!_model.Managed.IsEmpty);
         CheckUpdates.Visibility = Vis(!_model.Settings.UpdateCheckDisabled);
         UpdatesManaged.Visibility = Vis(_model.Settings.UpdateCheckDisabled);
+        UpdateDataRecovery();
+    }
+
+    // MARK: Data & recovery
+
+    private void UpdateDataRecovery()
+    {
+        var clearing = _model.ClearingCache;
+        ClearCache.Content = clearing ? AppModel.ClearingLabel : "Clear cache";
+        // One recovery action at a time.
+        var busy = clearing || _model.TransferBusy;
+        ClearCache.IsEnabled = !busy;
+        ResetLink.IsEnabled = !busy;
+        ImportRow.IsEnabled = !busy;
+        ExportRow.IsEnabled = !busy && _model.CanExport;
+        ExportDetail.Text = _model.CanExport ? "Save accounts, tenants, profiles and preferences." : "Unavailable because saved data can't be read.";
+        if (ExportSavedBar.IsOpen != _model.ExportSaved)
+        {
+            ExportSavedBar.Message = _model.ExportSavedEncrypted ? AppModel.ExportSavedHint : string.Empty;
+            ExportSavedBar.IsOpen = _model.ExportSaved;
+        }
+
+        if (clearing && !_shownClearing)
+        {
+            // Announced once, when it starts.
+            Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.FromElement(ClearCache)?.RaiseNotificationEvent(
+                Microsoft.UI.Xaml.Automation.Peers.AutomationNotificationKind.ActionCompleted,
+                Microsoft.UI.Xaml.Automation.Peers.AutomationNotificationProcessing.ImportantMostRecent, AppModel.ClearingLabel, "elevate-clear-cache");
+        }
+
+        _shownClearing = clearing;
+        var outcome = _model.CacheOutcome;
+        if (outcome == _shownOutcome)
+        {
+            return;
+        }
+
+        _shownOutcome = outcome;
+        var failed = outcome == CacheClearOutcome.Failed;
+        CacheFailed.IsOpen = failed;
+        CacheMessage.Text = outcome is { } o && !failed ? AppModel.Message(o) : string.Empty;
+        CacheMessage.Visibility = Vis(CacheMessage.Text.Length > 0);
+    }
+
+    private async void OnClearCache(object sender, RoutedEventArgs e) => await _model.ClearCacheAsync();
+
+    private void OnCacheFailedClosed(InfoBar sender, InfoBarClosedEventArgs args)
+    {
+        if (args.Reason == InfoBarCloseReason.CloseButton)
+        {
+            _model.DismissCacheOutcome();
+        }
+    }
+
+    private void OnOpenResetReview(object sender, RoutedEventArgs e) => _model.OpenResetReview();
+
+    private void OnResetCancel(object sender, RoutedEventArgs e) => _model.CancelResetReview();
+
+    /// <summary>Redraws the summary when what it counts changes; a press then confirms the new one.</summary>
+    private void UpdateReview()
+    {
+        ResetErrorText.Text = _model.ResetError ?? string.Empty;
+        ResetErrorText.Visibility = Vis(_model.ResetError is not null);
+        ResetExport.Visibility = Vis(_model.CanExport);
+        ResetExportUnavailable.Visibility = Vis(!_model.CanExport);
+        ResetExportSaved.Visibility = Vis(_model.ResetExportSavedShown);
+        var inventory = _model.ResetInventory;
+        if (inventory == _shownInventory)
+        {
+            return;
+        }
+
+        _shownInventory = inventory;
+        ResetGroups.Children.Clear();
+        foreach (var group in inventory.Groups)
+        {
+            ResetGroups.Children.Add(Line("• " + group, wrap: true));
+        }
+
+        ResetUnreadable.Text = inventory.Readable ? string.Empty : ResetInventory.UnreadableNote;
+        ResetUnreadable.Visibility = Vis(!inventory.Readable);
+        ResetWarnings.Children.Clear();
+        foreach (var warning in inventory.Warnings)
+        {
+            ResetWarnings.Children.Add(Line(warning, 12, "ElevateMutedBrush", wrap: true));
+        }
+    }
+
+    private async void OnResetConfirm(object sender, RoutedEventArgs e)
+    {
+        if (_shownInventory is not { } reviewed)
+        {
+            return;
+        }
+
+        ResetConfirm.IsEnabled = false;
+        try
+        {
+            await _model.ConfirmResetAsync(reviewed);
+        }
+        finally
+        {
+            ResetConfirm.IsEnabled = true;
+        }
     }
 
     private void OnOpenAccounts(object sender, RoutedEventArgs e) => _model.OpenSettings(SettingsSection.Accounts);
@@ -318,7 +504,7 @@ public sealed partial class SettingsView : UserControl
             var id = identity.Id;
             sb.Append('|').Append(id).Append(identity.Upn).Append(identity.SignInMethod.DetailedName).Append(_model.NeedsSignIn(id))
                 .Append(_model.IsAccountLoading(id)).Append(_model.SignInInFlight.Contains(id)).Append(_model.IsMethodAllowed(identity.SignInMethod))
-                .Append(_model.CanChangeRegistration(identity)).Append(_model.TenantsFor(id).Count);
+                .Append(_model.CanChangeRegistration(identity)).Append(_model.TenantsFor(id).Count).Append(identity.State);
             foreach (var tenant in tenants)
             {
                 sb.Append(';').Append(tenant.TenantId).Append(tenant.DisplayName).Append(tenant.Source).Append(_model.IsPinnedTenant(tenant.Key)).Append(TenantError(tenant));
@@ -406,10 +592,22 @@ public sealed partial class SettingsView : UserControl
             warning.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             warning.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             warning.Children.Add(new FontIcon { Glyph = "\uE7BA", FontSize = 13, Foreground = Res("ElevateAttentionBrush"), VerticalAlignment = VerticalAlignment.Center });
-            var text = Line(allowed ? "Sign in again to use this account." : AppModel.DisallowedMethodCaption, 12, wrap: true);
+            var setup = identity.State == AccountState.SetupRequired;
+            var text = Line(!allowed ? AppModel.DisallowedMethodCaption
+                : setup ? "Imported. Choose a sign-in method to connect this account."
+                : identity.State == AccountState.Disconnected ? "Imported. Sign in to confirm this account."
+                : "Sign in again to use this account.", 12, wrap: true);
             Grid.SetColumn(text, 1);
             warning.Children.Add(text);
-            if (allowed)
+            if (setup)
+            {
+                var setUp = new Button { Content = "Set up" };
+                AutomationProperties.SetName(setUp, $"Set up, {identity.Upn}");
+                setUp.Click += (_, _) => _model.OpenRegistrationChange(id);
+                Grid.SetColumn(setUp, 2);
+                warning.Children.Add(setUp);
+            }
+            else if (allowed)
             {
                 var signIn = new Button { Content = "Sign in", IsEnabled = !_model.SignInInFlight.Contains(id) };
                 AutomationProperties.SetName(signIn, $"Sign in, {identity.Upn}");

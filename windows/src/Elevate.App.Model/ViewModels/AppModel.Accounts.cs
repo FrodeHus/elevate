@@ -239,6 +239,27 @@ public sealed partial class AppModel
         try
         {
             var identity = await Tokens.SignInAsync(method, ct);
+            // Set up for an imported account: the sign-in claims it only as the same home account
+            // and home tenant, and the method chosen here becomes its own.
+            var imported = State.Identities.FindIndex(i => i.Id == identity.Id && i.Disconnected);
+            if (imported >= 0)
+            {
+                var saved = State.Identities[imported];
+                if (!MatchesImported(saved, identity))
+                {
+                    await DiscardSignInAsync(identity, ct);
+                    Notice = $"Signed in as {identity.Upn}, but {saved.Upn} was expected. Nothing was changed.";
+                    LogError("Add account: the imported account's home tenant did not match");
+                    return false;
+                }
+
+                State.Identities[imported] = saved with { SignInMethod = method, State = null };
+                SignInNeeded.Remove(identity.Id);
+                Persist();
+                await RefreshTenantsOfAsync(identity.Id);
+                return true;
+            }
+
             // The same account under a different method would fight over the same rows and tenants.
             if (State.Identities.FirstOrDefault(i => i.Id == identity.Id) is { } existing && existing.SignInMethod != method)
             {
@@ -346,7 +367,9 @@ public sealed partial class AppModel
         try
         {
             var signedIn = await Tokens.SignInAsync(method, ct);
-            if (signedIn.Id != identity.Id)
+            var saved = State.Identities.Find(i => i.Id == identity.Id) ?? identity;
+            // An imported account is claimed only by its own home account and home tenant.
+            if (signedIn.Id != identity.Id || (saved.Disconnected && !MatchesImported(saved, signedIn)))
             {
                 // A different account came back. Its token is keyed by its own id, so discarding it
                 // cannot touch the one we were waiting for — but it may be another listed account
@@ -362,6 +385,7 @@ public sealed partial class AppModel
                 return false;
             }
 
+            MarkConnected(identity.Id);
             SignInNeeded.Remove(identity.Id);
             Notice = null;
             await RefreshTenantsOfAsync(identity.Id);
@@ -450,7 +474,7 @@ public sealed partial class AppModel
         try
         {
             var signedIn = await provider.SignInAsync(method, ct);
-            if (signedIn.Id != identity.Id)
+            if (signedIn.Id != identity.Id || (identity.Disconnected && !MatchesImported(identity, signedIn)))
             {
                 // Keep a session that belongs to another account already in the list.
                 if (!IsListedSession(signedIn))
@@ -480,7 +504,8 @@ public sealed partial class AppModel
             }
 
             var old = State.Identities[index];
-            State.Identities[index] = old with { SignInMethod = method };
+            // Signed in as itself: an imported account is connected from here on.
+            State.Identities[index] = old with { SignInMethod = method, State = null };
             // Upgrading from a limited method: the flags it left behind (view-only Entra, blocked
             // groups/Azure reads, a discovery error) no longer apply, and its cached policies were
             // learned under a method that could not activate what they cover.

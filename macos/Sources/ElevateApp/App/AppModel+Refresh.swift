@@ -7,6 +7,8 @@ extension AppModel {
 
     /// Called when the menu bar panel opens. Runs in its own task so closing the panel cannot cancel it.
     func panelOpened() {
+        panelIsOpen = true
+        guard resetPhase == nil else { return }
         // A stale filter must never survive a reopen: the panel always opens showing everything.
         // The one exception is a return from reviewing a request, which comes back to its list.
         // So does a request's review page, with its draft: the panel closes on its own when it loses focus.
@@ -66,17 +68,17 @@ extension AppModel {
             }
         }
         lastRefresh = .now
-        let generation = configGeneration
+        let generation = discoveryGeneration
         let keys = state.tenants.map(\.id)
         await withTaskGroup(of: Void.self) { group in
             for key in keys {
                 group.addTask {
-                    guard await self.configGeneration == generation else { return }
+                    guard await self.discoveryGeneration == generation else { return }
                     await self.refresh(key, interactive: userInitiated)
                 }
             }
         }
-        guard generation == configGeneration else { return }
+        guard generation == discoveryGeneration else { return }
         pruneSeenApprovals()
     }
 
@@ -84,7 +86,7 @@ extension AppModel {
     /// fails; the default suits callers acting on a user gesture. Background callers pass false:
     /// a tenant that then needs a sign-in keeps its known rows and joins `tenantsAwaitingSignIn`.
     func refresh(_ key: TenantKey, kinds requestedKinds: Set<RoleScopeKind>? = nil, interactive: Bool = true) async {
-        let generation = configGeneration
+        let generation = discoveryGeneration
         guard let identity = self.identity(key.identityId), let tenant = self.tenant(key) else { return }
         // An account without a saved sign-in would only prompt on every refresh; it waits for "Sign in again".
         guard !signInNeeded.contains(identity.id) else { return }
@@ -115,7 +117,7 @@ extension AppModel {
         timer.cancel()
         // Also when the caller itself was cancelled: the read is no longer its child.
         if timedOut || Task.isCancelled { work.cancel() }
-        guard timedOut, generation == configGeneration, self.tenant(key) != nil else { return }
+        guard timedOut, generation == discoveryGeneration, self.tenant(key) != nil else { return }
         let message = "Refresh timed out: nothing was read for \(Countdown.label(deadline)). Try again."
         tenantErrors[key] = message
         for source in sources.keys where source.tenant == key { sources[source]?.problem = .failed(message) }
@@ -173,7 +175,7 @@ extension AppModel {
         var eligibleKinds: [RoleScopeKind] = tenant.azureUnavailableReason == nil ? [.entraDirectory, .azureResource, .group, .appRole] : [.entraDirectory, .group, .appRole]
         if !identity.signInMethod.isPreauthorisedForEntraActivation {
             let reported = await capabilities(identity: identity, tenantId: key.tenantId)
-            guard generation == configGeneration, self.tenant(key) != nil else { return }
+            guard generation == discoveryGeneration, self.tenant(key) != nil else { return }
             // No evidence this time (offline, a sign-in needed) keeps the last answer instead of dropping rows.
             let known = reported == .unknown ? signInCapabilities[key] ?? .unknown : reported
             signInCapabilities[key] = known
@@ -215,25 +217,25 @@ extension AppModel {
                     }
                     refreshProgress[key, default: 0] += 1
                     let withPolicies = await applyPolicies(to: found, identity: identity)
-                    guard generation == configGeneration else { return }
+                    guard generation == discoveryGeneration else { return }
                     discoveredByKind[kind] = withPolicies
                     if kind == .appRole { appRolesRefused.remove(key) }
                     if isEntra, let support = await probeEntraActivation(identity: identity, tenantId: key.tenantId),
                        support != tenant.entraActivation {
-                        guard generation == configGeneration, self.tenant(key) != nil else { return }
+                        guard generation == discoveryGeneration, self.tenant(key) != nil else { return }
                         tenant.entraActivation = support
                         state.upsertTenant(tenant)
                         persist()
                     }
                     if isEntra, let available = await probeAccessPackages(identity: identity, tenantId: key.tenantId),
                        available != tenant.accessPackagesAvailable {
-                        guard generation == configGeneration, self.tenant(key) != nil else { return }
+                        guard generation == discoveryGeneration, self.tenant(key) != nil else { return }
                         tenant.accessPackagesAvailable = available
                         state.upsertTenant(tenant)
                         persist()
                     }
                 } catch PIMError.consentRequired where isEntra {
-                    guard generation == configGeneration else { return }
+                    guard generation == discoveryGeneration else { return }
                     discoveredByKind[kind] = []
                     consentBlocked = true
                     tenant.discoveryMode = .manualRoles
@@ -241,7 +243,7 @@ extension AppModel {
                     state.upsertTenant(tenant)
                     persist()
                 } catch let error as PIMError where isGroup && Self.isGroupConsentFailure(error) {
-                    guard generation == configGeneration, self.tenant(key) != nil else { return }
+                    guard generation == discoveryGeneration, self.tenant(key) != nil else { return }
                     discoveredByKind[kind] = []
                     latchGroupsOff(&tenant, error, ownApp: identity.signInMethod.isOwnApp)
                     // Claim the kind so the tail filter drops group rows we read before consent was refused.
@@ -249,7 +251,7 @@ extension AppModel {
                     continue   // skip the active read for this provider
                 } catch PIMError.forbidden where kind == .appRole {
                     // Not a refresh failure: a tenant without the preview answers this way every time.
-                    guard generation == configGeneration else { return }
+                    guard generation == discoveryGeneration else { return }
                     discoveredByKind[kind] = []
                     appRolesRefused.insert(key)
                 } catch is CancellationError {
@@ -258,7 +260,7 @@ extension AppModel {
                     // A silent refresh that needs a sign-in is not a failure; the flag says so.
                     if interactive, !errors.contains(PIMError.signInDeclined.userMessage) { errors.append(PIMError.signInDeclined.userMessage) }
                 } catch let error as PIMError where isAzure && Self.azureUnavailableReason(for: error) != nil {
-                    guard generation == configGeneration else { return }
+                    guard generation == discoveryGeneration else { return }
                     azureOff = true
                     tenant.azureUnavailableReason = Self.azureUnavailableReason(for: error)
                     state.upsertTenant(tenant)
@@ -281,7 +283,7 @@ extension AppModel {
                         try await provider.activeAssignments(identity: identity, tenant: snapshot)
                     }
                 }
-                guard generation == configGeneration else { return }
+                guard generation == discoveryGeneration else { return }
                 refreshProgress[key, default: 0] += 1
                 current += found
                 kindsWithActive.insert(kind)
@@ -296,12 +298,12 @@ extension AppModel {
             } catch is CancellationError {
                 return
             } catch let error as PIMError where isGroup && Self.isGroupConsentFailure(error) {
-                guard generation == configGeneration, self.tenant(key) != nil else { return }
+                guard generation == discoveryGeneration, self.tenant(key) != nil else { return }
                 latchGroupsOff(&tenant, error, ownApp: identity.signInMethod.isOwnApp)
                 // Claim the kind so the tail filter drops any group rows read before consent was refused.
                 kindsWithActive.insert(kind)
             } catch let error as PIMError where isAzure && Self.azureUnavailableReason(for: error) != nil {
-                guard generation == configGeneration else { return }
+                guard generation == discoveryGeneration else { return }
                 azureOff = true
                 tenant.azureUnavailableReason = Self.azureUnavailableReason(for: error)
                 state.upsertTenant(tenant)
@@ -335,7 +337,7 @@ extension AppModel {
             }
         }
         // Given up on: the approvals reads above swallow the cancellation, and a half-read must not land.
-        guard generation == configGeneration, !Task.isCancelled else { return }
+        guard generation == discoveryGeneration, !Task.isCancelled else { return }
         if self.tenant(key) != nil {
             for (kind, error) in failedAssignments { markFailed(AccessSource(tenant: key, kind: kind, list: .mine), error) }
             for (kind, error) in failedApprovals { markFailed(AccessSource(tenant: key, kind: kind, list: .review), error) }
@@ -354,7 +356,7 @@ extension AppModel {
             if !readApprovals.isEmpty { await announceNewApprovals() }
         }
 
-        guard generation == configGeneration else { return }
+        guard generation == discoveryGeneration else { return }
         let manual = ManualRoleSource.eligibleRoles(from: state.manualRoles, tenantKey: key).map { role -> EligibleRole in
             var r = role
             if let policy = policyCache[r.key] { r.policy = policy }
@@ -417,7 +419,7 @@ extension AppModel {
     }
 
     /// Latches PIM for Groups off for this tenant. Callers must already have checked
-    /// `generation == configGeneration` and that the tenant still exists.
+    /// `generation == discoveryGeneration` and that the tenant still exists.
     private func latchGroupsOff(_ tenant: inout TenantContext, _ error: PIMError, ownApp: Bool) {
         tenant.groupsUnavailableReason = Self.groupsOffReason(error, ownApp: ownApp)
         state.upsertTenant(tenant)
@@ -464,7 +466,7 @@ extension AppModel {
     /// Fills in policies, reusing the cache and fetching at most four at a time.
     /// A failed fetch keeps the cached policy when there is one, otherwise the manual default.
     private func applyPolicies(to roles: [EligibleRole], identity: Identity) async -> [EligibleRole] {
-        let generation = configGeneration
+        let generation = discoveryGeneration
         var pending = roles.filter { policyCache[$0.key] == nil }
         // Pull the next role with an available provider, skipping any that have none.
         func nextRunnable() -> (EligibleRole, any PIMProvider)? {
@@ -488,7 +490,7 @@ extension AppModel {
             }
             return out
         }
-        guard generation == configGeneration else { return roles }
+        guard generation == discoveryGeneration else { return roles }
         for (roleKey, policy) in fetched { policyCache[roleKey] = policy }
         return roles.map { role in
             var r = role
@@ -526,6 +528,7 @@ extension AppModel {
         let previous = rescheduleTask
         let task = Task {
             await previous?.value
+            guard !self.writesSuspended else { return }
             var names: [RoleKey: String] = [:]
             for list in self.roles.values { for r in list { names[r.key] = r.displayName } }
             var tenantNames: [TenantKey: String] = [:]

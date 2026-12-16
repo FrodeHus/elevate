@@ -16,6 +16,7 @@ public sealed class AppStateStore
     /// <summary>Generation of the newest state written; out-of-order saves are dropped.</summary>
     private ulong _lastAppliedGeneration;
     private ulong _nextGeneration;
+    private bool _suspended;
 
     public AppStateStore(string? directory = null)
     {
@@ -91,9 +92,21 @@ public sealed class AppStateStore
         }
     }
 
+    /// <summary>
+    /// Refuses every later save, for good. Reset Elevate calls this before it deletes the file; a
+    /// save already writing finishes first, because both hold the same lock.
+    /// </summary>
+    public void SuspendWrites()
+    {
+        lock (_gate)
+        {
+            _suspended = true;
+        }
+    }
+
     private void SaveLocked(AppState state, ulong generation)
     {
-        if (generation < _lastAppliedGeneration)
+        if (_suspended || generation < _lastAppliedGeneration)
         {
             return;
         }

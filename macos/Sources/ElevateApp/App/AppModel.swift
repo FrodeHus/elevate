@@ -210,7 +210,8 @@ final class AppModel {
     /// Other notices, including failed retries, must always reach the user.
     var panelNotice: String? {
         guard notice != nil, notice == signInReminder else { return notice }
-        let missing = identities.filter { needsSignIn($0.id) && !visibleSignInActions.contains($0.id) }
+        // An imported account was never signed in here; its card and the import result say what to do.
+        let missing = identities.filter { needsSignIn($0.id) && $0.state == nil && !visibleSignInActions.contains($0.id) }
         guard !missing.isEmpty else { return nil }
         return "Sign in again from Accounts: " + missing.map(\.upn).joined(separator: ", ")
     }
@@ -378,6 +379,42 @@ final class AppModel {
     /// `http` and the cache location, neither of which changes, so one instance serves the app's life.
     let profileFetcher: ManagedProfileFetcher     // internal for AppModel+ManagedProfiles
 
+    // MARK: Data & recovery — AppModel+DataRecovery
+
+    /// Clear cache: running, or how it ended. Nil until it is used, and again once dismissed.
+    var cacheClear: CacheClearState?
+    /// The Reset Elevate review open in Settings → General.
+    var resetReview: ResetReview?
+    /// A reset under way or unfinished. While set, the panel shows only the reset.
+    var resetPhase: ResetPhase?
+    /// The saved state could not be read at launch; the review then cannot count anything.
+    var stateUnreadable = false
+    /// The review closed without a reset: the Reset Elevate link takes focus back.
+    var focusResetLink = false
+    /// Background writers stop while set: briefly during Clear cache, for good once a reset starts.
+    var writesSuspended = false
+    /// Bumped with `configGeneration` and by Clear cache: refreshes started before either drop what they read.
+    var discoveryGeneration = 0
+    /// How long a reset waits for a request already sent before it goes on. var for tests.
+    var resetWaitLimit: Duration = .seconds(60)
+    /// Keychain items and the login item, behind a seam so tests never touch the real ones.
+    let recovery: RecoveryServices
+
+    // MARK: Export and import — AppModel+Transfer
+
+    /// The Export or Import page shown in place of General.
+    var transferPage: TransferPage?
+    /// Export's choices and passwords; dropped on leaving the page.
+    var exportDraft: ExportDraft?
+    /// The file being imported, its plan and the choices made on it; dropped on Cancel or Done.
+    var importSession: ImportSession?
+    /// "Configuration exported" on General, until something else happens there.
+    var exportSaved = false
+    /// The reset review's "File saved" line after exporting from it.
+    var resetExportSaved = false
+    /// Called once a reset is verified: the app starts over with a fresh model.
+    @ObservationIgnored var onResetComplete: (@MainActor () -> Void)?
+
     // MARK: Dependencies
 
     let settings: AppSettings
@@ -390,14 +427,14 @@ final class AppModel {
     /// resolves. It needs only `http`, which never changes, so one instance serves the app's life
     /// — `applyClientId` has nothing to rebuild here.
     let tenantResolver: ManagedTenantResolver          // internal for AppModel+Managed
-    private let store: AppStateStore
+    let store: AppStateStore                          // internal for AppModel+DataRecovery
     let notifier: any ExpiryNotifying                 // internal for AppModel+Refresh, +Approvals, +Activation
     private let network: NetworkMonitor
     let http: any HTTPClient                          // internal for AppModel+Operations
     private let anchor: AuthAnchorWindow?
     /// The pieces behind `tokens` when it is a `CompositeTokenProvider`, kept so `applyClientId`
     /// can swap the MSAL half without disturbing the first-party providers (and their keychain items).
-    private var msal: MSALTokenProvider?
+    private(set) var msal: MSALTokenProvider?
     /// MSAL providers for pinned client ids; nil on unsigned builds and in tests.
     let pinnedMSAL: MSALProviderRegistry?             // internal for AppModel+Accounts
     let loopback: LoopbackProviderRegistry            // internal for AppModel+Accounts
@@ -487,8 +524,9 @@ final class AppModel {
     init(tokens: any TokenProviding, http: any HTTPClient, store: AppStateStore, notifier: any ExpiryNotifying,
          network: NetworkMonitor = NetworkMonitor(), settings: AppSettings = AppSettings(), anchor: AuthAnchorWindow? = nil,
          msal: MSALTokenProvider? = nil, pinnedMSAL: MSALProviderRegistry? = nil, loopback: LoopbackProviderRegistry? = nil,
-         gate: InteractiveGate = InteractiveGate(), ownAppViaLoopbackOverride: Bool? = nil) {
+         gate: InteractiveGate = InteractiveGate(), ownAppViaLoopbackOverride: Bool? = nil, recovery: RecoveryServices = .none) {
         self.ownAppViaLoopbackOverride = ownAppViaLoopbackOverride
+        self.recovery = recovery
         self.tokens = tokens
         self.msal = msal
         self.pinnedMSAL = pinnedMSAL
@@ -505,7 +543,8 @@ final class AppModel {
         discovery = TenantDiscovery(http: http, tokens: tokens)
         accessPackageProvider = AccessPackageProvider(http: http, tokens: tokens)
         tenantResolver = ManagedTenantResolver(http: http)
-        profileFetcher = ManagedProfileFetcher(http: http, cacheURL: store.directory.appendingPathComponent(Self.managedProfilesCacheFile))
+        profileFetcher = ManagedProfileFetcher(http: http, cacheURL: store.directory.appendingPathComponent(Self.managedProfilesCacheFile),
+                                               writes: store.writes)
         loadInlineProfiles()
         notifier.setHidesDetails(settings.hideNotificationDetails)
     }
@@ -547,7 +586,7 @@ final class AppModel {
         let tokens = CompositeTokenProvider(msal: msal, loopback: loopback, ownAppLoopback: ownAppLoopback,
                                             pinned: pinnedRoute(registry: pinnedMSAL, loopback: loopback, viaLoopback: viaLoopback))
         let model = AppModel(tokens: tokens, http: http, store: AppStateStore(), notifier: notifier, settings: settings,
-                             anchor: anchor, msal: msal, pinnedMSAL: pinnedMSAL, loopback: loopback, gate: gate)
+                             anchor: anchor, msal: msal, pinnedMSAL: pinnedMSAL, loopback: loopback, gate: gate, recovery: .live)
         if let initError {
             model.notice = "Could not initialise sign-in with the saved client ID: \((initError as? PIMError)?.userMessage ?? initError.localizedDescription). Check it in Settings."
             model.logError("Sign-in setup: \((initError as? PIMError)?.userMessage ?? initError.localizedDescription)")
@@ -593,6 +632,7 @@ final class AppModel {
             Task { for identity in ownApp { try? await previous.signOut(identity) } }
         }
         configGeneration += 1
+        discoveryGeneration += 1
         deactivationProgress.removeAll()
         recentlyDeactivated.removeAll()
         stopAllPropagationWatches()
@@ -719,13 +759,20 @@ final class AppModel {
     func bootstrap() async {
         guard !bootstrapped else { return }
         bootstrapped = true
+        // An unfinished reset comes before anything else: no state, cache or network until it is done.
+        if ResetMarker.exists(in: store.directory) {
+            await runReset()
+            return
+        }
+        await recoverInterruptedImport()
         do {
             state = try await store.load()
         } catch {
             // Never write over a file we could not read; move it aside first.
             _ = try? await store.quarantineCorruptFile()
             state = AppState()
-            notice = "Saved state could not be read; it was moved to state.json.bak"
+            stateUnreadable = true
+            notice = Self.unreadableStateNotice
             logError("Saved state could not be read: \((error as? PIMError)?.userMessage ?? error.localizedDescription)")
         }
         stateLoaded = true
@@ -766,7 +813,9 @@ final class AppModel {
                 unreadable = true
             }
         }
-        signInNeeded = Set(needsSignIn.map(\.id))
+        // Imported accounts wait for their first sign-in here; that is not a lost sign-in.
+        needsSignIn.removeAll { !$0.isConnected }
+        signInNeeded = Set(needsSignIn.map(\.id)).union(state.identities.filter { !$0.isConnected }.map(\.id))
         if !needsSignIn.isEmpty {
             showSignInReminder(for: needsSignIn)
         } else if unreadable {
@@ -805,6 +854,16 @@ final class AppModel {
             }
         }
     }
+
+    /// Reset Elevate: no timer, network trigger or propagation probe may start anything new.
+    func stopBackgroundWork() {
+        for timer in [clockTimer, refreshTimer, accessPackageTimer] { timer?.cancel() }
+        clockTimer = nil; refreshTimer = nil; accessPackageTimer = nil
+        network.onChange = nil
+        stopAllPropagationWatches()
+    }
+
+    static let unreadableStateNotice = "Saved state could not be read; it was moved to state.json.bak"
 
     // MARK: Timers
 
@@ -902,8 +961,15 @@ final class AppModel {
 
     /// Never before `bootstrap()`, which would write an empty list over the cache it has yet to read.
     private func saveRolesCache() {
-        guard bootstrapped, let data = try? GraphJSON.encoder.encode(roles) else { return }
-        try? data.write(to: rolesCacheURL, options: .atomic)
+        guard bootstrapped, !writesSuspended, let data = try? GraphJSON.encoder.encode(roles) else { return }
+        store.writes.ifOpen { try? data.write(to: rolesCacheURL, options: .atomic) }
+    }
+
+    /// Writes the current state now and reports a failure, for a write the user is waiting on.
+    /// Takes a generation like `persist()`, so an older queued save cannot land over it.
+    func persistNow() async throws {
+        saveGeneration += 1
+        try await store.save(state, generation: saveGeneration)
     }
 
     // internal for every AppModel+* extension

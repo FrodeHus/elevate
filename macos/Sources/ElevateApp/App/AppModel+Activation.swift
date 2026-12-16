@@ -63,6 +63,8 @@ extension AppModel {
     /// exists, or a request that is still open, is never touched by anything but its own action.
     func activationSkipReason(_ key: RoleKey) -> String? {
         if inFlight.contains(key) { return "Request in progress" }
+        // An imported account acts only after the same account has signed in here; say so rather than drop it.
+        if identity(key.identityId)?.isConnected == false { return "Sign in to this account first" }
         if !canActivate(key) { return "View-only" }
         for a in active.instances(for: key) {
             switch a.status {
@@ -99,6 +101,8 @@ extension AppModel {
         var seen: Set<RoleKey> = []
         let requests = requested.filter { request in
             guard seen.insert(request.roleKey).inserted, !inFlight.contains(request.roleKey) else { return false }
+            // An imported account acts only after the same account has signed in here.
+            guard identity(request.roleKey.identityId)?.isConnected == true else { return false }
             return replacing != nil || activationSkipReason(request.roleKey) == nil
         }
         let generation = configGeneration

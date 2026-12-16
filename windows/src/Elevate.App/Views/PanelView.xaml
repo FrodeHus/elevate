@@ -568,6 +568,8 @@
                     <StackPanel Spacing="8" HorizontalAlignment="Center" Width="264" Margin="0,4,0,0">
                         <Button x:Name="WelcomeAddAccount" Content="Add account…" Style="{StaticResource AccentButtonStyle}"
                                 Click="OnAddAccount" HorizontalAlignment="Stretch" MinHeight="36" />
+                        <!-- A configuration exported elsewhere, reviewed in Settings → General before anything is written. -->
+                        <HyperlinkButton x:Name="WelcomeImport" Content="Import configuration" Click="OnWelcomeImport" HorizontalAlignment="Center" />
                         <Button x:Name="WelcomeOpenSettings" Content="Open Settings" Style="{StaticResource AccentButtonStyle}"
                                 Click="OnSettings" HorizontalAlignment="Stretch" MinHeight="36" />
                         <!-- Opening the consent page proves nothing, so it never stands in for Add account. -->
@@ -721,5 +723,9 @@
             <HyperlinkButton Grid.Column="2" Content="Quit" Click="OnQuit" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
         </Grid>
         </Grid>
+
+        <!-- Reset Elevate running or incomplete: over the sidebar and the content, so nothing else can be started. -->
+        <ContentControl Grid.ColumnSpan="2" x:Name="RecoveryHost" Visibility="Collapsed"
+                        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
     </Grid>
 </UserControl>

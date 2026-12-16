@@ -180,6 +180,57 @@ the panel when permission was denied.
 macOS may require approval the first time. The Settings toggle explains this under the switch;
 approve Elevate under System Settings → General → Login Items.
 
+## Roles look out of date, or you want to start over
+
+Two actions in **Settings → General → Data & recovery** help here. Both affect only the Elevate
+desktop app on this computer:
+
+- **Clear cache** forgets the roles and policies Elevate discovered and reads them again. It does
+  not prompt you to sign in. It keeps your accounts, tracked tenants, manual roles, profiles,
+  access package records and preferences. Offline, the cache is still cleared, and roles reload
+  when you reconnect.
+- **Reset Elevate** first opens a review that counts what will be removed. Confirming removes your
+  accounts and saved sign-ins, tracked tenants, profiles and favorites, app registration settings,
+  preferences, the shortcut, launch at login, history and cached data. Elevate then returns to the
+  welcome screen.
+
+Resetting does **not** end active roles or cancel pending requests; it changes nothing in Entra or
+Azure. Local expiry alerts stop, so check the Azure portal for anything still active. Settings your
+organization manages apply again as soon as Elevate restarts. The command-line tool, the Azure CLI,
+PowerShell, kubelogin, your browser and other Microsoft apps keep their own sign-ins and data.
+
+If a reset can't finish, Elevate shows **Reset incomplete**, listing what was removed and what
+remains, with **Retry cleanup** and **Quit**. It resumes there at the next launch instead of
+starting normally. On macOS, a locked login keychain is the usual cause: unlock it, then retry. On
+Windows, close any other running copy of Elevate, then retry.
+
+## Move your setup to another computer
+
+**Settings → General → Data & recovery → Export configuration** saves your accounts, tracked
+tenants, manual roles, personal profiles and favorites, and your notification privacy choice to a
+file. It never includes sign-ins or tokens, active or pending access, justifications, history, the
+shortcut or window settings. Profiles your organization publishes are not included either.
+
+- **Protect with a password** is on by default and saves an encrypted `.elevate` file. Elevate
+  cannot recover a lost password, so keep it somewhere safe. Turning protection off saves plain
+  `.json`, which shows your tenant names and IDs, account names and roles to anyone who opens the
+  file.
+- Save the file outside Elevate's own data folder. **Reset Elevate** never deletes an exported
+  file, and the reset review offers an export before you confirm.
+
+**Import configuration**, in the same section or on the welcome screen, shows what the file would
+change before anything happens:
+
+- It merges with what's already there. Accounts, tenants and profiles you already have stay as
+  they are, and identical items are skipped. Anything that differs must be reviewed. A profile with
+  the same name keeps yours unless you choose **Save as…** or **Replace existing profile**.
+- Imported accounts are not signed in. Each one waits under Settings → Accounts until you choose
+  **Sign in** or **Set up**. It connects only when the same account signs in, and nothing activates
+  on its own.
+- An app registration from the file is only a proposal. You see the full client ID and decide
+  whether to keep it; it never replaces this computer's default.
+- Your organization's settings still apply. Items they block are listed and left out.
+
 ## Reporting a bug
 
 Open **Settings → About & support** and click **Copy diagnostics**. The clipboard now holds the app version and
