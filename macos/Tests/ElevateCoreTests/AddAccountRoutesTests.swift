@@ -35,12 +35,17 @@ import Testing
         #expect(!routes(cli: true).showsOptionsLink)
     }
 
-    @Test func missingDefaultWithSeveralAlternativesOpensTheList() {
+    @Test func missingDefaultOpensTheSetupChooserWithTheListBehindIt() {
         let r = routes(canPin: true, cli: true, settingsCanHelp: true)
-        #expect(r.initial() == .options)
-        #expect(r.back(from: .options) == nil)
+        #expect(r.initial() == .setup)
+        #expect(r.back(from: .setup) == nil)
+        #expect(r.back(from: .options) == .setup)
         #expect(r.back(from: .azureCLI) == .options)
         #expect(r.settingsCanHelp)
+        // When Settings cannot help (a managed registration), the list itself opens.
+        let managed = routes(canPin: true, cli: true)
+        #expect(managed.initial() == .options)
+        #expect(managed.back(from: .options) == nil)
     }
 
     @Test func nothingPermittedIsBlocked() {
@@ -83,18 +88,19 @@ import Testing
     }
 
     @Test func sharedAppIsASetupChoiceOnlyWhileNoDefaultIsUsable() {
-        // First run: the shared app leads the chooser, ahead of the sign-in routes.
+        // First run: the setup chooser offers the shared app; the sign-in routes stay behind "Other sign-in options".
         let firstRun = routes(canPin: true, cli: true, settingsCanHelp: true, shared: true)
-        #expect(firstRun.alternatives == [.sharedApp, .azureCLI, .pinned])
-        #expect(firstRun.initial() == .options)
-        #expect(firstRun.back(from: .sharedApp) == .options)
-        // The only route: its page opens directly, without a Back.
+        #expect(firstRun.offersSharedApp)
+        #expect(firstRun.alternatives == [.azureCLI, .pinned])
+        #expect(firstRun.initial() == .setup)
+        #expect(firstRun.back(from: .sharedApp) == .setup)
+        // With nothing else permitted, the chooser still opens: the organization's app or the shared one.
         let only = routes(settingsCanHelp: true, shared: true)
-        #expect(only.initial() == .sharedApp)
-        #expect(only.back(from: .sharedApp) == nil)
+        #expect(only.initial() == .setup)
+        #expect(only.back(from: .sharedApp) == .setup)
         // Once a default is usable, or when the registration is managed, it is not offered.
-        #expect(!routes(defaultUsable: true, settingsCanHelp: true, shared: true).alternatives.contains(.sharedApp))
-        #expect(routes(settingsCanHelp: false, shared: true).alternatives.isEmpty)
+        #expect(!routes(defaultUsable: true, settingsCanHelp: true, shared: true).offersSharedApp)
+        #expect(!routes(settingsCanHelp: false, shared: true).offersSharedApp)
     }
 
     @Test func emptyPanelPrecedence() {

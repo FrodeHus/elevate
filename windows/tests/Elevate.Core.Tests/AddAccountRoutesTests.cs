@@ -43,13 +43,19 @@ public class AddAccountRoutesTests
     }
 
     [Fact]
-    public void MissingDefaultWithSeveralAlternativesOpensTheList()
+    public void MissingDefaultOpensTheSetupChooserWithTheListBehindIt()
     {
         var routes = Routes(canPin: true, cli: true, settingsCanHelp: true);
-        routes.Initial().Should().Be(AddAccountScreen.Options);
-        routes.Back(AddAccountScreen.Options).Should().BeNull();
+        routes.Initial().Should().Be(AddAccountScreen.Setup);
+        routes.Back(AddAccountScreen.Setup).Should().BeNull();
+        routes.Back(AddAccountScreen.Options).Should().Be(AddAccountScreen.Setup);
         routes.Back(AddAccountScreen.AzureCLI).Should().Be(AddAccountScreen.Options);
         routes.SettingsCanHelp.Should().BeTrue();
+
+        // When Settings cannot help (a managed registration), the list itself opens.
+        var managed = Routes(canPin: true, cli: true);
+        managed.Initial().Should().Be(AddAccountScreen.Options);
+        managed.Back(AddAccountScreen.Options).Should().BeNull();
     }
 
     [Fact]
@@ -96,14 +102,15 @@ public class AddAccountRoutesTests
     public void SharedAppIsASetupChoiceOnlyWhileNoDefaultIsUsable()
     {
         var firstRun = Routes(canPin: true, cli: true, settingsCanHelp: true, shared: true);
-        firstRun.Alternatives.Should().Equal(AddAccountScreen.SharedApp, AddAccountScreen.AzureCLI, AddAccountScreen.Pinned);
-        firstRun.Initial().Should().Be(AddAccountScreen.Options);
-        firstRun.Back(AddAccountScreen.SharedApp).Should().Be(AddAccountScreen.Options);
+        firstRun.OffersSharedApp.Should().BeTrue();
+        firstRun.Alternatives.Should().Equal(AddAccountScreen.AzureCLI, AddAccountScreen.Pinned);
+        firstRun.Initial().Should().Be(AddAccountScreen.Setup);
+        firstRun.Back(AddAccountScreen.SharedApp).Should().Be(AddAccountScreen.Setup);
         var only = Routes(settingsCanHelp: true, shared: true);
-        only.Initial().Should().Be(AddAccountScreen.SharedApp);
-        only.Back(AddAccountScreen.SharedApp).Should().BeNull();
-        Routes(defaultUsable: true, settingsCanHelp: true, shared: true).Alternatives.Should().NotContain(AddAccountScreen.SharedApp);
-        Routes(shared: true).Alternatives.Should().BeEmpty();
+        only.Initial().Should().Be(AddAccountScreen.Setup);
+        only.Back(AddAccountScreen.SharedApp).Should().Be(AddAccountScreen.Setup);
+        Routes(defaultUsable: true, settingsCanHelp: true, shared: true).OffersSharedApp.Should().BeFalse();
+        Routes(shared: true).OffersSharedApp.Should().BeFalse();
     }
 
     [Fact]

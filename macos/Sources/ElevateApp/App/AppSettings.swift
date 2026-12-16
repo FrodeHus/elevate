@@ -342,6 +342,14 @@ final class AppSettings {
         clientId.trimmingCharacters(in: .whitespacesAndNewlines).caseInsensitiveCompare(Self.sharedClientId) == .orderedSame
     }
 
+    /// What a client-id field keeps from pasted text: the one GUID in it when the text is not a GUID
+    /// by itself, as when a row of the Entra overview ("Application (client) ID : …") is copied.
+    static func pastedClientId(_ text: String) -> String {
+        guard !isValidClientId(text) else { return text }
+        let guids = text.matches(of: /[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/)
+        return guids.count == 1 ? String(guids[0].output) : text
+    }
+
     static func isValidClientId(_ value: String) -> Bool {
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
         return UUID(uuidString: trimmed) != nil && trimmed != "00000000-0000-0000-0000-000000000000"
