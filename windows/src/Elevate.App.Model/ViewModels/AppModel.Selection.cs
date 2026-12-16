@@ -249,8 +249,12 @@ public sealed partial class AppModel
         var content = PanelContent;
         if (content is PanelContent.Settings)
         {
-            // Only account pages and the shared-app page are transient here; the views underneath keep their state.
-            if (ReviewingSharedApp)
+            // Only account pages, the shared-app page and the reset review are transient here; the views underneath keep their state.
+            if (ResetPhase == ResetPhase.Review)
+            {
+                CancelResetReview();
+            }
+            else if (ReviewingSharedApp)
             {
                 ReviewingSharedApp = false;
             }

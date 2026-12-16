@@ -53,6 +53,7 @@ struct SettingsView: View {
     var body: some View {
         Group {
             switch model.shownSettingsSection {
+            case .general where model.resetReview != nil: ResetReviewView()
             case .general: GeneralSettings()
             // An account's page opened meanwhile sits over Add account; backing out of it returns there.
             case .accounts where model.addAccountDraft != nil && model.shownAccountPage == nil: AddAccountView()
@@ -179,6 +180,7 @@ private struct GeneralSettings: View {
                     Text("Your organization manages some settings.")
                 }
             }
+            DataRecoverySection()
         }
         .formStyle(.grouped)
         .onAppear {

@@ -4,6 +4,8 @@ public actor AppStateStore {
     /// Where `state.json` lives. Nonisolated so callers that need a sibling file — the managed
     /// profile cache — can name it without awaiting the actor.
     public nonisolated let directory: URL
+    /// Closed by a reset, for this file and every other writer of `directory`.
+    public nonisolated let writes = WriteGate()
     private let fileURL: URL
     /// Generation of the newest state written; out-of-order saves are dropped.
     private var lastAppliedGeneration: UInt64 = 0
@@ -51,7 +53,10 @@ public actor AppStateStore {
         guard generation >= lastAppliedGeneration else { return }
         let encoder = GraphJSON.encoder
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try encoder.encode(state).write(to: fileURL, options: .atomic)
+        let data = try encoder.encode(state)
+        var written = false
+        try writes.ifOpen { try data.write(to: fileURL, options: .atomic); written = true }
+        guard written else { return }
         lastAppliedGeneration = generation
         nextGeneration = max(nextGeneration, generation)
     }

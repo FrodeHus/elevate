@@ -107,7 +107,41 @@ final class KeychainRefreshTokenStore: RefreshTokenStore {
             .sorted()
     }
 
+    // MARK: Reset
+
+    /// Every item of Elevate's service in the keychain this build uses, whatever client id it was
+    /// saved under. Only the items' existence is read, never their data.
+    static func itemCount() throws -> Int {
+        var query = Self(clientId: "").baseQuery()
+        query[kSecReturnAttributes as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitAll
+        var items: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &items)
+        if status == errSecItemNotFound { return 0 }
+        guard status == errSecSuccess else { throw ResetKeychainError(status: status) }
+        return (items as? [[String: Any]])?.count ?? 0
+    }
+
+    /// Deletes every item of Elevate's service. Nothing outside the service is matched.
+    static func removeAll() throws {
+        let status = SecItemDelete(Self(clientId: "").baseQuery() as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else { throw ResetKeychainError(status: status) }
+    }
+
     private static func error(_ status: OSStatus) -> PIMError {
         .unexpected(status: Int(status), body: "Keychain error \(status)")
+    }
+}
+
+/// A keychain failure during reset, kept as a status so the remedy can follow it.
+struct ResetKeychainError: Error {
+    let status: OSStatus
+
+    var problem: ResetProblem {
+        switch status {
+        case errSecInteractionNotAllowed, errSecNotAvailable: .keychainLocked
+        case errSecAuthFailed, errSecMissingEntitlement, errSecNoAccessForItem: .notOwned
+        default: .failed
+        }
     }
 }

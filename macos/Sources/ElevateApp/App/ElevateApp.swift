@@ -4,16 +4,10 @@ import ElevateCore
 @main
 struct ElevateApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    @State private var model: AppModel
-
-    init() {
-        // Bootstrap is owned by the app, not the panel view: closing the panel must not cancel it.
-        let model = AppModel.live()
-        _model = State(initialValue: model)
-        Task { @MainActor in await model.bootstrap() }
-    }
+    @State private var host = AppHost()
 
     var body: some Scene {
+        let model = host.model
         MenuBarExtra {
             PanelView()
                 .environment(model)
@@ -32,6 +26,36 @@ struct ElevateApp: App {
         }
         .windowResizability(.contentSize)
         .defaultLaunchBehavior(.suppressed)
+    }
+}
+
+/// Owns the model, and replaces it with a fresh one once a reset is verified, so nothing of the
+/// old session (identities, routes, drafts, providers) survives in memory.
+@MainActor
+@Observable
+final class AppHost {
+    private(set) var model: AppModel
+
+    init() {
+        model = AppModel.live()
+        start()
+    }
+
+    private func start() {
+        model.onResetComplete = { [weak self] in self?.restart() }
+        // Bootstrap is owned by the app, not the panel view: closing the panel must not cancel it.
+        let model = model
+        Task { @MainActor in await model.bootstrap() }
+    }
+
+    private func restart() {
+        let old = model
+        model = AppModel.live()
+        // The panel keeps its frame for now; the next launch opens at the default size.
+        model.settings.keepPanelSizeForThisSession(width: old.settings.panelWidth, height: old.settings.panelHeight)
+        model.panelIsOpen = old.panelIsOpen
+        model.notice = "Local data was reset."
+        start()
     }
 }
 

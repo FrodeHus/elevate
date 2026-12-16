@@ -539,8 +539,22 @@ public sealed class AppSettings : ObservableObject
         }
     }
 
+    private bool _suspended;
+
+    /// <summary>
+    /// Stops every later write of <c>settings.json</c>, for good: Reset Elevate deletes the file,
+    /// and a late setter (panel geometry, a seen approval) must not bring it back. In memory the
+    /// values still change. Called on the UI thread, like every setter.
+    /// </summary>
+    public void SuspendWrites() => _suspended = true;
+
     private void Save()
     {
+        if (_suspended)
+        {
+            return;
+        }
+
         var model = new FileModel(
             _clientId, _customClientId, _pinnedClientId, PersistedTab(_panelTab), _collapsedActive,
             _seenApprovalIds.Count == 0 ? null : [.. _seenApprovalIds.Order(StringComparer.Ordinal)],

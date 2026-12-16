@@ -146,6 +146,7 @@ public sealed partial class PanelView : UserControl
             return;
         }
 
+        DrawRecovery(_model);
         try
         {
             Draw(_model);
@@ -1010,6 +1011,26 @@ public sealed partial class PanelView : UserControl
         }
     }
 
+    private void DrawRecovery(AppModel model)
+    {
+        if (!model.IsResetting)
+        {
+            RecoveryHost.Content = null;
+            RecoveryHost.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        if (RecoveryHost.Content is not ResetProgressView view)
+        {
+            RecoveryHost.Content = view = new ResetProgressView(model);
+        }
+
+        RecoveryHost.Visibility = Visibility.Visible;
+        view.Update();
+    }
+
+    private Button? _noticeSettings;
+
     private void DrawNotice(AppModel model)
     {
         // The sign-in reminder is a global banner: it waits while a more urgent one shows.
@@ -1020,6 +1041,22 @@ public sealed partial class PanelView : UserControl
             if (NoticeBar.Content is not TextBlock { } shown || shown.Text != notice)
             {
                 NoticeBar.Content = new TextBlock { Text = notice, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true, Margin = new Thickness(0, 6, 0, 8) };
+            }
+
+            // Unreadable saved state: the way to the same reset review Settings offers.
+            if (notice == AppModel.UnreadableStateNotice)
+            {
+                if (_noticeSettings is null)
+                {
+                    _noticeSettings = new Button { Content = "Open Settings" };
+                    _noticeSettings.Click += OnSettings;
+                }
+
+                NoticeBar.ActionButton = _noticeSettings;
+            }
+            else
+            {
+                NoticeBar.ActionButton = null;
             }
 
             NoticeBar.IsOpen = true;

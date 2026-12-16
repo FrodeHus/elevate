@@ -95,6 +95,11 @@ public sealed partial class AppModel
     /// </summary>
     public async Task RefreshAsync(TenantKey key, IReadOnlySet<RoleScopeKind>? requestedKinds = null, bool interactive = true)
     {
+        if (_resetting)
+        {
+            return;
+        }
+
         var generation = ConfigGeneration;
         if (Identity(key.IdentityId) is not { } identity || Tenant(key) is not { } tenant)
         {
@@ -175,6 +180,7 @@ public sealed partial class AppModel
 
     private async Task RefreshCoreAsync(TenantKey key, Identity identity, TenantContext tenant, IReadOnlySet<RoleScopeKind>? requestedKinds, bool interactive, int generation, CancellationToken abandoned)
     {
+        var cacheGeneration = _cacheGeneration;
         // A kinds-restricted refresh re-reads only some providers, so it must not clear errors it cannot re-earn.
         if (requestedKinds is null)
         {
@@ -546,8 +552,9 @@ public sealed partial class AppModel
             }
         }
 
-        // Given up on: a newer refresh may have run since, and a late result must not land on top of it.
-        if (generation != ConfigGeneration || abandoned.IsCancellationRequested)
+        // Given up on: a newer refresh may have run since, and a late result must not land on top of
+        // it. Nor on a cleared cache: rows read before Clear cache are exactly what it threw away.
+        if (generation != ConfigGeneration || cacheGeneration != _cacheGeneration || abandoned.IsCancellationRequested)
         {
             return;
         }
@@ -794,6 +801,7 @@ public sealed partial class AppModel
     private async Task<IReadOnlyList<EligibleRole>> ApplyPoliciesAsync(IReadOnlyList<EligibleRole> roles, Identity identity)
     {
         var generation = ConfigGeneration;
+        var cacheGeneration = _cacheGeneration;
         var pending = roles.Where(r => !PolicyCache.ContainsKey(r.Key)).ToList();
         var fetched = new Dictionary<RoleKey, RolePolicy>();
         if (pending.Count > 0)
@@ -831,7 +839,7 @@ public sealed partial class AppModel
             }
         }
 
-        if (generation != ConfigGeneration)
+        if (generation != ConfigGeneration || cacheGeneration != _cacheGeneration)
         {
             return roles;
         }

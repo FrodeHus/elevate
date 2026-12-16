@@ -101,7 +101,7 @@ public sealed partial class AppModel
 
     private async Task HotKeyFiredAsync()
     {
-        if (Settings.HotKeyProfileId is not { } id)
+        if (IsResetting || Settings.HotKeyProfileId is not { } id)
         {
             return;
         }
@@ -210,7 +210,7 @@ public sealed partial class AppModel
     public async Task CheckForUpdatesAsync(bool force = false, CancellationToken ct = default)
     {
         // The organization turned the check off: the app never calls GitHub at all, forced or not.
-        if (Settings.UpdateCheckDisabled)
+        if (Settings.UpdateCheckDisabled || _resetting)
         {
             return;
         }

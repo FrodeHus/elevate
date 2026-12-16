@@ -47,7 +47,7 @@ func makeModel(state: AppState = AppState(), http: StubHTTPClient = StubHTTPClie
                managed: ManagedConfiguration = .none,
                tokens: FakeTokenProvider = FakeTokenProvider(),
                ownAppViaLoopback: Bool = false, notifier: any ExpiryNotifying = NoopNotifier(),
-               directory: URL? = nil) async -> AppModel {
+               directory: URL? = nil, recovery: RecoveryServices = .none) async -> AppModel {
     let stateDirectory = directory ?? URL(fileURLWithPath: NSTemporaryDirectory())
         .appendingPathComponent("elevate-tests-\(UUID().uuidString)", isDirectory: true)
     let store = AppStateStore(directory: stateDirectory)
@@ -55,7 +55,7 @@ func makeModel(state: AppState = AppState(), http: StubHTTPClient = StubHTTPClie
     let model = AppModel(tokens: tokens, http: http, store: store, notifier: notifier,
                          network: network ?? NetworkMonitor(forcedOnline: online),
                          settings: settings ?? makeSettings(managed: managed),
-                         ownAppViaLoopbackOverride: ownAppViaLoopback)
+                         ownAppViaLoopbackOverride: ownAppViaLoopback, recovery: recovery)
     await model.bootstrap()
     modelDirectories[ObjectIdentifier(model)] = stateDirectory
     return model

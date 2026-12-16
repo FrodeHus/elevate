@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- macOS, Windows: **Settings → General → Data & recovery**. **Clear cache** forgets the roles and
+  policies Elevate discovered and reads them again without asking you to sign in. Accounts, tenants,
+  manual roles, profiles and preferences stay. **Reset Elevate** opens a review counting the
+  accounts, tracked tenants, profiles and favorites it will remove, and says that active roles and
+  pending requests continue. Confirming removes saved sign-ins, app registration settings,
+  preferences, the shortcut, launch at login, alerts, history and cached data from this computer, then
+  returns to the welcome screen. If cleanup can't finish, Elevate shows what was removed and what
+  remains, with **Retry cleanup**, and resumes there at the next launch. Nothing changes in Entra or
+  Azure, and the command-line tool keeps its own data. When saved state can't be read, its notice
+  links to the same review. See [Troubleshooting](docs/troubleshooting.md#roles-look-out-of-date-or-you-want-to-start-over).
 - macOS, Windows: **Settings → General → Hide notification details**. Alerts then say only that
   access is expiring or expired, that an access package expired, that an approval was requested or
   that Elevate has an update, with **Open Elevate for details** and no Extend or Activate again
