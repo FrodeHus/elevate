@@ -127,6 +127,20 @@ extension AppModel {
     private func refreshCore(_ key: TenantKey, identity: Identity, tenant initial: TenantContext, kinds requestedKinds: Set<RoleScopeKind>?,
                              interactive: Bool, generation: Int) async {
         var tenant = initial
+        // The logo is read again only when the user asked (adding a tenant, Refresh), not on every timer tick.
+        // A failed read keeps the logo already known.
+        if interactive, requestedKinds == nil {
+            do {
+                let logos = try await discovery.tenantLogos(tenantId: key.tenantId)
+                guard generation == configGeneration, self.tenant(key) != nil else { return }
+                if tenant.logoURL != logos.light || tenant.darkLogoURL != logos.dark {
+                    tenant.logoURL = logos.light
+                    tenant.darkLogoURL = logos.dark
+                    state.upsertTenant(tenant)
+                    persist()
+                }
+            } catch {}
+        }
         // A kinds-restricted refresh re-reads only some providers, so it must not clear errors it cannot re-earn.
         if requestedKinds == nil { tenantErrors[key] = nil }
 

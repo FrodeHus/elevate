@@ -133,6 +133,35 @@ public sealed partial class TenantDiscovery
         return builder.ToString();
     }
 
+    /// <summary>
+    /// The square logos of the tenant's company branding, from its public sign-in page: no token and
+    /// no admin role needed, unlike Graph's branding API. <c>Light</c> is drawn for the white sign-in
+    /// page, <c>Dark</c> for a dark background; either is null when the tenant has not set it.
+    /// Throws when the page could not be read, so a caller keeps the logos it already has.
+    /// </summary>
+    public async Task<(Uri? Light, Uri? Dark)> TenantLogosAsync(string tenantId, CancellationToken ct = default)
+    {
+        // The Azure CLI's public client exists in every tenant, so the page renders for any of them.
+        var url = new Uri("https://login.microsoftonline.com/" + Uri.EscapeDataString(tenantId)
+            + "/oauth2/v2.0/authorize?client_id=04b07795-8ddb-461a-bbee-02f9e1bf7b46&response_type=code&scope=openid&redirect_uri=http%3A%2F%2Flocalhost");
+        var response = await _http.SendAsync(new HttpRequestData("GET", url), ct).ConfigureAwait(false);
+        if (response.Status != 200)
+        {
+            throw new PimException(PimErrorKind.Unexpected, $"Sign-in page of {tenantId}", response.Status);
+        }
+
+        var page = Encoding.UTF8.GetString(response.Body);
+        return (BrandingUrl("TileLogo", page), BrandingUrl("TileDarkLogo", page));
+    }
+
+    // shortcut: reads ESTS's embedded page config, which is not a documented API; if Microsoft
+    // renames it the tenant just keeps its monogram. Upgrade to Graph branding if that changes.
+    internal static Uri? BrandingUrl(string key, string page)
+    {
+        var match = Regex.Match(page, "\"staticTenantBranding\":\\[\\{[^\\]]*?\"" + key + "\":\"(https:[^\"]+)\"", RegexOptions.None, TimeSpan.FromSeconds(1));
+        return match.Success && Uri.TryCreate(match.Groups[1].Value.Replace("\\u0026", "&", StringComparison.Ordinal), UriKind.Absolute, out var logo) ? logo : null;
+    }
+
     [GeneratedRegex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")]
     private static partial Regex TenantGuid();
 

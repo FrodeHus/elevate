@@ -194,6 +194,34 @@ public sealed partial class AppModel
     private async Task RefreshCoreAsync(TenantKey key, Identity identity, TenantContext tenant, IReadOnlySet<RoleScopeKind>? requestedKinds, bool interactive, int generation, CancellationToken abandoned)
     {
         var cacheGeneration = _cacheGeneration;
+        // The logo is read again only when the user asked (adding a tenant, Refresh), not on every timer
+        // tick; a failed read keeps the logo already known.
+        if (interactive && requestedKinds is null)
+        {
+            try
+            {
+                var (light, dark) = await Discovery.TenantLogosAsync(key.TenantId, abandoned);
+                if (generation != ConfigGeneration || Tenant(key) is null)
+                {
+                    return;
+                }
+
+                if (tenant.LogoUrl != light || tenant.DarkLogoUrl != dark)
+                {
+                    tenant = tenant with { LogoUrl = light, DarkLogoUrl = dark };
+                    State.UpsertTenant(tenant);
+                    Persist();
+                }
+            }
+            catch (OperationCanceledException) when (abandoned.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception e) when (e is PimException or HttpRequestException or OperationCanceledException)
+            {
+            }
+        }
+
         // A kinds-restricted refresh re-reads only some providers, so it must not clear errors it cannot re-earn.
         if (requestedKinds is null)
         {
