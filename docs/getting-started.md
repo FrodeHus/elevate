@@ -138,6 +138,10 @@ panel may close while it does; when you reopen it, it is back on Add account wit
 and a sign-in that failed or was cancelled says so there. Cancel, Back or Escape leaves the page,
 except while a sign-in is in progress.
 
+With no registration in Settings yet, Add account first asks how to connect: **Use your
+organization's app** opens Settings → App registration, **Use the shared Elevate app** sets the
+shared app after its notice, and **Other sign-in options** lists the methods below.
+
 - **Sign in with Microsoft** uses the client ID from Settings — your own, your company's, or the
   shared Elevate app; the card names which. It supports Entra directory roles, Azure resource
   roles and group memberships. Each tenant needs an administrator to consent once; the tenant
@@ -180,7 +184,7 @@ in the account menu, the **⋯** beside the account's address in the sidebar):
   **Retry** tries only those. Nothing changes for your other accounts.
 - **Add tenant…** takes a tenant ID or domain name directly, for the account named on the page.
 
-![The Add tenant dialog asking for a tenant ID or domain](images/tutorials/add-tenant.png)
+![The Add tenant page asking for a tenant ID or verified domain for the account](images/tutorials/add-tenant.png)
 
 Each tracked tenant gets its own row in the sidebar under the account, and its own header in
 the role list, with a **home** tag on the account's own tenant.

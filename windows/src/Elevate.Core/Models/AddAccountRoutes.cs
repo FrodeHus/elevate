@@ -6,6 +6,9 @@ public enum AddAccountScreen
     /// <summary>The registration configured in Settings, one click from sign-in.</summary>
     DefaultSignIn,
 
+    /// <summary>No default yet: the organization's app (in Settings), the shared app, or the other options.</summary>
+    Setup,
+
     /// <summary>
     /// Makes the shared Elevate app the Settings registration, after its full disclosure. Offered
     /// only while no default is usable and the user may change the registration.
@@ -38,13 +41,9 @@ public sealed record AddAccountRoutes
     {
         DefaultUsable = defaultUsable;
         SettingsCanHelp = settingsCanHelp && !defaultUsable;
-        var routes = new List<AddAccountScreen>();
-
         // A setup choice, not a sign-in: it only exists until a default registration is usable.
-        if (sharedApp && SettingsCanHelp)
-        {
-            routes.Add(AddAccountScreen.SharedApp);
-        }
+        OffersSharedApp = sharedApp && SettingsCanHelp;
+        var routes = new List<AddAccountScreen>();
 
         if (azureCli)
         {
@@ -72,11 +71,17 @@ public sealed record AddAccountRoutes
     /// <summary>The Settings registration is permitted, configured and has a transport.</summary>
     public bool DefaultUsable { get; }
 
-    /// <summary>Permitted routes other than the default, in the order the options list shows them.</summary>
+    /// <summary>Permitted sign-in routes other than the default, in the order the options list shows them.</summary>
     public IReadOnlyList<AddAccountScreen> Alternatives { get; }
 
     /// <summary>The Settings registration is permitted but unconfigured, and the user may configure it.</summary>
     public bool SettingsCanHelp { get; }
+
+    /// <summary>The shared app is offered as a setup choice: only until a default registration is usable.</summary>
+    public bool OffersSharedApp { get; }
+
+    /// <summary>The setup chooser opens the dialog while Settings can still help and it has more than that to offer.</summary>
+    private bool HasSetup => SettingsCanHelp && (OffersSharedApp || Alternatives.Count > 0);
 
     /// <summary>"Other sign-in options" is offered only when there is something behind it.</summary>
     public bool ShowsOptionsLink => DefaultUsable && Alternatives.Count > 0;
@@ -84,6 +89,7 @@ public sealed record AddAccountRoutes
     public static string Title(AddAccountScreen screen) => screen switch
     {
         AddAccountScreen.DefaultSignIn => "Sign in to Elevate",
+        AddAccountScreen.Setup => "Add account",
         AddAccountScreen.SharedApp => "Use the shared Elevate app",
         AddAccountScreen.Options => "Other sign-in options",
         AddAccountScreen.AzureCLI => "Azure CLI",
@@ -97,6 +103,7 @@ public sealed record AddAccountRoutes
     public static string Subtitle(AddAccountScreen screen) => screen switch
     {
         AddAccountScreen.DefaultSignIn => "Use your Microsoft work or school account.",
+        AddAccountScreen.Setup => "Choose how to connect your Microsoft account.",
         AddAccountScreen.SharedApp => "Requires tenant admin consent. No service guarantee.",
         AddAccountScreen.Options => "Choose how Elevate connects to your account.",
         AddAccountScreen.AzureCLI => "Uses Microsoft's preauthorized CLI permissions.",
@@ -124,8 +131,8 @@ public sealed record AddAccountRoutes
     }
 
     /// <summary>
-    /// Where the dialog opens: a valid preselection, else the usable default, else the only
-    /// alternative, else the list — and the notice when nothing is permitted.
+    /// Where the dialog opens: a valid preselection, else the usable default, else the setup
+    /// chooser, else the only alternative, else the list — and the notice when nothing is permitted.
     /// </summary>
     public AddAccountScreen Initial(SignInMethod? preselected = null)
     {
@@ -139,6 +146,11 @@ public sealed record AddAccountRoutes
             return AddAccountScreen.DefaultSignIn;
         }
 
+        if (HasSetup)
+        {
+            return AddAccountScreen.Setup;
+        }
+
         return Alternatives.Count switch
         {
             0 => AddAccountScreen.Blocked,
@@ -150,8 +162,9 @@ public sealed record AddAccountRoutes
     /// <summary>Where Back leads from <paramref name="screen"/>, or null when it is the first screen.</summary>
     public AddAccountScreen? Back(AddAccountScreen screen) => screen switch
     {
-        AddAccountScreen.DefaultSignIn or AddAccountScreen.Blocked => null,
-        AddAccountScreen.Options => DefaultUsable ? AddAccountScreen.DefaultSignIn : null,
-        _ => DefaultUsable || Alternatives.Count > 1 ? AddAccountScreen.Options : null,
+        AddAccountScreen.DefaultSignIn or AddAccountScreen.Setup or AddAccountScreen.Blocked => null,
+        AddAccountScreen.Options => DefaultUsable ? AddAccountScreen.DefaultSignIn : HasSetup ? AddAccountScreen.Setup : null,
+        AddAccountScreen.SharedApp => HasSetup ? AddAccountScreen.Setup : null,
+        _ => DefaultUsable || HasSetup || Alternatives.Count > 1 ? AddAccountScreen.Options : null,
     };
 }

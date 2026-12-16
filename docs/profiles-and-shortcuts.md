@@ -4,8 +4,8 @@ A profile is a saved set of roles that you activate together with one click: the
 your morning routine, for an incident, for a release day. This guide shows how to create, pin,
 run, edit and trigger them.
 
-> The pictures of the profile menu and of a published profile are design mockups with sample
-> data from a fictional organization; the panel, the All list, the save sheet and the Profiles
+> The picture of the profile menu is a design mockup with sample data from a fictional
+> organization; the panel, the All list and the Save as profile, Profiles and Deactivate roles
 > pages are real renders. The
 > Windows app matches feature for feature, with **Ctrl-click** where macOS uses Option-click.
 
@@ -26,7 +26,7 @@ role, or the policy default, never the time an active role has left. Change a du
 it is saved with the profile. Tick **Pin to Quick access** to put the profile in the sidebar;
 when all pins are in use the sheet says so and you can save without pinning.
 
-![The Save as profile sheet: three roles in two tenants, two of them active now, each with a Next run duration, and a Pin to Quick access tick box](images/tutorials/save-profile.png)
+![The Save as profile page: a name field, three roles in two tenants, one of them active now, each with a Next run duration, and a Pin to Quick access tick box](images/tutorials/save-profile.png)
 
 Click **Save profile**. Saving never changes current access. Every ticked role is saved, including ones that are active right now. If your
 organization publishes a profile with the name you chose, the sheet says so and stays open with
@@ -165,7 +165,7 @@ a profile's menu or under **⋯** in its editor, ends those and nothing else. It
 a page over the profile in the panel; Back or Escape returns to the profile, except while roles
 are being ended. It is not the same as deleting the profile, which never changes access.
 
-![Deactivate roles: a run picked by name, date and time, one role shared with another profile left unchecked as Keep active, one checked, and a Deactivate 1 role button](images/tutorials/deactivate-run.png)
+![Deactivate roles: a run picked by name, date and time, two roles shared with other profiles left unchecked as Keep active, with a note naming those profiles](images/tutorials/deactivate-run.png)
 
 - Pick the run by the name it had, its date, and its local time and zone. The list is that
   run's record, not the profile as it is today, so editing the profile later changes nothing here.

@@ -142,7 +142,7 @@ longer available" and both buttons wait until you untick it.
 
 ![The review page listing the ticked roles per tenant and account, with their state](images/tutorials/panel-review.png)
 
-The window that **Activate** then opens lists every role it will ask for under its tenant and
+The **Activate** step that follows lists every role it will ask for under its tenant and
 account, with where the role applies, before anything is sent.
 
 The review groups the roles by account and tenant, with a duration per role and one
@@ -161,7 +161,7 @@ failed** sends only the requests that failed; a role that was granted, is awaiti
 is scheduled is never sent again. An outcome the service never reported reads **Unknown**, with
 **Refresh** to find out before you try again.
 
-![The activation review with three roles: one to activate with its duration, two skipped as already active](images/tutorials/activate-bulk.png)
+![The Activate step with three roles: two to activate with their durations, one skipped as already active, one justification and Submit 2 requests](images/tutorials/activate-bulk.png)
 
 If you activate the same set regularly, save it as a profile instead. See
 [Profiles and shortcuts](profiles-and-shortcuts.md).

@@ -1,3 +1,4 @@
+using Elevate.App.Services;
 using Elevate.App.Tests.Support;
 using Elevate.App.ViewModels;
 using Elevate.Core.Catalogue;
@@ -34,6 +35,19 @@ public class AppModelSettingsTests
         tokens.AddIdentity(Sample.Identity("id-1"));
         tokens.AddIdentity(Sample.Identity("id-2"));
         return tokens;
+    }
+
+    [Fact]
+    public void PastedClientIdKeepsTheOneGuid()
+    {
+        const string Id = "11111111-2222-3333-4444-555555555555";
+        AppSettings.PastedClientId($"\n:\n{Id}").Should().Be(Id);
+        AppSettings.PastedClientId($"Application (client) ID : {Id} ").Should().Be(Id);
+
+        // A GUID alone, a partial one, or two of them are left as typed.
+        AppSettings.PastedClientId($" {Id} ").Should().Be($" {Id} ");
+        AppSettings.PastedClientId("11111111-2222").Should().Be("11111111-2222");
+        AppSettings.PastedClientId($"{Id} {Id}").Should().Be($"{Id} {Id}");
     }
 
     [Fact]
