@@ -662,7 +662,7 @@ public sealed partial class PanelView : UserControl
             : profile?.Name ?? tenant?.DisplayName ?? (inSettings ? model.SettingsTitle : model.Identities.Count == 0 ? "Elevate"
             : model.PanelContent is PanelContent.Home ? "Active access" : "All tenants"));
         ProfileIcon.Visibility = profile is null ? Visibility.Collapsed : Visibility.Visible;
-        SelectToggle.Visibility = profile is null && !inPackages && !inSettings && !review && !request && !deactivation && !knownRolesPage ? Visibility.Visible : Visibility.Collapsed;
+        SelectToggle.Visibility = model.EmptyPanel is null && profile is null && !inPackages && !inSettings && !review && !request && !deactivation && !knownRolesPage ? Visibility.Visible : Visibility.Collapsed;
         InfoButton.Visibility = packageList ? Visibility.Visible : Visibility.Collapsed;
         BackButton.Visibility = inPackages || review || request || deactivation || knownRolesPage ? Visibility.Visible : Visibility.Collapsed;
         HeaderTools.Visibility = selecting ? Visibility.Collapsed : Visibility.Visible;

@@ -36,7 +36,7 @@ struct AddAccountView: View {
         case .azurePowerShell: .azurePowerShell
         case .pinned: .pinned(pinnedClientId)
         case .custom: .custom(clientId: customClientId.trimmingCharacters(in: .whitespacesAndNewlines))
-        case .options, .sharedApp, .blocked: nil
+        case .setup, .options, .sharedApp, .blocked: nil
         }
     }
     private var canSubmit: Bool { !working && (method.map(model.isAvailable) ?? false) }
@@ -79,6 +79,7 @@ struct AddAccountView: View {
     @ViewBuilder private var page: some View {
         switch current {
         case .defaultSignIn: defaultPage
+        case .setup: setupPage
         case .options: optionsPage
         case .sharedApp: sharedAppPage
         case .azureCLI, .azurePowerShell: toolPage
@@ -150,33 +151,61 @@ struct AddAccountView: View {
         return "Elevate app registration (\(model.settingsRegistrationLabel))"
     }
 
-    @ViewBuilder private var optionsPage: some View {
-        VStack(spacing: 0) {
-            ForEach(Array(routes.alternatives.enumerated()), id: \.element) { index, option in
-                if index > 0 { Divider().padding(.horizontal, 12) }
-                // The whole row is the button; Return on it only navigates.
-                Button { go(option) } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: Self.symbol(for: option)).font(.title2).foregroundStyle(PanelTheme.accent)
-                            .frame(width: 32).accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(option.title).font(.headline)
-                            Text(option.subtitle).font(.callout).foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        Spacer()
-                        Image(systemName: "chevron.right").foregroundStyle(.secondary).accessibilityHidden(true)
-                    }
-                    .padding(12).frame(minHeight: 48).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .focused($focus, equals: option)
+    /// No default registration yet: the organization's app (set in Settings), the shared app, or
+    /// the rest behind "Other sign-in options", as the onboarding design leads.
+    @ViewBuilder private var setupPage: some View {
+        choiceList {
+            choiceRow("Use your organization's app", "Configure an application ID supplied by your IT team.",
+                      symbol: "building.2") { model.openSettings(.registration) }
+            if routes.offersSharedApp {
+                Divider().padding(.horizontal, 12)
+                choiceRow(AddAccountScreen.sharedApp, symbol: Self.symbol(for: .sharedApp))
+            }
+            if !routes.alternatives.isEmpty {
+                Divider().padding(.horizontal, 12)
+                choiceRow(.options, symbol: "ellipsis.circle", subtitle: "Azure CLI, Azure PowerShell or another application.")
             }
         }
-        .background(PanelTheme.raised, in: RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).stroke(PanelTheme.border))
+    }
 
-        if routes.settingsCanHelp { settingsHint }
+    @ViewBuilder private var optionsPage: some View {
+        choiceList {
+            ForEach(Array(routes.alternatives.enumerated()), id: \.element) { index, option in
+                if index > 0 { Divider().padding(.horizontal, 12) }
+                choiceRow(option, symbol: Self.symbol(for: option))
+            }
+        }
+    }
+
+    private func choiceList(@ViewBuilder _ rows: () -> some View) -> some View {
+        VStack(spacing: 0) { rows() }
+            .background(PanelTheme.raised, in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(PanelTheme.border))
+    }
+
+    private func choiceRow(_ screen: AddAccountScreen, symbol: String, subtitle: String? = nil) -> some View {
+        choiceRow(screen.title, subtitle ?? screen.subtitle, symbol: symbol) { go(screen) }
+            .focused($focus, equals: screen)
+    }
+
+    /// The whole row is the button; Return on it only navigates.
+    private func choiceRow(_ title: String, _ subtitle: String, symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: symbol).font(.title2).foregroundStyle(PanelTheme.accent)
+                    .frame(width: 32).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.headline)
+                    Text(subtitle).font(.callout).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").foregroundStyle(.secondary).accessibilityHidden(true)
+            }
+            .padding(12).frame(minHeight: 48).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(working)
     }
 
     private static func symbol(for screen: AddAccountScreen) -> String {
@@ -239,7 +268,7 @@ struct AddAccountView: View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Application (client) ID").font(.headline)
             // No prefilled sample: only an id the user typed here before.
-            TextField("Application (client) ID", text: text)
+            TextField("Application (client) ID", text: Binding(get: { text.wrappedValue }, set: { text.wrappedValue = AppSettings.pastedClientId($0) }))
                 .textFieldStyle(.roundedBorder).font(.body.monospaced()).labelsHidden()
                 .focused($focus, equals: screen)
                 .disabled(working)

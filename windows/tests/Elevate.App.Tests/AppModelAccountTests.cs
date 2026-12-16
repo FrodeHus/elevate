@@ -119,9 +119,9 @@ public class AppModelAccountTests
         configured.Model.AddAccountRoutes.Alternatives.Should().Equal(
             AddAccountScreen.AzureCLI, AddAccountScreen.AzurePowerShell, AddAccountScreen.Pinned, AddAccountScreen.Custom);
 
-        // No Settings registration: the list opens, and Settings is where to fix that.
+        // No Settings registration: the setup chooser opens, with Settings as one way to fix that.
         using var unconfigured = await TestModel.BootstrappedAsync(pinning: true);
-        unconfigured.Model.AddAccountRoutes.Initial().Should().Be(AddAccountScreen.Options);
+        unconfigured.Model.AddAccountRoutes.Initial().Should().Be(AddAccountScreen.Setup);
         unconfigured.Model.AddAccountRoutes.SettingsCanHelp.Should().BeTrue();
 
         // A managed client id cannot be overridden by a registration of the account's own.

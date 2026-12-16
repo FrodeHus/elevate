@@ -464,7 +464,7 @@ private struct RegistrationSettings: View {
                     // Stacked: a GUID does not fit beside its label at the panel's narrower widths.
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Application (client) ID")
-                        TextField("Application (client) ID", text: $draft, prompt: Text("00000000-0000-0000-0000-000000000000"))
+                        TextField("Application (client) ID", text: Binding(get: { draft }, set: { draft = AppSettings.pastedClientId($0) }), prompt: Text("00000000-0000-0000-0000-000000000000"))
                             .labelsHidden().textFieldStyle(.roundedBorder).font(.body.monospaced())
                     }
                     if !trimmed.isEmpty, !isValid {

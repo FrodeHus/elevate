@@ -19,6 +19,16 @@ struct AppModelSettingsTests {
         return state
     }
 
+    @Test func pastedClientIdKeepsTheOneGuid() {
+        let id = "11111111-2222-3333-4444-555555555555"
+        #expect(AppSettings.pastedClientId("\n:\n\(id)") == id)
+        #expect(AppSettings.pastedClientId("Application (client) ID : \(id) ") == id)
+        // A GUID alone, a partial one, or two of them are left as typed.
+        #expect(AppSettings.pastedClientId(" \(id) ") == " \(id) ")
+        #expect(AppSettings.pastedClientId("11111111-2222") == "11111111-2222")
+        #expect(AppSettings.pastedClientId("\(id) \(id)") == "\(id) \(id)")
+    }
+
     @Test func settingsLeavesTheViewUnderneathAlone() async {
         let model = await makeModel(state: twoAccounts())
         defer { cleanup(model) }
