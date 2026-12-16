@@ -26,6 +26,26 @@ struct PanelView: View {
     private var sidebarWidth: CGFloat { min(202, max(144, panelWidth - 372), (panelWidth * 0.30).rounded()) }
 
     var body: some View {
+        Group {
+            if let phase = model.resetPhase { ResetStatusView(phase: phase) } else { panel }
+        }
+        .frame(width: panelWidth, height: panelHeight)
+        .background(PanelTheme.surface)
+        .background(PanelWindowReader(host: host))
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeScreenNotification)) { note in
+            if let window = note.object as? NSWindow, window === host.window { updateScreen() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in
+            updateScreen()
+        }
+        .onAppear {
+            searchFocused = true
+            updateScreen()
+        }
+        .onDisappear { dragStart = nil; dragSize = nil }
+    }
+
+    private var panel: some View {
         HStack(spacing: 0) {
             // Settings brings its own navigation; the panel's stays underneath, scroll position and all.
             ZStack {
@@ -35,18 +55,9 @@ struct PanelView: View {
             .frame(width: sidebarWidth)
             mainColumn.frame(width: panelWidth - sidebarWidth)
         }
-        .frame(width: panelWidth, height: panelHeight)
-        .background(PanelTheme.surface)
-        .background(PanelWindowReader(host: host))
         .overlay(alignment: .leading) { resizeGrip(.leading) }
         .overlay(alignment: .trailing) { resizeGrip(.trailing) }
         .overlay(alignment: .bottom) { resizeGrip(.bottom) }
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeScreenNotification)) { note in
-            if let window = note.object as? NSWindow, window === host.window { updateScreen() }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in
-            updateScreen()
-        }
         // A key equivalent, not `.onExitCommand`: that one only fires while a view inside has keyboard focus,
         // so Escape did nothing after a click on a tab or a button.
         .background {
@@ -58,11 +69,6 @@ struct PanelView: View {
                 .opacity(0)
                 .accessibilityHidden(true)
         }
-        .onAppear {
-            searchFocused = true
-            updateScreen()
-        }
-        .onDisappear { dragStart = nil; dragSize = nil }
     }
 
     private func updateScreen() {
@@ -185,6 +191,13 @@ struct PanelView: View {
                         Image(systemName: "exclamationmark.circle").foregroundStyle(PanelTheme.attention)
                         Text(notice).font(.caption).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                         Spacer()
+                        // The saved state could not be read: the same review as Settings, without counts.
+                        if notice == AppModel.unreadableStateNotice, model.resetReview == nil {
+                            Button { model.openResetReview() } label: {
+                                HStack(spacing: 8) { Text("Reset Elevate"); Image(systemName: "chevron.right").accessibilityHidden(true) }
+                            }
+                            .buttonStyle(.borderless).foregroundStyle(PanelTheme.danger).font(.caption)
+                        }
                         Button { model.notice = nil } label: { Image(systemName: "xmark") }
                             .buttonStyle(.borderless).help("Dismiss").accessibilityLabel("Dismiss")
                     }

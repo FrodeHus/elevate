@@ -23,6 +23,15 @@ public interface IExpiryNotifier
     /// <summary>A new request to review; clicking it opens To review at <paramref name="request"/>.</summary>
     Task NotifyApprovalAsync(string title, string body, ApprovalKey request) => NotifyAsync(title, body);
 
+    /// <summary>
+    /// Reset Elevate: cancels every scheduled and in-process expiry toast and removes Elevate's
+    /// delivered ones from Action Center. Throws when that cannot be confirmed. Leaves the
+    /// Windows notification permission alone.
+    /// </summary>
+    Task ClearAllAsync() => Task.WhenAll(
+        RescheduleAsync([], new Dictionary<RoleKey, string>(), new Dictionary<TenantKey, string>()),
+        SetPackageExpiriesAsync([]));
+
     /// <summary>Private previews: generic text and no quick actions in every toast from now on.</summary>
     void SetHidesDetails(bool hide)
     {

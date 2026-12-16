@@ -185,6 +185,38 @@ public sealed class ExpiryNotifier : IExpiryNotifier, IDisposable
         return Task.CompletedTask;
     }
 
+    /// <summary>
+    /// Reset Elevate: drops the in-process timer, removes every toast of the <c>elevate-expiry</c>
+    /// group (role and package expiries) from the OS schedule and Elevate's delivered toasts from
+    /// Action Center. Errors propagate so the reset reports them. The permission is not touched.
+    /// </summary>
+    public async Task ClearAllAsync()
+    {
+        lock (_gate)
+        {
+            _planned.Clear();
+            Arm();
+        }
+
+        if (_scheduler is { } notifier)
+        {
+            foreach (var scheduled in notifier.GetScheduledToastNotifications().Where(s => s.Group == Group).ToList())
+            {
+                notifier.RemoveFromSchedule(scheduled);
+            }
+
+            if (notifier.GetScheduledToastNotifications().Any(s => s.Group == Group))
+            {
+                throw new InvalidOperationException("Scheduled expiry alerts are still queued");
+            }
+        }
+
+        if (_registered)
+        {
+            await AppNotificationManager.Default.RemoveAllAsync();
+        }
+    }
+
     /// <summary>Developer switch: one Extend toast for a stand-in role, <paramref name="delay"/> from now.</summary>
     public void ScheduleTestToast(TimeSpan delay)
     {

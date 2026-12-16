@@ -27,11 +27,14 @@ protocol ExpiryNotifying: Sendable {
     func setHidesDetails(_ hide: Bool)
     /// Whether the system refuses Elevate's notifications.
     func isDenied() async -> Bool
+    /// Reset Elevate: withdraws every pending and delivered alert and posts nothing from then on.
+    func removeAll() async
 }
 
 extension ExpiryNotifying {
     func setHidesDetails(_ hide: Bool) {}
     func isDenied() async -> Bool { false }
+    func removeAll() async {}
     func notifyApproval(title: String, body: String, request: ApprovalKey) async { await notify(title: title, body: body) }
 }
 

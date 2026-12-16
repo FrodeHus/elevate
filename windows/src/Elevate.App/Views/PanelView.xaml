@@ -715,5 +715,9 @@
             <HyperlinkButton Grid.Column="2" Content="Quit" Click="OnQuit" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
         </Grid>
         </Grid>
+
+        <!-- Reset Elevate running or incomplete: over the sidebar and the content, so nothing else can be started. -->
+        <ContentControl Grid.ColumnSpan="2" x:Name="RecoveryHost" Visibility="Collapsed"
+                        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
     </Grid>
 </UserControl>

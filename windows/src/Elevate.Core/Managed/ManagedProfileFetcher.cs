@@ -15,6 +15,8 @@ public sealed class ManagedProfileFetcher(IHttpClient http, string cachePath)
 
     private readonly IHttpClient _http = http;
     private readonly string _cachePath = cachePath;
+    private readonly Lock _gate = new();
+    private bool _suspended;
 
     public string CachePath => _cachePath;
 
@@ -71,7 +73,30 @@ public sealed class ManagedProfileFetcher(IHttpClient http, string cachePath)
     /// cannot truncate the cache. Best effort: a cache that cannot be written costs one fetch next
     /// launch, nothing more.
     /// </summary>
+    /// <summary>
+    /// Refuses every later cache write, for good: a fetch that lands after Reset Elevate deleted the
+    /// cache must not bring it back. A write in progress finishes first (same lock).
+    /// </summary>
+    public void SuspendWrites()
+    {
+        lock (_gate)
+        {
+            _suspended = true;
+        }
+    }
+
     private void Write(string text)
+    {
+        lock (_gate)
+        {
+            if (!_suspended)
+            {
+                WriteLocked(text);
+            }
+        }
+    }
+
+    private void WriteLocked(string text)
     {
         try
         {

@@ -21,6 +21,7 @@ extension AppModel {
     /// been read this session nothing is known to have ended, so the alert waits for that read.
     /// `assignment` is nil for alerts posted before it was carried; those check the role as a whole.
     func openRoleAlert(_ key: RoleKey, expectedEnd: Date?, assignment: String? = nil) {
+        guard resetPhase == nil else { return }   // an alert from before a reset opens nothing
         if expectedEnd != nil, rolesReadAt[key.tenantKey] == nil {
             pendingRoleAlert = (key, expectedEnd, assignment)
             if !panelIsOpen { PanelOpener.open() }  // the status item click toggles

@@ -350,7 +350,9 @@ public sealed partial class AppModel : ObservableObject, IDisposable
         IOwnAppTokenProvider? ownApp = null,
         Func<string, IOwnAppTokenProvider>? ownAppFactory = null,
         IHotKeyCenter? hotKeys = null,
-        IPinnedProviders? pinned = null)
+        IPinnedProviders? pinned = null,
+        IStartupRegistration? startup = null,
+        Action? releaseTokenCache = null)
     {
         ArgumentNullException.ThrowIfNull(tokens);
         ArgumentNullException.ThrowIfNull(http);
@@ -363,8 +365,10 @@ public sealed partial class AppModel : ObservableObject, IDisposable
         Tokens = tokens;
         Http = http;
         _store = store;
-        Notifier = notifier;
+        Notifier = new ResetGatedNotifier(notifier, () => _resetting);
         _network = network;
+        Startup = startup ?? new NoopStartupRegistration();
+        _releaseTokenCache = releaseTokenCache;
         Settings = settings;
         _firstParty = firstParty;
         _pinned = pinned;
@@ -615,6 +619,16 @@ public sealed partial class AppModel : ObservableObject, IDisposable
         }
 
         Bootstrapped = true;
+        // A reset that did not finish comes before anything else: no state load, cache read,
+        // managed refresh or notification work while its marker exists.
+        if (ResetMarker.Read(_store.Directory) is { } unfinished)
+        {
+            _resetPhase = ResetPhase.Resetting;
+            Touch();
+            await RunResetAsync(unfinished);
+            return;
+        }
+
         try
         {
             State = await Task.Run(_store.Load);
@@ -632,7 +646,8 @@ public sealed partial class AppModel : ObservableObject, IDisposable
             }
 
             State = new AppState();
-            Notice = "Saved state could not be read; it was moved to state.json.bak";
+            _stateUnreadable = true;
+            Notice = UnreadableStateNotice;
             LogError($"Saved state could not be read: {e.Message}");
         }
 
@@ -811,7 +826,7 @@ public sealed partial class AppModel : ObservableObject, IDisposable
     {
         OnPropertyChanged(nameof(IsOnline));
         Touch();
-        if (IsOnline && Bootstrapped)
+        if (IsOnline && Bootstrapped && !_resetting)
         {
             // The managed tenants first, if they never resolved, so the refresh sees the final
             // tenant list.
@@ -894,7 +909,7 @@ public sealed partial class AppModel : ObservableObject, IDisposable
     /// <summary>Rewrites the cache from <see cref="Roles"/>; also run on removals so signed-out rows leave the disk.</summary>
     internal void SaveRolesCache()
     {
-        if (!Bootstrapped)
+        if (!Bootstrapped || _resetting)
         {
             return;
         }
@@ -914,6 +929,12 @@ public sealed partial class AppModel : ObservableObject, IDisposable
 
     internal void Persist()
     {
+        if (_resetting)
+        {
+            Touch();
+            return;
+        }
+
         _saveGeneration += 1;
         var snapshot = State.Clone();
         var generation = _saveGeneration;

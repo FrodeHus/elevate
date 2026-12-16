@@ -48,6 +48,7 @@ extension AppModel {
 
     func openSettings(_ section: SettingsSection) {
         settingsSection = section
+        resetReview = nil
         accountPage = nil
         accountPageReturnsToCaller = false
         reviewingSharedApp = false
@@ -58,6 +59,7 @@ extension AppModel {
 
     func closeSettings() {
         showingSettings = false
+        resetReview = nil
         accountPage = nil
         accountPageReturnsToCaller = false
         reviewingSharedApp = false

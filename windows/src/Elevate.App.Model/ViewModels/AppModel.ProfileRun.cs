@@ -172,6 +172,7 @@ public sealed partial class AppModel
     public void PanelClosed()
     {
         PanelIsOpen = false;
+        CancelResetReview();
         // Account setup hands off to the sign-in picker or browser, which hides the flyout: it comes back on that page.
         if (!AccountSetupOnScreen)
         {

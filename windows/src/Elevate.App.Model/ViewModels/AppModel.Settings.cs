@@ -90,6 +90,7 @@ public sealed partial class AppModel
 
     public void OpenSettings(SettingsSection section)
     {
+        CancelResetReview();
         _settingsSection = section;
         _accountPage = null;
         _accountPageReturnsToCaller = false;
@@ -111,6 +112,7 @@ public sealed partial class AppModel
         _accountPageReturnsToCaller = false;
         _reviewingSharedApp = false;
         ClearAccountDrafts();
+        CancelResetReview();
         Touch();
     }
 

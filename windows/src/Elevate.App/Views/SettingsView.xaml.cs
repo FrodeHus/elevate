@@ -5,6 +5,7 @@ using Elevate.App.ViewModels;
 using Elevate.Core.Discovery;
 using Elevate.Core.Managed;
 using Elevate.Core.Models;
+using Elevate.Core.Storage;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -36,6 +37,12 @@ public sealed partial class SettingsView : UserControl
     private bool _addingTenant;
     private string _accountsSignature = string.Empty;
 
+    // Reset Elevate's review: the summary on screen is the one a press confirms.
+    private bool _shownReview;
+    private ResetInventory? _shownInventory;
+    private CacheClearOutcome? _shownOutcome;
+    private bool _shownClearing;
+
     // The accounts the review box listed; a change is applied only while they still hold.
     private IReadOnlyList<string> _reviewed = [];
     private bool _draftUsable;
@@ -60,6 +67,13 @@ public sealed partial class SettingsView : UserControl
         SharedAppGuide.NavigateUri = DocsLinks.AppRegistration;
         UseSharedApp.Content = SharedAppConsent.ConfirmLabel;
         VersionName.Text = AboutVersion.Text = $"Elevate {BuildInfo.Version}";
+        // The final destructive verb in the critical fill; Cancel stays neutral.
+        foreach (var state in (string[])["", "PointerOver", "Pressed"])
+        {
+            ResetConfirm.Resources["AccentButtonBackground" + state] = Application.Current.Resources["ElevateCriticalBrush"];
+            ResetConfirm.Resources["AccentButtonForeground" + state] = Application.Current.Resources["ElevateOnPrimaryBrush"];
+        }
+
         Version.Text = VersionText();
         SyncStartup();
         SyncNotifications();
@@ -118,9 +132,13 @@ public sealed partial class SettingsView : UserControl
         var discover = section == SettingsSection.Accounts ? _model.SettingsDiscover : null;
         var addTenant = section == SettingsSection.Accounts && _model.AccountPage is AccountPage.AddTenant a ? a.IdentityId : null;
         var sharedApp = section == SettingsSection.Registration && _model.ReviewingSharedApp;
-        if (section != _shown || discover != _shownDiscover || addTenant != _shownAddTenant || sharedApp != _shownSharedApp)
+        var review = section == SettingsSection.General && _model.ResetPhase == ResetPhase.Review;
+        if (section != _shown || discover != _shownDiscover || addTenant != _shownAddTenant || sharedApp != _shownSharedApp || review != _shownReview)
         {
+            var leftReview = _shownReview && !review && section == SettingsSection.General;
             _shown = section;
+            _shownReview = review;
+            _shownInventory = null;
             _shownDiscover = discover;
             _shownSharedApp = sharedApp;
             if (addTenant != _shownAddTenant)
@@ -129,7 +147,18 @@ public sealed partial class SettingsView : UserControl
                 ShowAddTenant(addTenant);
             }
 
-            GeneralPage.Visibility = Vis(section == SettingsSection.General);
+            GeneralPage.Visibility = Vis(section == SettingsSection.General && !review);
+            ResetReviewPage.Visibility = ResetFooter.Visibility = Vis(review);
+            // Cancel first, so Enter on the initial focus cancels; back on the link that opened it afterwards.
+            if (review)
+            {
+                DispatcherQueue.TryEnqueue(() => ResetCancel.Focus(FocusState.Programmatic));
+            }
+            else if (leftReview)
+            {
+                DispatcherQueue.TryEnqueue(() => ResetLink.Focus(FocusState.Programmatic));
+            }
+
             AccountsPage.Visibility = Vis(section == SettingsSection.Accounts && discover is null && addTenant is null);
             AddTenantPage.Visibility = AddTenantFooter.Visibility = Vis(addTenant is not null);
             DiscoverPage.Visibility = DiscoverFooter.Visibility = Vis(discover is not null);
@@ -156,6 +185,9 @@ public sealed partial class SettingsView : UserControl
 
         switch (section)
         {
+            case SettingsSection.General when review:
+                UpdateReview();
+                break;
             case SettingsSection.General:
                 UpdateGeneral();
                 break;
@@ -215,6 +247,97 @@ public sealed partial class SettingsView : UserControl
         ManagedNote.Visibility = Vis(!_model.Managed.IsEmpty);
         CheckUpdates.Visibility = Vis(!_model.Settings.UpdateCheckDisabled);
         UpdatesManaged.Visibility = Vis(_model.Settings.UpdateCheckDisabled);
+        UpdateDataRecovery();
+    }
+
+    // MARK: Data & recovery
+
+    private void UpdateDataRecovery()
+    {
+        var clearing = _model.ClearingCache;
+        ClearCache.Content = clearing ? AppModel.ClearingLabel : "Clear cache";
+        // One recovery action at a time.
+        ClearCache.IsEnabled = !clearing;
+        ResetLink.IsEnabled = !clearing;
+        if (clearing && !_shownClearing)
+        {
+            // Announced once, when it starts.
+            Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.FromElement(ClearCache)?.RaiseNotificationEvent(
+                Microsoft.UI.Xaml.Automation.Peers.AutomationNotificationKind.ActionCompleted,
+                Microsoft.UI.Xaml.Automation.Peers.AutomationNotificationProcessing.ImportantMostRecent, AppModel.ClearingLabel, "elevate-clear-cache");
+        }
+
+        _shownClearing = clearing;
+        var outcome = _model.CacheOutcome;
+        if (outcome == _shownOutcome)
+        {
+            return;
+        }
+
+        _shownOutcome = outcome;
+        var failed = outcome == CacheClearOutcome.Failed;
+        CacheFailed.IsOpen = failed;
+        CacheMessage.Text = outcome is { } o && !failed ? AppModel.Message(o) : string.Empty;
+        CacheMessage.Visibility = Vis(CacheMessage.Text.Length > 0);
+    }
+
+    private async void OnClearCache(object sender, RoutedEventArgs e) => await _model.ClearCacheAsync();
+
+    private void OnCacheFailedClosed(InfoBar sender, InfoBarClosedEventArgs args)
+    {
+        if (args.Reason == InfoBarCloseReason.CloseButton)
+        {
+            _model.DismissCacheOutcome();
+        }
+    }
+
+    private void OnOpenResetReview(object sender, RoutedEventArgs e) => _model.OpenResetReview();
+
+    private void OnResetCancel(object sender, RoutedEventArgs e) => _model.CancelResetReview();
+
+    /// <summary>Redraws the summary when what it counts changes; a press then confirms the new one.</summary>
+    private void UpdateReview()
+    {
+        ResetErrorText.Text = _model.ResetError ?? string.Empty;
+        ResetErrorText.Visibility = Vis(_model.ResetError is not null);
+        var inventory = _model.ResetInventory;
+        if (inventory == _shownInventory)
+        {
+            return;
+        }
+
+        _shownInventory = inventory;
+        ResetGroups.Children.Clear();
+        foreach (var group in inventory.Groups)
+        {
+            ResetGroups.Children.Add(Line("• " + group, wrap: true));
+        }
+
+        ResetUnreadable.Text = inventory.Readable ? string.Empty : ResetInventory.UnreadableNote;
+        ResetUnreadable.Visibility = Vis(!inventory.Readable);
+        ResetWarnings.Children.Clear();
+        foreach (var warning in inventory.Warnings)
+        {
+            ResetWarnings.Children.Add(Line(warning, 12, "ElevateMutedBrush", wrap: true));
+        }
+    }
+
+    private async void OnResetConfirm(object sender, RoutedEventArgs e)
+    {
+        if (_shownInventory is not { } reviewed)
+        {
+            return;
+        }
+
+        ResetConfirm.IsEnabled = false;
+        try
+        {
+            await _model.ConfirmResetAsync(reviewed);
+        }
+        finally
+        {
+            ResetConfirm.IsEnabled = true;
+        }
     }
 
     private void OnOpenAccounts(object sender, RoutedEventArgs e) => _model.OpenSettings(SettingsSection.Accounts);

@@ -180,6 +180,30 @@ the panel when permission was denied.
 macOS may require approval the first time. The Settings toggle explains this under the switch;
 approve Elevate under System Settings → General → Login Items.
 
+## Roles look out of date, or you want to start over
+
+**Settings → General → Data & recovery** has two actions. Both affect only the Elevate desktop app
+on this computer:
+
+- **Clear cache** forgets the roles and policies Elevate discovered and reads them again. It does
+  not prompt you to sign in. It keeps your accounts, tracked tenants, manual roles, profiles,
+  access package records and preferences. Offline, the cache is still cleared, and roles reload
+  when you reconnect.
+- **Reset Elevate** first opens a review that counts what will be removed. Confirming removes your
+  accounts and saved sign-ins, tracked tenants, profiles and favorites, app registration settings,
+  preferences, the shortcut, launch at login, history and cached data. Elevate then returns to the
+  welcome screen.
+
+Resetting does **not** end active roles or cancel pending requests; it changes nothing in Entra or
+Azure. Local expiry alerts stop, so check the Azure portal for anything still active. Settings your
+organization manages apply again as soon as Elevate restarts. The command-line tool, the Azure CLI,
+PowerShell, kubelogin, your browser and other Microsoft apps keep their own sign-ins and data.
+
+If a reset can't finish, Elevate shows **Reset incomplete**, listing what was removed and what
+remains, with **Retry cleanup** and **Quit**. It resumes there at the next launch instead of
+starting normally. On macOS, a locked login keychain is the usual cause: unlock it, then retry. On
+Windows, close any other running copy of Elevate, then retry.
+
 ## Reporting a bug
 
 Open **Settings → About & support** and click **Copy diagnostics**. The clipboard now holds the app version and

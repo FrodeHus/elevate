@@ -19,6 +19,7 @@ public partial class App : Application
     private TrayIcon? _tray;
     private FlyoutWindow? _flyout;
     private ExpiryNotifier? _notifier;
+    private HotKeyCenter? _hotKeys;
     private PanelStatus _drawnStatus = new(-1, false, false);
     private int _drawnApprovals;
 
@@ -39,6 +40,12 @@ public partial class App : Application
     {
         try
         {
+            // Not while Reset Elevate removes the log, and not before the reset is verified.
+            if (ResetMarker.Exists(AppStateStore.DefaultDirectory))
+            {
+                return;
+            }
+
             var path = Path.Combine(AppStateStore.DefaultDirectory, "elevate.log");
             File.AppendAllText(path, $"{DateTimeOffset.Now:O} {message}{Environment.NewLine}");
         }
@@ -61,7 +68,12 @@ public partial class App : Application
         _notifier = new ExpiryNotifier(Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread());
         _notifier.OnExtend = (key, expectedEnd, instance) =>
         {
-            if (Model is not null && !Model.OpenRoleAlert(key, expectedEnd, instance))
+            // During a reset an old alert's action does nothing: the panel shows the reset.
+            if (Model is { IsResetting: true })
+            {
+                _flyout?.Show(_tray?.IconRect);
+            }
+            else if (Model is not null && !Model.OpenRoleAlert(key, expectedEnd, instance))
             {
                 // Out of date, not loaded, or waiting for the tenant's first read: the panel carries the notice.
                 _flyout?.Show(_tray?.IconRect);
@@ -74,7 +86,11 @@ public partial class App : Application
                 return;
             }
 
-            Model.OpenReview(key);
+            if (!Model.IsResetting)
+            {
+                Model.OpenReview(key);
+            }
+
             _flyout?.Show(_tray?.IconRect);
         };
         try
@@ -88,22 +104,8 @@ public partial class App : Application
 
         // The tray window exists before the model: the global shortcut registers on it.
         _tray = new TrayIcon("Elevate");
-        Model = Live(_notifier, new HotKeyCenter(_tray));
-        Model.Changed += (_, _) =>
-        {
-            UpdateTray();
-            if (Model.PendingExtend is { } key)
-            {
-                Model.PendingExtend = null;
-                OpenActivation((RoleKey[])[key]);
-            }
-
-            if (Model.PendingProfileRun is { } profileId)
-            {
-                Model.PendingProfileRun = null;
-                OpenRunProfile(profileId);
-            }
-        };
+        _hotKeys = new HotKeyCenter(_tray);
+        Attach(Live(_notifier, _hotKeys));
 
         _tray.LeftClick += anchor => _flyout?.Toggle(anchor);
         _tray.MenuCommand += OnTrayMenu;
@@ -116,15 +118,88 @@ public partial class App : Application
         };
         UpdateTray();
 
-        _flyout = new FlyoutWindow(Model);
-        _ = StartAsync();
+        _flyout = new FlyoutWindow(Model!);
+        _ = StartAsync(initial: true);
     }
 
-    private async Task StartAsync()
+    private void Attach(AppModel model)
     {
+        Model = model;
+        model.Changed += (_, _) =>
+        {
+            // A model a reset replaced may still finish work; it no longer drives the shell.
+            if (model != Model)
+            {
+                return;
+            }
+
+            UpdateTray();
+            if (model.IsResetting)
+            {
+                // The reset blocks every app action: no window of the old session stays open.
+                foreach (var window in _windows.Values.ToList())
+                {
+                    window.Close();
+                }
+
+                return;
+            }
+
+            if (model.PendingExtend is { } key)
+            {
+                model.PendingExtend = null;
+                OpenActivation((RoleKey[])[key]);
+            }
+
+            if (model.PendingProfileRun is { } profileId)
+            {
+                model.PendingProfileRun = null;
+                OpenRunProfile(profileId);
+            }
+        };
+        // Posted: the reset finishes inside a view's click handler, which must unwind first.
+        model.ResetCompleted += (_, _) => Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread().TryEnqueue(Rebuild);
+    }
+
+    /// <summary>
+    /// After a verified reset: a fresh model, token cache and providers from defaults and the
+    /// current policy, in a new flyout on the existing onboarding with one notice.
+    /// </summary>
+    private void Rebuild()
+    {
+        var old = Model!;
+        var oldFlyout = _flyout;
+        Attach(Live(_notifier!, _hotKeys!));
+        Model!.Notice = AppModel.LocalDataResetNotice;
+        _flyout = new FlyoutWindow(Model);
+        _drawnStatus = new PanelStatus(-1, false, false);
+        _drawnApprovals = 0;
+        UpdateTray();
+        // The new flyout first, so the app never has no window.
+        _flyout.Show(_tray?.IconRect);
+        oldFlyout?.Close();
+        old.Dispose();
+        _ = StartAsync(initial: false);
+    }
+
+    private async Task StartAsync(bool initial)
+    {
+        var model = Model!;
         try
         {
-            await Model!.BootstrapAsync();
+            await model.BootstrapAsync();
+            // A reset resumed at launch: its panel shows instead, and an old toast or switch does nothing.
+            if (model.IsResetting)
+            {
+                _flyout?.Show(_tray?.IconRect);
+                return;
+            }
+
+            if (model != Model || model.ResetSucceeded || !initial)
+            {
+                return;
+            }
+
             if (_notifier is { IsEnabled: false })
             {
                 Model.Notice = "Notifications are off for Elevate; enable them in Settings > System > Notifications to get expiry alerts.";
@@ -163,10 +238,7 @@ public partial class App : Application
         catch (Exception e)
         {
             Log("Startup failed: " + e);
-            if (Model is not null)
-            {
-                Model.StartupError = e.Message;
-            }
+            model.StartupError = e.Message;
         }
     }
 
@@ -223,7 +295,7 @@ public partial class App : Application
 
         var tokens = new CompositeTokenProvider(ownApp, firstParty, pinned);
         var model = new AppModel(tokens, http, new AppStateStore(), notifier, new NetworkMonitor(), settings,
-            firstParty, ownApp, MakeOwnApp, hotKeys, pinned);
+            firstParty, ownApp, MakeOwnApp, hotKeys, pinned, new RunKeyStartupRegistration(), cache.Release);
         if (initError is not null)
         {
             model.Notice = $"Could not initialise sign-in with the saved client ID: {initError}. Check it in Settings.";

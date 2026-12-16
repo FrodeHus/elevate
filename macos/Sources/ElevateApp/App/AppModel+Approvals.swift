@@ -70,6 +70,7 @@ extension AppModel {
     /// here would forget their requests and re-notify them a moment later. `refreshAll` prunes instead.
     // internal for AppModel+Refresh
     func announceNewApprovals() async {
+        guard !writesSuspended else { return }
         let all = allApprovals
         let newRequests = ApprovalDiff.newRequests(seen: settings.seenApprovals, legacyIds: settings.seenApprovalIds, current: all)
         // Mark every currently pending request as seen before the first await below, so a concurrently
@@ -87,6 +88,7 @@ extension AppModel {
     /// be says nothing about its requests, and forgetting them would announce them twice.
     // internal for AppModel+Refresh
     func pruneSeenApprovals() {
+        guard !writesSuspended else { return }
         let current = Set(allApprovals.map(\.key))
         settings.seenApprovals = settings.seenApprovals.filter { key in
             if current.contains(key) { return true }
@@ -212,6 +214,7 @@ extension AppModel {
     /// A notification was clicked: To review on the request's account and tenant, at the request
     /// when it is still there. The panel opens right after and must not reset what is set here.
     func openReview(_ key: ApprovalKey) {
+        guard resetPhase == nil else { return }
         openReview(in: key.tenantKey)
         lastReviewed = key
         keepsAccessView = !panelIsOpen
