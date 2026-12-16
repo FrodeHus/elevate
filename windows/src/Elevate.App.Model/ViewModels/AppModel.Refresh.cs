@@ -52,6 +52,9 @@ public sealed partial class AppModel
         _ = RefreshAllAsync();
     }
 
+    /// <summary>Developer switch <c>--no-refresh</c>: keeps the seeded rows as they are, for screenshots.</summary>
+    public bool RefreshDisabled { get; set; }
+
     /// <summary>
     /// Re-reads every tenant. Only a user-initiated refresh may open a sign-in prompt; the timer,
     /// wake, launch, network restore and panel open stay silent, and a tenant that would need a
@@ -59,6 +62,11 @@ public sealed partial class AppModel
     /// </summary>
     public async Task RefreshAllAsync(bool userInitiated = false)
     {
+        if (RefreshDisabled)
+        {
+            return;
+        }
+
         if (userInitiated)
         {
             DeclinedTenants.Clear();
@@ -95,6 +103,11 @@ public sealed partial class AppModel
     /// </summary>
     public async Task RefreshAsync(TenantKey key, IReadOnlySet<RoleScopeKind>? requestedKinds = null, bool interactive = true)
     {
+        if (RefreshDisabled)
+        {
+            return;
+        }
+
         if (_resetting)
         {
             return;
