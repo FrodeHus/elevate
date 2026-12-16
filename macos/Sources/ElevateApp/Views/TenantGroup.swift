@@ -12,7 +12,7 @@ struct TenantGroup<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
-                TenantMonogram(name: model.tenant(tenantKey)?.displayName ?? tenantKey.tenantId, tenantId: tenantKey.tenantId, size: 20)
+                TenantMonogram(name: model.tenant(tenantKey)?.displayName ?? tenantKey.tenantId, tenantId: tenantKey.tenantId, size: 20, logo: model.tenant(tenantKey)?.logoURL, darkLogo: model.tenant(tenantKey)?.darkLogoURL)
                 Text(model.tenant(tenantKey)?.displayName ?? tenantKey.tenantId).font(.subheadline.weight(.semibold))
                 Text("·").foregroundStyle(.tertiary)
                 Text(model.identity(tenantKey.identityId)?.upn ?? tenantKey.identityId)

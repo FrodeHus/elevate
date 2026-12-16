@@ -643,7 +643,7 @@ public sealed partial class SettingsView : UserControl
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var mark = TenantMonogram.Create(tenant.DisplayName, tenant.TenantId, 22);
+        var mark = TenantMonogram.Create(tenant.DisplayName, tenant.TenantId, 22, tenant.LogoUrl, tenant.DarkLogoUrl);
         mark.VerticalAlignment = TenantError(tenant) is null ? VerticalAlignment.Center : VerticalAlignment.Top;
         row.Children.Add(mark);
 

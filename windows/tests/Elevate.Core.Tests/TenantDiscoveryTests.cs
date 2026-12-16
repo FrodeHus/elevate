@@ -115,4 +115,24 @@ public class TenantDiscoveryTests
 
         (await discovery.TenantDisplayNameAsync(Account, "t-cust")).Should().Be("t-cust");
     }
+
+    [Fact]
+    public async Task ReadsTileLogoFromSignInPage()
+    {
+        var http = new StubHttpClient();
+        http.On("GET", "t-cust/oauth2/v2.0/authorize",
+            """var $Config={"staticTenantBranding":[{"Locale":0,"BannerLogo":"https://cdn/b","TileLogo":"https://cdn/t/tilelogo?ts=1\u0026x=2","TileDarkLogo":"https://cdn/t/tiledarklogo","LayoutTemplateConfig":{"a":1}}],"urlDefaultFavicon":"https://cdn/f.ico"};""");
+        var discovery = new TenantDiscovery(http, new FakeTokenProvider());
+
+        var (light, dark) = await discovery.TenantLogosAsync("t-cust");
+        light!.AbsoluteUri.Should().Be("https://cdn/t/tilelogo?ts=1&x=2");
+        dark!.AbsoluteUri.Should().Be("https://cdn/t/tiledarklogo");
+    }
+
+    [Fact]
+    public void NoTileLogoMeansMonogram()
+    {
+        TenantDiscovery.BrandingUrl("TileLogo", """{"staticTenantBranding":null,"urlDefaultFavicon":"https://cdn/f.ico"}""").Should().BeNull();
+        TenantDiscovery.BrandingUrl("TileLogo", """{"staticTenantBranding":[{"Locale":0,"TileLogo":"","BackgroundColor":"#fff"}]}""").Should().BeNull();
+    }
 }

@@ -56,7 +56,7 @@ struct HomeView: View {
             }
         } label: {
             HStack(spacing: 8) {
-                TenantMonogram(name: name, tenantId: key.tenantId, size: 22)
+                TenantMonogram(name: name, tenantId: key.tenantId, size: 22, logo: model.tenant(key)?.logoURL, darkLogo: model.tenant(key)?.darkLogoURL)
                 Text(name).font(.headline).lineLimit(1).layoutPriority(1)
                 Text("·").foregroundStyle(.tertiary)
                 Text(account).font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
