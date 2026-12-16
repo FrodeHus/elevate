@@ -114,8 +114,9 @@ public sealed partial class AddAccountContent : UserControl
         OptionsLink.Visibility = Shown(routes.ShowsOptionsLink);
         OptionsLink.IsEnabled = !_draft.Working;
 
-        OptionsPage.Visibility = Shown(_draft.Screen == AddAccountScreen.Options);
-        if (_draft.Screen == AddAccountScreen.Options)
+        var list = _draft.Screen is AddAccountScreen.Options or AddAccountScreen.Setup;
+        OptionsPage.Visibility = Shown(list);
+        if (list)
         {
             BuildRows(routes);
         }
@@ -148,7 +149,7 @@ public sealed partial class AddAccountContent : UserControl
 
         var blocked = _draft.Screen == AddAccountScreen.Blocked;
         // Settings is offered only when changing it can help; otherwise the organization's notice.
-        SettingsHint.Visibility = Shown(routes.SettingsCanHelp && (blocked || shared || _draft.Screen == AddAccountScreen.Options));
+        SettingsHint.Visibility = Shown(routes.SettingsCanHelp && (blocked || shared));
         BlockedNotice.Visibility = Shown(blocked && !routes.SettingsCanHelp);
         BlockedNotice.Text = AppModel.DisallowedMethodNotice;
 
@@ -168,50 +169,78 @@ public sealed partial class AddAccountContent : UserControl
     {
         OptionRows.Children.Clear();
         _rows.Clear();
+        if (_draft.Screen == AddAccountScreen.Setup)
+        {
+            // As the onboarding design leads: the organization's app (set in Settings), the shared app, then the rest.
+            AddRow(null, "Use your organization's app", "Configure an application ID supplied by your IT team.", "\uE821",
+                () => _model.OpenSettings(SettingsSection.Registration));
+            if (routes.OffersSharedApp)
+            {
+                AddRow(AddAccountScreen.SharedApp, AddAccountRoutes.Title(AddAccountScreen.SharedApp), AddAccountRoutes.Subtitle(AddAccountScreen.SharedApp),
+                    Glyph(AddAccountScreen.SharedApp), () => Go(AddAccountScreen.SharedApp, null));
+            }
+
+            if (routes.Alternatives.Count > 0)
+            {
+                AddRow(AddAccountScreen.Options, AddAccountRoutes.Title(AddAccountScreen.Options), "Azure CLI, Azure PowerShell or another application.",
+                    "\uE712", () => Go(AddAccountScreen.Options, null));
+            }
+
+            return;
+        }
+
         foreach (var option in routes.Alternatives)
         {
-            var text = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-            text.Children.Add(new TextBlock { Text = AddAccountRoutes.Title(option), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
-            text.Children.Add(new TextBlock
-            {
-                Text = AddAccountRoutes.Subtitle(option),
-                FontSize = 12,
-                TextWrapping = TextWrapping.Wrap,
-                Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
-            });
-            var icon = new FontIcon
-            {
-                Glyph = Glyph(option),
-                FontSize = 22,
-                Foreground = (Brush)Application.Current.Resources["ElevateAccentBrush"],
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-            var chevron = new FontIcon { Glyph = "", FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
-            var content = new Grid { ColumnSpacing = 12 };
-            content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(32) });
-            content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            Grid.SetColumn(text, 1);
-            Grid.SetColumn(chevron, 2);
-            content.Children.Add(icon);
-            content.Children.Add(text);
-            content.Children.Add(chevron);
-            // The whole row is the button: Enter or Space on it navigates and nothing else.
-            var row = new Button
-            {
-                Content = content,
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                Padding = new Thickness(12),
-                MinHeight = 48,
-                Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-                BorderThickness = new Thickness(0),
-                IsEnabled = !_draft.Working,
-            };
-            AutomationProperties.SetName(row, $"{AddAccountRoutes.Title(option)}. {AddAccountRoutes.Subtitle(option)}");
-            row.Click += (_, _) => Go(option, null);
-            OptionRows.Children.Add(row);
-            _rows[option] = row;
+            AddRow(option, AddAccountRoutes.Title(option), AddAccountRoutes.Subtitle(option), Glyph(option), () => Go(option, null));
+        }
+    }
+
+    private void AddRow(AddAccountScreen? key, string title, string subtitle, string glyph, Action click)
+    {
+        var text = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+        text.Children.Add(new TextBlock { Text = title, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+        text.Children.Add(new TextBlock
+        {
+            Text = subtitle,
+            FontSize = 12,
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+        });
+        var icon = new FontIcon
+        {
+            Glyph = glyph,
+            FontSize = 22,
+            Foreground = (Brush)Application.Current.Resources["ElevateAccentBrush"],
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        var chevron = new FontIcon { Glyph = "", FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+        var content = new Grid { ColumnSpacing = 12 };
+        content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(32) });
+        content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(text, 1);
+        Grid.SetColumn(chevron, 2);
+        content.Children.Add(icon);
+        content.Children.Add(text);
+        content.Children.Add(chevron);
+        // The whole row is the button: Enter or Space on it navigates and nothing else.
+        var row = new Button
+        {
+            Content = content,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Padding = new Thickness(12),
+            MinHeight = 48,
+            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            BorderThickness = new Thickness(0),
+            IsEnabled = !_draft.Working,
+        };
+        AutomationProperties.SetName(row, $"{title}. {subtitle}");
+        row.Click += (_, _) => click();
+        OptionRows.Children.Add(row);
+        if (key is { } screen)
+        {
+            _rows[screen] = row;
         }
     }
 
@@ -256,7 +285,7 @@ public sealed partial class AddAccountContent : UserControl
         Control? target = _draft.Screen switch
         {
             AddAccountScreen.DefaultSignIn => cameFrom is null ? MicrosoftButton : OptionsLink,
-            AddAccountScreen.Options => cameFrom is { } left && _rows.TryGetValue(left, out var row) ? row : _rows.Values.FirstOrDefault(),
+            AddAccountScreen.Options or AddAccountScreen.Setup => cameFrom is { } left && _rows.TryGetValue(left, out var row) ? row : OptionRows.Children.OfType<Control>().FirstOrDefault(),
             AddAccountScreen.Pinned => PinnedClientId,
             AddAccountScreen.Custom => CustomClientId,
             AddAccountScreen.Blocked => CancelButton,

@@ -20,10 +20,11 @@ struct AppModelAddAccountRoutesTests {
     @Test func missingDefaultOpensTheListAndPointsAtSettings() async {
         let model = await makeModel(ownAppViaLoopback: true)
         defer { cleanup(model) }
-        #expect(model.addAccountRoutes.initial() == .options)
+        #expect(model.addAccountRoutes.initial() == .setup)
         #expect(model.addAccountRoutes.settingsCanHelp)
-        // First run: the shared app is the first setup choice, and the panel welcomes rather than blocks.
-        #expect(model.addAccountRoutes.alternatives.first == .sharedApp)
+        // First run: the shared app is a setup choice, and the panel welcomes rather than blocks.
+        #expect(model.addAccountRoutes.offersSharedApp)
+        #expect(model.addAccountRoutes.alternatives == [.azureCLI, .azurePowerShell, .pinned, .custom])
         #expect(model.emptyPanel == .welcome)
     }
 
@@ -33,7 +34,7 @@ struct AppModelAddAccountRoutesTests {
         try model.applyClientId(AppSettings.sharedClientId)
         #expect(model.usesSharedApp)
         #expect(model.addAccountRoutes.initial() == .defaultSignIn)
-        #expect(!model.addAccountRoutes.alternatives.contains(.sharedApp))
+        #expect(!model.addAccountRoutes.offersSharedApp)
         #expect(model.identities.isEmpty)
     }
 
@@ -42,7 +43,8 @@ struct AppModelAddAccountRoutesTests {
         let model = await makeModel(managed: managed, ownAppViaLoopback: true)
         defer { cleanup(model) }
         // Only Entra app registrations: the shared app and a pinned one; Settings stays the other way out.
-        #expect(model.addAccountRoutes.alternatives == [.sharedApp, .pinned])
+        #expect(model.addAccountRoutes.offersSharedApp)
+        #expect(model.addAccountRoutes.alternatives == [.pinned])
         #expect(model.addAccountRoutes.settingsCanHelp)
         #expect(model.emptyPanel == .welcome)
     }

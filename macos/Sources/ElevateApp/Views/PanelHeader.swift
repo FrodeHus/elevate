@@ -147,7 +147,8 @@ struct PanelHeader: View {
                     }
             }
             if let key = tenantKey, let tenant = model.tenant(key) { tenantActions(tenant) }
-            if model.panelContent.isRoleView {
+            // No accounts yet (the welcome): there is no list to select from.
+            if model.panelContent.isRoleView && model.emptyPanel == nil {
                 Toggle(isOn: Binding(get: { model.selectMode }, set: { model.selectMode = $0 })) {
                     Label("Select", systemImage: "checkmark.square").labelStyle(.titleAndIcon)
                 }
