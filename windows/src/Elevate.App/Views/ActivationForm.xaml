@@ -68,11 +68,12 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <Grid Grid.Column="0" ColumnSpacing="6" VerticalAlignment="Center">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                 <views:ActivationStatusIcon x:Name="Ring" VerticalAlignment="Center" />
-                <TextBlock x:Name="Status" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap"
+                <TextBlock Grid.Column="1" x:Name="Status" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap"
                            AutomationProperties.LiveSetting="Polite" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-            </StackPanel>
+            </Grid>
             <!-- Tab reaches the default button first, although Cancel is drawn first. -->
             <Button Grid.Column="1" x:Name="CancelButton" TabIndex="1" Content="Cancel" Click="OnCancel" MinWidth="90" />
             <Button Grid.Column="2" x:Name="SubmitButton" TabIndex="0" Content="Activate" Style="{StaticResource AccentButtonStyle}" Click="OnSubmit" MinWidth="120" />

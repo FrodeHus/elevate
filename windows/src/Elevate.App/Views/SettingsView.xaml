@@ -241,10 +241,11 @@
                     <!-- A last export before resetting; saving returns here, never into the reset. -->
                     <HyperlinkButton x:Name="ResetExport" Content="Export configuration" Click="OnOpenExport" Padding="0" />
                     <TextBlock x:Name="ResetExportUnavailable" Text="Export is unavailable because saved data can't be read." Style="{StaticResource Caption}" Visibility="Collapsed" />
-                    <StackPanel x:Name="ResetExportSaved" Orientation="Horizontal" Spacing="6" Visibility="Collapsed">
+                    <Grid x:Name="ResetExportSaved" ColumnSpacing="6" Visibility="Collapsed">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                         <FontIcon Glyph="&#xE73E;" FontSize="12" Foreground="{ThemeResource ElevateActiveBrush}" />
-                        <TextBlock Text="File saved. Reset still requires confirmation." FontSize="12" TextWrapping="Wrap" />
-                    </StackPanel>
+                        <TextBlock Grid.Column="1" Text="File saved. Reset still requires confirmation." FontSize="12" TextWrapping="Wrap" />
+                    </Grid>
                 </StackPanel>
 
                 <!-- Accounts: the cards are built in code. -->
