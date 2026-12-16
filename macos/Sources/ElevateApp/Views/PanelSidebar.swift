@@ -386,12 +386,14 @@ private struct TenantButton: View {
     var body: some View {
         let mark = model.sidebarMark(for: tenant.id)
         let selected = model.panelSelection == .tenant(tenant.id)
+        let syncing = model.busy.contains(tenant.id)
         SidebarRowButton(selected: selected, height: 28,
-                         accessibilityLabel: "\(tenant.displayName)\(markDescription(mark))",
+                         accessibilityLabel: "\(tenant.displayName)\(syncing ? ", syncing" : "")\(markDescription(mark))",
                          action: { model.select(.tenant(tenant.id)) }) {
             TenantMonogram(name: tenant.displayName, tenantId: tenant.id.tenantId, size: 18, logo: tenant.logoURL, darkLogo: tenant.darkLogoURL)
             Text(tenant.displayName).lineLimit(1).truncationMode(.tail)
             Spacer(minLength: 0)
+            if syncing { ProgressView().controlSize(.mini).help("Syncing") }
             switch mark {
             case .active(let n): Text("\(n)").foregroundStyle(PanelTheme.active).monospacedDigit()
             case .error: Image(systemName: "exclamationmark.triangle").font(.caption).foregroundStyle(PanelTheme.danger)

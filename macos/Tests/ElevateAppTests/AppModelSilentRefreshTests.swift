@@ -43,6 +43,20 @@ struct AppModelSilentRefreshTests {
         }
     }
 
+    @Test func refreshOnATenantViewReadsOnlyThatTenant() async {
+        var state = Self.stateWithTenant()
+        let other = Sample.tenant(tenantId: "other-tenant", name: "Fabrikam")
+        state.tenants.append(other)
+        let model = await makeModel(state: state)
+        let before = model.lastRefresh
+        await model.refreshAll(userInitiated: true, only: other.id)
+        #expect(model.roles[other.id] != nil)
+        #expect(model.roles[Sample.tenantKey] == nil)
+        // The timer still owes the other tenants their refresh.
+        #expect(model.lastRefresh == before)
+        cleanup(model)
+    }
+
     @Test func theGroupsOffNoteBlamesConsentOnlyWhenGraphDid() {
         let consent = AppModel.groupsOffReason(.consentRequired, ownApp: true)
         #expect(consent.contains("until an admin consents"))

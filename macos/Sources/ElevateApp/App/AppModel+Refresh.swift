@@ -58,18 +58,19 @@ extension AppModel {
     /// `userInitiated` (the Refresh button) may prompt for sign-in; every other caller — the
     /// timer, wake, launch, the network coming back, a panel open — is silent, so no browser or
     /// auth sheet ever appears without the user having asked for it.
-    func refreshAll(userInitiated: Bool = false) async {
+    /// `only` limits the refresh to one tenant (Refresh on a tenant view), leaving the others and the refresh timer alone.
+    func refreshAll(userInitiated: Bool = false, only: TenantKey? = nil) async {
         if userInitiated {
-            declinedTenants.removeAll()
+            if let only { declinedTenants.remove(only) } else { declinedTenants.removeAll() }
             // Consent granted since the refusal is only noticed by asking again; a read that is still refused latches again.
-            for var tenant in state.tenants where tenant.groupsUnavailableReason != nil {
+            for var tenant in state.tenants where tenant.groupsUnavailableReason != nil && (only == nil || tenant.id == only) {
                 tenant.groupsUnavailableReason = nil
                 state.upsertTenant(tenant)
             }
         }
-        lastRefresh = .now
+        if only == nil { lastRefresh = .now }
         let generation = discoveryGeneration
-        let keys = state.tenants.map(\.id)
+        let keys = state.tenants.map(\.id).filter { only == nil || $0 == only }
         await withTaskGroup(of: Void.self) { group in
             for key in keys {
                 group.addTask {

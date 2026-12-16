@@ -58,9 +58,10 @@ public sealed partial class AppModel
     /// <summary>
     /// Re-reads every tenant. Only a user-initiated refresh may open a sign-in prompt; the timer,
     /// wake, launch, network restore and panel open stay silent, and a tenant that would need a
-    /// prompt joins <see cref="TenantsAwaitingSignIn"/> instead.
+    /// prompt joins <see cref="TenantsAwaitingSignIn"/> instead. <paramref name="only"/> limits the
+    /// refresh to one tenant (Refresh on a tenant view), leaving the others and the refresh timer alone.
     /// </summary>
-    public async Task RefreshAllAsync(bool userInitiated = false)
+    public async Task RefreshAllAsync(bool userInitiated = false, TenantKey? only = null)
     {
         if (RefreshDisabled)
         {
@@ -69,17 +70,29 @@ public sealed partial class AppModel
 
         if (userInitiated)
         {
-            DeclinedTenants.Clear();
+            if (only is { } one)
+            {
+                DeclinedTenants.Remove(one);
+            }
+            else
+            {
+                DeclinedTenants.Clear();
+            }
+
             // Consent granted since the refusal is only noticed by asking again; a read that is still refused latches again.
-            foreach (var tenant in State.Tenants.Where(t => t.GroupsUnavailableReason is not null).ToList())
+            foreach (var tenant in State.Tenants.Where(t => t.GroupsUnavailableReason is not null && (only is null || t.Key == only)).ToList())
             {
                 State.UpsertTenant(tenant with { GroupsUnavailableReason = null });
             }
         }
 
-        LastRefresh = DateTimeOffset.UtcNow;
+        if (only is null)
+        {
+            LastRefresh = DateTimeOffset.UtcNow;
+        }
+
         var generation = ConfigGeneration;
-        var keys = State.Tenants.Select(t => t.Key).ToList();
+        var keys = State.Tenants.Select(t => t.Key).Where(k => only is null || k == only).ToList();
         await Task.WhenAll(keys.Select(async key =>
         {
             if (ConfigGeneration != generation)

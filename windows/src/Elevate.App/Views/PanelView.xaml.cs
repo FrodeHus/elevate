@@ -332,8 +332,8 @@ public sealed partial class PanelView : UserControl
         var banner = model.GlobalBanner(Sidebar.IsSignInVisible);
         OfflineBar.IsOpen = banner == PanelBanner.Offline;
         RefreshButton.IsEnabled = model.IsOnline;
-        // The ring takes the icon's place while any tenant is being read, whichever view is showing.
-        var refreshing = model.Busy.Count > 0;
+        // The ring takes the icon's place while the tenant shown (or, elsewhere, any tenant) is being read.
+        var refreshing = model.PanelContent is PanelContent.Tenant shownTenant ? model.Busy.Contains(shownTenant.Key) : model.Busy.Count > 0;
         RefreshIcon.Visibility = refreshing ? Visibility.Collapsed : Visibility.Visible;
         RefreshRing.Visibility = refreshing ? Visibility.Visible : Visibility.Collapsed;
         AutomationProperties.SetName(RefreshButton, refreshing ? "Refreshing" : "Refresh");
@@ -836,7 +836,8 @@ public sealed partial class PanelView : UserControl
         }
         else if (_model is not null)
         {
-            _ = _model.RefreshAllAsync(userInitiated: true);
+            // On a tenant view, only that tenant: a full refresh can take a while.
+            _ = _model.RefreshAllAsync(userInitiated: true, only: _model.PanelContent is PanelContent.Tenant t ? t.Key : null);
         }
     }
 
