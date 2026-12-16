@@ -1,0 +1,2 @@
+# Byte-exact fixtures: sample.elevate encrypts sample.json byte for byte, so no line-ending conversion.
+* -text
