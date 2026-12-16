@@ -186,7 +186,7 @@ in the account menu, the **⋯** beside the account's address in the sidebar):
   **Retry** tries only those. Nothing changes for your other accounts.
 - **Add tenant…** takes a tenant ID or domain name directly, for the account named on the page.
 
-![The Add tenant dialog asking for a tenant ID or domain](images/tutorials/add-tenant.png)
+![The Add tenant page asking for a tenant ID or verified domain for the account](images/tutorials/add-tenant.png)
 
 Each tracked tenant gets its own row in the sidebar under the account, and its own header in
 the role list, with a **home** tag on the account's own tenant.
