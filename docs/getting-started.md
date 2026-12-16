@@ -142,6 +142,8 @@ With no registration in Settings yet, Add account first asks how to connect: **U
 organization's app** opens Settings → App registration, **Use the shared Elevate app** sets the
 shared app after its notice, and **Other sign-in options** lists the methods below.
 
+![Add account with no registration set: Use your organization's app, Use the shared Elevate app and Other sign-in options](images/tutorials/add-account-setup.png)
+
 - **Sign in with Microsoft** uses the client ID from Settings — your own, your company's, or the
   shared Elevate app; the card names which. It supports Entra directory roles, Azure resource
   roles and group memberships. Each tenant needs an administrator to consent once; the tenant
