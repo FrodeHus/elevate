@@ -16,6 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   alerts until you change it. Changing it rebuilds every scheduled alert, and turning it on clears
   those already shown. When notifications are off for Elevate, the same section says so and links
   to the system's notification settings.
+- macOS, Windows: a tenant with a square logo in its Entra company branding shows that logo where
+  it showed its two-letter monogram. The logo is read from the tenant's public sign-in page when
+  the tenant is added and on every Refresh you start, so no extra permission or role is needed. In
+  dark mode the logo the tenant made for dark backgrounds is used, when it has one. A tenant
+  without its own logo keeps its monogram.
 
 ### Changed
 

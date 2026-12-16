@@ -50,7 +50,12 @@ public sealed record TenantContext(
     string? GroupsUnavailableReason = null,
     // Whether the Graph token in this tenant carries the entitlement management scope, so access
     // packages can be read. Null until a refresh has looked at a token.
-    bool? AccessPackagesAvailable = null)
+    bool? AccessPackagesAvailable = null,
+    // The square logo from the tenant's company branding, shown in place of its monogram. Null when
+    // the tenant has none (Microsoft's default) or it has not been read yet. Named as on macOS.
+    [property: JsonPropertyName("logoURL")] Uri? LogoUrl = null,
+    // The same logo drawn for a dark background, used in dark mode.
+    [property: JsonPropertyName("darkLogoURL")] Uri? DarkLogoUrl = null)
 {
     [JsonIgnore]
     public TenantKey Key => new(IdentityId, TenantId);

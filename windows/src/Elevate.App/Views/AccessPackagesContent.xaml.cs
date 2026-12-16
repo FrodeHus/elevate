@@ -197,7 +197,7 @@ public sealed partial class AccessPackagesContent : UserControl
         _key = key;
         Search.Text = model.AccessPackagesQuery;
         var tenant = model.Tenant(key);
-        Mark.Content = TenantMonogram.Create(tenant?.DisplayName ?? key.TenantId, key.TenantId, 24);
+        Mark.Content = TenantMonogram.Create(tenant?.DisplayName ?? key.TenantId, key.TenantId, 24, tenant?.LogoUrl, tenant?.DarkLogoUrl);
         TenantName.Text = tenant?.DisplayName ?? key.TenantId;
         AccountName.Text = " · " + (model.Identity(key.IdentityId)?.Upn ?? key.IdentityId);
         model.Changed += OnModelChanged;

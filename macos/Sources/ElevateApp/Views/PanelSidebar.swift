@@ -389,7 +389,7 @@ private struct TenantButton: View {
         SidebarRowButton(selected: selected, height: 28,
                          accessibilityLabel: "\(tenant.displayName)\(markDescription(mark))",
                          action: { model.select(.tenant(tenant.id)) }) {
-            TenantMonogram(name: tenant.displayName, tenantId: tenant.id.tenantId, size: 18)
+            TenantMonogram(name: tenant.displayName, tenantId: tenant.id.tenantId, size: 18, logo: tenant.logoURL, darkLogo: tenant.darkLogoURL)
             Text(tenant.displayName).lineLimit(1).truncationMode(.tail)
             Spacer(minLength: 0)
             switch mark {

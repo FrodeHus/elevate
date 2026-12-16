@@ -777,9 +777,19 @@ public sealed class PanelGroup : ObservableCollection<PanelItem>
     /// <summary>A tenant heading carries the tenant's mark, in the list and in Active access.</summary>
     public Visibility MonogramVisibility => Kind != GroupKind.Identity && TenantKey is not null ? Visibility.Visible : Visibility.Collapsed;
 
-    public string Monogram => Elevate.Core.Support.Monogram.Initials(Title);
+    /// <summary>The tenant's company-branding logo, shown in place of its two letters.</summary>
+    public Uri? Logo { get; set; }
 
-    public Brush MonogramBrush => TenantMonogram.Brush(TenantKey?.TenantId ?? string.Empty);
+    /// <summary>The same logo drawn for a dark background.</summary>
+    public Uri? DarkLogo { get; set; }
+
+    private Uri? Shown => TenantMonogram.Pick(Logo, DarkLogo);
+
+    public string Monogram => Shown is null ? Elevate.Core.Support.Monogram.Initials(Title) : string.Empty;
+
+    public Brush MonogramBrush => Shown is null ? TenantMonogram.Brush(TenantKey?.TenantId ?? string.Empty) : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+
+    public ImageSource? LogoSource => Shown is { } logo ? new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(logo) : null;
 
     public Visibility MenuVisibility => Kind is GroupKind.ActiveNow or GroupKind.Approvals ? Visibility.Collapsed : Visibility.Visible;
 
@@ -813,6 +823,8 @@ public sealed class PanelGroup : ObservableCollection<PanelItem>
     {
         IdentityId = other.IdentityId;
         TenantKey = other.TenantKey;
+        Logo = other.Logo;
+        DarkLogo = other.DarkLogo;
         Title = other.Title;
         SignInHelp = other.SignInHelp;
         Caption = other.Caption;
@@ -1014,6 +1026,8 @@ public static class PanelListBuilder
             var group = new PanelGroup("review:" + tenantKey.IdentityId + ":" + tenantKey.TenantId, GroupKind.Plain)
             {
                 TenantKey = tenantKey,
+                Logo = model.Tenant(tenantKey)?.LogoUrl,
+                DarkLogo = model.Tenant(tenantKey)?.DarkLogoUrl,
                 Title = model.Tenant(tenantKey)?.DisplayName ?? tenantKey.TenantId,
                 Caption = model.Identity(tenantKey.IdentityId)?.Upn ?? tenantKey.IdentityId,
             };
@@ -1109,6 +1123,8 @@ public static class PanelListBuilder
             var group = new PanelGroup("active:" + tenantKey.IdentityId + ":" + tenantKey.TenantId, GroupKind.ActiveNow)
             {
                 TenantKey = tenantKey,
+                Logo = model.Tenant(tenantKey)?.LogoUrl,
+                DarkLogo = model.Tenant(tenantKey)?.DarkLogoUrl,
                 Title = model.Tenant(tenantKey)?.DisplayName ?? tenantKey.TenantId,
                 Caption = model.Identity(tenantKey.IdentityId)?.Upn ?? tenantKey.IdentityId,
                 ActiveCount = rows.Count,
@@ -1284,6 +1300,8 @@ public static class PanelListBuilder
         {
             IdentityId = identity.Id,
             TenantKey = tenant.Key,
+            Logo = tenant.LogoUrl,
+            DarkLogo = tenant.DarkLogoUrl,
             Title = tenant.DisplayName,
             Expanded = !model.CollapsedTenants.Contains(tenant.Key),
             IsHome = tenant.Source == TenantSource.Home,

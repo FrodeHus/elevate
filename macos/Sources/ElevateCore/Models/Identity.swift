@@ -62,6 +62,11 @@ public struct TenantContext: Codable, Hashable, Sendable, Identifiable {
     /// Whether the Graph token in this tenant carries the entitlement management scope, so the
     /// access packages entry point is shown. nil until a refresh has looked at a token.
     public var accessPackagesAvailable: Bool?
+    /// The square logo from the tenant's company branding, shown in place of its monogram. nil
+    /// when the tenant has none (Microsoft's default) or it has not been read yet.
+    public var logoURL: URL?
+    /// The same logo drawn for a dark background, used in dark mode.
+    public var darkLogoURL: URL?
 
     public var id: TenantKey { TenantKey(identityId: identityId, tenantId: tenantId) }
 
@@ -69,7 +74,7 @@ public struct TenantContext: Codable, Hashable, Sendable, Identifiable {
                 discoveryMode: DiscoveryMode = .automatic, principalObjectId: String? = nil,
                 lastDiscoveryError: String? = nil, azureUnavailableReason: String? = nil,
                 entraActivation: EntraActivationSupport? = nil, groupsUnavailableReason: String? = nil,
-                accessPackagesAvailable: Bool? = nil) {
+                accessPackagesAvailable: Bool? = nil, logoURL: URL? = nil, darkLogoURL: URL? = nil) {
         self.identityId = identityId
         self.tenantId = tenantId
         self.displayName = displayName
@@ -81,6 +86,8 @@ public struct TenantContext: Codable, Hashable, Sendable, Identifiable {
         self.entraActivation = entraActivation
         self.groupsUnavailableReason = groupsUnavailableReason
         self.accessPackagesAvailable = accessPackagesAvailable
+        self.logoURL = logoURL
+        self.darkLogoURL = darkLogoURL
     }
 }
 

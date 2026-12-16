@@ -13,8 +13,11 @@
         <DataTemplate x:Key="ReviewHeaderTemplate" x:DataType="views:PanelGroup">
             <StackPanel Orientation="Horizontal" Spacing="8" Padding="14,8,14,6" BorderBrush="{ThemeResource ElevateDividerBrush}" BorderThickness="0,0,0,1">
                 <Border Width="24" Height="24" CornerRadius="6" Background="{x:Bind MonogramBrush, Mode=OneWay}">
-                    <TextBlock Text="{x:Bind Monogram, Mode=OneWay}" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Center"
-                               VerticalAlignment="Center" Foreground="White" />
+                    <Grid>
+                        <TextBlock Text="{x:Bind Monogram, Mode=OneWay}" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Center"
+                                   VerticalAlignment="Center" Foreground="White" />
+                        <Image Source="{x:Bind LogoSource, Mode=OneWay}" Stretch="Uniform" />
+                    </Grid>
                 </Border>
                 <TextBlock Text="{x:Bind Title, Mode=OneWay}" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" />
                 <TextBlock Text="·" Foreground="{ThemeResource TextFillColorTertiaryBrush}" VerticalAlignment="Center" />
@@ -304,8 +307,11 @@
                 <!-- A tenant's mark: two letters on the tenant's own colour, the same in the sidebar. -->
                 <Border Grid.Column="1" Width="24" Height="24" CornerRadius="6" Background="{x:Bind MonogramBrush, Mode=OneWay}"
                         Visibility="{x:Bind MonogramVisibility, Mode=OneWay}">
-                    <TextBlock Text="{x:Bind Monogram, Mode=OneWay}" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Center"
-                               VerticalAlignment="Center" Foreground="White" />
+                    <Grid>
+                        <TextBlock Text="{x:Bind Monogram, Mode=OneWay}" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Center"
+                                   VerticalAlignment="Center" Foreground="White" />
+                        <Image Source="{x:Bind LogoSource, Mode=OneWay}" Stretch="Uniform" />
+                    </Grid>
                 </Border>
                 <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="0">
                     <StackPanel Orientation="Horizontal" Spacing="6">

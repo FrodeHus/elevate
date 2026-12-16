@@ -20,7 +20,7 @@ struct TenantHeader: View {
             // loses to the menu's hit area, which stretches across the row.
             Button { withAnimation(reduceMotion ? nil : .snappy) { model.toggleTenant(tenant.id) } } label: {
                 HStack(spacing: 8) {
-                    TenantMonogram(name: tenant.displayName, tenantId: tenant.tenantId, size: 22)
+                    TenantMonogram(name: tenant.displayName, tenantId: tenant.tenantId, size: 22, logo: tenant.logoURL, darkLogo: tenant.darkLogoURL)
                     Text(tenant.displayName).font(.headline).lineLimit(1).layoutPriority(1)
                     Text("·").foregroundStyle(.tertiary)
                     Text(account).font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)

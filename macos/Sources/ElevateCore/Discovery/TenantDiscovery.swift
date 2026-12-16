@@ -71,4 +71,25 @@ public struct TenantDiscovery: Sendable {
         struct Col: Decodable { let value: [Org] }
         return try JSONDecoder().decode(Col.self, from: r.body).value.first?.displayName ?? tenantId
     }
+
+    /// The square logos of the tenant's company branding, from its public sign-in page: no token and
+    /// no admin role needed, unlike Graph's branding API. `light` is drawn for the white sign-in page,
+    /// `dark` for a dark background; either is nil when the tenant has not set it.
+    /// Throws when the page could not be read, so a caller keeps the logos it already has.
+    public func tenantLogos(tenantId: String) async throws -> (light: URL?, dark: URL?) {
+        // The Azure CLI's public client exists in every tenant, so the page renders for any of them.
+        guard let url = URL(string: "https://login.microsoftonline.com/\(tenantId)/oauth2/v2.0/authorize?client_id=04b07795-8ddb-461a-bbee-02f9e1bf7b46&response_type=code&scope=openid&redirect_uri=http%3A%2F%2Flocalhost") else { return (nil, nil) }
+        let r = try await http.send(HTTPRequest(method: "GET", url: url))
+        guard r.status == 200 else { throw PIMError.unexpected(status: r.status, body: "Sign-in page of \(tenantId)") }
+        let page = String(decoding: r.body, as: UTF8.self)
+        return (Self.brandingURL("TileLogo", in: page), Self.brandingURL("TileDarkLogo", in: page))
+    }
+
+    /// shortcut: reads ESTS's embedded page config, which is not a documented API; if Microsoft
+    /// renames it the tenant just keeps its monogram. Upgrade to Graph branding if that changes.
+    static func brandingURL(_ key: String, in page: String) -> URL? {
+        guard let pattern = try? Regex(#""staticTenantBranding":\[\{[^\]]*?""# + key + #"":"(https:[^"]+)""#),
+              let m = page.firstMatch(of: pattern), let value = m.output[1].substring else { return nil }
+        return URL(string: String(value).replacingOccurrences(of: "\\u0026", with: "&"))
+    }
 }
