@@ -107,18 +107,25 @@ public sealed class RoleRow : PanelItem
 
     public bool Favorite { get; private set; }
     public bool FavoriteEnabled { get; private set; }
-    public string FavoriteTip => FavoriteEnabled ? FavoriteAction : ProfileActions.PinRefusedHint;
+    /// <summary>A role that cannot be activated gets no star, unless it already is a favourite (so it can go).</summary>
+    public bool FavoriteAllowed { get; private set; }
+    private string FavoriteVerb => Favorite ? "Remove from favorites" : "Add to favorites";
+    public string FavoriteTip => FavoriteEnabled ? $"{FavoriteVerb}: {Name}" : ProfileActions.PinRefusedHint;
     public string FavoriteGlyph => Favorite ? "\uE735" : "\uE734";
-    public string FavoriteAction => (Favorite ? "Remove from favorites: " : "Add to favorites: ") + Name;
+    /// <summary>Role, scope, tenant and account, so the label names the exact target; and why a full sidebar turns it off.</summary>
+    public string FavoriteAction => $"{FavoriteVerb}, {FavoriteName}, {FavoriteContext}" + (FavoriteEnabled ? string.Empty : ". " + ProfileActions.PinRefusedHint);
     public Brush FavoriteBrush => (Brush)Application.Current.Resources[Favorite ? "ElevateFavoriteBrush" : "TextFillColorSecondaryBrush"];
-    public Visibility FavoriteVisibility => IsSummary || SelectMode ? Visibility.Collapsed : Visibility.Visible;
+    public Visibility FavoriteVisibility => IsSummary || SelectMode || !FavoriteAllowed ? Visibility.Collapsed : Visibility.Visible;
     public string FavoriteName { get; private set; } = string.Empty;
+    public string FavoriteContext { get; private set; } = string.Empty;
 
     public void LoadFavorite(AppModel model, EligibleRole role)
     {
         Favorite = model.IsFavorite(role.Key);
         FavoriteEnabled = Favorite || model.CanPinAnotherProfile;
+        FavoriteAllowed = Favorite || model.CanSelect(role.Key);
         FavoriteName = string.IsNullOrEmpty(role.Detail) ? role.DisplayName : $"{role.DisplayName} · {role.Detail}";
+        FavoriteContext = $"{model.Tenant(role.Key.TenantKey)?.DisplayName ?? role.Key.TenantId}, {model.Identity(role.Key.IdentityId)?.Upn ?? role.Key.IdentityId}";
     }
 
     private string _name = string.Empty;
@@ -340,6 +347,8 @@ public sealed class RoleRow : PanelItem
         Favorite = other.Favorite;
         FavoriteEnabled = other.FavoriteEnabled;
         FavoriteName = other.FavoriteName;
+        FavoriteAllowed = other.FavoriteAllowed;
+        FavoriteContext = other.FavoriteContext;
         Name = other.Name;
         Detail = other.Detail;
         DetailTooltip = other.DetailTooltip;
@@ -1337,7 +1346,7 @@ public static class PanelListBuilder
         else if (roles.Count == 0)
         {
             var manual = tenant.DiscoveryMode == DiscoveryMode.ManualRoles && model.PanelTab is not (PanelTab.Groups or PanelTab.Apps);
-            group.Add(new NoteRow(prefix + "note", EmptyText(model, tenant)) { ConfigureTenant = manual ? tenant.Key : null });
+            group.Add(new NoteRow(prefix + "note", model.EmptyRolesText(tenant)) { ConfigureTenant = manual ? tenant.Key : null });
         }
 
         if (model.PanelTab == PanelTab.Azure)
@@ -1441,28 +1450,6 @@ public static class PanelListBuilder
             },
         };
     }
-
-    private static string EmptyText(AppModel model, TenantContext tenant) => model.RolesState(tenant.Key).Body switch
-    {
-        // Never "no roles" for a tenant that has not been read yet.
-        TenantRolesBody.Checking => "Checking your roles…",
-        TenantRolesBody.NotChecked or TenantRolesBody.NotCheckedOffline => "Roles not checked yet.",
-        _ => ReadEmptyText(model, tenant),
-    };
-
-    private static string ReadEmptyText(AppModel model, TenantContext tenant) => (model.PanelTab, tenant.DiscoveryMode) switch
-    {
-        (PanelTab.All, DiscoveryMode.ManualRoles) => "No roles configured.",
-        (PanelTab.All, _) => "No eligible roles.",
-        (PanelTab.Groups, _) => "No eligible groups.",
-        (PanelTab.Apps, _) => "No eligible app roles.",
-        (PanelTab.Azure, DiscoveryMode.ManualRoles) => "No roles configured.",
-        (PanelTab.Azure, _) => tenant.AzureUnavailableReason ?? "No eligible Azure resource roles.",
-        (PanelTab.Roles, DiscoveryMode.ManualRoles) => "No roles configured.",
-        _ => model.EntraViewOnlyReason(tenant.Key) is not null
-            ? "This account supports Azure resource roles only; see the Azure tab."
-            : "No eligible Entra roles.",
-    };
 
     private static RoleRow RoleRowFor(AppModel model, EligibleRole role, ActiveAssignment? assignment, string? parent, DateTimeOffset now)
     {

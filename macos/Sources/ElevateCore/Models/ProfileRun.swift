@@ -10,6 +10,19 @@ public struct ProfileRun: Codable, Hashable, Sendable, Identifiable {
             self.assignment = assignment; self.displayName = displayName; self.completed = completed
         }
 
+        /// The run's own instance among a fresh read of the entitlement; with a single candidate,
+        /// `disposition(current:)` decides whether it is a later activation.
+        public func current(in candidates: [ActiveAssignment]) -> ActiveAssignment? {
+            candidates.first { matches($0) } ?? (candidates.count == 1 ? candidates.first : nil)
+        }
+
+        /// Several live instances and none is the run's: which one it was cannot be said, and none has ended.
+        public func disposition(candidates: [ActiveAssignment], now: Date) -> Disposition {
+            let current = current(in: candidates)
+            if !completed, current == nil, candidates.count > 1 { return .blocked("Assignment replaced or ambiguous") }
+            return disposition(current: current, now: now)
+        }
+
         public func disposition(current: ActiveAssignment?, now: Date) -> Disposition {
             if completed { return .completed }
             if current == nil, assignment.status != .active,

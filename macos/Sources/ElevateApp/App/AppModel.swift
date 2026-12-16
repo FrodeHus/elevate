@@ -215,6 +215,27 @@ final class AppModel {
         return "Sign in again from Accounts: " + missing.map(\.upn).joined(separator: ", ")
     }
 
+    /// The one global banner over the panel. Startup failure and offline already say themselves
+    /// (the empty panel, the header); under them a sign-in reminder and an update would only stack.
+    /// The update stays reported in Settings → General.
+    enum GlobalBanner: Equatable {
+        case notice(String)
+        case update(version: String, url: URL)
+    }
+
+    var globalBanner: GlobalBanner? {
+        Self.globalBanner(startupFailed: startupError != nil, online: isOnline, notice: panelNotice,
+                          isSignInReminder: notice != nil && notice == signInReminder, update: updateAvailable)
+    }
+
+    /// Priority: startup failure, offline, sign-in needed, update. Other notices always show.
+    static func globalBanner(startupFailed: Bool, online: Bool, notice: String?, isSignInReminder: Bool,
+                             update: (version: String, url: URL)?) -> GlobalBanner? {
+        if let notice, !isSignInReminder || (online && !startupFailed) { return .notice(notice) }
+        guard online, !startupFailed, let update else { return nil }
+        return .update(version: update.version, url: update.url)
+    }
+
     func showSignInReminder(for needsSignIn: [Identity]) {
         let upns = needsSignIn.map(\.upn).joined(separator: ", ")
         notice = "\(upns) needs to sign in again: its saved sign-in is gone. Use Sign in on the account, or sign it out to remove it."
@@ -223,6 +244,8 @@ final class AppModel {
     }
 
     var pendingExtend: RoleKey?
+    /// An expiry alert clicked before its tenant was read this session; answered after that read.
+    var pendingRoleAlert: (key: RoleKey, expectedEnd: Date?, assignment: String?)?
     /// The system refuses Elevate's notifications; Settings explains it and links to System Settings.
     var notificationsDenied = false
 
@@ -527,14 +550,13 @@ final class AppModel {
             model.notice = "Could not initialise sign-in with the saved client ID: \((initError as? PIMError)?.userMessage ?? initError.localizedDescription). Check it in Settings."
             model.logError("Sign-in setup: \((initError as? PIMError)?.userMessage ?? initError.localizedDescription)")
         }
-        notifier.onExtend = { [weak model] key, expectedEnd in model?.openRoleAlert(key, expectedEnd: expectedEnd) }
+        notifier.onExtend = { [weak model] key, expectedEnd, assignment in model?.openRoleAlert(key, expectedEnd: expectedEnd, assignment: assignment) }
         notifier.onReview = { [weak model] key in
             guard let model else { return }
             model.openReview(key)
             // Clicking the status item closes an open panel.
             if !model.panelIsOpen { PanelOpener.open() }
         }
-        // `onQuickExtend` is left unset: every Extend, a legacy one-click alert included, opens the review.
         notifier.onAuthorizationDenied = { [weak model] in
             model?.notificationsDenied = true
             model?.notice = "Notifications are off for Elevate; enable them in System Settings to get expiry alerts."

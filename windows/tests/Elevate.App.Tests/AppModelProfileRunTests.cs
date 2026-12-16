@@ -53,6 +53,25 @@ public class AppModelProfileRunTests
         session.Items.Select(i => i.Disposition).Should().Equal(ProfilePlanDisposition.Activate);
     }
 
+    /// <summary>The start takes its own date's offset; a local time the clock change skips is refused.</summary>
+    [Fact]
+    public async Task ARunStartTheClockChangeSkipsIsRefused()
+    {
+        var (test, id) = await ModelAsync();
+        using var _ = test;
+        var oslo = TimeZoneInfo.FindSystemTimeZoneById("Europe/Oslo");
+        var session = test.Model.RunSession(id);
+        session.ScheduleStart = true;
+        var now = new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        session.SetLocalStart(new DateTime(2027, 3, 28, 2, 30, 0), oslo);
+        session.StartProblem.Should().Contain("skipped");
+        session.CanSubmit(now).Should().BeFalse();
+        session.SetLocalStart(new DateTime(2027, 7, 1, 9, 0, 0), oslo);
+        session.StartProblem.Should().BeNull();
+        session.StartAt.Should().Be(new DateTimeOffset(2027, 7, 1, 9, 0, 0, TimeSpan.FromHours(2)));
+        session.CanSubmit(now).Should().BeTrue();
+    }
+
     [Fact]
     public async Task ARefreshEndingLeavesNoRowLoading()
     {

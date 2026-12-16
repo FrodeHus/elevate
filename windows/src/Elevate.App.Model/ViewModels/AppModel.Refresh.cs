@@ -643,6 +643,7 @@ public sealed partial class AppModel
             }
 
             RolesReadAt[key] = DateTimeOffset.Now;
+            ResolvePendingRoleAlert(key);
         }
 
         // A user refresh that signed in, or a silent one that succeeded on its own, lifts the flag.

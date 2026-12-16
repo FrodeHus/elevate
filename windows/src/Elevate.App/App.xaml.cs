@@ -59,15 +59,14 @@ public partial class App : Application
         // Toast activation must be wired before anything else: a click on a toast while the app is
         // not running launches it, and the platform expects the registration to happen first.
         _notifier = new ExpiryNotifier(Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread());
-        _notifier.OnExtend = (key, expectedEnd) =>
+        _notifier.OnExtend = (key, expectedEnd, instance) =>
         {
-            if (Model is not null && !Model.OpenRoleAlert(key, expectedEnd))
+            if (Model is not null && !Model.OpenRoleAlert(key, expectedEnd, instance))
             {
-                // Out of date or not loaded: the panel carries the notice.
+                // Out of date, not loaded, or waiting for the tenant's first read: the panel carries the notice.
                 _flyout?.Show(_tray?.IconRect);
             }
         };
-        // OnQuickExtend is left unset: every Extend, a legacy one-click toast included, opens the review.
         _notifier.OnReview = key =>
         {
             if (Model is null)

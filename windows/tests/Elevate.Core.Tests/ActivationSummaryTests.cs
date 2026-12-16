@@ -56,10 +56,10 @@ public class ActivationSummaryTests
     }
 
     [Fact]
-    public void SingleFailureShowsTheUserMessage()
+    public void SingleFailurePointsToTheAppWithoutTheServiceText()
     {
-        var o = Outcome("a", new ActivationResult.Failed(new PimException(PimErrorKind.NotEligible)));
-        Body([o], 1).Should().Be("Failed: Not eligible for this role");
+        var o = Outcome("a", new ActivationResult.Failed(new PimException(PimErrorKind.Unexpected, "raw response body")));
+        Body([o], 1).Should().Be("Failed; open Elevate for details");
     }
 
     [Fact]
@@ -74,7 +74,7 @@ public class ActivationSummaryTests
             Outcome("e", new ActivationResult.Failed(new PimException(PimErrorKind.NotEligible))),
         };
 
-        Body(outcomes, 5).Should().Be("2 roles activated, 1 scheduled, 1 awaiting approval, 1 failed: e: Not eligible for this role");
+        Body(outcomes, 5).Should().Be("2 roles activated, 1 scheduled, 1 awaiting approval, 1 failed: e; open Elevate for details");
     }
 
     [Fact]
@@ -87,7 +87,7 @@ public class ActivationSummaryTests
             Outcome("c", new ActivationResult.Failed(new PimException(PimErrorKind.ConsentRequired))),
         };
 
-        Body(outcomes, 3).Should().Be("3 roles failed: a: Not eligible for this role and 2 more");
+        Body(outcomes, 3).Should().Be("3 roles failed: a and 2 more; open Elevate for details");
     }
 
     [Fact]

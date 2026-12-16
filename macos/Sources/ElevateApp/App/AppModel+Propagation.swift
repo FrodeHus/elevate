@@ -111,7 +111,7 @@ extension AppModel {
             // Whoever activated this has almost certainly moved on; the row alone would leave them
             // believing a role works when it does not. No quiet window here — reaching the deadline
             // means the wait was long enough to have been noticed.
-            Task { await notifyUnconfirmed(outcome.roleKey, cause: outcome.detail) }
+            Task { await notifyUnconfirmed(outcome.roleKey) }
         default:
             break
         }
@@ -132,11 +132,12 @@ extension AppModel {
                               body: "The access is in effect in \(tenantName).")
     }
 
-    /// Says the role is active but does not work yet, and what usually explains that.
-    private func notifyUnconfirmed(_ key: RoleKey, cause: String?) async {
+    /// Says the role is active but does not work yet, and what usually explains that. Always our own
+    /// hint: a probe's detail can carry service text, which never goes into an OS alert.
+    private func notifyUnconfirmed(_ key: RoleKey) async {
         guard active[key] != nil else { return }
         await notifier.notify(title: "\(summaryName(for: key)) is active but not in effect",
-                              body: cause ?? PropagationHints.likelyCause(key.scope.kind))
+                              body: PropagationHints.likelyCause(key.scope.kind))
     }
 
     /// Stops watching a role and drops its state. Called when it is deactivated or its account goes

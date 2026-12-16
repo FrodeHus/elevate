@@ -263,6 +263,21 @@ struct AppModelSelectionStateTests {
         cleanup(model)
     }
 
+    /// A request that finishes after the user moved to another package's form leaves that form alone.
+    @Test func aSentRequestOnlyClosesItsOwnForm() async {
+        let model = await makeTwoTenantModel()
+        defer { cleanup(model) }
+        model.openAccessPackages(Sample.tenantKey)
+        let other = AccessPackage(id: "pkg-2", displayName: "Other")
+        model.beginPackageRequest(other)
+        model.packageRequestSent(Sample.tenantKey, packageId: Self.package.id)
+        #expect(model.requestingPackage == other)
+        #expect(model.accessPackagesTab == .available)
+        model.packageRequestSent(Sample.tenantKey, packageId: other.id)
+        #expect(model.requestingPackage == nil)
+        #expect(model.accessPackagesTab == .requested)
+    }
+
     @Test func escapeClearsThePackageQueryBeforeLeavingThePageAndRolesComeBackAsTheyWere() async {
         let model = await makeTwoTenantModel()
         defer { cleanup(model) }

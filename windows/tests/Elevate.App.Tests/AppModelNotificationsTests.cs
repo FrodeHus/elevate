@@ -13,6 +13,8 @@ public class AppModelNotificationsTests
     {
         var test = await TestModel.BootstrappedAsync(new AppState { Identities = [Sample.Identity()], Tenants = [Sample.Tenant()] });
         test.Model.Roles[Sample.TenantKey] = [Sample.Role(Sample.EntraKey, "Global Reader")];
+        // Read this session: an alert is answered from what is live.
+        test.Model.RolesReadAt[Sample.TenantKey] = DateTimeOffset.Now;
         return test;
     }
 
@@ -34,6 +36,41 @@ public class AppModelNotificationsTests
         test.Model.OpenRoleAlert(Sample.EntraKey, DateTimeOffset.UtcNow.AddMinutes(-1)).Should().BeFalse();
         test.Model.PendingExtend.Should().BeNull();
         test.Model.Notice.Should().Contain("out of date");
+    }
+
+    /// <summary>Another instance of the same role is live, but the one the alert announced has ended.</summary>
+    [Fact]
+    public async Task ASiblingInstanceDoesNotAnswerForTheAnnouncedOne()
+    {
+        using var test = await ModelAsync();
+        var ends = DateTimeOffset.UtcNow.AddMinutes(4);
+        test.Model.Active[Sample.EntraKey] = Sample.Assignment(Sample.EntraKey, DateTimeOffset.UtcNow.AddHours(2)) with { AssignmentId = "other" };
+        test.Model.OpenRoleAlert(Sample.EntraKey, ends, "announced").Should().BeFalse();
+        test.Model.PendingExtend.Should().BeNull();
+        test.Model.Notice.Should().Contain("out of date");
+
+        test.Model.Active[Sample.EntraKey] = Sample.Assignment(Sample.EntraKey, ends) with { AssignmentId = "announced" };
+        test.Model.OpenRoleAlert(Sample.EntraKey, ends, "announced").Should().BeTrue();
+        test.Model.PendingExtend.Should().Be(Sample.EntraKey);
+    }
+
+    /// <summary>Before the tenant's first read nothing is known to have ended: the alert waits for that read.</summary>
+    [Fact]
+    public async Task AnAlertOpenedBeforeTheFirstReadWaitsForIt()
+    {
+        using var test = await ModelAsync();
+        test.Model.RolesReadAt.Clear();
+        var ends = DateTimeOffset.UtcNow.AddMinutes(4);
+        test.Model.OpenRoleAlert(Sample.EntraKey, ends, "a").Should().BeFalse();
+        (test.Model.Notice ?? string.Empty).Should().NotContain("ended");
+        test.Model.PendingExtend.Should().BeNull();
+        test.Model.PendingRoleAlert.Should().NotBeNull();
+
+        test.Model.Active[Sample.EntraKey] = Sample.Assignment(Sample.EntraKey, ends);
+        test.Model.RolesReadAt[Sample.TenantKey] = DateTimeOffset.Now;
+        test.Model.ResolvePendingRoleAlert(Sample.TenantKey);
+        test.Model.PendingRoleAlert.Should().BeNull();
+        test.Model.PendingExtend.Should().Be(Sample.EntraKey);
     }
 
     /// <summary>"Activate again" after expiry carries no expected end and opens the normal form.</summary>

@@ -13,7 +13,11 @@ extension AppModel {
     /// The user's own profiles, then the ones the organization publishes. Managed profiles live
     /// only in memory: they are resolved on every read and never reach `state.json`.
     var profiles: [ActivationProfile] { state.profiles + managedProfiles }
-    var sidebarFavorites: [ActivationProfile] { state.profiles.filter(\.isSidebarFavorite) }
+    /// One star per role: a pinned one-role profile saved under another name stays in Manage profiles only.
+    var sidebarFavorites: [ActivationProfile] {
+        var seen: Set<RoleKey> = []
+        return state.profiles.filter { $0.isSidebarFavorite && seen.insert($0.entries[0].roleKey).inserted }
+    }
     var sidebarProfiles: [ActivationProfile] { profiles.filter { !$0.isSidebarFavorite } }
 
     func profile(id: UUID) -> ActivationProfile? {
@@ -58,6 +62,11 @@ extension AppModel {
     /// why the name was refused, with the selection and select mode untouched for another try.
     /// Saving never activates anything. A pin that does not fit leaves the profile saved and says so.
     func saveSelectedProfile(name: String, keys: [RoleKey], durations: [RoleKey: Duration] = [:], pin: Bool = false) -> String? {
+        // A role that became view-only or lost its eligibility since it was checked could never run.
+        let blocked = keys.filter { !canSelect($0) }
+        if !blocked.isEmpty {
+            return "\(blocked.map(summaryName(for:)).joined(separator: ", ")) can no longer be activated here. Uncheck \(blocked.count == 1 ? "it" : "them") to save the profile."
+        }
         let before = notice
         guard let saved = saveProfile(name: name, keys: keys, durations: durations) else {
             // The dialog shows the refusal itself; the panel's notice stays as it was.

@@ -26,7 +26,9 @@ struct AddRolesPicker: View {
         var out: [Group] = []
         for identity in model.identities {
             for tenant in model.tenants(for: identity.id) {
+                // A view-only role could never be activated from the profile.
                 let roles = model.roles(for: tenant.id)
+                    .filter { model.canSelect($0.key) }
                     .filter { kind == nil || $0.key.scope.kind == kind }
                     .filter { PanelFilter.matches(query: query, role: $0, tenantName: tenant.displayName, upn: identity.upn,
                                                   extra: [model.subscriptionName(for: $0.key) ?? ""]) }

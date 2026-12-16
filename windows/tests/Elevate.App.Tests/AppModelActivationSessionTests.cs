@@ -405,6 +405,31 @@ public class AppModelActivationSessionTests
         test.Notifier.Posted.Should().ContainSingle();
     }
 
+    /// <summary>The replacement is refused as not eligible after the old access ended: the form still says it ended.</summary>
+    [Fact]
+    public async Task AnExtendRefusedAsNotEligibleStillSaysAccessEnded()
+    {
+        var http = new StubHttpClient();
+        http.On("GET", "roleAssignmentSchedule", """{"value":[]}""");
+        http.On("GET", "/me", """{"id":"principal-1"}""");
+        http.On("POST", "roleAssignmentScheduleRequests", request =>
+        {
+            var body = System.Text.Encoding.UTF8.GetString(request.Body ?? []);
+            return body.Contains("selfDeactivate", StringComparison.Ordinal)
+                ? new HttpResponseData(201, new Dictionary<string, string>(), System.Text.Encoding.UTF8.GetBytes("""{"id":"req-2","status":"Revoked","action":"selfDeactivate"}"""))
+                : new HttpResponseData(400, new Dictionary<string, string>(), System.Text.Encoding.UTF8.GetBytes("""{"error":{"code":"RoleAssignmentRequestNotEligible","message":"no"}}"""));
+        });
+        var state = new AppState { Identities = [Sample.Identity()], Tenants = [Sample.Tenant()] };
+        using var test = await TestModel.BootstrappedAsync(state, http: http, online: true);
+        test.Model.Roles[Sample.TenantKey] = [Role(A, "Global Reader")];
+        test.Model.LastRefresh = DateTimeOffset.UtcNow;
+        test.Model.Active[A] = Sample.Assignment(A);
+        test.Model.ExpandActivation(A, ActivationCardPlace.ActiveNow);
+        test.Model.ActivationSessions[A].Acknowledged = test.Model.Active[A].Id;
+        await test.Model.SubmitActivationAsync(A);
+        test.Model.ActivationSessions[A].FailureMessage.Should().Contain("Access ended · You are no longer eligible");
+    }
+
     [Fact]
     public async Task AnOpenCardWhoseRowIsNotShownNotifies()
     {
@@ -620,6 +645,19 @@ public class AppModelActivationSessionTests
         await test.Model.CancelPendingAsync(new AssignmentId(A, "gone"));
         PostBodies(http).Should().BeEmpty();
         test.Model.Assignment(A)!.Status.Kind.Should().Be(AssignmentStatusKind.Active);
+    }
+
+    [Fact]
+    public async Task ADeactivateWhileOfflineSendsNothing()
+    {
+        var http = new StubHttpClient();
+        http.On("POST", "roleAssignmentScheduleRequests", """{"id":"done","status":"Provisioned"}""", 201);
+        var state = new AppState { Identities = [Sample.Identity()], Tenants = [Sample.Tenant()] };
+        using var test = await TestModel.BootstrappedAsync(state, http: http);
+        test.Model.Active[A] = Sample.Assignment(A) with { StartDateTime = DateTimeOffset.UtcNow.AddMinutes(-10) };
+        await test.Model.DeactivateAsync(test.Model.Active[A].Id);
+        http.Requests.Where(r => r.Method == "POST").Should().BeEmpty();
+        test.Model.Assignment(A).Should().NotBeNull();
     }
 
     [Fact]

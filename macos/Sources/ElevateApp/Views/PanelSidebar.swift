@@ -127,7 +127,6 @@ struct PanelSidebar: View {
                                 Text(tenant).font(.caption).lineLimit(1).truncationMode(.middle).foregroundStyle(Color.secondary)
                             }
                         }
-                        .contextMenu { ProfileMenuItems(profile: profile) }
                     }
                 }
                 ForEach(pinned) { ProfileButton(profile: $0) }
@@ -167,10 +166,6 @@ struct PanelSidebar: View {
             .buttonStyle(.borderless).font(.caption).padding(.trailing, 8).padding(.top, 7)
         }
         .help("\(name)\nSuggested · \(tenant)")
-        .contextMenu {
-            Button("Add to favorites") { _ = model.setFavorite(key, name: name, true) }
-            Button("Dismiss suggestion") { model.dismissSuggestion(key) }
-        }
     }
 }
 

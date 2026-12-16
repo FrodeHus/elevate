@@ -106,9 +106,8 @@ extension AppModel {
                 let assignments = try await provider.activeAssignments(identity: identity, tenant: tenant)
                 guard generation == configGeneration else { inFlight.remove(key); return }
                 let candidates = assignments.filter { $0.roleKey == key && !Self.isStaleRead($0, deactivated: deactivated[key]) }
-                // The run's own instance; with a single candidate the entry decides whether it is a later activation.
-                let current = candidates.first { entry.matches($0) } ?? (candidates.count == 1 ? candidates.first : nil)
-                let disposition = entry.disposition(current: current, now: .now)
+                let current = entry.current(in: candidates)
+                let disposition = entry.disposition(candidates: candidates, now: .now)
                 switch disposition {
                 case .ready:
                     // The provider's truth for this entitlement, siblings included; the write names `current` alone.

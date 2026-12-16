@@ -282,8 +282,10 @@ public sealed partial class AppModel
                     // Typically a row from the launch cache for a role the user has since lost: say so, and re-read the list.
                     if (error.Kind == PimErrorKind.NotEligible)
                     {
+                        const string ineligible = "You are no longer eligible for this role. The role list is being refreshed.";
+                        // An extension already ended the old access: that stays said.
                         Progress[request.RoleKey] = new ActivationResult.Failed(new PimException(
-                            PimErrorKind.Unexpected, "You are no longer eligible for this role. The role list is being refreshed."));
+                            PimErrorKind.Unexpected, extended.ContainsKey(request.RoleKey) ? "Access ended · " + ineligible : ineligible));
                         lostEligibility.Add(request.RoleKey.TenantKey);
                     }
 
@@ -791,6 +793,13 @@ public sealed partial class AppModel
     public async Task DeactivateAsync(AssignmentId id, CancellationToken ct = default)
     {
         var key = id.RoleKey;
+        if (!IsOnline)
+        {
+            LogError($"{SummaryName(key)}: Offline. Reconnect to deactivate this role.");
+            Touch();
+            return;
+        }
+
         var generation = ConfigGeneration;
         InFlight.Add(key);
         Touch();

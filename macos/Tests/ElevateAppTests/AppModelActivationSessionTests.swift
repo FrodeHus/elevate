@@ -383,6 +383,28 @@ struct AppModelActivationSessionTests {
         cleanup(model)
     }
 
+    /// The old access was ended and the replacement was refused as not eligible: both are said.
+    @Test func aNotEligibleReplacementKeepsAccessEnded() async {
+        let http = StubHTTPClient()
+        await http.on("GET", "/me?", body: Data(#"{"id":"user-obj-1"}"#.utf8))
+        await http.on("POST", "roleAssignmentScheduleRequests") { request in
+            let body = String(decoding: request.body ?? Data(), as: UTF8.self)
+            return body.contains("selfDeactivate")
+                ? HTTPResponse(status: 201, body: Data(#"{"id":"req-2","targetScheduleId":"s-1","status":"Revoked","action":"selfDeactivate","principalId":"user-obj-1","roleDefinitionId":"role-def","directoryScopeId":"/","createdDateTime":"2026-09-04T09:00:00Z","scheduleInfo":{"startDateTime":"2026-09-04T09:00:00Z","expiration":{"type":"afterDuration","duration":"PT1H","endDateTime":null}}}"#.utf8))
+                : HTTPResponse(status: 400, body: Data(#"{"error":{"code":"RoleAssignmentRequestNotEligible","message":"no"}}"#.utf8))
+        }
+        let model = await loadedModel(http: http, online: true)
+        model.active[a] = Sample.assignment(a)
+        model.panelOpened()
+        model.expandActivation(a, in: .activeNow)
+        model.activationSessions[a]?.acknowledged = model.active[a]?.id
+        await model.submitActivation(a, reduceMotion: true)
+        guard case .failed(let error) = model.progress[a] else { Issue.record("expected a failure"); return }
+        #expect(error.userMessage.hasPrefix("Access ended · "))
+        #expect(error.userMessage.contains("no longer eligible"))
+        cleanup(model)
+    }
+
     @Test func anOpenCardWhoseRowIsNotShownNotifies() async {
         let notifier = RecordingNotifier()
         let (model, _) = await succeedingModel(notifier: notifier)

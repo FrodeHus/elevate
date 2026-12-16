@@ -137,6 +137,26 @@ struct AppModelProfileTests {
         cleanup(model)
     }
 
+    /// A checked role that can no longer be activated (gone, or view-only) keeps the profile unsaved.
+    @Test func savingRefusesARoleThatCanNoLongerBeActivated() async {
+        let model = await loadedModel()
+        let gone = Sample.key(.group(groupId: "gone", accessId: .member))
+        let refusal = model.saveSelectedProfile(name: "Stale", keys: [Sample.entraKey, gone])
+        #expect(refusal?.contains("can no longer be activated") == true)
+        #expect(model.profiles.isEmpty)
+        cleanup(model)
+    }
+
+    /// A star and a pinned one-role profile under another name for the same role: Quick access lists it once.
+    @Test func quickAccessListsARoleOnce() async {
+        let model = await loadedModel()
+        #expect(model.setFavorite(Sample.entraKey, name: "Reader", true))
+        #expect(model.saveSelectedProfile(name: "Reader again", keys: [Sample.entraKey], pin: true) == nil)
+        #expect(model.sidebarFavorites.map(\.name) == ["Reader"])
+        #expect(model.profiles.map(\.name).contains("Reader again"))
+        cleanup(model)
+    }
+
     @Test func aPinThatDoesNotFitLeavesTheProfileSavedAndSaysSo() async {
         let model = await loadedModel()
         for i in 0..<ProfilePins.limit { #expect(model.setPinned(id: model.saveProfile(name: "P\(i)", keys: [Sample.entraKey, Sample.azureKey])!.id, true)) }

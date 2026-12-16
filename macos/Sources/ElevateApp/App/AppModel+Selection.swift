@@ -91,6 +91,12 @@ extension AppModel {
 
     func beginPackageRequest(_ package: AccessPackage) { requestingPackage = package }
     func endPackageRequest() { requestingPackage = nil }
+    /// A request sent: show it under Requested, unless the user has since moved to another form or page.
+    func packageRequestSent(_ tenant: TenantKey, packageId: String) {
+        guard accessPackagesTenant == tenant, requestingPackage?.id == packageId else { return }
+        accessPackagesTab = .requested
+        endPackageRequest()
+    }
 
     func closeAccessPackages() {
         accessPackagesTenant = nil

@@ -43,6 +43,47 @@ public class AppModelProfileTests
         test.Http.Requests.Where(r => r.Method != "GET").Should().HaveCount(1);
     }
 
+    /// <summary>A failed request is not access: the run asks again instead of skipping the role.</summary>
+    [Fact]
+    public async Task ACachedFailureIsRequestedAgainByTheRun()
+    {
+        var http = new StubHttpClient();
+        http.On("GET", "roleAssignmentSchedule", """{"value":[]}""");
+        http.On("GET", "/me", """{"id":"principal-1"}""");
+        http.On("POST", "roleAssignmentScheduleRequests", Fixtures.Text("entra-activate-response"), 201);
+        using var test = await ModelAsync(http);
+        var model = test.Model;
+        var profile = model.SaveProfile("Ops", [Sample.EntraKey])!;
+        model.Active[Sample.EntraKey] = Sample.Assignment(Sample.EntraKey) with { Status = AssignmentStatus.Failed("boom") };
+        var plan = model.Plan(profile.Id);
+        plan.Select(i => i.Disposition).Should().Equal(ProfilePlanDisposition.Activate);
+        (await model.RunProfileAsync(profile.Id, plan, "reason", null)).Should().HaveCount(1);
+        test.Http.Requests.Where(r => r.Method != "GET").Should().HaveCount(1);
+    }
+
+    /// <summary>A role checked earlier that can no longer be activated is not saved into a profile.</summary>
+    [Fact]
+    public async Task SavingASelectionRefusesARoleThatCanNoLongerBeActivated()
+    {
+        using var test = await ModelAsync();
+        var model = test.Model;
+        var gone = Sample.Key(new EntraDirectoryScope("gone", "/"));
+        model.SaveSelectedProfile("Ops", [Sample.EntraKey, gone]).Should().Contain("can no longer be activated");
+        model.State.Profiles.Should().BeEmpty();
+    }
+
+    /// <summary>A starred role also pinned as a named one-role profile is one star in Quick access; the profile stays in Manage profiles.</summary>
+    [Fact]
+    public async Task ARoleStarredAndPinnedUnderAnotherNameShowsOnce()
+    {
+        using var test = await ModelAsync();
+        var model = test.Model;
+        model.SetFavorite(Sample.EntraKey, "Global Reader", true).Should().BeTrue();
+        model.SaveSelectedProfile("Reader shortcut", [Sample.EntraKey], pin: true).Should().BeNull();
+        model.SidebarFavorites.Should().ContainSingle().Which.Name.Should().Be("Global Reader");
+        model.State.Profiles.Should().HaveCount(2);
+    }
+
     [Fact]
     public async Task StalePlanNeverExtendsAnAssignmentCreatedAfterPlanning()
     {

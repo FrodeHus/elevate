@@ -86,6 +86,26 @@ public class ProfileDeactivationTests
         test.Model.DeactivationPhases.Should().BeEmpty();
     }
 
+    /// <summary>Two live instances and neither is the run's: blocked, not handled, and nothing is written.</summary>
+    [Fact]
+    public async Task ARunEntryAmongSeveralUnmatchedInstancesIsBlockedNotSkipped()
+    {
+        var original = Assignment();
+        var first = original with { ScheduleId = "r1", AssignmentId = "r1" };
+        var second = original with { ScheduleId = "r2", AssignmentId = "r2", StartDateTime = DateTimeOffset.UtcNow.AddMinutes(-8) };
+        using var test = await ModelAsync(first, second);
+        var run = new ProfileRun(Guid.NewGuid(), Guid.NewGuid(), "Ops", DateTimeOffset.UtcNow, [new(original, "Old")]);
+        test.Model.State.ProfileRuns.Add(run);
+        test.Model.Active.Upsert(first);
+        test.Model.Active.Upsert(second);
+        test.Model.DeactivationRefusal(original).Should().Be(AppModel.ReplacedOrAmbiguous);
+
+        var result = await test.Model.DeactivateProfileRunAsync(run.Id);
+        result[original.RoleKey].Should().Be(AppModel.ReplacedOrAmbiguous);
+        run.Entries[0].Completed.Should().BeFalse();
+        test.Http.Requests.Where(r => r.Method == "POST").Should().BeEmpty();
+    }
+
     [Fact]
     public async Task ExtendingARoleWithTwoAssignmentsEndsNeither()
     {

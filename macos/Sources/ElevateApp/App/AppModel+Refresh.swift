@@ -386,6 +386,7 @@ extension AppModel {
             failures.merge(failedKinds) { $1 }
             readFailures[key] = failures.isEmpty ? nil : failures
             rolesReadAt[key] = .now
+            resolvePendingRoleAlert(key)
         }
         if awaitingSignIn { tenantsAwaitingSignIn.insert(key) } else { tenantsAwaitingSignIn.remove(key) }
         await rescheduleNotifications()

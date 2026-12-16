@@ -4,6 +4,7 @@ using Elevate.Core.Models;
 using Elevate.Core.Support;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 
@@ -347,5 +348,7 @@ public sealed partial class DecisionContent : UserControl
         Error.IsOpen = false;
         Running.Visibility = Sending.Visibility = Visibility.Collapsed;
         CloseButton.Focus(FocusState.Programmatic);
+        // The outcome is an assertive live region; a TextBlock does not announce its own changes.
+        FrameworkElementAutomationPeer.CreatePeerForElement(Heading)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }
 }

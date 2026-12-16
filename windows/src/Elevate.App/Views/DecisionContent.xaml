@@ -19,7 +19,8 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <!-- Only the ending is headed here; the flyout's header names the page. -->
-        <TextBlock Grid.Row="0" x:Name="Heading" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" Visibility="Collapsed" />
+        <TextBlock Grid.Row="0" x:Name="Heading" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" Visibility="Collapsed"
+                   AutomationProperties.LiveSetting="Assertive" />
         <StackPanel Grid.Row="1" x:Name="Details" Spacing="4" />
         <StackPanel Grid.Row="2" x:Name="ReasonBlock" Spacing="4">
             <TextBlock Text="Requester’s reason" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />

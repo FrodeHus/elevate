@@ -171,12 +171,12 @@ internal static class DialogWindows
         };
     }
 
-    /// <summary>Enter anywhere in the window presses the default button, unless a multi-line box has focus.</summary>
-    public static void DefaultButton(FrameworkElement root, Microsoft.UI.Xaml.Controls.Button button)
+    /// <summary>Enter anywhere in the window presses the default button, unless a multi-line box has focus or <paramref name="when"/> says no.</summary>
+    public static void DefaultButton(FrameworkElement root, Microsoft.UI.Xaml.Controls.Button button, Func<bool>? when = null)
     {
         root.KeyDown += (_, e) =>
         {
-            if (e.Key != Windows.System.VirtualKey.Enter || !button.IsEnabled)
+            if (e.Key != Windows.System.VirtualKey.Enter || !button.IsEnabled || when?.Invoke() == false)
             {
                 return;
             }

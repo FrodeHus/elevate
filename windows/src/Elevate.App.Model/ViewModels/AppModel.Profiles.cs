@@ -70,6 +70,14 @@ public sealed partial class AppModel
     public string? SaveSelectedProfile(string name, IReadOnlyList<RoleKey> keys,
         IReadOnlyDictionary<RoleKey, TimeSpan>? durations = null, bool pin = false)
     {
+        ArgumentNullException.ThrowIfNull(keys);
+        // A role that became view-only or lost its eligibility since it was checked could never run.
+        var blocked = keys.Where(k => !CanSelect(k)).ToList();
+        if (blocked.Count > 0)
+        {
+            return $"{string.Join(", ", blocked.Select(SummaryName))} can no longer be activated here. Uncheck {(blocked.Count == 1 ? "it" : "them")} to save the profile.";
+        }
+
         var before = Notice;
         if (SaveProfile(name, keys, durations) is not { } saved)
         {
@@ -247,7 +255,8 @@ public sealed partial class AppModel
     public static bool IsSidebarFavorite(ActivationProfile profile) =>
         profile is { Source: ProfileSource.User, Pinned: true, Entries.Count: 1 };
 
-    public IReadOnlyList<ActivationProfile> SidebarFavorites => [.. State.Profiles.Where(IsSidebarFavorite)];
+    /// <summary>One star per role: a pinned one-role profile saved under another name stays in Manage profiles only.</summary>
+    public IReadOnlyList<ActivationProfile> SidebarFavorites => [.. State.Profiles.Where(IsSidebarFavorite).DistinctBy(p => p.Entries[0].RoleKey)];
     public IReadOnlyList<ActivationProfile> SidebarProfiles => [.. Profiles.Where(p => !IsSidebarFavorite(p))];
 
     /// <summary>A favorite role is a pinned one-role profile of the user's own, so it runs, syncs and unpins like any other pinned profile.</summary>
@@ -487,8 +496,9 @@ public sealed partial class AppModel
         var runName = Profile(id)?.Name ?? "Profile";
         var startedAt = DateTimeOffset.UtcNow;
         var requests = items
+            // A cached failure is not access: the run retries it, as the activation path itself allows.
             .Where(i => i.Disposition == ProfilePlanDisposition.Activate
-                && !Active.ContainsKey(i.RoleKey) && !InFlight.Contains(i.RoleKey) && !unavailable.Contains(i.RoleKey))
+                && ActivationSkipReason(i.RoleKey) is null && !unavailable.Contains(i.RoleKey))
             .Select(i => new ActivationRequest(i.RoleKey, i.Duration, justification, ticket, i.Role?.Policy.AuthenticationContext, startDateTime))
             .ToList();
         var run = new ProfileRun(Guid.NewGuid(), id, runName, startedAt, []);

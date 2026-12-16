@@ -72,7 +72,7 @@ struct TenantRoles: View {
                 .padding(.leading, PanelMetrics.roleInset).padding(.trailing, PanelMetrics.trailingInset).padding(.vertical, 6)
         } else if roles.isEmpty {
             HStack(spacing: 8) {
-                Text(emptyText).font(.caption).foregroundStyle(.secondary)
+                Text(model.emptyRolesText(for: tenant)).font(.caption).foregroundStyle(.secondary)
                 if tenant.discoveryMode == .manualRoles, model.panelTab != .apps, !model.isNarrowing {
                     // The fix for "No roles configured." should not hide two clicks away in the menu.
                     Button("Configure…") { model.openKnownRoles(tenant.id) }
@@ -234,28 +234,6 @@ struct TenantRoles: View {
         } else {
             let counts = model.rowCounts(entry.node.allRoles)
             ScopeRow(tenant: tenant, node: entry.node, depth: entry.depth, subscriptionID: identifier, rows: counts.rows, active: counts.active)
-        }
-    }
-
-    private var emptyText: String {
-        if model.isNarrowing { return "No matches." }
-        // Never "no roles" for a tenant that has not been read yet.
-        switch model.rolesState(for: tenant.id).body {
-        case .checking: return "Checking your roles…"
-        case .notChecked: return "Roles not checked yet."
-        default: break
-        }
-        return switch (model.panelTab, tenant.discoveryMode) {
-        case (.all, _): "No roles or groups."
-        case (.groups, _): "No groups."
-        case (.apps, _): "No app roles."
-        case (.azure, .manualRoles): "No roles configured."
-        case (.azure, _): tenant.azureUnavailableReason ?? "No Azure resource roles."
-        case (.roles, .manualRoles): "No roles configured."
-        case (.roles, .automatic):
-            model.entraViewOnlyReason(for: tenant.id) != nil
-                ? "This account supports Azure resource roles only; see the Azure tab."
-                : "No Entra roles."
         }
     }
 }

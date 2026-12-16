@@ -54,6 +54,32 @@ extension AppModel {
                          narrowing: isNarrowing || panelTab != .all, lastRead: rolesReadAt[key])
     }
 
+    /// What a tenant's list says when it has no rows. Never "no roles" for a tenant not read yet,
+    /// nor for one whose read failed in part.
+    func emptyRolesText(for tenant: TenantContext) -> String {
+        if isNarrowing { return "No matches." }
+        let state = rolesState(for: tenant.id)
+        switch state.body {
+        case .checking: return "Checking your roles…"
+        case .notChecked: return "Roles not checked yet."
+        default: break
+        }
+        if case .partial = state.banner { return "Some roles couldn't load." }
+        return switch (panelTab, tenant.discoveryMode) {
+        case (.all, .manualRoles): "No roles configured."
+        case (.all, _): "No roles or groups."
+        case (.groups, _): "No groups."
+        case (.apps, _): "No app roles."
+        case (.azure, .manualRoles): "No roles configured."
+        case (.azure, _): tenant.azureUnavailableReason ?? "No Azure resource roles."
+        case (.roles, .manualRoles): "No roles configured."
+        case (.roles, .automatic):
+            entraViewOnlyReason(for: tenant.id) != nil
+                ? "This account supports Azure resource roles only; see the Azure tab."
+                : "No Entra roles."
+        }
+    }
+
     /// The consent page for `method`'s registration in an unknown tenant, for a sign-in an
     /// administrator has not approved yet. First-party apps have none: they are Microsoft's.
     func signInConsentURL(for method: SignInMethod) -> URL? {

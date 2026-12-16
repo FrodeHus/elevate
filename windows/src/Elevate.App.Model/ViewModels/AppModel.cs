@@ -72,6 +72,24 @@ public sealed partial class AppModel : ObservableObject, IDisposable
         return missing.Length == 0 ? null : "Sign in again from Accounts: " + string.Join(", ", missing);
     }
 
+    /// <summary>Whether the notice is the reminder that a saved sign-in is gone: one of the global banners.</summary>
+    public bool NoticeIsSignInReminder => Notice is not null && Notice == _signInReminder;
+
+    /// <summary>The one global banner the panel shows; see <see cref="ChooseBanner"/>.</summary>
+    public PanelBanner GlobalBanner(Func<string, bool> signInVisible) =>
+        ChooseBanner(StartupError is not null, !IsOnline, NoticeIsSignInReminder && PanelNotice(signInVisible) is not null, UpdateAvailable is not null);
+
+    /// <summary>
+    /// One global banner at a time, the most urgent: they do not stack. An update a more urgent
+    /// banner hides is still reported in Settings → General. Account-scoped hints are not among them.
+    /// </summary>
+    public static PanelBanner ChooseBanner(bool startupFailed, bool offline, bool signInNeeded, bool updateAvailable) =>
+        startupFailed ? PanelBanner.StartupError
+        : offline ? PanelBanner.Offline
+        : signInNeeded ? PanelBanner.SignIn
+        : updateAvailable ? PanelBanner.Update
+        : PanelBanner.None;
+
     private RoleKey? _pendingExtend;
 
     public bool SelectMode

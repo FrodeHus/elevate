@@ -7,7 +7,8 @@ namespace Elevate.Core.Coordination;
 /// <summary>
 /// The one-line body of the notification an activation run posts. Lives in Core so the wording is
 /// testable without the app: the caller supplies the outcomes, how many requests were attempted and
-/// a way to name a role, and gets back the sentence to show.
+/// a way to name a role, and gets back the sentence to show. A failure's reason can carry the
+/// service's own text, so it stays in the panel and the OS alert only points there.
 /// </summary>
 public static class ActivationSummary
 {
@@ -77,8 +78,8 @@ public static class ActivationSummary
                 return $"Scheduled to start in {Countdown.Until(s.Assignment.StartDateTime, now)}";
             case ActivationResult.PendingApproval:
                 return "Awaiting approval";
-            case ActivationResult.Failed f:
-                return $"Failed: {f.Error.UserMessage}";
+            case ActivationResult.Failed:
+                return FailedNote;
             default:
                 return "Active";
         }
@@ -102,8 +103,8 @@ public static class ActivationSummary
                     pending++;
                     break;
                 // The outcome carries the key the provider resolved to, which is the one the app knows.
-                case ActivationResult.Failed f:
-                    failures.Add($"{names(outcome.RoleKey)}: {f.Error.UserMessage}");
+                case ActivationResult.Failed:
+                    failures.Add(names(outcome.RoleKey));
                     break;
                 default:
                     break;
@@ -133,10 +134,13 @@ public static class ActivationSummary
             var more = failures.Count - 1;
             var detail = more > 0 ? string.Create(CultureInfo.InvariantCulture, $"{failures[0]} and {more} more") : failures[0];
             Append(failures.Count, $"failed: {detail}");
+            parts[^1] += "; open Elevate for details";
         }
 
         return parts.Count == 0 ? "Nothing to do" : string.Join(", ", parts);
     }
+
+    private const string FailedNote = "Failed; open Elevate for details";
 
     /// <summary>"1 role" / "2 roles".</summary>
     private static string RoleCount(int n) => n == 1 ? "1 role" : string.Create(CultureInfo.InvariantCulture, $"{n} roles");

@@ -22,7 +22,7 @@ public class ExpiryPlanTests
             new Dictionary<TenantKey, string> { [Key.TenantKey] = "Contoso" });
 
         planned.Should().HaveCount(2);
-        planned[0].Should().BeEquivalentTo(new PlannedToast(end - ExpiryPlan.LeadTime, "expiry-a1", "Global Reader expires in 5 minutes", "Contoso", "Extend", Key, end));
+        planned[0].Should().BeEquivalentTo(new PlannedToast(end - ExpiryPlan.LeadTime, "expiry-a1", "Global Reader expires in 5 minutes", "Contoso", "Extend", Key, end, "a1"));
         planned[1].Should().BeEquivalentTo(new PlannedToast(end + ExpiryPlan.ExpiredDelay, "expired-a1", "Global Reader expired", "Contoso", "Activate again", Key));
         planned[0].Action.Should().Be("extend");
         planned[1].Action.Should().Be("again");
@@ -49,12 +49,21 @@ public class ExpiryPlanTests
         planned.Should().OnlyContain(p => p.Button.Length == 0 && p.Body == ExpiryAlert.PrivateBody && !p.Title.Contains("Global Reader") && p.IsRoleToast);
         planned[0].Title.Should().Be(ExpiryAlert.PrivateWarningTitle);
         planned[0].ExpectedEnd.Should().Be(end);
+        // The assignment, not the private tag: the click checks it against the live instances.
+        planned[0].Instance.Should().Be("a1");
         planned.Select(p => p.Tag).Should().Equal("expiry-p-a1", "expired-p-a1");
         planned.Should().OnlyContain(p => ExpiryPlan.IsRoleTag(p.Tag));
 
         var package = ExpiryPlan.ForPackages([new PackageExpiry("pkg1", "Finance", "Contoso", end)], hideDetails: true).Single();
         package.Title.Should().Be(ExpiryAlert.PrivatePackageTitle);
         package.Tag.Should().Be("package-expired-p-pkg1");
+    }
+
+    [Fact]
+    public void InstanceFor_ReadsTheAssignmentAndOlderToastsHaveNone()
+    {
+        ExpiryPlan.InstanceFor(new Dictionary<string, string> { ["instance"] = "a1" }).Should().Be("a1");
+        ExpiryPlan.InstanceFor(new Dictionary<string, string>()).Should().BeNull();
     }
 
     [Fact]

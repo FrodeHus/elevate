@@ -15,10 +15,8 @@ final class ExpiryNotifier: NSObject, ExpiryNotifying, UNUserNotificationCenterD
     static let privateCategoryId = "PIMTRAY_PRIVATE"
 
     /// Set by the app on launch; receives the role and, for an "expires in 5 minutes" alert, the
-    /// end time it announced, so an outdated alert can be recognised before anything opens.
-    @MainActor var onExtend: ((RoleKey, Date?) -> Void)?
-    /// The notification's Extend button, as against a click on its body.
-    @MainActor var onQuickExtend: ((RoleKey) -> Void)?
+    /// end time and assignment it announced, so an outdated alert can be recognised before anything opens.
+    @MainActor var onExtend: ((RoleKey, Date?, String?) -> Void)?
     /// A click on an approval notification.
     @MainActor var onReview: ((ApprovalKey) -> Void)?
     /// Called when the user has refused notification permission, so the panel can explain the silence.
@@ -73,6 +71,7 @@ final class ExpiryNotifier: NSObject, ExpiryNotifying, UNUserNotificationCenterD
                 body: hide ? ExpiryAlert.privateBody : "Tenant \(tenant)",
                 category: hide ? Self.privateCategoryId : Self.categoryId,
                 key: a.roleKey,
+                assignment: assignmentId,
                 expectedEnd: end,
                 at: end.addingTimeInterval(-Self.leadTime)
             )
@@ -83,6 +82,7 @@ final class ExpiryNotifier: NSObject, ExpiryNotifying, UNUserNotificationCenterD
                 body: hide ? ExpiryAlert.privateBody : "Tenant \(tenant)",
                 category: hide ? Self.privateCategoryId : Self.expiredCategoryId,
                 key: a.roleKey,
+                assignment: assignmentId,
                 expectedEnd: nil,
                 at: end.addingTimeInterval(Self.expiredDelay)
             )
@@ -140,7 +140,7 @@ final class ExpiryNotifier: NSObject, ExpiryNotifying, UNUserNotificationCenterD
         try? await UNUserNotificationCenter.current().add(request)
     }
 
-    private func add(_ center: UNUserNotificationCenter, id: String, title: String, body: String, category: String, key: RoleKey, expectedEnd: Date?, at fireAt: Date) async {
+    private func add(_ center: UNUserNotificationCenter, id: String, title: String, body: String, category: String, key: RoleKey, assignment: String, expectedEnd: Date?, at fireAt: Date) async {
         let delay = fireAt.timeIntervalSinceNow
         guard delay > 1 else { return }
         let content = UNMutableNotificationContent()
@@ -150,6 +150,7 @@ final class ExpiryNotifier: NSObject, ExpiryNotifying, UNUserNotificationCenterD
         content.sound = .default
         var info: [String: Any] = [:]
         if let data = try? JSONEncoder().encode(key) { info["roleKey"] = String(decoding: data, as: UTF8.self) }
+        info["assignment"] = assignment
         if let expectedEnd { info["expectedEnd"] = expectedEnd.timeIntervalSince1970 }
         content.userInfo = info
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: delay, repeats: false)
@@ -167,10 +168,8 @@ final class ExpiryNotifier: NSObject, ExpiryNotifying, UNUserNotificationCenterD
               let json = response.notification.request.content.userInfo["roleKey"] as? String,
               let key = try? JSONDecoder().decode(RoleKey.self, from: Data(json.utf8)) else { return }
         let expectedEnd = (response.notification.request.content.userInfo["expectedEnd"] as? Double).map(Date.init(timeIntervalSince1970:))
-        let quick = response.actionIdentifier == Self.extendAction
-        await MainActor.run {
-            if quick, let onQuickExtend { onQuickExtend(key) } else { onExtend?(key, expectedEnd) }
-        }
+        let assignment = response.notification.request.content.userInfo["assignment"] as? String
+        await MainActor.run { onExtend?(key, expectedEnd, assignment) }
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {

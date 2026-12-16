@@ -45,9 +45,13 @@ import Foundation
         #expect(body([o], attempted: 1) == "Awaiting approval")
     }
 
-    @Test func singleFailureShowsTheUserMessage() {
-        let o = outcome("a", .failed(.notEligible))
-        #expect(body([o], attempted: 1) == "Failed: Not eligible for this role")
+    /// The reason can be the service's own response text: it stays out of the OS alert.
+    @Test func failureReasonsStayOutOfTheAlert() {
+        let raw = PIMError.unexpected(status: 500, body: "raw diagnostic")
+        #expect(body([outcome("a", .failed(raw))], attempted: 1) == "Failed; open Elevate for details")
+        let several = body([outcome("a", .failed(raw)), outcome("b", .failed(.notEligible))], attempted: 2)
+        #expect(!several.contains("raw diagnostic"))
+        #expect(!several.contains("Not eligible"))
     }
 
     @Test func severalOutcomesAreCountedWithPlurals() {
@@ -59,7 +63,7 @@ import Foundation
             outcome("e", .failed(.notEligible)),
         ]
         #expect(body(outcomes, attempted: 5)
-            == "2 roles activated, 1 scheduled, 1 awaiting approval, 1 failed: e: Not eligible for this role")
+            == "2 roles activated, 1 scheduled, 1 awaiting approval, 1 failed: e; open Elevate for details")
     }
 
     @Test func severalFailuresCollapseToTheFirstPlusACount() {
@@ -68,7 +72,7 @@ import Foundation
             outcome("b", .failed(.pendingApproval)),
             outcome("c", .failed(.consentRequired)),
         ]
-        #expect(body(outcomes, attempted: 3) == "3 roles failed: a: Not eligible for this role and 2 more")
+        #expect(body(outcomes, attempted: 3) == "3 roles failed: a and 2 more; open Elevate for details")
     }
 
     @Test func aSingleRoleIsSingularWhenItLeadsTheCounts() {
