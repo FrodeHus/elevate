@@ -2,13 +2,33 @@ using System.Text.Json.Serialization;
 
 namespace Elevate.Core.Models;
 
-/// <summary>A signed-in Entra user. <see cref="Id"/> is MSAL's home account identifier.</summary>
+/// <summary>
+/// A signed-in Entra user. <see cref="Id"/> is MSAL's home account identifier. <see cref="State"/>
+/// is set on an account imported from a configuration file until the user signs in here as that
+/// same home account and home tenant; null, and absent from <c>state.json</c>, otherwise. Same
+/// field and values as the macOS app, and older readers (the CLI's included) ignore it.
+/// </summary>
 public sealed record Identity(
     string Id,
     string Upn,
     string DisplayName,
     string HomeTenantId,
-    SignInMethod SignInMethod = default);
+    SignInMethod SignInMethod = default,
+    AccountState? State = null)
+{
+    /// <summary>An imported account never used silently: no refresh, token lookup, activation, profile run or shortcut.</summary>
+    [JsonIgnore]
+    public bool Disconnected => State is not null;
+}
+
+/// <summary>An imported account's step to connect. Stored as "disconnected" or "setupRequired".</summary>
+public enum AccountState
+{
+    /// <summary>Its sign-in method is known: Sign in.</summary>
+    Disconnected,
+    /// <summary>Its registration was left for later: Set up chooses one, then signs in.</summary>
+    SetupRequired,
+}
 
 /// <summary>Identifies one identity acting in one tenant.</summary>
 public readonly record struct TenantKey(string IdentityId, string TenantId);
@@ -50,7 +70,12 @@ public sealed record TenantContext(
     string? GroupsUnavailableReason = null,
     // Whether the Graph token in this tenant carries the entitlement management scope, so access
     // packages can be read. Null until a refresh has looked at a token.
-    bool? AccessPackagesAvailable = null)
+    bool? AccessPackagesAvailable = null,
+    // The square logo from the tenant's company branding, shown in place of its monogram. Null when
+    // the tenant has none (Microsoft's default) or it has not been read yet. Named as on macOS.
+    [property: JsonPropertyName("logoURL")] Uri? LogoUrl = null,
+    // The same logo drawn for a dark background, used in dark mode.
+    [property: JsonPropertyName("darkLogoURL")] Uri? DarkLogoUrl = null)
 {
     [JsonIgnore]
     public TenantKey Key => new(IdentityId, TenantId);

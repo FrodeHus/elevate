@@ -48,4 +48,18 @@ import Foundation
         let d = TenantDiscovery(http: http, tokens: FakeTokenProvider())
         #expect(try await d.tenantDisplayName(identity: identity, tenantId: "t-cust") == "Fabrikam AS")
     }
+
+    @Test func readsTileLogoFromSignInPage() async throws {
+        let http = StubHTTPClient()
+        await http.on("GET", "t-cust/oauth2/v2.0/authorize", body: Data(#"var $Config={"staticTenantBranding":[{"Locale":0,"BannerLogo":"https://cdn/b","TileLogo":"https://cdn/t/tilelogo?ts=1\u0026x=2","TileDarkLogo":"https://cdn/t/tiledarklogo","LayoutTemplateConfig":{"a":1}}],"urlDefaultFavicon":"https://cdn/f.ico"};"#.utf8))
+        let d = TenantDiscovery(http: http, tokens: FakeTokenProvider())
+        let logos = try await d.tenantLogos(tenantId: "t-cust")
+        #expect(logos.light?.absoluteString == "https://cdn/t/tilelogo?ts=1&x=2")
+        #expect(logos.dark?.absoluteString == "https://cdn/t/tiledarklogo")
+    }
+
+    @Test func noTileLogoMeansMonogram() {
+        #expect(TenantDiscovery.brandingURL("TileLogo", in: #"{"staticTenantBranding":null,"urlDefaultFavicon":"https://cdn/f.ico"}"#) == nil)
+        #expect(TenantDiscovery.brandingURL("TileLogo", in: #"{"staticTenantBranding":[{"Locale":0,"TileLogo":"","BackgroundColor":"white"}]}"#) == nil)
+    }
 }

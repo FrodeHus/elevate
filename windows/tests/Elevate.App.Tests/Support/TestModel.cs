@@ -98,6 +98,24 @@ public sealed class RecordingNotifier : IExpiryNotifier
 
         return Task.CompletedTask;
     }
+
+    /// <summary>How many times Reset Elevate cleared every alert.</summary>
+    public int Cleared { get; private set; }
+
+    /// <summary>Thrown by <see cref="ClearAllAsync"/> while set.</summary>
+    public Exception? ClearError { get; set; }
+
+    public Task ClearAllAsync()
+    {
+        if (ClearError is { } error)
+        {
+            return Task.FromException(error);
+        }
+
+        Cleared += 1;
+        PackageExpiries = [];
+        return Task.CompletedTask;
+    }
 }
 
 /// <summary>
@@ -117,9 +135,10 @@ public sealed class TestModel : IDisposable
         string? clientId = null,
         RecordingNotifier? notifier = null,
         ManagedConfiguration? managed = null,
-        bool pinning = false)
+        bool pinning = false,
+        string? directory = null)
     {
-        Directory = Path.Combine(Path.GetTempPath(), "elevate-tests-" + Guid.NewGuid().ToString("N"));
+        Directory = directory ?? Path.Combine(Path.GetTempPath(), "elevate-tests-" + Guid.NewGuid().ToString("N"));
         Store = new AppStateStore(Directory);
         if (state is not null)
         {
@@ -157,7 +176,7 @@ public sealed class TestModel : IDisposable
         try
         {
             Model = new AppModel(Tokens, Http, Store, Notifier, new FixedNetworkMonitor(online), Settings, FirstParty,
-                ownApp, ownAppFactory, HotKeys, Pinned);
+                ownApp, ownAppFactory, HotKeys, Pinned, Startup, () => TokenCacheReleases += 1);
         }
         finally
         {
@@ -166,6 +185,12 @@ public sealed class TestModel : IDisposable
     }
 
     public RecordingNotifier Notifier { get; }
+
+    /// <summary>Never the machine's Run key.</summary>
+    public NoopStartupRegistration Startup { get; } = new();
+
+    /// <summary>How many times the model detached the (fake) token cache file.</summary>
+    public int TokenCacheReleases { get; private set; }
 
     public NoopHotKeyCenter HotKeys { get; }
 
@@ -196,9 +221,10 @@ public sealed class TestModel : IDisposable
         string? clientId = null,
         RecordingNotifier? notifier = null,
         ManagedConfiguration? managed = null,
-        bool pinning = false)
+        bool pinning = false,
+        string? directory = null)
     {
-        var test = new TestModel(state, http, online, tokens, ownApp, ownAppFactory, clientId, notifier, managed, pinning);
+        var test = new TestModel(state, http, online, tokens, ownApp, ownAppFactory, clientId, notifier, managed, pinning, directory);
         await test.Model.BootstrapAsync();
         return test;
     }

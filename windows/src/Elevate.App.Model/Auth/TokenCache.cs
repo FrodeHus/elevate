@@ -13,6 +13,8 @@ public sealed class TokenCache
     public const string FileName = "msal.cache";
 
     private readonly Lazy<Task<MsalCacheHelper>> _helper;
+    private readonly List<ITokenCache> _registered = [];
+    private bool _released;
 
     public TokenCache(string directory)
     {
@@ -34,7 +36,40 @@ public sealed class TokenCache
     {
         ArgumentNullException.ThrowIfNull(app);
         var helper = await _helper.Value.ConfigureAwait(false);
-        helper.RegisterCache(app.UserTokenCache);
+        lock (_registered)
+        {
+            // Released for Reset Elevate: a provider of the old session must not write the file back.
+            if (_released)
+            {
+                return;
+            }
+
+            helper.RegisterCache(app.UserTokenCache);
+            _registered.Add(app.UserTokenCache);
+        }
+    }
+
+    /// <summary>
+    /// Detaches every client from the file so nothing writes <see cref="FileName"/> again, before
+    /// Reset Elevate deletes it. The helper keeps no handle open between accesses (no cache-changed
+    /// watcher is configured), and its lock file is only held during one. For good: the reset
+    /// builds a new cache for the next session.
+    /// </summary>
+    public void Release()
+    {
+        lock (_registered)
+        {
+            _released = true;
+            if (_helper.IsValueCreated && _helper.Value.IsCompletedSuccessfully)
+            {
+                foreach (var cache in _registered)
+                {
+                    _helper.Value.Result.UnregisterCache(cache);
+                }
+            }
+
+            _registered.Clear();
+        }
     }
 }
 

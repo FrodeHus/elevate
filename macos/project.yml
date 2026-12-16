@@ -75,6 +75,8 @@ targets:
           # Graph/ARM calls, and the loopback listener for browser sign-in.
           ENABLE_OUTGOING_NETWORK_CONNECTIONS: true
           ENABLE_INCOMING_NETWORK_CONNECTIONS: true
+          # The Export and Import file panels.
+          ENABLE_USER_SELECTED_FILES: readwrite
           SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) APP_STORE
   ElevateAppTests:
     type: bundle.unit-test

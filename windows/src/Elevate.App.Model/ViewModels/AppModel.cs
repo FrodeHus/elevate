@@ -67,7 +67,8 @@ public sealed partial class AppModel : ObservableObject, IDisposable
     public string? PanelNotice(Func<string, bool> signInVisible)
     {
         if (Notice is null || Notice != _signInReminder) return Notice;
-        var missing = Identities.Where(i => NeedsSignIn(i.Id) && (!IsMethodAllowed(i.SignInMethod) || !signInVisible(i.Id)))
+        // An imported account was never signed in here; its card and the import result say what to do.
+        var missing = Identities.Where(i => NeedsSignIn(i.Id) && i.State is null && (!IsMethodAllowed(i.SignInMethod) || !signInVisible(i.Id)))
             .Select(i => i.Upn).ToArray();
         return missing.Length == 0 ? null : "Sign in again from Accounts: " + string.Join(", ", missing);
     }
@@ -350,7 +351,9 @@ public sealed partial class AppModel : ObservableObject, IDisposable
         IOwnAppTokenProvider? ownApp = null,
         Func<string, IOwnAppTokenProvider>? ownAppFactory = null,
         IHotKeyCenter? hotKeys = null,
-        IPinnedProviders? pinned = null)
+        IPinnedProviders? pinned = null,
+        IStartupRegistration? startup = null,
+        Action? releaseTokenCache = null)
     {
         ArgumentNullException.ThrowIfNull(tokens);
         ArgumentNullException.ThrowIfNull(http);
@@ -363,8 +366,10 @@ public sealed partial class AppModel : ObservableObject, IDisposable
         Tokens = tokens;
         Http = http;
         _store = store;
-        Notifier = notifier;
+        Notifier = new ResetGatedNotifier(notifier, () => _resetting);
         _network = network;
+        Startup = startup ?? new NoopStartupRegistration();
+        _releaseTokenCache = releaseTokenCache;
         Settings = settings;
         _firstParty = firstParty;
         _pinned = pinned;
@@ -615,6 +620,18 @@ public sealed partial class AppModel : ObservableObject, IDisposable
         }
 
         Bootstrapped = true;
+        // A reset that did not finish comes before anything else: no state load, cache read,
+        // managed refresh or notification work while its marker exists.
+        if (ResetMarker.Read(_store.Directory) is { } unfinished)
+        {
+            _resetPhase = ResetPhase.Resetting;
+            Touch();
+            await RunResetAsync(unfinished);
+            return;
+        }
+
+        // An import cut short is undone before anything reads the state it may have half written.
+        RecoverInterruptedImport();
         try
         {
             State = await Task.Run(_store.Load);
@@ -632,11 +649,18 @@ public sealed partial class AppModel : ObservableObject, IDisposable
             }
 
             State = new AppState();
-            Notice = "Saved state could not be read; it was moved to state.json.bak";
+            _stateUnreadable = true;
+            Notice = UnreadableStateNotice;
             LogError($"Saved state could not be read: {e.Message}");
         }
 
         IsStateLoaded = true;
+        // Imported accounts stay out of every silent path until they sign in as themselves.
+        foreach (var identity in State.Identities.Where(i => i.Disconnected))
+        {
+            SignInNeeded.Add(identity.Id);
+        }
+
         Touch();
 
         // Reconcile with the token caches: an identity, own-app or first-party, whose provider no
@@ -644,7 +668,7 @@ public sealed partial class AppModel : ObservableObject, IDisposable
         // roles stay; a lost token may be transient (a cleared cache, a revoked session) and is not
         // the user asking to remove the account. A failed read must not be mistaken for "no
         // account", which would flag real accounts on a transient error: fail open and keep them as is.
-        foreach (var identity in State.Identities)
+        foreach (var identity in State.Identities.Where(i => !i.Disconnected))
         {
             if (identity.SignInMethod.PinnedClientId is { } pinnedClientId)
             {
@@ -671,7 +695,7 @@ public sealed partial class AppModel : ObservableObject, IDisposable
         {
             var ids = known.Select(i => i.Id).ToHashSet(StringComparer.Ordinal);
             var needsSignIn = new List<string>();
-            foreach (var identity in State.Identities)
+            foreach (var identity in State.Identities.Where(i => !i.Disconnected))
             {
                 // Only reconcilable when the provider holding this account's tokens exists: the
                 // pinned registry for a registration of its own, the Settings provider otherwise.
@@ -811,7 +835,7 @@ public sealed partial class AppModel : ObservableObject, IDisposable
     {
         OnPropertyChanged(nameof(IsOnline));
         Touch();
-        if (IsOnline && Bootstrapped)
+        if (IsOnline && Bootstrapped && !_resetting)
         {
             // The managed tenants first, if they never resolved, so the refresh sees the final
             // tenant list.
@@ -894,7 +918,7 @@ public sealed partial class AppModel : ObservableObject, IDisposable
     /// <summary>Rewrites the cache from <see cref="Roles"/>; also run on removals so signed-out rows leave the disk.</summary>
     internal void SaveRolesCache()
     {
-        if (!Bootstrapped)
+        if (!Bootstrapped || _resetting)
         {
             return;
         }
@@ -914,6 +938,12 @@ public sealed partial class AppModel : ObservableObject, IDisposable
 
     internal void Persist()
     {
+        if (_resetting)
+        {
+            Touch();
+            return;
+        }
+
         _saveGeneration += 1;
         var snapshot = State.Clone();
         var generation = _saveGeneration;

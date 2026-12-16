@@ -39,7 +39,10 @@ struct PanelHeader: View {
 
     /// Where you are: the tenant with its account, the profile, or the place's name.
     @ViewBuilder private var title: some View {
-        if model.panelContent == .reviewSelection {
+        if model.panelContent == .settings, model.resetReview != nil || model.transferPage != nil {
+            backButton
+            Text("General").font(.title3.bold()).lineLimit(1)
+        } else if model.panelContent == .reviewSelection {
             backButton
             VStack(alignment: .leading, spacing: 0) {
                 Text(model.selectionStep?.title ?? "Review selection").font(.title3.bold())
@@ -217,7 +220,7 @@ struct PanelHeader: View {
 
     private func tenantTitle(_ tenant: TenantContext) -> some View {
         HStack(spacing: 8) {
-            TenantMonogram(name: tenant.displayName, tenantId: tenant.id.tenantId, size: 30)
+            TenantMonogram(name: tenant.displayName, tenantId: tenant.id.tenantId, size: 30, logo: tenant.logoURL, darkLogo: tenant.darkLogoURL)
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 6) {
                     Text(tenant.displayName).font(.title3.bold()).lineLimit(1)

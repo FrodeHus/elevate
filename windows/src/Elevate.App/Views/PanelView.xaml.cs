@@ -146,6 +146,7 @@ public sealed partial class PanelView : UserControl
             return;
         }
 
+        DrawRecovery(_model);
         try
         {
             Draw(_model);
@@ -671,7 +672,7 @@ public sealed partial class PanelView : UserControl
         PinButton.Visibility = Visibility.Collapsed;
         // Only where the title is the tenant's name: the packages page names the tenant below its own title.
         var titled = tenant is not null && profile is null && !packageList && !review;
-        HeaderMonogram.Content = titled ? TenantMonogram.Create(tenant!.DisplayName, tenant.TenantId, 24) : null;
+        HeaderMonogram.Content = titled ? TenantMonogram.Create(tenant!.DisplayName, tenant.TenantId, 24, tenant.LogoUrl, tenant.DarkLogoUrl) : null;
         HeaderMonogram.Visibility = titled ? Visibility.Visible : Visibility.Collapsed;
         // The account sits under the name, beside the monogram rather than beneath it.
         OrganizationCaption.Margin = titled ? new Thickness(30, -3, 0, 0) : new Thickness(0);
@@ -1010,6 +1011,26 @@ public sealed partial class PanelView : UserControl
         }
     }
 
+    private void DrawRecovery(AppModel model)
+    {
+        if (!model.IsResetting)
+        {
+            RecoveryHost.Content = null;
+            RecoveryHost.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        if (RecoveryHost.Content is not ResetProgressView view)
+        {
+            RecoveryHost.Content = view = new ResetProgressView(model);
+        }
+
+        RecoveryHost.Visibility = Visibility.Visible;
+        view.Update();
+    }
+
+    private Button? _noticeSettings;
+
     private void DrawNotice(AppModel model)
     {
         // The sign-in reminder is a global banner: it waits while a more urgent one shows.
@@ -1020,6 +1041,22 @@ public sealed partial class PanelView : UserControl
             if (NoticeBar.Content is not TextBlock { } shown || shown.Text != notice)
             {
                 NoticeBar.Content = new TextBlock { Text = notice, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true, Margin = new Thickness(0, 6, 0, 8) };
+            }
+
+            // Unreadable saved state: the way to the same reset review Settings offers.
+            if (notice == AppModel.UnreadableStateNotice)
+            {
+                if (_noticeSettings is null)
+                {
+                    _noticeSettings = new Button { Content = "Open Settings" };
+                    _noticeSettings.Click += OnSettings;
+                }
+
+                NoticeBar.ActionButton = _noticeSettings;
+            }
+            else
+            {
+                NoticeBar.ActionButton = null;
             }
 
             NoticeBar.IsOpen = true;
@@ -1553,6 +1590,7 @@ public sealed partial class PanelView : UserControl
         WelcomeTagText.Text = model.Settings.IsClientIdManaged ? "Managed by your organization"
             : model.UsesSharedApp ? "Shared Elevate app" : "Elevate app registration";
         WelcomeAddAccount.Visibility = state == EmptyPanelKind.Welcome ? Visibility.Visible : Visibility.Collapsed;
+        WelcomeImport.Visibility = state == EmptyPanelKind.Unavailable ? Visibility.Collapsed : Visibility.Visible;
         WelcomeOpenSettings.Visibility = state == EmptyPanelKind.NeedsSettings ? Visibility.Visible : Visibility.Collapsed;
         WelcomeConsent.Visibility = state == EmptyPanelKind.Welcome && model.SharedAppAdminConsentUrl() is not null
             ? Visibility.Visible : Visibility.Collapsed;
@@ -1566,6 +1604,16 @@ public sealed partial class PanelView : UserControl
     // MARK: Footer
 
     private void OnAddAccount(object sender, RoutedEventArgs e) => App.Current.OpenAddAccount();
+
+    private async void OnWelcomeImport(object sender, RoutedEventArgs e)
+    {
+        if (await App.Current.PickOpenFileAsync() is { } path)
+        {
+            var model = App.Current.Model!;
+            model.OpenSettings(SettingsSection.General);
+            await model.OpenImportFileAsync(path, fromWelcome: true);
+        }
+    }
 
     private void OnGrantSharedConsent(object sender, RoutedEventArgs e)
     {

@@ -65,6 +65,9 @@ public sealed partial class FlyoutWindow : Window
 
     public bool IsOpen => _shown;
 
+    /// <summary>A native file dialog owned by the flyout is up: losing focus to it must not hide the panel.</summary>
+    internal bool HoldOpen { get; set; }
+
     /// <summary>
     /// Opens the flyout near <paramref name="anchor"/> (the tray icon's rectangle) or the cursor.
     /// A click on the tray icon while the flyout is open deactivates it first, which hides it, so a
@@ -236,7 +239,7 @@ public sealed partial class FlyoutWindow : Window
     {
         // A deactivation in the first moments after Show is the foreground fight of the launch itself
         // (the shell may refuse to give a new window focus), not the user clicking elsewhere.
-        if (args.WindowActivationState == WindowActivationState.Deactivated
+        if (args.WindowActivationState == WindowActivationState.Deactivated && !HoldOpen
             && DateTimeOffset.UtcNow - _shownAt > TimeSpan.FromMilliseconds(500))
         {
             Hide();

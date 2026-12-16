@@ -129,7 +129,7 @@ public sealed partial class AppModel
     /// </summary>
     public async Task RefreshManagedProfilesAsync(bool force = false, CancellationToken ct = default)
     {
-        if (Managed.ManagedProfilesUrl is not { } url)
+        if (Managed.ManagedProfilesUrl is not { } url || _resetting)
         {
             return;
         }

@@ -7,16 +7,30 @@ public struct Identity: Codable, Hashable, Sendable, Identifiable {
     public var displayName: String
     public var homeTenantId: String
     public var signInMethod: SignInMethod
+    /// Set on an account imported from a configuration file until the same account signs in here.
+    /// Nil, and absent from `state.json`, for an account that has signed in.
+    public var state: AccountState?
 
-    public init(id: String, upn: String, displayName: String, homeTenantId: String, signInMethod: SignInMethod = .ownApp) {
+    /// An imported account no one has signed in to here yet. It never signs in, refreshes,
+    /// activates or looks up a token by itself.
+    public enum AccountState: String, Codable, Hashable, Sendable {
+        /// Its sign-in method is known: Sign in.
+        case disconnected
+        /// Its registration was left for later: Set up chooses one, then signs in.
+        case setupRequired
+    }
+
+    public init(id: String, upn: String, displayName: String, homeTenantId: String, signInMethod: SignInMethod = .ownApp,
+                state: AccountState? = nil) {
         self.id = id
         self.upn = upn
         self.displayName = displayName
         self.homeTenantId = homeTenantId
         self.signInMethod = signInMethod
+        self.state = state
     }
 
-    enum CodingKeys: String, CodingKey { case id, upn, displayName, homeTenantId, signInMethod }
+    enum CodingKeys: String, CodingKey { case id, upn, displayName, homeTenantId, signInMethod, state }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -25,7 +39,10 @@ public struct Identity: Codable, Hashable, Sendable, Identifiable {
         displayName = try c.decode(String.self, forKey: .displayName)
         homeTenantId = try c.decode(String.self, forKey: .homeTenantId)
         signInMethod = try c.decodeIfPresent(SignInMethod.self, forKey: .signInMethod) ?? .ownApp
+        state = try c.decodeIfPresent(AccountState.self, forKey: .state)
     }
+
+    public var isConnected: Bool { state == nil }
 }
 
 public struct TenantKey: Codable, Hashable, Sendable {
@@ -62,6 +79,11 @@ public struct TenantContext: Codable, Hashable, Sendable, Identifiable {
     /// Whether the Graph token in this tenant carries the entitlement management scope, so the
     /// access packages entry point is shown. nil until a refresh has looked at a token.
     public var accessPackagesAvailable: Bool?
+    /// The square logo from the tenant's company branding, shown in place of its monogram. nil
+    /// when the tenant has none (Microsoft's default) or it has not been read yet.
+    public var logoURL: URL?
+    /// The same logo drawn for a dark background, used in dark mode.
+    public var darkLogoURL: URL?
 
     public var id: TenantKey { TenantKey(identityId: identityId, tenantId: tenantId) }
 
@@ -69,7 +91,7 @@ public struct TenantContext: Codable, Hashable, Sendable, Identifiable {
                 discoveryMode: DiscoveryMode = .automatic, principalObjectId: String? = nil,
                 lastDiscoveryError: String? = nil, azureUnavailableReason: String? = nil,
                 entraActivation: EntraActivationSupport? = nil, groupsUnavailableReason: String? = nil,
-                accessPackagesAvailable: Bool? = nil) {
+                accessPackagesAvailable: Bool? = nil, logoURL: URL? = nil, darkLogoURL: URL? = nil) {
         self.identityId = identityId
         self.tenantId = tenantId
         self.displayName = displayName
@@ -81,6 +103,8 @@ public struct TenantContext: Codable, Hashable, Sendable, Identifiable {
         self.entraActivation = entraActivation
         self.groupsUnavailableReason = groupsUnavailableReason
         self.accessPackagesAvailable = accessPackagesAvailable
+        self.logoURL = logoURL
+        self.darkLogoURL = darkLogoURL
     }
 }
 

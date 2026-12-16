@@ -586,7 +586,7 @@ public sealed partial class PanelSidebar : UserControl
             TenantMarkKind.Error => Icon("\uE7BA", 12, selected ? OnAccent : "ElevateDangerBrush"),
             _ => null,
         };
-        button.Content = Line(TenantMonogram.Create(tenant.DisplayName, tenant.TenantId, 16), Label(tenant.DisplayName, selected ? OnAccent : "TextFillColorPrimaryBrush", semibold: false), trailing);
+        button.Content = Line(TenantMonogram.Create(tenant.DisplayName, tenant.TenantId, 16, tenant.LogoUrl, tenant.DarkLogoUrl), Label(tenant.DisplayName, selected ? OnAccent : "TextFillColorPrimaryBrush", semibold: false), trailing);
         ToolTipService.SetToolTip(button, TenantTip(model, tenant));
         return button;
     }

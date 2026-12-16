@@ -1,11 +1,6 @@
 import Foundation
 import ElevateCore
 
-extension ActivationProfile {
-    /// Personal single-role pins are favorites. Published profiles stay under Profiles.
-    var isSidebarFavorite: Bool { source == .user && pinned && entries.count == 1 }
-}
-
 @MainActor
 extension AppModel {
     // MARK: Profiles

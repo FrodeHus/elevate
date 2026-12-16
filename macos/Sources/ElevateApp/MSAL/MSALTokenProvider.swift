@@ -81,6 +81,14 @@ final class MSALTokenProvider: TokenProviding, @unchecked Sendable {
         }
     }
 
+    /// Removes every account in this registration's local MSAL cache, without a webview and
+    /// without signing out anywhere else; throws when one cannot be removed.
+    func removeAllCachedAccounts() throws {
+        for account in try app.allAccounts() {
+            try app.remove(account)
+        }
+    }
+
     func identities() async throws -> [Identity] {
         try app.allAccounts().map { Self.identity(from: $0, method: method) }
     }

@@ -19,11 +19,15 @@ actor FakeTokenProvider: TokenProviding {
     func setInteractiveError(_ e: PIMError?) { interactiveError = e }
     func setSignInError(_ e: PIMError?) { signInError = e }
     func setOnSignIn(_ hook: (@MainActor () async -> Void)?) { onSignIn = hook }
+    /// Who the next interactive sign-in returns; "new" when unset.
+    var nextSignIn: Identity?
+    func setNextSignIn(_ identity: Identity?) { nextSignIn = identity }
 
     func signIn(method: SignInMethod) async throws -> Identity {
         if let signInError { throw signInError }
         if let onSignIn { await onSignIn() }
-        let i = Identity(id: "new", upn: "new@x", displayName: "New", homeTenantId: "home", signInMethod: method)
+        var i = nextSignIn ?? Identity(id: "new", upn: "new@x", displayName: "New", homeTenantId: "home")
+        i.signInMethod = method
         storedIdentities.append(i)
         return i
     }

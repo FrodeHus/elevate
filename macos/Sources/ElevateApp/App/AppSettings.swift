@@ -41,6 +41,15 @@ final class AppSettings {
     static let dismissedTokenHintAccountsKey = "dismissedTokenHintAccounts"
     static let managedProfilesFetchedAtKey = "managedProfilesFetchedAt"
     static let hideNotificationDetailsKey = "hideNotificationDetails"
+    /// Written by Reset Elevate and never removed, so the legacy client id is not imported back.
+    static let legacyImportBlockedKey = "legacyImportBlocked"
+    /// Every key this class writes, older ones included; Reset Elevate removes them all.
+    static let ownedKeys = [clientIdKey, customClientIdKey, pinnedClientIdKey, panelTabKey, panelTenantKey,
+                            collapsedCategoriesKey, expandedRarelyUsedKey, tenantTabsKey, scopeExpansionKey,
+                            collapsedActiveKey, sidebarProfilesCollapsedKey, sidebarTenantsCollapsedKey,
+                            seenApprovalsKey, seenApprovalIdsKey, hotKeyKey, hotKeyProfileKey, lastUpdateCheckKey,
+                            panelWidthKey, panelHeightKey, dismissedUpdateVersionKey, dismissedTokenHintAccountsKey,
+                            managedProfilesFetchedAtKey, hideNotificationDetailsKey, "lastApprovalJustification"]
 
     let defaults: UserDefaults   // internal for tests
 
@@ -261,7 +270,7 @@ final class AppSettings {
         self.defaults = defaults
         self.managed = managed ?? ManagedConfiguration.load(from: ManagedPreferences(defaults: defaults))
         var stored = defaults.string(forKey: Self.clientIdKey) ?? ""
-        if stored.isEmpty {
+        if stored.isEmpty, !defaults.bool(forKey: Self.legacyImportBlockedKey) {
             for legacyId in Self.legacyBundleIds {
                 if let legacy = UserDefaults(suiteName: legacyId)?.string(forKey: Self.clientIdKey), !legacy.isEmpty {
                     stored = legacy
@@ -305,6 +314,27 @@ final class AppSettings {
     }
 
     var isConfigured: Bool { Self.isValidClientId(clientId) }
+
+    /// Removes every key Elevate wrote and blocks the legacy import. Values an organization forces
+    /// are not the user's and stay. Returns the keys still present.
+    func removeOwnedKeys() -> [String] {
+        for key in Self.ownedKeys { defaults.removeObject(forKey: key) }
+        defaults.set(true, forKey: Self.legacyImportBlockedKey)
+        return remainingOwnedKeys
+    }
+
+    var remainingOwnedKeys: [String] {
+        Self.ownedKeys.filter { defaults.object(forKey: $0) != nil && !defaults.objectIsForced(forKey: $0) }
+    }
+
+    /// Keeps the panel at its current size for the rest of this session without storing it, so the
+    /// next launch opens at the default size.
+    func keepPanelSizeForThisSession(width: Double, height: Double) {
+        panelWidth = width
+        panelHeight = height
+        defaults.removeObject(forKey: Self.panelWidthKey)
+        defaults.removeObject(forKey: Self.panelHeightKey)
+    }
 
     /// True when the client id in effect is the project-provided shared Elevate app registration,
     /// regardless of case or surrounding whitespace.

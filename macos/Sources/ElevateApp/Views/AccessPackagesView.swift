@@ -79,7 +79,7 @@ struct AccessPackagesView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 let name = model.tenant(tenantKey)?.displayName ?? tenantKey.tenantId
-                TenantMonogram(name: name, tenantId: tenantKey.tenantId, size: 26)
+                TenantMonogram(name: name, tenantId: tenantKey.tenantId, size: 26, logo: model.tenant(tenantKey)?.logoURL, darkLogo: model.tenant(tenantKey)?.darkLogoURL)
                 Text(name).font(.callout.weight(.semibold)).lineLimit(1)
                 Text("·").foregroundStyle(.tertiary)
                 Text(model.identity(tenantKey.identityId)?.upn ?? tenantKey.identityId)

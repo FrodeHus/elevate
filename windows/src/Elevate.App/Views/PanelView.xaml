@@ -13,8 +13,11 @@
         <DataTemplate x:Key="ReviewHeaderTemplate" x:DataType="views:PanelGroup">
             <StackPanel Orientation="Horizontal" Spacing="8" Padding="14,8,14,6" BorderBrush="{ThemeResource ElevateDividerBrush}" BorderThickness="0,0,0,1">
                 <Border Width="24" Height="24" CornerRadius="6" Background="{x:Bind MonogramBrush, Mode=OneWay}">
-                    <TextBlock Text="{x:Bind Monogram, Mode=OneWay}" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Center"
-                               VerticalAlignment="Center" Foreground="White" />
+                    <Grid>
+                        <TextBlock Text="{x:Bind Monogram, Mode=OneWay}" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Center"
+                                   VerticalAlignment="Center" Foreground="White" />
+                        <Image Source="{x:Bind LogoSource, Mode=OneWay}" Stretch="Uniform" />
+                    </Grid>
                 </Border>
                 <TextBlock Text="{x:Bind Title, Mode=OneWay}" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" />
                 <TextBlock Text="·" Foreground="{ThemeResource TextFillColorTertiaryBrush}" VerticalAlignment="Center" />
@@ -304,8 +307,11 @@
                 <!-- A tenant's mark: two letters on the tenant's own colour, the same in the sidebar. -->
                 <Border Grid.Column="1" Width="24" Height="24" CornerRadius="6" Background="{x:Bind MonogramBrush, Mode=OneWay}"
                         Visibility="{x:Bind MonogramVisibility, Mode=OneWay}">
-                    <TextBlock Text="{x:Bind Monogram, Mode=OneWay}" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Center"
-                               VerticalAlignment="Center" Foreground="White" />
+                    <Grid>
+                        <TextBlock Text="{x:Bind Monogram, Mode=OneWay}" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Center"
+                                   VerticalAlignment="Center" Foreground="White" />
+                        <Image Source="{x:Bind LogoSource, Mode=OneWay}" Stretch="Uniform" />
+                    </Grid>
                 </Border>
                 <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="0">
                     <StackPanel Orientation="Horizontal" Spacing="6">
@@ -562,6 +568,8 @@
                     <StackPanel Spacing="8" HorizontalAlignment="Center" Width="264" Margin="0,4,0,0">
                         <Button x:Name="WelcomeAddAccount" Content="Add account…" Style="{StaticResource AccentButtonStyle}"
                                 Click="OnAddAccount" HorizontalAlignment="Stretch" MinHeight="36" />
+                        <!-- A configuration exported elsewhere, reviewed in Settings → General before anything is written. -->
+                        <HyperlinkButton x:Name="WelcomeImport" Content="Import configuration" Click="OnWelcomeImport" HorizontalAlignment="Center" />
                         <Button x:Name="WelcomeOpenSettings" Content="Open Settings" Style="{StaticResource AccentButtonStyle}"
                                 Click="OnSettings" HorizontalAlignment="Stretch" MinHeight="36" />
                         <!-- Opening the consent page proves nothing, so it never stands in for Add account. -->
@@ -715,5 +723,9 @@
             <HyperlinkButton Grid.Column="2" Content="Quit" Click="OnQuit" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
         </Grid>
         </Grid>
+
+        <!-- Reset Elevate running or incomplete: over the sidebar and the content, so nothing else can be started. -->
+        <ContentControl Grid.ColumnSpan="2" x:Name="RecoveryHost" Visibility="Collapsed"
+                        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
     </Grid>
 </UserControl>

@@ -53,6 +53,8 @@ struct SettingsView: View {
     var body: some View {
         Group {
             switch model.shownSettingsSection {
+            case .general where model.transferPage != nil: TransferView()
+            case .general where model.resetReview != nil: ResetReviewView()
             case .general: GeneralSettings()
             // An account's page opened meanwhile sits over Add account; backing out of it returns there.
             case .accounts where model.addAccountDraft != nil && model.shownAccountPage == nil: AddAccountView()
@@ -179,6 +181,7 @@ private struct GeneralSettings: View {
                     Text("Your organization manages some settings.")
                 }
             }
+            DataRecoverySection()
         }
         .formStyle(.grouped)
         .onAppear {
@@ -302,11 +305,17 @@ private struct AccountCard: View {
                 Divider()
                 HStack(spacing: 8) {
                     Image(systemName: "exclamationmark.triangle").foregroundStyle(PanelTheme.attention).accessibilityHidden(true)
-                    Text(allowed ? "Sign in again to use this account." : AppModel.disallowedMethodCaption)
+                    Text(!allowed ? AppModel.disallowedMethodCaption
+                         : identity.state == .setupRequired ? "Imported. Choose a sign-in method to connect this account."
+                         : identity.state == .disconnected ? "Imported. Sign in to confirm this account."
+                         : "Sign in again to use this account.")
                         .font(.callout).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
                     if signingIn { ProgressView().controlSize(.small) }
-                    if needsSignIn && allowed {
+                    if identity.state == .setupRequired {
+                        Button("Set up") { model.openRegistrationChange(identity.id) }
+                            .accessibilityLabel("Set up, \(identity.upn)")
+                    } else if needsSignIn && allowed {
                         Button("Sign in") { signIn() }.disabled(signingIn)
                             .accessibilityLabel("Sign in, \(identity.upn)")
                     }
@@ -353,7 +362,7 @@ private struct AccountTenantRow: View {
     var body: some View {
         let error = model.tenantErrors[tenant.id] ?? tenant.lastDiscoveryError
         HStack(spacing: 8) {
-            TenantMonogram(name: tenant.displayName, tenantId: tenant.tenantId, size: 22)
+            TenantMonogram(name: tenant.displayName, tenantId: tenant.tenantId, size: 22, logo: tenant.logoURL, darkLogo: tenant.darkLogoURL)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 6) {
                     Text(tenant.displayName).fixedSize(horizontal: false, vertical: true)
