@@ -7,7 +7,7 @@ MSI downloaded from the GitHub releases or installed with winget.
 UI design: [docs/design/elevate-windows.html](../docs/design/elevate-windows.html) (Fluent mockups of the
 flyout, windows, tray states and tokens; open the file in a browser, it follows the OS theme).
 
-![The Windows flyout on All tenants: the sidebar with a favorite, a suggested favorite, profiles and accounts; the Eligible bar with its All, Entra, Azure, Groups and Apps tabs; privileged roles marked with a shield; and a collapsed Rarely used row under Contoso's Entra roles](../docs/images/panel-windows.png)
+![The Windows flyout on All tenants: the sidebar with Quick access (a favorite, a suggested favorite and profiles) and the tenants; the All, Entra, Azure, Groups and Apps tabs over the role count; privileged roles marked with a shield; and a collapsed Rarely used row under Contoso's Entra roles](../docs/images/panel-windows.png)
 
 ## Install
 
