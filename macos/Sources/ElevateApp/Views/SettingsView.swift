@@ -53,6 +53,7 @@ struct SettingsView: View {
     var body: some View {
         Group {
             switch model.shownSettingsSection {
+            case .general where model.transferPage != nil: TransferView()
             case .general where model.resetReview != nil: ResetReviewView()
             case .general: GeneralSettings()
             // An account's page opened meanwhile sits over Add account; backing out of it returns there.
@@ -304,11 +305,17 @@ private struct AccountCard: View {
                 Divider()
                 HStack(spacing: 8) {
                     Image(systemName: "exclamationmark.triangle").foregroundStyle(PanelTheme.attention).accessibilityHidden(true)
-                    Text(allowed ? "Sign in again to use this account." : AppModel.disallowedMethodCaption)
+                    Text(!allowed ? AppModel.disallowedMethodCaption
+                         : identity.state == .setupRequired ? "Imported. Choose a sign-in method to connect this account."
+                         : identity.state == .disconnected ? "Imported. Sign in to confirm this account."
+                         : "Sign in again to use this account.")
                         .font(.callout).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
                     if signingIn { ProgressView().controlSize(.small) }
-                    if needsSignIn && allowed {
+                    if identity.state == .setupRequired {
+                        Button("Set up") { model.openRegistrationChange(identity.id) }
+                            .accessibilityLabel("Set up, \(identity.upn)")
+                    } else if needsSignIn && allowed {
                         Button("Sign in") { signIn() }.disabled(signingIn)
                             .accessibilityLabel("Sign in, \(identity.upn)")
                     }

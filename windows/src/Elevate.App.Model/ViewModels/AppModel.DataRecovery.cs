@@ -91,7 +91,7 @@ public sealed partial class AppModel
     /// </summary>
     public async Task ClearCacheAsync()
     {
-        if (ClearingCache || IsResetting || _resetting)
+        if (ClearingCache || IsResetting || _resetting || TransferBusy)
         {
             return;
         }
@@ -188,11 +188,13 @@ public sealed partial class AppModel
 
     public void OpenResetReview()
     {
-        if (_resetPhase != ResetPhase.None || ClearingCache)
+        if (_resetPhase != ResetPhase.None || ClearingCache || TransferBusy)
         {
             return;
         }
 
+        EndTransfer();
+        ResetExportSavedShown = false;
         _resetPhase = ResetPhase.Review;
         ResetError = null;
         Touch();
@@ -208,6 +210,12 @@ public sealed partial class AppModel
 
         _resetPhase = ResetPhase.None;
         ResetError = null;
+        ResetExportSavedShown = false;
+        if (_export is { FromReset: true, Saving: false })
+        {
+            _export = null;
+        }
+
         Touch();
     }
 
@@ -218,7 +226,7 @@ public sealed partial class AppModel
     /// </summary>
     public async Task<bool> ConfirmResetAsync(ResetInventory reviewed)
     {
-        if (ResetPhase != ResetPhase.Review)
+        if (ResetPhase != ResetPhase.Review || _export is not null || TransferBusy)
         {
             return false;
         }

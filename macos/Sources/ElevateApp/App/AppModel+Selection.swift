@@ -149,7 +149,9 @@ extension AppModel {
         let content = panelContent
         if content == .settings {
             // Only account pages and the shared-app page are transient here; the views underneath keep their state.
-            if resetReview != nil { cancelResetReview() }
+            // Never mid-write: the page shows how it ends.
+            if transferPage != nil { if !transferBusy { transferBack() } }
+            else if resetReview != nil { cancelResetReview() }
             else if reviewingSharedApp { reviewingSharedApp = false }
             else if accountPage != nil { closeAccountPage() }
             else if addAccountDraft != nil, shownSettingsSection == .accounts { addAccountBack() }

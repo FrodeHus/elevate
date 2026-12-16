@@ -210,7 +210,8 @@ final class AppModel {
     /// Other notices, including failed retries, must always reach the user.
     var panelNotice: String? {
         guard notice != nil, notice == signInReminder else { return notice }
-        let missing = identities.filter { needsSignIn($0.id) && !visibleSignInActions.contains($0.id) }
+        // An imported account was never signed in here; its card and the import result say what to do.
+        let missing = identities.filter { needsSignIn($0.id) && $0.state == nil && !visibleSignInActions.contains($0.id) }
         guard !missing.isEmpty else { return nil }
         return "Sign in again from Accounts: " + missing.map(\.upn).joined(separator: ", ")
     }
@@ -398,6 +399,19 @@ final class AppModel {
     var resetWaitLimit: Duration = .seconds(60)
     /// Keychain items and the login item, behind a seam so tests never touch the real ones.
     let recovery: RecoveryServices
+
+    // MARK: Export and import — AppModel+Transfer
+
+    /// The Export or Import page shown in place of General.
+    var transferPage: TransferPage?
+    /// Export's choices and passwords; dropped on leaving the page.
+    var exportDraft: ExportDraft?
+    /// The file being imported, its plan and the choices made on it; dropped on Cancel or Done.
+    var importSession: ImportSession?
+    /// "Configuration exported" on General, until something else happens there.
+    var exportSaved = false
+    /// The reset review's "File saved" line after exporting from it.
+    var resetExportSaved = false
     /// Called once a reset is verified: the app starts over with a fresh model.
     @ObservationIgnored var onResetComplete: (@MainActor () -> Void)?
 
@@ -750,6 +764,7 @@ final class AppModel {
             await runReset()
             return
         }
+        await recoverInterruptedImport()
         do {
             state = try await store.load()
         } catch {
@@ -798,7 +813,9 @@ final class AppModel {
                 unreadable = true
             }
         }
-        signInNeeded = Set(needsSignIn.map(\.id))
+        // Imported accounts wait for their first sign-in here; that is not a lost sign-in.
+        needsSignIn.removeAll { !$0.isConnected }
+        signInNeeded = Set(needsSignIn.map(\.id)).union(state.identities.filter { !$0.isConnected }.map(\.id))
         if !needsSignIn.isEmpty {
             showSignInReminder(for: needsSignIn)
         } else if unreadable {
@@ -946,6 +963,13 @@ final class AppModel {
     private func saveRolesCache() {
         guard bootstrapped, !writesSuspended, let data = try? GraphJSON.encoder.encode(roles) else { return }
         store.writes.ifOpen { try? data.write(to: rolesCacheURL, options: .atomic) }
+    }
+
+    /// Writes the current state now and reports a failure, for a write the user is waiting on.
+    /// Takes a generation like `persist()`, so an older queued save cannot land over it.
+    func persistNow() async throws {
+        saveGeneration += 1
+        try await store.save(state, generation: saveGeneration)
     }
 
     // internal for every AppModel+* extension

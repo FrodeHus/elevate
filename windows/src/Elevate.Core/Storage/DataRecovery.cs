@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Elevate.Core.Models;
+using Elevate.Core.Transfer;
 
 namespace Elevate.Core.Storage;
 
@@ -145,6 +146,8 @@ public static class OwnedFiles
         // close; one left behind by a crash is still ours.
         "msal.cache", "msal.cache.lockfile",
         "elevate.log",
+        // An import's rollback copy: token-free, and gone once the import is written.
+        ImportJournal.FileName, ImportJournal.FileName + ".tmp",
     ];
 
     public static IReadOnlyList<string> Preferences { get; } = ["settings.json", "settings.json.tmp"];

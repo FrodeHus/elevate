@@ -2,68 +2,6 @@ import SwiftUI
 import AppKit
 import ElevateCore
 
-/// Settings → General → Data & recovery: Clear cache, and the way into Reset Elevate.
-struct DataRecoverySection: View {
-    @Environment(AppModel.self) private var model
-    @FocusState private var resetLinkFocused: Bool
-
-    var body: some View {
-        let clearing = model.cacheClear == .clearing
-        Section("Data & recovery") {
-            LabeledContent {
-                Button(clearing ? "Clearing…" : "Clear cache") { Task { await model.clearCache() } }
-                    .disabled(clearing)
-            } label: {
-                Text("Cached data")
-                Text("Reload roles and policies. Keep accounts, profiles and preferences.")
-            }
-            if let outcome = model.cacheClear, let message = outcome.message {
-                let failed = outcome == .failed
-                HStack(spacing: 8) {
-                    Label(message, systemImage: failed ? "exclamationmark.triangle" : "checkmark.circle")
-                        .font(.callout)
-                        .foregroundStyle(failed ? PanelTheme.danger : .secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 8)
-                    if failed {
-                        Button("Retry") { Task { await model.clearCache() } }
-                        Button("Dismiss") { model.cacheClear = nil }
-                    }
-                }
-            }
-            LabeledContent {
-                Button { model.openResetReview() } label: {
-                    HStack(spacing: 8) {
-                        Text("Reset Elevate")
-                        Image(systemName: "chevron.right").font(.caption.weight(.semibold)).accessibilityHidden(true)
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(PanelTheme.danger)
-                .disabled(clearing)
-                .focused($resetLinkFocused)
-                .accessibilityLabel("Reset Elevate")
-            } label: {
-                Text("Start fresh")
-                Text("Remove accounts, saved sign-ins and all personal data from this app.")
-            }
-        }
-        .onAppear {
-            if model.focusResetLink { resetLinkFocused = true; model.focusResetLink = false }
-        }
-        .onChange(of: model.cacheClear) { _, outcome in
-            if let text = outcome == .clearing ? "Clearing…" : outcome?.message {
-                AccessibilityNotification.Announcement(text).post()
-            }
-        }
-        // A success is news once; a failure stays until it is retried or dismissed.
-        .onDisappear {
-            if let outcome = model.cacheClear, outcome != .failed, outcome != .clearing { model.cacheClear = nil }
-        }
-    }
-}
-
 /// Reset Elevate?, in place of General. Cancel has focus, and Return there cancels: only an
 /// explicit press of the red button resets.
 struct ResetReviewView: View {
@@ -114,6 +52,18 @@ struct ResetReviewView: View {
                     }
                     Text(model.managed.isEmpty ? Self.otherApps : "Settings your organization manages will still apply. " + Self.otherApps)
                         .foregroundStyle(.secondary)
+                    // A copy first, if wanted: saving comes back here and never resets by itself.
+                    if model.canExport {
+                        Button("Export configuration") { model.openExport(fromReset: true) }
+                            .buttonStyle(.link)
+                    } else {
+                        Text("Export is unavailable because saved data can't be read.").foregroundStyle(.secondary)
+                    }
+                    if model.resetExportSaved {
+                        Label("File saved. Reset still requires confirmation.", systemImage: "checkmark")
+                            .foregroundStyle(PanelTheme.active)
+                            .onAppear { AccessibilityNotification.Announcement("File saved. Reset still requires confirmation.").post() }
+                    }
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(16)

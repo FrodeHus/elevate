@@ -67,7 +67,8 @@ public sealed partial class AppModel : ObservableObject, IDisposable
     public string? PanelNotice(Func<string, bool> signInVisible)
     {
         if (Notice is null || Notice != _signInReminder) return Notice;
-        var missing = Identities.Where(i => NeedsSignIn(i.Id) && (!IsMethodAllowed(i.SignInMethod) || !signInVisible(i.Id)))
+        // An imported account was never signed in here; its card and the import result say what to do.
+        var missing = Identities.Where(i => NeedsSignIn(i.Id) && i.State is null && (!IsMethodAllowed(i.SignInMethod) || !signInVisible(i.Id)))
             .Select(i => i.Upn).ToArray();
         return missing.Length == 0 ? null : "Sign in again from Accounts: " + string.Join(", ", missing);
     }
@@ -629,6 +630,8 @@ public sealed partial class AppModel : ObservableObject, IDisposable
             return;
         }
 
+        // An import cut short is undone before anything reads the state it may have half written.
+        RecoverInterruptedImport();
         try
         {
             State = await Task.Run(_store.Load);
@@ -652,6 +655,12 @@ public sealed partial class AppModel : ObservableObject, IDisposable
         }
 
         IsStateLoaded = true;
+        // Imported accounts stay out of every silent path until they sign in as themselves.
+        foreach (var identity in State.Identities.Where(i => i.Disconnected))
+        {
+            SignInNeeded.Add(identity.Id);
+        }
+
         Touch();
 
         // Reconcile with the token caches: an identity, own-app or first-party, whose provider no
@@ -659,7 +668,7 @@ public sealed partial class AppModel : ObservableObject, IDisposable
         // roles stay; a lost token may be transient (a cleared cache, a revoked session) and is not
         // the user asking to remove the account. A failed read must not be mistaken for "no
         // account", which would flag real accounts on a transient error: fail open and keep them as is.
-        foreach (var identity in State.Identities)
+        foreach (var identity in State.Identities.Where(i => !i.Disconnected))
         {
             if (identity.SignInMethod.PinnedClientId is { } pinnedClientId)
             {
@@ -686,7 +695,7 @@ public sealed partial class AppModel : ObservableObject, IDisposable
         {
             var ids = known.Select(i => i.Id).ToHashSet(StringComparer.Ordinal);
             var needsSignIn = new List<string>();
-            foreach (var identity in State.Identities)
+            foreach (var identity in State.Identities.Where(i => !i.Disconnected))
             {
                 // Only reconcilable when the provider holding this account's tokens exists: the
                 // pinned registry for a registration of its own, the Settings provider otherwise.

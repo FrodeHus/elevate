@@ -85,7 +85,7 @@ extension AppModel {
     /// refresh. Accounts, tenants, configured roles, profiles, tracking, the published profile
     /// snapshot and every pending operation stay.
     func clearCache() async {
-        guard cacheClear != .clearing, resetPhase == nil else { return }
+        guard cacheClear != .clearing, resetPhase == nil, !transferBusy else { return }
         cacheClear = .clearing
         // A refresh already under way would put back what it read before the clear.
         discoveryGeneration += 1
@@ -123,7 +123,7 @@ extension AppModel {
     var resetInventory: ResetInventory { ResetInventory(state: state, unreadable: stateUnreadable) }
 
     func openResetReview() {
-        guard resetPhase == nil, cacheClear != .clearing else { return }
+        guard resetPhase == nil, cacheClear != .clearing, !transferBusy else { return }
         openSettings(.general)
         resetReview = ResetReview(inventory: resetInventory)
     }
@@ -132,6 +132,7 @@ extension AppModel {
     func cancelResetReview() {
         guard resetReview != nil else { return }
         resetReview = nil
+        resetExportSaved = false
         focusResetLink = true
     }
 
@@ -144,7 +145,7 @@ extension AppModel {
     /// The review's Reset Elevate button. `shown` is the summary on screen when it was pressed: if
     /// the data changed since, the summary is refreshed and nothing runs until the next press.
     func confirmReset(shown: ResetInventory) {
-        guard resetPhase == nil, resetReview != nil else { return }
+        guard resetPhase == nil, resetReview != nil, !transferBusy else { return }
         guard shown == resetInventory else {
             resetReview = ResetReview(inventory: resetInventory, updated: true)
             return

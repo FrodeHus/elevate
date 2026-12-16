@@ -82,6 +82,8 @@ public sealed partial class AppModel
     public string? ActivationSkipReason(RoleKey key)
     {
         if (InFlight.Contains(key)) return "Request in progress";
+        // An imported account acts only after the same account has signed in here; say so rather than drop it.
+        if (State.Identities.Find(i => i.Id == key.IdentityId) is { Disconnected: true }) return "Sign in to this account first";
         if (!CanActivate(key)) return "View-only";
         foreach (var a in Active.Instances(key))
         {

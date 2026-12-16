@@ -31,7 +31,8 @@ struct ChangeRegistrationView: View {
     private var target: SignInMethod { chosen == .settings ? .ownApp : .pinned(clientId) }
     private var canContinue: Bool {
         guard let identity, !working else { return false }
-        return target != identity.signInMethod && model.isAvailable(target) && !model.isAccountBusy(identityId)
+        // An imported account waiting for Set up signs in even with the registration it already names.
+        return (target != identity.signInMethod || !identity.isConnected) && model.isAvailable(target) && !model.isAccountBusy(identityId)
     }
     private var displayedTitle: String {
         guard let identity else { return "App registration for \(identityId)" }
