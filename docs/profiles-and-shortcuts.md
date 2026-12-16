@@ -185,9 +185,9 @@ Profiles pages are the same, **Ctrl-click** a profile in the sidebar to run it s
 **Enter** in the All list runs the first match. Confirmations, such as deleting a profile, are
 dialogs rather than cards inside the panel.
 
-![The Windows sidebar with three pinned profiles, All 3, and the tenants below](images/tutorials/windows-profiles-row.png)
+![The Windows sidebar's Quick access list: the Break glass favorite, a suggested Key Vault Administrator, the Morning ops and Incident response profiles, All 7, and the tenants below](images/tutorials/windows-profiles-row.png)
 
-![A profile in the Windows flyout: Incident response with its roles grouped by tenant, a duration menu on each, the Reason field and Activate 4](images/tutorials/windows-panel-profile.png)
+![A profile in the Windows flyout: Incident response with its three Contoso roles, a duration menu on each, Start later, the Reason field and Activate 3 roles](images/tutorials/windows-panel-profile.png)
 
 ## A global keyboard shortcut
 
