@@ -1,0 +1,126 @@
+{
+  "format": "elevate.configuration",
+  "version": 1,
+  "exportedAt": "2026-12-16T09:00:00Z",
+  "platform": "Windows",
+  "accounts": [
+    {
+      "homeAccountId": "8de719f0-415c-5906-8322-6c1a7abaf847.c9be0051-eae4-587f-9396-77467d8fac5e",
+      "homeTenantId": "c9be0051-eae4-587f-9396-77467d8fac5e",
+      "upn": "sam@contoso.example",
+      "method": {
+        "kind": "custom",
+        "clientId": "ba65140f-39b7-4dce-8c6d-e57cd32bac13"
+      }
+    }
+  ],
+  "tenants": [
+    {
+      "account": "8de719f0-415c-5906-8322-6c1a7abaf847.c9be0051-eae4-587f-9396-77467d8fac5e",
+      "tenantId": "c9be0051-eae4-587f-9396-77467d8fac5e",
+      "displayName": "Contoso",
+      "discoveryMode": "manualRoles"
+    }
+  ],
+  "manualRoles": [
+    {
+      "key": {
+        "account": "8de719f0-415c-5906-8322-6c1a7abaf847.c9be0051-eae4-587f-9396-77467d8fac5e",
+        "tenantId": "c9be0051-eae4-587f-9396-77467d8fac5e",
+        "scope": {
+          "kind": "azureResource",
+          "scope": "/subscriptions/725ae7d5-bd42-5d86-a5e6-f3aabe3fe00d",
+          "roleDefinitionId": "b24988ac-6180-42a0-ab88-20f7382dd24c"
+        }
+      },
+      "displayName": "Contributor"
+    },
+    {
+      "key": {
+        "account": "8de719f0-415c-5906-8322-6c1a7abaf847.c9be0051-eae4-587f-9396-77467d8fac5e",
+        "tenantId": "c9be0051-eae4-587f-9396-77467d8fac5e",
+        "scope": {
+          "kind": "azureResource",
+          "scope": "/subscriptions/e66971d1-1290-5c27-9a7e-72929dd0360c",
+          "roleDefinitionId": "b24988ac-6180-42a0-ab88-20f7382dd24c"
+        }
+      },
+      "displayName": "Contributor"
+    }
+  ],
+  "profiles": [
+    {
+      "id": "94eb438f-8d53-5a13-84ad-886335fc0d30",
+      "name": "Incident response",
+      "pinned": false,
+      "entries": [
+        {
+          "account": "8de719f0-415c-5906-8322-6c1a7abaf847.c9be0051-eae4-587f-9396-77467d8fac5e",
+          "tenantId": "c9be0051-eae4-587f-9396-77467d8fac5e",
+          "scope": {
+            "kind": "azureResource",
+            "scope": "/subscriptions/725ae7d5-bd42-5d86-a5e6-f3aabe3fe00d",
+            "roleDefinitionId": "b24988ac-6180-42a0-ab88-20f7382dd24c"
+          }
+        },
+        {
+          "account": "8de719f0-415c-5906-8322-6c1a7abaf847.c9be0051-eae4-587f-9396-77467d8fac5e",
+          "tenantId": "c9be0051-eae4-587f-9396-77467d8fac5e",
+          "scope": {
+            "kind": "azureResource",
+            "scope": "/subscriptions/e66971d1-1290-5c27-9a7e-72929dd0360c",
+            "roleDefinitionId": "b24988ac-6180-42a0-ab88-20f7382dd24c"
+          }
+        },
+        {
+          "account": "8de719f0-415c-5906-8322-6c1a7abaf847.c9be0051-eae4-587f-9396-77467d8fac5e",
+          "tenantId": "c9be0051-eae4-587f-9396-77467d8fac5e",
+          "scope": {
+            "kind": "group",
+            "groupId": "7b800ada-ccb4-5161-b448-4eb7ed14fb08",
+            "accessId": "member"
+          }
+        },
+        {
+          "account": "8de719f0-415c-5906-8322-6c1a7abaf847.c9be0051-eae4-587f-9396-77467d8fac5e",
+          "tenantId": "c9be0051-eae4-587f-9396-77467d8fac5e",
+          "scope": {
+            "kind": "appRole",
+            "servicePrincipalId": "74953ae4-30b5-5437-9842-816172de7cea",
+            "appRoleId": "75f466d4-0b78-56df-901b-8908dd5cc25f"
+          }
+        },
+        {
+          "account": "8de719f0-415c-5906-8322-6c1a7abaf847.c9be0051-eae4-587f-9396-77467d8fac5e",
+          "tenantId": "c9be0051-eae4-587f-9396-77467d8fac5e",
+          "scope": {
+            "kind": "entraDirectory",
+            "roleDefinitionId": "e0a527b0-24d7-5315-a36e-f43800a8ef76",
+            "directoryScopeId": "/"
+          }
+        }
+      ],
+      "refreshToken": "fake-test-only"
+    },
+    {
+      "id": "1404fac7-98ba-5178-863e-cdf98744ad63",
+      "name": "Production",
+      "pinned": true,
+      "entries": [
+        {
+          "account": "8de719f0-415c-5906-8322-6c1a7abaf847.c9be0051-eae4-587f-9396-77467d8fac5e",
+          "tenantId": "c9be0051-eae4-587f-9396-77467d8fac5e",
+          "scope": {
+            "kind": "azureResource",
+            "scope": "/subscriptions/725ae7d5-bd42-5d86-a5e6-f3aabe3fe00d",
+            "roleDefinitionId": "b24988ac-6180-42a0-ab88-20f7382dd24c"
+          }
+        }
+      ]
+    }
+  ],
+  "preferences": {
+    "hideNotificationDetails": true,
+    "personalClientId": null
+  }
+}
