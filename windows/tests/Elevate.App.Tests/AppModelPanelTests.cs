@@ -23,6 +23,33 @@ public class AppModelPanelTests
         return test;
     }
 
+    /// <summary>Global banners never stack: startup failure, then offline, then sign-in, then update.</summary>
+    [Fact]
+    public void OneGlobalBannerAtATimeMostUrgentFirst()
+    {
+        AppModel.ChooseBanner(startupFailed: true, offline: true, signInNeeded: true, updateAvailable: true).Should().Be(PanelBanner.StartupError);
+        AppModel.ChooseBanner(false, offline: true, signInNeeded: true, updateAvailable: true).Should().Be(PanelBanner.Offline);
+        AppModel.ChooseBanner(false, false, signInNeeded: true, updateAvailable: true).Should().Be(PanelBanner.SignIn);
+        AppModel.ChooseBanner(false, false, false, updateAvailable: true).Should().Be(PanelBanner.Update);
+        AppModel.ChooseBanner(false, false, false, false).Should().Be(PanelBanner.None);
+    }
+
+    /// <summary>A read that failed in part has not shown there are no roles.</summary>
+    [Fact]
+    public async Task AnEmptyTenantAfterAPartlyFailedReadDoesNotClaimNoRoles()
+    {
+        var http = new Elevate.Core.Tests.Support.StubHttpClient();
+        http.On("GET", "", """{"value":[]}""");
+        var state = new AppState { Identities = [Sample.Identity()], Tenants = [Sample.Tenant()] };
+        using var test = await TestModel.BootstrappedAsync(state, http, online: true);
+        var model = test.Model;
+        model.Roles[Sample.TenantKey] = [];
+        model.ReadFailures.Remove(Sample.TenantKey);
+        model.EmptyRolesText(Sample.Tenant()).Should().Be("No eligible roles.");
+        model.ReadFailures[Sample.TenantKey] = new() { [RoleScopeKind.Group] = "refused" };
+        model.EmptyRolesText(Sample.Tenant()).Should().Be("Some roles couldn't load.");
+    }
+
     [Fact]
     public async Task RolesForTabFilterByKind()
     {

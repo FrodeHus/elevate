@@ -140,8 +140,8 @@ struct AppModelPropagationTests {
         model.active[key] = Sample.assignment(key)
         model.propagation[key] = .propagating
 
-        model.settle(PropagationOutcome(roleKey: key, state: .unconfirmed,
-                                        detail: PropagationHints.likelyCause(.entraDirectory)),
+        // A detail with service text must not reach the alert.
+        model.settle(PropagationOutcome(roleKey: key, state: .unconfirmed, detail: "raw diagnostic"),
                      generation: model.configGeneration)
         try await Task.sleep(for: .milliseconds(50))
 

@@ -467,13 +467,16 @@ private struct RegistrationSettings: View {
                     DisclosureGroup("Setup requirements") { requirements }
                     if isValid && isChanged { review(affected) }
                     if let error { Text(error).font(.caption).foregroundStyle(PanelTheme.danger).textSelection(.enabled) }
+                    else if isValid && isChanged && model.isRequestInFlight {
+                        Text(AppModel.requestInFlightNotice).font(.caption).foregroundStyle(.secondary)
+                    }
                     else if saved && !isChanged { Text("Saved.").font(.caption).foregroundStyle(.secondary) }
                     HStack {
                         Spacer()
                         Button("Cancel") { reset() }.disabled(!isChanged)
                         Button("Change registration") { apply(reviewed: affected) }
                             .buttonStyle(.borderedProminent)
-                            .disabled(!isValid || !isChanged)
+                            .disabled(!isValid || !isChanged || model.isRequestInFlight)
                     }
                 }
             }

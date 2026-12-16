@@ -145,29 +145,37 @@ struct PrivilegeMark: View {
 
 /// The favourite star: filled and always shown for a favourite; otherwise it appears while the
 /// row is hovered or the star has keyboard focus. Its space is always reserved, so nothing shifts.
+/// A role that cannot be activated gets no star, unless it is already a favourite (so it can go).
 struct FavoriteStar: View {
     @Environment(AppModel.self) private var model
     let role: EligibleRole
     let rowHovered: Bool
+    /// Scope, tenant and account, so the label names the exact target without the headings around it.
+    let context: String
     @FocusState private var focused: Bool
 
     var body: some View {
         let favorite = model.isFavorite(role.key)
         let full = !favorite && !model.canPinAnotherProfile
         let title = favorite ? "Remove from favorites" : "Add to favorites"
-        Button {
-            let name = role.detail.map { "\(role.displayName) · \($0)" } ?? role.displayName
-            model.setFavorite(role.key, name: name, !favorite)
-        } label: {
-            Image(systemName: favorite ? "star.fill" : "star")
-                .foregroundStyle(favorite ? PanelTheme.favorite : Color.secondary)
-                .frame(width: 20, height: 22).contentShape(Rectangle())
+        let fullReason = "The sidebar holds \(ProfilePins.limit) favorites and pinned profiles in total. Remove one first."
+        if favorite || model.canSelect(role.key) {
+            Button {
+                let name = role.detail.map { "\(role.displayName) · \($0)" } ?? role.displayName
+                model.setFavorite(role.key, name: name, !favorite)
+            } label: {
+                Image(systemName: favorite ? "star.fill" : "star")
+                    .foregroundStyle(favorite ? PanelTheme.favorite : Color.secondary)
+                    .frame(width: 20, height: 22).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .focused($focused)
+            .opacity(favorite || rowHovered || focused ? 1 : 0)
+            .disabled(full)
+            .help(full ? fullReason : title)
+            .accessibilityLabel("\(title), \(role.displayName), \(context)\(full ? ". \(fullReason)" : "")")
+        } else {
+            Color.clear.frame(width: 20, height: 22).accessibilityHidden(true)
         }
-        .buttonStyle(.plain)
-        .focused($focused)
-        .opacity(favorite || rowHovered || focused ? 1 : 0)
-        .disabled(full)
-        .help(full ? "The sidebar holds \(ProfilePins.limit) favorites and pinned profiles in total. Remove one first." : title)
-        .accessibilityLabel("\(title), \(role.displayName)")
     }
 }

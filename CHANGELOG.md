@@ -288,6 +288,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   as "Not permitted:" with Graph's own message, on macOS, Windows and the CLI, instead of "Admin
   consent required". The "Groups off" note on a tenant carries that reason too. Such a refusal
   during activation no longer puts the tenant in manual mode.
+- macOS, Windows: an expiry alert checks the exact assignment it announced. If that assignment
+  ended while another of the same role is live, the alert is out of date instead of opening a
+  review for the other one. Clicked before Elevate has read the tenant, it waits for that read
+  instead of saying the access already ended.
+- Windows: the Extend review opened from a notification or the shortcut starts on **Cancel**, and
+  Return no longer sends it, as in the panel.
+- macOS, Windows: when an extension ended the old access and the new request is refused as not
+  eligible, the message still starts with "Access ended".
+- macOS, Windows: system notifications no longer include the service's failure text. They say
+  "open Elevate for details"; the reason stays in the panel.
+- Windows: retrying a profile run requests a role whose last attempt failed, instead of skipping
+  it silently. A profile run's scheduled start uses the time zone offset of that date and refuses a
+  local time that a clock change skips or repeats, saying why under the start and keeping the time
+  you chose. Deactivating while offline sends nothing.
+- macOS: a scheduled start in the activation form, bulk activation or a profile run refuses a local
+  time that a clock change skips or repeats, with the reason beside it, as on Windows.
+- macOS, Windows: the default app registration can't be changed while an activation, deactivation,
+  approval decision or sign-in is in progress, for any account. **Change registration** says "Wait
+  for the request in progress to finish." Before, the change dropped the result of a request
+  belonging to an account with its own registration.
+- macOS, Windows: a view-only role gets no favorite star, is not listed in **Add roles**, and a
+  profile cannot be saved with a role that stopped being activatable while the page was open.
+- macOS, Windows: a role starred as a favorite and also pinned as a named one-role profile shows
+  once in Quick access.
+- macOS, Windows: All tenants says "Some roles couldn't load." for a tenant whose read partly
+  failed, instead of claiming it has no roles. macOS says "No roles configured." for a tenant in
+  manual mode.
+- macOS, Windows: only one app-wide banner shows at a time: startup failure, then offline, then a
+  sign-in reminder, then an available update. The update stays listed in Settings.
+- macOS, Windows: ending a profile run where none of several live assignments is the run's own is
+  blocked as "Assignment replaced or ambiguous" instead of being reported as already inactive.
+- macOS: favorite and suggested-favorite rows in the sidebar no longer have a right-click menu; their
+  actions are on the row and the profile page. Sending a package request closes only that request's
+  form.
+- macOS, Windows: the favorite star's accessibility label names the scope, tenant and account, and
+  says why it is unavailable when Quick access is full. Windows announces an approval decision's
+  outcome to Narrator.
 
 ## [1.14.3] - 2026-12-14
 

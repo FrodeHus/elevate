@@ -98,10 +98,16 @@ struct AppModelAddAccountRoutesTests {
         #expect(partial.banner == .partial([.azureResource]))
         // A failed source never reads as "no roles".
         #expect(partial.body == nil)
+        guard let tenant = model.tenant(key) else { Issue.record("no tenant"); return }
+        #expect(model.emptyRolesText(for: tenant) == "Some roles couldn't load.")
 
         await http.on("GET", "management.azure.com", body: empty)
         await model.refresh(key, kinds: [.azureResource])
         #expect(model.readFailures[key] == nil)
         #expect(model.rolesState(for: key).body == .noRoles)
+        #expect(model.emptyRolesText(for: tenant) == "No roles or groups.")
+        var manual = tenant
+        manual.discoveryMode = .manualRoles
+        #expect(model.emptyRolesText(for: manual) == "No roles configured.")
     }
 }

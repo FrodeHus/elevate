@@ -268,6 +268,7 @@
                         </StackPanel>
                         <InfoBar x:Name="SaveError" IsOpen="False" IsClosable="False" Severity="Error" />
                         <TextBlock x:Name="Saved" Style="{StaticResource Caption}" Visibility="Collapsed" />
+                        <TextBlock x:Name="ChangeBusy" Text="Wait for the request in progress to finish." Style="{StaticResource Caption}" Visibility="Collapsed" />
                         <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
                             <Button x:Name="CancelDraft" Content="Cancel" Click="OnCancelDraft" MinWidth="80" />
                             <Button x:Name="ChangeRegistration" Content="Change registration" Style="{StaticResource AccentButtonStyle}" Click="OnChangeRegistration" />

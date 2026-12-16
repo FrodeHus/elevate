@@ -144,7 +144,7 @@ public sealed partial class AppModel
                 // Whoever activated this has almost certainly moved on; the row alone would leave
                 // them believing a role works when it does not. No quiet window here — reaching
                 // the deadline means the wait was long enough to have been noticed.
-                _ = NotifyUnconfirmedAsync(outcome.RoleKey, outcome.Detail);
+                _ = NotifyUnconfirmedAsync(outcome.RoleKey);
                 break;
             default:
                 break;
@@ -203,8 +203,11 @@ public sealed partial class AppModel
     /// </summary>
     internal static readonly TimeSpan QuietPropagation = TimeSpan.FromSeconds(8);
 
-    /// <summary>Says the role is active but does not work yet, and what usually explains that.</summary>
-    private async Task NotifyUnconfirmedAsync(RoleKey key, string? cause)
+    /// <summary>
+    /// Says the role is active but does not work yet, and what usually explains that. Always our own
+    /// hint: a probe's detail can carry service text, which never goes into an OS alert.
+    /// </summary>
+    private async Task NotifyUnconfirmedAsync(RoleKey key)
     {
         if (!Active.ContainsKey(key))
         {
@@ -213,7 +216,7 @@ public sealed partial class AppModel
 
         await Notifier.NotifyAsync(
             $"{SummaryName(key)} is active but not in effect",
-            cause ?? PropagationHints.LikelyCause(key.Scope.Kind));
+            PropagationHints.LikelyCause(key.Scope.Kind));
     }
 
     private void Finish(RoleKey key, CancellationTokenSource cts)

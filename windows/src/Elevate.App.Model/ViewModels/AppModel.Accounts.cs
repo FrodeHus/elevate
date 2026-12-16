@@ -80,6 +80,30 @@ public sealed partial class AppModel
         narrowing: IsNarrowing || PanelTab != PanelTab.All,
         lastRead: RolesReadAt.TryGetValue(key, out var at) ? at : null);
 
+    /// <summary>What a tenant's list says when it has no rows.</summary>
+    public string EmptyRolesText(TenantContext tenant) => RolesState(tenant.Key) switch
+    {
+        // Never "no roles" for a tenant that has not been read yet, nor for one whose read failed in part.
+        { Body: TenantRolesBody.Checking } => "Checking your roles…",
+        { Body: TenantRolesBody.NotChecked or TenantRolesBody.NotCheckedOffline } => "Roles not checked yet.",
+        { Failed.Count: > 0 } => "Some roles couldn't load.",
+        _ => ReadEmptyText(tenant),
+    };
+
+    private string ReadEmptyText(TenantContext tenant) => (PanelTab, tenant.DiscoveryMode) switch
+    {
+        (PanelTab.All, DiscoveryMode.ManualRoles) => "No roles configured.",
+        (PanelTab.All, _) => "No eligible roles.",
+        (PanelTab.Groups, _) => "No eligible groups.",
+        (PanelTab.Apps, _) => "No eligible app roles.",
+        (PanelTab.Azure, DiscoveryMode.ManualRoles) => "No roles configured.",
+        (PanelTab.Azure, _) => tenant.AzureUnavailableReason ?? "No eligible Azure resource roles.",
+        (PanelTab.Roles, DiscoveryMode.ManualRoles) => "No roles configured.",
+        _ => EntraViewOnlyReason(tenant.Key) is not null
+            ? "This account supports Azure resource roles only; see the Azure tab."
+            : "No eligible Entra roles.",
+    };
+
     /// <summary>
     /// The consent page for <paramref name="method"/>'s registration in an unknown tenant, for a
     /// sign-in an administrator has not approved yet. First-party apps have none: they are Microsoft's.

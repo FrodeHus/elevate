@@ -21,6 +21,16 @@ import Testing
         entry.completed = true
         #expect(entry.disposition(current: a, now: now) == .completed)
     }
+    /// Several live instances, none the run's: blocked, never reported as already ended.
+    @Test func severalLiveInstancesWithoutTheRunsOwnAreBlocked() {
+        let a = assignment()
+        let entry = ProfileRun.Entry(assignment: a, displayName: "Reader")
+        var first = a; first.assignmentId = "x"; first.startDateTime = now
+        var second = a; second.assignmentId = "y"; second.startDateTime = now
+        #expect(entry.disposition(candidates: [first, second], now: now) == .blocked("Assignment replaced or ambiguous"))
+        #expect(entry.disposition(candidates: [first, a], now: now) == .ready)
+        #expect(entry.disposition(candidates: [], now: now) == .skipped("Already inactive or expired"))
+    }
     @Test func expiredMissingAndMinimumPeriodArePerEntry() {
         var a = assignment()
         let entry = ProfileRun.Entry(assignment: a, displayName: "Reader")

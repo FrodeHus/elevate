@@ -60,7 +60,7 @@ struct ActivationForm: View {
             }
             if extending == nil, session.scheduleStart {
                 // The lower bound is "now", so it is recomputed on every render rather than captured once.
-                // A DatePicker yields an instant, so a local time that does not exist or occurs twice cannot be entered.
+                // A repeated local time comes back as one of its instants; `problem` refuses it.
                 DatePicker("Requested start", selection: $session.startAt, in: Date.now..., displayedComponents: [.date, .hourAndMinute])
                     .fixedSize()
             }

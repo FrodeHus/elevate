@@ -131,8 +131,7 @@ struct RequestPackageView: View {
                                            policyId: requirements.count > 1 ? selected.id : nil,
                                            justification: justification.trimmingCharacters(in: .whitespacesAndNewlines))
             submitError = nil
-            model.accessPackagesTab = .requested
-            model.endPackageRequest()
+            model.packageRequestSent(tenantKey, packageId: package.id)
         } catch {
             submitError = (error as? PIMError)?.userMessage ?? error.localizedDescription
         }

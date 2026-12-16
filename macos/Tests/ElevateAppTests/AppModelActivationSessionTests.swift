@@ -163,6 +163,18 @@ struct AppModelActivationSessionTests {
         #expect(!session.canSubmit(now: now))
     }
 
+    @Test func aRepeatedLocalStartIsRefusedBeforeItIsSent() async {
+        let oslo = TimeZone(identifier: "Europe/Oslo")!
+        let now = ISO8601DateFormatter().date(from: "2026-10-24T12:00:00Z")!
+        let session = ActivationSession(role: EligibleRole(key: a, displayName: "R", source: .discovered, policy: policy()),
+                                        duration: .seconds(3600), justification: "why")
+        session.scheduleStart = true
+        session.startAt = ISO8601DateFormatter().date(from: "2026-10-25T01:30:00Z")!   // 02:30, the second time
+        #expect(session.problem(now: now, zone: oslo) == LocalStart.repeated)
+        session.startAt = ISO8601DateFormatter().date(from: "2026-10-25T02:30:00Z")!   // 03:30, once only
+        #expect(session.problem(now: now, zone: oslo) == nil)
+    }
+
     // MARK: Submit
 
     /// A Graph that accepts the self-activation of `a`.
@@ -380,6 +392,28 @@ struct AppModelActivationSessionTests {
         #expect(model.activationSessions[a]?.failed == true)
         #expect(model.expandedActivation == nil)
         #expect(await notifier.notifications.count == 1)
+        cleanup(model)
+    }
+
+    /// The old access was ended and the replacement was refused as not eligible: both are said.
+    @Test func aNotEligibleReplacementKeepsAccessEnded() async {
+        let http = StubHTTPClient()
+        await http.on("GET", "/me?", body: Data(#"{"id":"user-obj-1"}"#.utf8))
+        await http.on("POST", "roleAssignmentScheduleRequests") { request in
+            let body = String(decoding: request.body ?? Data(), as: UTF8.self)
+            return body.contains("selfDeactivate")
+                ? HTTPResponse(status: 201, body: Data(#"{"id":"req-2","targetScheduleId":"s-1","status":"Revoked","action":"selfDeactivate","principalId":"user-obj-1","roleDefinitionId":"role-def","directoryScopeId":"/","createdDateTime":"2026-09-04T09:00:00Z","scheduleInfo":{"startDateTime":"2026-09-04T09:00:00Z","expiration":{"type":"afterDuration","duration":"PT1H","endDateTime":null}}}"#.utf8))
+                : HTTPResponse(status: 400, body: Data(#"{"error":{"code":"RoleAssignmentRequestNotEligible","message":"no"}}"#.utf8))
+        }
+        let model = await loadedModel(http: http, online: true)
+        model.active[a] = Sample.assignment(a)
+        model.panelOpened()
+        model.expandActivation(a, in: .activeNow)
+        model.activationSessions[a]?.acknowledged = model.active[a]?.id
+        await model.submitActivation(a, reduceMotion: true)
+        guard case .failed(let error) = model.progress[a] else { Issue.record("expected a failure"); return }
+        #expect(error.userMessage.hasPrefix("Access ended · "))
+        #expect(error.userMessage.contains("no longer eligible"))
         cleanup(model)
     }
 

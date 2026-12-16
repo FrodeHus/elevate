@@ -179,7 +179,8 @@ struct PanelView: View {
                     .padding(.horizontal, 12).padding(.bottom, 8)
                     if model.panelContent == .home { AccessBar() } else { PanelFilterBar() }
                 }
-                if let notice = model.panelNotice {
+                switch model.globalBanner {
+                case .notice(let notice):
                     HStack(alignment: .top, spacing: 8) {
                         Image(systemName: "exclamationmark.circle").foregroundStyle(PanelTheme.attention)
                         Text(notice).font(.caption).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
@@ -190,13 +191,12 @@ struct PanelView: View {
                     .padding(.horizontal, 12).padding(.vertical, 6)
                     .background(PanelTheme.attention.opacity(0.12))
                     Divider()
-                }
-                if let update = model.updateAvailable {
+                case .update(let version, let url):
                     HStack(alignment: .top, spacing: 8) {
                         Image(systemName: "arrow.down.circle").foregroundStyle(.blue)
-                        Text("Elevate \(update.version) is available").font(.caption)
+                        Text("Elevate \(version) is available").font(.caption)
                         Spacer()
-                        Button("Open") { NSWorkspace.shared.open(update.url) }
+                        Button("Open") { NSWorkspace.shared.open(url) }
                             .buttonStyle(.borderless)
                         Button("Dismiss") { model.dismissUpdate() }
                             .buttonStyle(.borderless)
@@ -204,6 +204,8 @@ struct PanelView: View {
                     .padding(.horizontal, 12).padding(.vertical, 6)
                     .background(.blue.opacity(0.12))
                     Divider()
+                case nil:
+                    EmptyView()
                 }
                 // After an Azure or group activation: cached az / kubelogin tokens predate it. Dismiss hides it for that account.
                 if let hint = model.tokenHint {

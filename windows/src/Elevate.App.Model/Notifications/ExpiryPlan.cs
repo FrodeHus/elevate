@@ -9,7 +9,7 @@ namespace Elevate.App.Notifications;
 /// expiries (<see cref="Key"/> null) are plain. <see cref="Tag"/> is the stable identity used to
 /// replace the toast on the next refresh, in the schedule or in the fallback timer alike.
 /// </summary>
-public sealed record PlannedToast(DateTimeOffset FireAt, string Tag, string Title, string Body, string Button, RoleKey? Key, DateTimeOffset? ExpectedEnd = null)
+public sealed record PlannedToast(DateTimeOffset FireAt, string Tag, string Title, string Body, string Button, RoleKey? Key, DateTimeOffset? ExpectedEnd = null, string? Instance = null)
 {
     public bool IsRoleToast => Key is not null;
 
@@ -40,6 +40,8 @@ public static class ExpiryPlan
     public const string KeyArgument = "key";
     /// <summary>The end an "expires in 5 minutes" toast announced, as Unix seconds, checked before it opens anything.</summary>
     public const string EndArgument = "end";
+    /// <summary>The assignment an "expires in 5 minutes" toast announced (<see cref="ExpiryAlert.Identity"/>), so a sibling instance never answers for it.</summary>
+    public const string InstanceArgument = "instance";
     /// <summary>Tag marker for a private toast, so flipping the setting replaces toasts whose time did not change.</summary>
     private const string PrivateMarker = "p-";
     private const string ExpiryPrefix = "expiry-";
@@ -74,17 +76,18 @@ public static class ExpiryPlan
                 continue;
             }
 
-            var id = (hideDetails ? PrivateMarker : string.Empty) + ExpiryAlert.Identity(a);
+            var instance = ExpiryAlert.Identity(a);
+            var id = (hideDetails ? PrivateMarker : string.Empty) + instance;
             if (hideDetails)
             {
-                planned.Add(new PlannedToast(end - LeadTime, ExpiryPrefix + id, ExpiryAlert.PrivateWarningTitle, ExpiryAlert.PrivateBody, string.Empty, a.RoleKey, end));
+                planned.Add(new PlannedToast(end - LeadTime, ExpiryPrefix + id, ExpiryAlert.PrivateWarningTitle, ExpiryAlert.PrivateBody, string.Empty, a.RoleKey, end, instance));
                 planned.Add(new PlannedToast(end + ExpiredDelay, ExpiredPrefix + id, ExpiryAlert.PrivateExpiredTitle, ExpiryAlert.PrivateBody, string.Empty, a.RoleKey));
                 continue;
             }
 
             var name = names.GetValueOrDefault(a.RoleKey) ?? "PIM role";
             var tenant = tenantNames.GetValueOrDefault(a.RoleKey.TenantKey) ?? a.RoleKey.TenantId;
-            planned.Add(new PlannedToast(end - LeadTime, ExpiryPrefix + id, $"{name} expires in 5 minutes", tenant, ExtendButton, a.RoleKey, end));
+            planned.Add(new PlannedToast(end - LeadTime, ExpiryPrefix + id, $"{name} expires in 5 minutes", tenant, ExtendButton, a.RoleKey, end, instance));
             planned.Add(new PlannedToast(end + ExpiredDelay, ExpiredPrefix + id, $"{name} expired", tenant, AgainButton, a.RoleKey));
         }
 
@@ -192,6 +195,13 @@ public static class ExpiryPlan
         return arguments.TryGetValue(EndArgument, out var raw) && long.TryParse(raw, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var seconds)
             ? DateTimeOffset.FromUnixTimeSeconds(seconds)
             : null;
+    }
+
+    /// <summary>The assignment a toast announced; null for an older toast that did not carry one.</summary>
+    public static string? InstanceFor(IDictionary<string, string> arguments)
+    {
+        ArgumentNullException.ThrowIfNull(arguments);
+        return arguments.TryGetValue(InstanceArgument, out var instance) && instance.Length > 0 ? instance : null;
     }
 
     /// <summary>A click on an approval toast: open To review at the request it names.</summary>

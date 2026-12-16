@@ -327,7 +327,9 @@ public sealed partial class PanelView : UserControl
         // Absent unless the organization pushed OrganizationName with a style other than "none",
         // so an unbranded install draws the header exactly as it did before.
         DrawHeader(model);
-        OfflineBar.IsOpen = !model.IsOnline;
+        // One global banner at a time; Settings → General still reports an update this hides.
+        var banner = model.GlobalBanner(Sidebar.IsSignInVisible);
+        OfflineBar.IsOpen = banner == PanelBanner.Offline;
         RefreshButton.IsEnabled = model.IsOnline;
         // The ring takes the icon's place while any tenant is being read, whichever view is showing.
         var refreshing = model.Busy.Count > 0;
@@ -345,7 +347,7 @@ public sealed partial class PanelView : UserControl
         if (model.UpdateAvailable is { } update)
         {
             UpdateBar.Message = $"Elevate {update.Version} is available";
-            UpdateBar.IsOpen = true;
+            UpdateBar.IsOpen = banner == PanelBanner.Update;
         }
         else
         {
@@ -355,7 +357,7 @@ public sealed partial class PanelView : UserControl
         if (model.StartupError is { } fatal)
         {
             StartupErrorBar.Message = fatal;
-            StartupErrorBar.IsOpen = true;
+            StartupErrorBar.IsOpen = banner == PanelBanner.StartupError;
         }
         else
         {
@@ -1010,7 +1012,9 @@ public sealed partial class PanelView : UserControl
 
     private void DrawNotice(AppModel model)
     {
-        if (model.PanelNotice(Sidebar.IsSignInVisible) is { } notice)
+        // The sign-in reminder is a global banner: it waits while a more urgent one shows.
+        if (model.PanelNotice(Sidebar.IsSignInVisible) is { } notice
+            && (!model.NoticeIsSignInReminder || model.GlobalBanner(Sidebar.IsSignInVisible) == PanelBanner.SignIn))
         {
             // As content, so an unbroken address wraps by character inside the column instead of clipping; kept when the text is unchanged.
             if (NoticeBar.Content is not TextBlock { } shown || shown.Text != notice)
@@ -1034,7 +1038,14 @@ public sealed partial class PanelView : UserControl
         }
     }
 
-    private void OnUpdateClosed(InfoBar sender, InfoBarClosedEventArgs args) => _model?.DismissUpdate();
+    /// <summary>Only the close button dismisses the release; Draw closes the bar while a more urgent banner shows.</summary>
+    private void OnUpdateClosed(InfoBar sender, InfoBarClosedEventArgs args)
+    {
+        if (args.Reason == InfoBarCloseReason.CloseButton)
+        {
+            _model?.DismissUpdate();
+        }
+    }
 
     /// <summary>Only the close button dismisses for the account; Draw closes the bar programmatically when the hint moves on.</summary>
     private void OnTokenHintClosed(InfoBar sender, InfoBarClosedEventArgs args)

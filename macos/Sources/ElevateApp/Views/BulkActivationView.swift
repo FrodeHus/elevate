@@ -49,6 +49,7 @@ struct BulkActivationView: View {
         }
         if needsTicket && model.bulkRun.ticketNumber.trimmingCharacters(in: .whitespaces).isEmpty { return "Enter a ticket number." }
         // A start that has slipped into the past while the sheet sat open is not submittable.
+        if model.bulkRun.scheduleStart, let problem = LocalStart.problem(model.bulkRun.startAt) { return problem }
         if model.bulkRun.scheduleStart && model.bulkRun.startAt <= Date.now { return "Choose a future start." }
         return nil
     }

@@ -39,7 +39,8 @@ public sealed partial class ActivationWindow : Window
         Subtitle.Text = $"{_model.Tenant(key.TenantKey)?.DisplayName ?? key.TenantId} · {_model.Identity(key.IdentityId)?.Upn ?? key.IdentityId}";
         _model.ActivationWindowOpened(key);
         SingleForm.Bind(_model, key, compact: false);
-        DialogWindows.DefaultButton(Root, SingleForm.Submit);
+        // Return never ends access: an extension review is sent by its button only.
+        DialogWindows.DefaultButton(Root, SingleForm.Submit, () => !SingleForm.Extending);
         SingleForm.Done += (_, _) => Close();
         Closed += (_, _) =>
         {

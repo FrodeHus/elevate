@@ -2,7 +2,8 @@ import Foundation
 
 /// The one-line body of the notification an activation run posts. Lives in Core so the wording is
 /// testable without the app: the caller supplies the outcomes, how many requests were attempted and
-/// a way to name a role, and gets back the sentence to show.
+/// a way to name a role, and gets back the sentence to show. A failure's reason can carry the
+/// service's own text, so it stays in the panel and the OS alert only points there.
 public enum ActivationSummary {
     /// - Parameters:
     ///   - outcomes: what the coordinator reported, possibly empty.
@@ -46,8 +47,8 @@ public enum ActivationSummary {
             return "Scheduled to start in \(Countdown.until(a.startDateTime, now: now))"
         case .pendingApproval:
             return "Awaiting approval"
-        case .failed(let e):
-            return "Failed: \(e.userMessage)"
+        case .failed:
+            return failedNote
         }
     }
 
@@ -60,7 +61,7 @@ public enum ActivationSummary {
             case .scheduled: scheduled += 1
             case .pendingApproval: pending += 1
             // The outcome carries the key the provider resolved to, which is the one the app knows.
-            case .failed(let e): failures.append("\(names(outcome.roleKey)): \(e.userMessage)")
+            case .failed: failures.append(names(outcome.roleKey))
             }
         }
         var parts: [String] = []
@@ -76,9 +77,12 @@ public enum ActivationSummary {
             let more = failures.count - 1
             let detail = more > 0 ? "\(first) and \(more) more" : first
             append(failures.count, "failed: \(detail)")
+            parts[parts.count - 1] += "; open Elevate for details"
         }
         return parts.isEmpty ? "Nothing to do" : parts.joined(separator: ", ")
     }
+
+    private static let failedNote = "Failed; open Elevate for details"
 
     /// "1 role" / "2 roles".
     private static func roleCount(_ n: Int) -> String { n == 1 ? "1 role" : "\(n) roles" }

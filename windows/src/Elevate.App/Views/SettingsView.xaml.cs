@@ -38,6 +38,7 @@ public sealed partial class SettingsView : UserControl
 
     // The accounts the review box listed; a change is applied only while they still hold.
     private IReadOnlyList<string> _reviewed = [];
+    private bool _draftUsable;
 
     // Discover tenants, for one account.
     private string? _discoverFor;
@@ -801,6 +802,15 @@ public sealed partial class SettingsView : UserControl
         ClientIdManaged.Visibility = Vis(managed);
         ManagedExplanation.Text = $"{_model.Branding?.OrganizationName ?? "Your organization"} set this registration. It cannot be changed here, and accounts cannot use a registration of their own.";
         ChangeCard.Visibility = Vis(!managed);
+        SyncChangeEnabled();
+    }
+
+    /// <summary>Change registration waits for requests in flight, which the change would throw away; says so rather than greying out silently.</summary>
+    private void SyncChangeEnabled()
+    {
+        var busy = _model.IsRequestInFlight;
+        ChangeRegistration.IsEnabled = _draftUsable && !busy;
+        ChangeBusy.Visibility = Vis(_draftUsable && busy);
     }
 
     /// <summary>
@@ -814,8 +824,8 @@ public sealed partial class SettingsView : UserControl
         var unchanged = valid && SignInMethod.NormalizeClientId(draft) == SignInMethod.NormalizeClientId(_model.Settings.ClientId);
         DraftHint.Text = unchanged ? "That is already the default registration" : "Enter the application (client) ID as a GUID";
         DraftHint.Visibility = Vis(draft.Length > 0 && (!valid || unchanged));
-        var usable = valid && !unchanged;
-        ChangeRegistration.IsEnabled = usable;
+        var usable = _draftUsable = valid && !unchanged;
+        SyncChangeEnabled();
         CancelDraft.IsEnabled = draft.Length > 0;
         ReviewBox.Visibility = Vis(usable);
         var saved = _model.Settings.ClientId;

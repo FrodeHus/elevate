@@ -40,12 +40,10 @@ public sealed class ExpiryNotifier : IExpiryNotifier, IDisposable
 
     /// <summary>
     /// Receives the role to re-activate when the user presses Extend or Activate again, or clicks a
-    /// role toast, plus the end an "expires in 5 minutes" toast announced; raised on the UI thread.
+    /// role toast, plus the end and the assignment an "expires in 5 minutes" toast announced; raised
+    /// on the UI thread.
     /// </summary>
-    public Action<RoleKey, DateTimeOffset?>? OnExtend { get; set; }
-
-    /// <summary>The toast's Extend button, as against a click on its body; falls back to <see cref="OnExtend"/>.</summary>
-    public Action<RoleKey>? OnQuickExtend { get; set; }
+    public Action<RoleKey, DateTimeOffset?, string?>? OnExtend { get; set; }
 
     /// <summary>A click on an approval toast: To review, at the request.</summary>
     public Action<ApprovalKey>? OnReview { get; set; }
@@ -161,19 +159,10 @@ public sealed class ExpiryNotifier : IExpiryNotifier, IDisposable
         }
 
         App.Log($"Toast action '{arguments[ExpiryPlan.ActionArgument]}' for {key.TenantId}");
-        var quick = arguments[ExpiryPlan.ActionArgument] == ExpiryPlan.ExtendAction;
+        // Every Extend, a legacy one-click toast included, opens the review.
         var expectedEnd = ExpiryPlan.ExpectedEndFor(arguments);
-        _dispatcher.TryEnqueue(() =>
-        {
-            if (quick && OnQuickExtend is { } onQuick)
-            {
-                onQuick(key);
-            }
-            else
-            {
-                OnExtend?.Invoke(key, expectedEnd);
-            }
-        });
+        var instance = ExpiryPlan.InstanceFor(arguments);
+        _dispatcher.TryEnqueue(() => OnExtend?.Invoke(key, expectedEnd, instance));
     }
 
     public Task RescheduleAsync(
@@ -373,6 +362,11 @@ public sealed class ExpiryNotifier : IExpiryNotifier, IDisposable
             builder.AddArgument(ExpiryPlan.EndArgument, end);
         }
 
+        if (toast.Instance is { } instance)
+        {
+            builder.AddArgument(ExpiryPlan.InstanceArgument, instance);
+        }
+
         if (toast.Button.Length == 0)
         {
             // A private toast: no quick action, the body click opens Elevate.
@@ -383,6 +377,11 @@ public sealed class ExpiryNotifier : IExpiryNotifier, IDisposable
         if (end is not null)
         {
             button.AddArgument(ExpiryPlan.EndArgument, end);
+        }
+
+        if (toast.Instance is { } buttonInstance)
+        {
+            button.AddArgument(ExpiryPlan.InstanceArgument, buttonInstance);
         }
 
         return builder

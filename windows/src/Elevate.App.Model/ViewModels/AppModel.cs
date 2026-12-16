@@ -72,6 +72,24 @@ public sealed partial class AppModel : ObservableObject, IDisposable
         return missing.Length == 0 ? null : "Sign in again from Accounts: " + string.Join(", ", missing);
     }
 
+    /// <summary>Whether the notice is the reminder that a saved sign-in is gone: one of the global banners.</summary>
+    public bool NoticeIsSignInReminder => Notice is not null && Notice == _signInReminder;
+
+    /// <summary>The one global banner the panel shows; see <see cref="ChooseBanner"/>.</summary>
+    public PanelBanner GlobalBanner(Func<string, bool> signInVisible) =>
+        ChooseBanner(StartupError is not null, !IsOnline, NoticeIsSignInReminder && PanelNotice(signInVisible) is not null, UpdateAvailable is not null);
+
+    /// <summary>
+    /// One global banner at a time, the most urgent: they do not stack. An update a more urgent
+    /// banner hides is still reported in Settings → General. Account-scoped hints are not among them.
+    /// </summary>
+    public static PanelBanner ChooseBanner(bool startupFailed, bool offline, bool signInNeeded, bool updateAvailable) =>
+        startupFailed ? PanelBanner.StartupError
+        : offline ? PanelBanner.Offline
+        : signInNeeded ? PanelBanner.SignIn
+        : updateAvailable ? PanelBanner.Update
+        : PanelBanner.None;
+
     private RoleKey? _pendingExtend;
 
     public bool SelectMode
@@ -373,7 +391,7 @@ public sealed partial class AppModel : ObservableObject, IDisposable
     /// tenants, configured roles and profiles; accounts with a registration of their own, and the
     /// first-party ones, keep their own caches and are untouched.
     /// </summary>
-    /// <exception cref="InvalidOperationException">The organization manages the client id.</exception>
+    /// <exception cref="InvalidOperationException">The organization manages the client id, or a request is in flight.</exception>
     /// <exception cref="PimException">The id is not a GUID, or this build cannot sign in with an own app.</exception>
     public void ApplyClientId(string raw)
     {
@@ -388,6 +406,13 @@ public sealed partial class AppModel : ObservableObject, IDisposable
         if (!AppSettings.IsValidClientId(id))
         {
             throw new PimException(PimErrorKind.Unexpected, "Enter the application (client) ID as a GUID");
+        }
+
+        // The change clears in-flight state for every account, so it would throw away a request
+        // for an account it does not even affect (own registration, Azure CLI).
+        if (IsRequestInFlight)
+        {
+            throw new InvalidOperationException(RequestInFlightNotice);
         }
 
         // Construct the new provider before mutating anything, so a throwing factory leaves the

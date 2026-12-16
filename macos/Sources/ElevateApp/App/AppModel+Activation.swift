@@ -181,7 +181,9 @@ extension AppModel {
                 }
                 // Typically a row from the launch cache for a role the user has since lost: say so, and re-read the list.
                 if error == .notEligible {
-                    progress[request.roleKey] = .failed(.unexpected(status: 0, body: "You are no longer eligible for this role. The role list is being refreshed."))
+                    let ineligible = "You are no longer eligible for this role. The role list is being refreshed."
+                    // An extension already ended the old access: that stays said.
+                    progress[request.roleKey] = .failed(.unexpected(status: 0, body: extended[request.roleKey] == nil ? ineligible : "Access ended · \(ineligible)"))
                     lostEligibility.insert(request.roleKey.tenantKey)
                 }
                 // Spec §8 step 4: an activation refused for consent puts the tenant in manual mode.

@@ -16,10 +16,18 @@ extension AppModel {
     }
 
     /// A click on a role alert. An "expires in 5 minutes" alert (`expectedEnd` set) is checked
-    /// against the live assignment first: if that assignment ended, the alert is out of date and
-    /// the panel says so instead of opening a form for a same-named role.
-    func openRoleAlert(_ key: RoleKey, expectedEnd: Date?) {
-        if expectedEnd != nil, ExpiryAlert.isOutdated(current: active[key], now: .now) {
+    /// against the assignment it announced first: if that assignment ended, the alert is out of date
+    /// and the panel says so instead of opening a form for a same-named role. Before the tenant has
+    /// been read this session nothing is known to have ended, so the alert waits for that read.
+    /// `assignment` is nil for alerts posted before it was carried; those check the role as a whole.
+    func openRoleAlert(_ key: RoleKey, expectedEnd: Date?, assignment: String? = nil) {
+        if expectedEnd != nil, rolesReadAt[key.tenantKey] == nil {
+            pendingRoleAlert = (key, expectedEnd, assignment)
+            if !panelIsOpen { PanelOpener.open() }  // the status item click toggles
+            return
+        }
+        let current = if let assignment { active.instances(for: key).first { ExpiryAlert.identity(of: $0) == assignment } } else { active[key] }
+        if expectedEnd != nil, ExpiryAlert.isOutdated(current: current, now: .now) {
             notice = "\(summaryName(for: key)) in \(tenant(key.tenantKey)?.displayName ?? key.tenantId) has already ended; that alert is out of date. Activate it again from the role list if you still need it."
             if !panelIsOpen { PanelOpener.open() }  // the status item click toggles
             return
@@ -31,5 +39,12 @@ extension AppModel {
             return
         }
         pendingExtend = key
+    }
+
+    /// The tenant's first read this session landed: answer an alert that was waiting for it.
+    func resolvePendingRoleAlert(_ tenant: TenantKey) {
+        guard let alert = pendingRoleAlert, alert.key.tenantKey == tenant, rolesReadAt[tenant] != nil else { return }
+        pendingRoleAlert = nil
+        openRoleAlert(alert.key, expectedEnd: alert.expectedEnd, assignment: alert.assignment)
     }
 }

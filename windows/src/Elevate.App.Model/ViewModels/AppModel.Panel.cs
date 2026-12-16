@@ -5,6 +5,9 @@ using Elevate.Core.Support;
 
 namespace Elevate.App.ViewModels;
 
+/// <summary>The panel's app-wide banners, most urgent first.</summary>
+public enum PanelBanner { None, StartupError, Offline, SignIn, Update }
+
 /// <summary>Pivots, collapse state, search, visibility and selection. Port of <c>AppModel+Panel.swift</c>.</summary>
 public sealed partial class AppModel
 {

@@ -35,7 +35,7 @@ struct ProfileRunContent: View {
                 }
             }
             if !session.finished {
-                RunInputs(scheduleStart: $session.scheduleStart, startAt: $session.startAt, justification: $session.justification,
+                RunInputs(scheduleStart: $session.scheduleStart, startAt: $session.startAt, startProblem: session.startProblem, justification: $session.justification,
                           needsTicket: session.needsTicket, ticketNumber: $session.ticketNumber, ticketSystem: $session.ticketSystem,
                           reasonFocused: $reasonFocused) { Task { await model.submitRun(profileId) } }
             }

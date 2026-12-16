@@ -86,4 +86,20 @@ struct AppModelUpdatesTests {
         #expect(model.settings.dismissedUpdateVersion == "999.0.0")
         cleanup(model)
     }
+
+    /// One global banner at a time: startup failure, offline, sign-in needed, then update.
+    @Test func onlyOneGlobalBannerShowsInPriorityOrder() {
+        let update = (version: "9.9.9", url: URL(string: "https://example.com")!)
+        func banner(startup: Bool = false, online: Bool = true, notice: String? = nil, signIn: Bool = false) -> AppModel.GlobalBanner? {
+            AppModel.globalBanner(startupFailed: startup, online: online, notice: notice, isSignInReminder: signIn, update: update)
+        }
+        #expect(banner() == .update(version: "9.9.9", url: update.url))
+        #expect(banner(online: false) == nil)
+        #expect(banner(startup: true) == nil)
+        #expect(banner(notice: "Sign in", signIn: true) == .notice("Sign in"))
+        #expect(banner(online: false, notice: "Sign in", signIn: true) == nil)
+        #expect(banner(startup: true, notice: "Sign in", signIn: true) == nil)
+        // Any other notice is feedback the user must see, whatever else is going on.
+        #expect(banner(online: false, notice: "Could not save") == .notice("Could not save"))
+    }
 }

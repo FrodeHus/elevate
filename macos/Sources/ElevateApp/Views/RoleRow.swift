@@ -83,7 +83,7 @@ struct RoleRow: View {
                 SelectionStateLabel(key: role.key, assignment: assignment, showsReady: false)
             } else {
                 AssignmentControls(key: role.key, assignment: assignment, viewOnlyReason: viewOnlyReason, policy: role.policy, place: .roleList)
-                FavoriteStar(role: role, rowHovered: hovering)
+                FavoriteStar(role: role, rowHovered: hovering, context: spokenContext)
             }
         }
         .frame(minHeight: 34)

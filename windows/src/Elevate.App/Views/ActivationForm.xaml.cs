@@ -28,7 +28,7 @@ public sealed partial class ActivationForm : UserControl
     public ActivationForm()
     {
         InitializeComponent();
-        DialogWindows.ReasonFirst(Reason, SubmitButton, enterSubmits: false);
+        Reason.Loaded += (_, _) => FocusFirst();
         // In a row template nobody calls Bind: the form binds itself to its row while its card shows.
         DataContextChanged += (_, _) => SyncWithRow();
         RegisterPropertyChangedCallback(VisibilityProperty, (_, _) => SyncWithRow());
@@ -132,8 +132,7 @@ public sealed partial class ActivationForm : UserControl
                 DispatcherQueue.TryEnqueue(() =>
                 {
                     StartBringIntoView();
-                    // A review that ends access opens on Cancel.
-                    (model.ExtensionTarget(row.RoleKey) is null ? (Control)Reason : CancelButton).Focus(FocusState.Programmatic);
+                    FocusFirst();
                 });
             }
         }
@@ -149,6 +148,22 @@ public sealed partial class ActivationForm : UserControl
         }
     }
 
+    /// <summary>A review that ends access opens on Cancel, in the card and the window alike; anything else on the reason.</summary>
+    private void FocusFirst()
+    {
+        if (Extending)
+        {
+            CancelButton.Focus(FocusState.Programmatic);
+            return;
+        }
+
+        Reason.Focus(FocusState.Programmatic);
+        Reason.SelectAll();
+    }
+
+    /// <summary>Whether submitting ends the role's current access first (an extension review).</summary>
+    public bool Extending => _model is { } model && _key is { } key && model.ExtensionTarget(key) is not null;
+
     private void Fill(ActivationSession session)
     {
         _loading = true;
@@ -156,8 +171,10 @@ public sealed partial class ActivationForm : UserControl
         Duration.Maximum = policy.MaximumDuration;
         Duration.Duration = session.Duration;
         StartMode.SelectedIndex = session.ScheduleStart ? 1 : 0;
-        StartDate.Date = session.StartAt;
-        StartTime.Time = new TimeSpan(session.StartAt.Hour, session.StartAt.Minute - session.StartAt.Minute % 5, 0);
+        // The pickers show wall-clock time here, whatever offset the start was stored with.
+        var start = session.StartAt.ToLocalTime();
+        StartDate.Date = start;
+        StartTime.Time = new TimeSpan(start.Hour, start.Minute - start.Minute % 5, 0);
         Reason.Text = session.Justification;
         TicketNumber.Text = session.TicketNumber;
         TicketSystem.Text = session.TicketSystem;

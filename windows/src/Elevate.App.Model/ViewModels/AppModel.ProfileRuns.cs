@@ -55,8 +55,10 @@ public sealed partial class AppModel
     {
         var entry = new ProfileRun.Entry(expected, SummaryName(expected.RoleKey), ProfileAssignmentCompleted(expected));
         // The run's own instance when the entitlement has several, as the write picks it.
-        var current = Active.Instances(expected.RoleKey).FirstOrDefault(a => ProfileRun.Matches(expected, a))
-            ?? Active.GetValueOrDefault(expected.RoleKey);
+        var own = Active.Instances(expected.RoleKey).FirstOrDefault(a => ProfileRun.Matches(expected, a));
+        // Several live instances and none is the run's: which one replaced it cannot be told.
+        if (own is null && !entry.Completed && Active.HasSeveralActive(expected.RoleKey)) return ProfileRun.Disposition.Blocked(ReplacedOrAmbiguous);
+        var current = own ?? Active.GetValueOrDefault(expected.RoleKey);
         var disposition = entry.Disposition(current, at ?? DateTimeOffset.UtcNow);
         if (disposition.Kind != ProfileRun.DispositionKind.Ready) return disposition;
         if (Identity(expected.RoleKey.IdentityId) is null) return ProfileRun.Disposition.Blocked("Account unavailable");
@@ -64,6 +66,8 @@ public sealed partial class AppModel
         if (!IsOnline) return ProfileRun.Disposition.Blocked("Offline");
         return disposition;
     }
+
+    public const string ReplacedOrAmbiguous = "Assignment replaced or ambiguous";
 
     /// <summary>The review line for an entry; null when it is ready to deactivate.</summary>
     public string? DeactivationRefusal(ActiveAssignment expected, DateTimeOffset? at = null) => DeactivationDisposition(expected, at) switch
@@ -200,6 +204,9 @@ public sealed partial class AppModel
             var assignment = fresh.FirstOrDefault(a => ProfileRun.Matches(expected, a));
             if (assignment is null)
             {
+                // Several live instances and none is the run's: not handled, and nothing is written.
+                if (fresh.Count(a => a.RoleKey == key && a.Status.Kind == AssignmentStatusKind.Active && (a.EndDateTime is not { } end || end > now)) > 1)
+                    return ReplacedOrAmbiguous;
                 if (expected.Status.Kind == AssignmentStatusKind.Active || fresh.Any(a => a.RoleKey == key && a.Status.Kind == AssignmentStatusKind.Active))
                 {
                     CompleteSkippedAssignment(expected);

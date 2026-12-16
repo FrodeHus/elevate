@@ -101,7 +101,8 @@ internal sealed partial class AddRolesContent : UserControl
             foreach (var tenant in _model.TenantsFor(identity.Id))
             {
                 var roles = _model.RolesFor(tenant.Key)
-                    .Where(r => _kind is null || r.Key.Scope.Kind == _kind)
+                    // View-only rows could never run in a profile.
+                    .Where(r => (_kind is null || r.Key.Scope.Kind == _kind) && _model.CanSelect(r.Key))
                     .Where(r => PanelFilter.Matches(_search.Text, r, tenant.DisplayName, identity.Upn, new[] { _model.SubscriptionName(r.Key) ?? string.Empty }))
                     .OrderBy(r => r.Key.Scope.Kind)
                     .ThenBy(r => r.DisplayName, StringComparer.CurrentCultureIgnoreCase)

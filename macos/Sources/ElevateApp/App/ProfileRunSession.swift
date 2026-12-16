@@ -35,11 +35,13 @@ final class ProfileRunSession {
     var toActivate: [ProfilePlanItem] { items.filter { $0.disposition == .activate && !excluded.contains($0.roleKey) } }
     var needsTicket: Bool { toActivate.contains { $0.role?.policy.requiresTicket == true } }
     var justificationRequired: Bool { toActivate.contains { $0.role?.policy.requiresJustification == true } }
+    /// Why the chosen local start names no single instant; nil when it does or no start is chosen.
+    var startProblem: String? { scheduleStart ? LocalStart.problem(startAt) : nil }
     var canSubmit: Bool {
         !running && !finished && !toActivate.isEmpty
             && ManagedPolicy.justificationAccepted(justification, required: justificationRequired, minimum: minimumJustification)
             && (!needsTicket || !ticketNumber.trimmingCharacters(in: .whitespaces).isEmpty)
             // A start that has slipped into the past while the panel sat open is not submittable.
-            && !(scheduleStart && startAt <= Date.now)
+            && !(scheduleStart && startAt <= Date.now) && startProblem == nil
     }
 }

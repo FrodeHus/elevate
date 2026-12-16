@@ -22,6 +22,7 @@ public sealed class ProfileRunSession : ObservableObject
     private bool _finished;
     private bool _resultsSeen;
     private string? _failure;
+    private string? _startProblem;
 
     public ProfileRunSession(Guid profileId, IReadOnlyList<ProfilePlanItem> items, string justification)
     {
@@ -56,6 +57,24 @@ public sealed class ProfileRunSession : ObservableObject
     public bool ScheduleStart { get => _scheduleStart; set => SetProperty(ref _scheduleStart, value); }
 
     public DateTimeOffset StartAt { get => _startAt; set => SetProperty(ref _startAt, value); }
+
+    /// <summary>Why the chosen local start cannot be used; null when it names one instant.</summary>
+    public string? StartProblem { get => _startProblem; private set => SetProperty(ref _startProblem, value); }
+
+    /// <summary>
+    /// Takes the pickers' wall-clock start, at that date's own offset. A time the clock change
+    /// skips, or one it repeats, is refused and the previous start kept until another is chosen.
+    /// </summary>
+    public void SetLocalStart(DateTime local, TimeZoneInfo? zone = null)
+    {
+        zone ??= TimeZoneInfo.Local;
+        local = DateTime.SpecifyKind(local, DateTimeKind.Unspecified);
+        StartProblem = ActivationSession.LocalStartProblem(local, zone);
+        if (StartProblem is null)
+        {
+            StartAt = new DateTimeOffset(local, zone.GetUtcOffset(local));
+        }
+    }
 
     public bool Running { get => _running; internal set => SetProperty(ref _running, value); }
 
@@ -94,5 +113,5 @@ public sealed class ProfileRunSession : ObservableObject
         && Elevate.Core.Managed.ManagedPolicy.JustificationAccepted(Justification, JustificationRequired, MinimumJustification)
         && (!NeedsTicket || !string.IsNullOrWhiteSpace(TicketNumber))
         // A start that has slipped into the past while the flyout sat open is not submittable.
-        && !(ScheduleStart && StartAt <= now);
+        && !(ScheduleStart && (StartProblem is not null || StartAt <= now));
 }
