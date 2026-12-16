@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Windows: the activation form's status line, a long app registration name in **Add account**, the
+  **File saved** note before a reset, and the items in the reset report wrap instead of being cut off.
+
 ## [1.15.0] - 2026-12-16
 
 ### Added
@@ -317,8 +322,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   roles to select.
 - Windows: the activation form's MFA, approval and Conditional Access notes wrap onto a second
   line. Before, a long note was cut off at the edge of the form.
-- Windows: the activation form's status line, a long app registration name in **Add account**, the
-  **File saved** note before a reset, and the items in the reset report wrap instead of being cut off.
 - Windows, CLI: a client ID in braces or without dashes is refused as malformed, as on macOS.
   Previously it was accepted as a different registration, even when it was the one already in use.
 - CLI: `profiles rename` refuses a name your organization publishes, in any letter case, as
