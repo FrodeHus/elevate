@@ -278,6 +278,8 @@ public sealed partial class SettingsView : UserControl
         }
 
         SetupHost.Visibility = Vis(SetupHost.Content is not null);
+        // The pages underneath leave the tab order and the accessibility tree while covered.
+        Scroll.Visibility = Vis(SetupHost.Content is null);
     }
 
     // MARK: General

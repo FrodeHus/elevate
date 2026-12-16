@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Windows: **Add account** and an account's **App registration** page cover Settings → Accounts.
+  Before, the Accounts page showed through underneath them.
+
 ## [1.15.0] - 2026-12-16
 
 ### Added
