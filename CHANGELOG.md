@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Windows: the activation form's status line, a long app registration name in **Add account**, the
+  **File saved** note before a reset, and the items in the reset report wrap instead of being cut off.
+
 ## [1.15.0] - 2026-12-16
 
 ### Added
