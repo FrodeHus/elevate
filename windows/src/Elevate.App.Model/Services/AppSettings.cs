@@ -483,6 +483,21 @@ public sealed class AppSettings : ObservableObject
     public static string BrokerRedirectUri(string clientId) =>
         $"ms-appx-web://microsoft.aad.brokerplugin/{(clientId ?? string.Empty).Trim()}";
 
+    /// <summary>
+    /// What a client-id field keeps from pasted text: the one GUID in it when the text is not a GUID
+    /// by itself, as when a row of the Entra overview ("Application (client) ID : …") is copied.
+    /// </summary>
+    public static string PastedClientId(string text)
+    {
+        if (IsValidClientId(text))
+        {
+            return text;
+        }
+
+        var guids = System.Text.RegularExpressions.Regex.Matches(text, "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
+        return guids.Count == 1 ? guids[0].Value : text;
+    }
+
     public static bool IsValidClientId(string? value)
     {
         var trimmed = (value ?? string.Empty).Trim();

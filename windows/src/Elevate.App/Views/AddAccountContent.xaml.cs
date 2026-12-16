@@ -297,6 +297,14 @@ public sealed partial class AddAccountContent : UserControl
 
     private void OnClientIdChanged(object sender, TextChangedEventArgs e)
     {
+        if (sender is TextBox box && AppSettings.PastedClientId(box.Text) is var id && id != box.Text)
+        {
+            // Setting the text raises this again with the clean id.
+            box.Text = id;
+            box.SelectionStart = id.Length;
+            return;
+        }
+
         if (_filling)
         {
             return;

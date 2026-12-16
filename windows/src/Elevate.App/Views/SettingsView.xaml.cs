@@ -1050,6 +1050,14 @@ public sealed partial class SettingsView : UserControl
 
     private void OnDraftChanged(object sender, TextChangedEventArgs e)
     {
+        if (sender is TextBox box && AppSettings.PastedClientId(box.Text) is var id && id != box.Text)
+        {
+            // Setting the text raises this again with the clean id.
+            box.Text = id;
+            box.SelectionStart = id.Length;
+            return;
+        }
+
         SaveError.IsOpen = false;
         // Clearing the draft after a save raises this too, and must not take the confirmation away.
         if (Draft.Text.Length > 0)

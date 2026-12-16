@@ -308,6 +308,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   designed: **Use your organization's app** (Settings), **Use the shared Elevate app**, or **Other
   sign-in options**. Azure CLI, Azure PowerShell and the custom registrations now sit behind that
   last row instead of all appearing at once.
+- macOS, Windows: an application (client) ID pasted with surrounding text, such as a whole row
+  copied from the Entra overview, is reduced to the ID itself. Before, the field rejected it as
+  not a GUID.
 - macOS, Windows: **Select** is hidden on the welcome screen. Before, it opened select mode with no
   roles to select.
 - Windows: the activation form's MFA, approval and Conditional Access notes wrap onto a second

@@ -268,7 +268,7 @@ struct AddAccountView: View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Application (client) ID").font(.headline)
             // No prefilled sample: only an id the user typed here before.
-            TextField("Application (client) ID", text: text)
+            TextField("Application (client) ID", text: Binding(get: { text.wrappedValue }, set: { text.wrappedValue = AppSettings.pastedClientId($0) }))
                 .textFieldStyle(.roundedBorder).font(.body.monospaced()).labelsHidden()
                 .focused($focus, equals: screen)
                 .disabled(working)

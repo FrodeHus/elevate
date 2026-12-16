@@ -85,7 +85,7 @@ struct ChangeRegistrationView: View {
             .pickerStyle(.radioGroup)
             .labelsHidden()
             if chosen == .different {
-                TextField("Application (client) ID", text: Binding(get: { clientId }, set: { model.registrationDraft?.clientId = $0 }))
+                TextField("Application (client) ID", text: Binding(get: { clientId }, set: { model.registrationDraft?.clientId = AppSettings.pastedClientId($0) }))
                     .textFieldStyle(.roundedBorder)
                     .font(.body.monospaced())
                     .padding(.leading, 20)
