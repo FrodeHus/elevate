@@ -31,12 +31,14 @@
                     <Border Background="{ThemeResource ElevateRaisedBrush}" BorderBrush="{ThemeResource ElevateBorderBrush}"
                             BorderThickness="1" CornerRadius="8" Padding="16">
                         <StackPanel Spacing="8">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
+                            <!-- A Grid, not a horizontal StackPanel, so a long name wraps instead of running under the edge. -->
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                 <TextBlock x:Name="RegistrationName" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
-                                <Border x:Name="Recommended" Background="{ThemeResource ElevateSelectedBrush}" CornerRadius="6" Padding="8,2" VerticalAlignment="Center">
+                                <Border Grid.Column="1" x:Name="Recommended" Background="{ThemeResource ElevateSelectedBrush}" CornerRadius="6" Padding="8,2" VerticalAlignment="Center">
                                     <TextBlock Text="Recommended" FontSize="12" Foreground="{ThemeResource ElevateOnSelectedBrush}" />
                                 </Border>
-                            </StackPanel>
+                            </Grid>
                             <!-- What this kind of registration supports, not what the tenant has granted. -->
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <FontIcon Glyph="&#xE73E;" FontSize="14" Foreground="{ThemeResource ElevateAccentBrush}" AutomationProperties.AccessibilityView="Raw" />
