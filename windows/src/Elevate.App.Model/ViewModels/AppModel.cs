@@ -67,7 +67,8 @@ public sealed partial class AppModel : ObservableObject, IDisposable
     public string? PanelNotice(Func<string, bool> signInVisible)
     {
         if (Notice is null || Notice != _signInReminder) return Notice;
-        var missing = Identities.Where(i => NeedsSignIn(i.Id) && (!IsMethodAllowed(i.SignInMethod) || !signInVisible(i.Id)))
+        // An imported account was never signed in here; its card and the import result say what to do.
+        var missing = Identities.Where(i => NeedsSignIn(i.Id) && i.State is null && (!IsMethodAllowed(i.SignInMethod) || !signInVisible(i.Id)))
             .Select(i => i.Upn).ToArray();
         return missing.Length == 0 ? null : "Sign in again from Accounts: " + string.Join(", ", missing);
     }

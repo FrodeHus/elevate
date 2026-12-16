@@ -451,7 +451,8 @@ public sealed partial class AppModel
             Settings.IsClientIdManaged,
             string.Join(",", (Managed.AllowedSignInMethods ?? new HashSet<SignInMethodKind>()).Order()),
             string.Join(",", (AllowedTenantIds ?? new HashSet<string>()).Order(StringComparer.Ordinal)),
-            string.Join(",", PinnedTenantIds)));
+            string.Join(",", PinnedTenantIds)),
+        [.. ManagedProfiles.Select(p => p.Id)]);
 
     /// <summary>Opens the first conflict or registration not yet reviewed, or the given one.</summary>
     public void OpenImportItem(TransferPage page, int index = -1)

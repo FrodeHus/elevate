@@ -446,6 +446,7 @@ public sealed partial class TransferView : UserControl
             ("Configuration", null),
             ("Accounts", plan.AccountCounts),
             ("Tracked tenants", plan.TenantCounts),
+            ("Manual roles", plan.ManualRoleCounts),
             ("Personal profiles", plan.ProfileCounts),
             ("Favorites", plan.FavoriteCounts),
         ];
@@ -548,7 +549,10 @@ public sealed partial class TransferView : UserControl
         ?? _model.Identities.FirstOrDefault(i => i.Id == accountId)?.Upn ?? accountId;
 
     private string RoleName(ImportPlan plan, RoleKey key) =>
-        plan.ManualRoles.FirstOrDefault(m => m.Device == key)?.Wire.DisplayName ?? _model.SummaryName(key);
+        plan.ManualRoles.FirstOrDefault(m => m.Device == key)?.Wire.DisplayName
+        // Roles aren't loaded for an account that isn't signed in; a saved manual role still has its name.
+        ?? _model.ManualRoles(key.TenantKey).FirstOrDefault(m => m.Scope == key.Scope)?.DisplayName
+        ?? _model.SummaryName(key);
 
     /// <summary>The exact scope, then tenant and account: full resource IDs, never shortened.</summary>
     private string Where(ImportPlan plan, RoleKey key)

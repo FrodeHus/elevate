@@ -210,7 +210,8 @@ final class AppModel {
     /// Other notices, including failed retries, must always reach the user.
     var panelNotice: String? {
         guard notice != nil, notice == signInReminder else { return notice }
-        let missing = identities.filter { needsSignIn($0.id) && !visibleSignInActions.contains($0.id) }
+        // An imported account was never signed in here; its card and the import result say what to do.
+        let missing = identities.filter { needsSignIn($0.id) && $0.state == nil && !visibleSignInActions.contains($0.id) }
         guard !missing.isEmpty else { return nil }
         return "Sign in again from Accounts: " + missing.map(\.upn).joined(separator: ", ")
     }

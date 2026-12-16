@@ -422,6 +422,19 @@ public class ConfigurationTransferTests
     }
 
     [Fact]
+    public void ManagedIdsAreReserved()
+    {
+        var file = ConfigurationReader.Read(Shared("sample.json"));
+        var production = file.Profiles.Single(p => p.Name == "Production");
+        var plan = ImportPlan.Build(new AppState(), file, Open() with { ManagedProfileIds = [production.Id] });
+
+        var conflict = plan.Conflicts.Should().ContainSingle().Which;
+        conflict.Wire.Id.Should().Be(production.Id);
+        conflict.CanReplace.Should().BeFalse();
+        conflict.Reason.Should().Be(ImportPlan.ManagedName);
+    }
+
+    [Fact]
     public void PinOverflowMustBeResolvedAndExistingPinsStay()
     {
         var state = new AppState

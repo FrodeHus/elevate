@@ -25,7 +25,8 @@ public sealed record ImportPolicy(
     bool CanPin,
     string DefaultClientId,
     bool HideNotificationDetails,
-    string Stamp);
+    string Stamp,
+    IReadOnlyCollection<Guid>? ManagedProfileIds = null);
 
 public sealed class AccountItem(WireAccount wire, ImportStatus status, string? reason)
 {
@@ -275,7 +276,7 @@ public sealed class ImportPlan
             {
                 profiles.Add(new ProfileItem(p, entries, ImportStatus.Same, null, byId ?? byName, false, saveAs));
             }
-            else if (managed.Contains(name))
+            else if (managed.Contains(name) || (policy.ManagedProfileIds?.Contains(p.Id) ?? false))
             {
                 profiles.Add(new ProfileItem(p, entries, ImportStatus.Review, ManagedName, byId, false, saveAs));
             }
@@ -448,7 +449,8 @@ public sealed class ImportPlan
             var entries = p.Entries.Select(k => new ActivationProfile.Entry(k)).ToList();
             if (p.Adds)
             {
-                var copy = p.Status == ImportStatus.Review;
+                // A file can't take over an id already on this device, published or personal.
+                var copy = p.Status == ImportStatus.Review || next.Profiles.Any(d => d.Id == p.Wire.Id);
                 next.Profiles.Add(new ActivationProfile(copy ? Guid.NewGuid() : p.Wire.Id, copy ? p.SaveAsName.Trim() : p.Wire.Name, entries, null, p.Wire.Pinned && p.Pin));
                 if (copy)
                 {
