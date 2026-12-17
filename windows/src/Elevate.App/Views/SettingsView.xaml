@@ -489,8 +489,9 @@
         <!-- Export and Import configuration: whole pages with their own footers, over General. -->
         <ContentControl Grid.RowSpan="2" x:Name="TransferHost" Visibility="Collapsed"
                         HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
-        <!-- Add account and an account's App registration: whole pages with their own footers, over the rest. -->
-        <ContentControl Grid.RowSpan="2" x:Name="SetupHost" Visibility="Collapsed" Background="{ThemeResource ElevateSurfaceBrush}"
+        <!-- Add account and an account's App registration: whole pages with their own footers, over the rest.
+             A ContentPresenter, because a ContentControl's template does not paint Background and the page below showed through. -->
+        <ContentPresenter Grid.RowSpan="2" x:Name="SetupHost" Visibility="Collapsed" Background="{ThemeResource ElevateSurfaceBrush}"
                         HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
     </Grid>
 </UserControl>
