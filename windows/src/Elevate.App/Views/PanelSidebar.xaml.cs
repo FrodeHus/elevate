@@ -170,7 +170,7 @@ public sealed partial class PanelSidebar : UserControl
             {
                 var mark = model.SidebarMark(tenant.Key);
                 sb.Append("|t:").Append(tenant.Key).Append(':').Append(tenant.DisplayName).Append(':').Append(mark.Kind).Append(mark.Count)
-                    .Append(':').Append(TenantTip(model, tenant));
+                    .Append(':').Append(TenantTip(model, tenant)).Append(':').Append(model.Busy.Contains(tenant.Key));
             }
         }
 
@@ -579,13 +579,27 @@ public sealed partial class PanelSidebar : UserControl
             TenantMarkKind.Error => ", needs attention",
             _ => string.Empty,
         };
-        var button = Row(selected, height: 28, tenant.DisplayName + state, () => model.Select(new PanelSelection.Tenant(key)));
+        var syncing = model.Busy.Contains(key);
+        var button = Row(selected, height: 28, tenant.DisplayName + (syncing ? ", syncing" : string.Empty) + state, () => model.Select(new PanelSelection.Tenant(key)));
         FrameworkElement? trailing = mark.Kind switch
         {
             TenantMarkKind.Active => Count(mark.Count, selected),
             TenantMarkKind.Error => Icon("\uE7BA", 12, selected ? OnAccent : "ElevateDangerBrush"),
             _ => null,
         };
+        if (syncing)
+        {
+            var ring = new ProgressRing { Width = 12, Height = 12, IsActive = true };
+            ToolTipService.SetToolTip(ring, "Syncing");
+            var both = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
+            both.Children.Add(ring);
+            if (trailing is not null)
+            {
+                both.Children.Add(trailing);
+            }
+
+            trailing = both;
+        }
         button.Content = Line(TenantMonogram.Create(tenant.DisplayName, tenant.TenantId, 16, tenant.LogoUrl, tenant.DarkLogoUrl), Label(tenant.DisplayName, selected ? OnAccent : "TextFillColorPrimaryBrush", semibold: false), trailing);
         ToolTipService.SetToolTip(button, TenantTip(model, tenant));
         return button;

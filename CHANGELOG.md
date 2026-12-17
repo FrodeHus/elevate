@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- macOS, Windows: each tenant in the sidebar shows a small spinner while it is syncing, so you can
+  see which tenants are still being read.
+
+### Changed
+
+- macOS, Windows: **Refresh** on a tenant's page now reads only that tenant, so it finishes much
+  sooner. On **All tenants** and every other page it still refreshes every tenant.
+
 ### Fixed
 
 - Windows: the activation form's status line, a long app registration name in **Add account**, the

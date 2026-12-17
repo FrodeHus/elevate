@@ -159,10 +159,10 @@ struct PanelHeader: View {
                 .accessibilityLabel("Select roles")
             }
             Button {
-                // On the packages page the one Refresh reloads the packages, not the roles.
-                if showsAccessPackages { model.accessPackagesReload += 1 } else { Task { await model.refreshAll(userInitiated: true) } }
+                // On the packages page the one Refresh reloads the packages, not the roles; on a tenant view, only that tenant.
+                if showsAccessPackages { model.accessPackagesReload += 1 } else { Task { await model.refreshAll(userInitiated: true, only: tenantKey) } }
             } label: {
-                // The spinner takes the icon's place while any tenant is being read, whichever view is showing.
+                // The spinner takes the icon's place while the tenant shown (or, elsewhere, any tenant) is being read.
                 if refreshing { ProgressView().controlSize(.small) } else { Image(systemName: "arrow.clockwise") }
             }
                 .keyboardShortcut("r")
@@ -188,6 +188,7 @@ struct PanelHeader: View {
     private var showsAccessPackages: Bool { model.accessPackagesTenant != nil && tenantKey != nil }
     private var refreshing: Bool {
         if showsAccessPackages, let tenantKey { return model.accessPackagesPolling.contains(tenantKey) }
+        if let tenantKey { return model.busy.contains(tenantKey) }
         return !model.busy.isEmpty
     }
 

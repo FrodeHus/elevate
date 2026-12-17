@@ -101,6 +101,22 @@ public class AppModelRefreshTests
     }
 
     [Fact]
+    public async Task RefreshOnATenantViewReadsOnlyThatTenant()
+    {
+        var other = Sample.Tenant(tenantId: "other-tenant", name: "Fabrikam");
+        var state = new AppState { Identities = [Sample.Identity()], Tenants = [Sample.Tenant(), other] };
+        using var test = await TestModel.BootstrappedAsync(state);
+        var before = test.Model.LastRefresh;
+
+        await test.Model.RefreshAllAsync(userInitiated: true, only: other.Key);
+
+        test.Model.Roles.Should().ContainKey(other.Key);
+        test.Model.Roles.Should().NotContainKey(Sample.TenantKey);
+        // The timer still owes the other tenants their refresh.
+        test.Model.LastRefresh.Should().Be(before);
+    }
+
+    [Fact]
     public void TheGroupsOffNoteBlamesConsentOnlyWhenGraphDid()
     {
         var consent = Elevate.App.ViewModels.AppModel.GroupsOffReason(new PimException(PimErrorKind.ConsentRequired), ownApp: true);
