@@ -49,7 +49,7 @@ internal sealed class DeactivationContent : UserControl
         _model = model;
         ProfileId = profileId;
         _runs = [.. model.ProfileRuns(profileId)];
-        var resources = Application.Current.Resources;
+        var resources = Shell.ThemeController.Current;
         var secondary = (Brush)resources["TextFillColorSecondaryBrush"];
         var root = new Grid { Padding = new Thickness(12, 12, 12, 8), RowSpacing = 8 };
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -130,7 +130,7 @@ internal sealed class DeactivationContent : UserControl
             return;
         }
 
-        var resources = Application.Current.Resources;
+        var resources = Shell.ThemeController.Current;
         var shared = _model.ProfileRunSharedEntries(run);
         foreach (var tenant in run.Entries.Select(e => e.Assignment.RoleKey.TenantKey).Distinct())
         {
@@ -203,7 +203,7 @@ internal sealed class DeactivationContent : UserControl
     private void Refresh()
     {
         if (_running) return;
-        var resources = Application.Current.Resources;
+        var resources = Shell.ThemeController.Current;
         foreach (var row in _rows)
         {
             var handled = !row.Done && _model.ProfileAssignmentCompleted(row.Assignment);
@@ -243,7 +243,7 @@ internal sealed class DeactivationContent : UserControl
         {
             row.Error = null;
             row.Status.Text = "Deactivating…";
-            row.Status.Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
+            row.Status.Foreground = (Brush)Shell.ThemeController.Resource("TextFillColorSecondaryBrush");
             row.Icon.SetPhase(ActivationIconPhase.Working);
             try
             {

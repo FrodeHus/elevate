@@ -64,7 +64,7 @@ struct ProfileRunContent: View {
         let caption = Text(RunFormText.skipNote)
             .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         let activate = Button(isFavorite ? "Activate" : "Activate \(session.toActivate.count)") { Task { await model.submitRun(profileId) } }
-            .buttonStyle(.borderedProminent).disabled(!session.canSubmit)
+            .panelProminent().disabled(!session.canSubmit)
         if compact {
             VStack(alignment: .leading, spacing: 8) {
                 if !isFavorite {
@@ -93,7 +93,7 @@ struct ProfileRunContent: View {
 
     @ViewBuilder private func doneOrCancel(_ session: ProfileRunSession, _ onDone: @escaping () -> Void) -> some View {
         if session.finished {
-            Button("Done", action: onDone).keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
+            Button("Done", action: onDone).keyboardShortcut(.defaultAction).panelProminent()
         } else {
             Button("Cancel", action: onDone).keyboardShortcut(.cancelAction).disabled(session.running)
         }
@@ -226,7 +226,7 @@ struct ProfileRunFooter: View {
             let noun = "role\(n == 1 ? "" : "s")"
             RunFooterBar(text: "\(n) \(noun) selected") {
                 Button("Activate \(n) \(noun)") { Task { await model.submitRun(profileId) } }
-                    .buttonStyle(.borderedProminent).controlSize(.large)
+                    .panelProminent().controlSize(.large)
                     .disabled(!session.canSubmit).keyboardShortcut(.defaultAction)
             }
         }

@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- macOS, Windows: **Settings → General → Theme** keeps Elevate in **Light** or **Dark** whatever
+  the system uses, or switches to **Neumorphism**: opaque surfaces, raised buttons and recessed
+  fields, with its own Follow system, Light or Dark choice. **Follow system** stays the default.
+  The theme applies at once, is kept on this device only, and Reset Elevate clears it.
 - macOS, Windows: each tenant in the sidebar shows a small spinner while it is syncing, so you can
   see which tenants are still being read.
 
@@ -19,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Windows: the Elevate mark beside the name in the panel is the same as on macOS, and the welcome
+  screen shows the app icon.
 - Windows: the activation form's status line, a long app registration name in **Add account**, the
   **File saved** note before a reset, and the items in the reset report wrap instead of being cut off.
 - Windows: **Add account** and an account's **App registration** page cover Settings → Accounts.

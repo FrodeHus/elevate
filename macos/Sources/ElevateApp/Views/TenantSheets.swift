@@ -43,7 +43,7 @@ struct AddTenantView: View {
                 // In the panel Escape already backs out of this page; a second handler would fight it.
                 Button("Cancel") { close() }.disabled(working)
                 Button("Add tenant") { Task { await add() } }
-                    .buttonStyle(.borderedProminent)
+                    .panelProminent()
                     .disabled(working || trimmed.isEmpty)
             }
             .padding(12)
@@ -121,7 +121,7 @@ struct DiscoverTenantsView: View {
                 // In the panel Escape already backs out of this page; a second handler would fight it.
                 Button("Cancel") { close() }
                 Button(commitTitle) { Task { await track() } }
-                    .buttonStyle(.borderedProminent)
+                    .panelProminent()
                     .disabled(chosen.isEmpty || working)
             }
             .padding(12)

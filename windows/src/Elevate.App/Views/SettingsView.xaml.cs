@@ -71,13 +71,14 @@ public sealed partial class SettingsView : UserControl
         // The final destructive verb in the critical fill; Cancel stays neutral.
         foreach (var state in (string[])["", "PointerOver", "Pressed"])
         {
-            ResetConfirm.Resources["AccentButtonBackground" + state] = Application.Current.Resources["ElevateCriticalBrush"];
-            ResetConfirm.Resources["AccentButtonForeground" + state] = Application.Current.Resources["ElevateOnPrimaryBrush"];
+            ResetConfirm.Resources["AccentButtonBackground" + state] = Shell.ThemeController.Resource("ElevateCriticalBrush");
+            ResetConfirm.Resources["AccentButtonForeground" + state] = Shell.ThemeController.Resource("ElevateOnPrimaryBrush");
         }
 
         Version.Text = VersionText();
         SyncStartup();
         SyncNotifications();
+        SyncTheme();
         SyncHotKey();
         UpdateDraft();
         ApplyManaged();
@@ -90,9 +91,11 @@ public sealed partial class SettingsView : UserControl
             Sync();
         };
         Unloaded += (_, _) => _model.Changed -= OnModelChanged;
+        // Rows built in code pick their brushes when drawn: a theme change redraws them.
+        ActualThemeChanged += (_, _) => Sync();
     }
 
-    private static Brush Res(string key) => (Brush)Application.Current.Resources[key];
+    private static Brush Res(string key) => (Brush)Shell.ThemeController.Resource(key);
 
     private static Visibility Vis(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
 
@@ -430,6 +433,49 @@ public sealed partial class SettingsView : UserControl
         await _model.SetHideNotificationDetailsAsync(HideNotificationDetails.IsOn);
     }
 
+    private static readonly string[] ThemeSummaries =
+    [
+        "Match the Windows app mode, and follow it when it changes.",
+        "Keep Elevate light when Windows switches to dark mode.",
+        "Keep Elevate dark when Windows switches to light mode.",
+        "Use soft shadows and recessed controls.",
+    ];
+
+    /// <summary>Mirrors the theme choice; programmatic updates do not count as the user picking.</summary>
+    private void SyncTheme()
+    {
+        _syncingToggle = true;
+        var theme = _model.Settings.Theme;
+        ThemePicker.SelectedIndex = (int)theme;
+        ThemeSummary.Text = ThemeSummaries[(int)theme];
+        NeumorphismAppearance.SelectedIndex = (int)_model.Settings.NeumorphismAppearance;
+        NeumorphismAppearance.Visibility = theme == AppTheme.Neumorphism ? Visibility.Visible : Visibility.Collapsed;
+        _syncingToggle = false;
+    }
+
+    private void OnThemeChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_syncingToggle || ThemePicker.SelectedIndex < 0)
+        {
+            return;
+        }
+
+        _model.Settings.Theme = (AppTheme)ThemePicker.SelectedIndex;
+        SyncTheme();
+        // The theme flip rebuilds nothing here; keep the keyboard on the picker.
+        ThemePicker.Focus(FocusState.Programmatic);
+    }
+
+    private void OnNeumorphismAppearanceChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_syncingToggle || NeumorphismAppearance.SelectedIndex < 0)
+        {
+            return;
+        }
+
+        _model.Settings.NeumorphismAppearance = (ThemeAppearance)NeumorphismAppearance.SelectedIndex;
+    }
+
     private void SyncStartup()
     {
         _syncingToggle = true;
@@ -500,7 +546,7 @@ public sealed partial class SettingsView : UserControl
     {
         var accounts = _model.SettingsAccounts(AccountSearch.Text);
         var sb = new StringBuilder();
-        sb.Append(_model.IsOnline).Append(ActualTheme).Append(_model.Identities.Count);
+        sb.Append(_model.IsOnline).Append(Shell.ThemeController.IsDark).Append(_model.Identities.Count);
         foreach (var (identity, tenants) in accounts)
         {
             var id = identity.Id;
@@ -681,7 +727,7 @@ public sealed partial class SettingsView : UserControl
 
         var more = new Button
         {
-            Style = (Style)Application.Current.Resources["SubtleButtonStyle"],
+            Style = (Style)Shell.ThemeController.Resource("SubtleButtonStyle"),
             Content = new FontIcon { Glyph = "\uE712", FontSize = 14 },
             Padding = new Thickness(8, 6, 8, 6),
             VerticalAlignment = VerticalAlignment.Center,
@@ -761,7 +807,7 @@ public sealed partial class SettingsView : UserControl
         }
 
         var tracked = _model.TenantsFor(id).ToDictionary(t => t.TenantId);
-        var signature = string.Join(',', tracked.Keys.Order()) + ActualTheme;
+        var signature = string.Join(',', tracked.Keys.Order()) + Shell.ThemeController.IsDark;
         if (!force && signature == _discoverSignature)
         {
             return;

@@ -208,7 +208,7 @@ public sealed partial class RunProfileContent : UserControl
         var model = _model!;
         _rows.Clear();
         Rows.Children.Clear();
-        var divider = (Brush)Application.Current.Resources["DividerStrokeColorDefaultBrush"];
+        var divider = (Brush)Shell.ThemeController.Resource("DividerStrokeColorDefaultBrush");
         foreach (var tenantKey in session.Items.Select(i => i.RoleKey.TenantKey).Distinct())
         {
             var box = TenantGroupBox.Create(model, tenantKey, out var boxRows);
@@ -284,7 +284,7 @@ public sealed partial class RunProfileContent : UserControl
 
     private void UpdateStatus(Row row, ProfileRunSession session)
     {
-        var resources = Application.Current.Resources;
+        var resources = Shell.ThemeController.Current;
         var item = session.Items.FirstOrDefault(i => i.RoleKey == row.Key);
         var status = row.Status;
         var secondary = (Brush)resources["TextFillColorSecondaryBrush"];

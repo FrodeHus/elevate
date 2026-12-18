@@ -125,7 +125,7 @@ struct AddAccountView: View {
             }
             .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.borderedProminent).controlSize(.large)
+        .panelProminent().controlSize(.large)
         .keyboardShortcut(.defaultAction)
         .disabled(!canSubmit)
         .focused($focus, equals: .defaultSignIn)
@@ -336,11 +336,11 @@ struct AddAccountView: View {
             }
             if current == .sharedApp {
                 Button(SharedAppConsent.confirmLabel) { applySharedApp() }
-                    .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent).controlSize(.large)
+                    .keyboardShortcut(.defaultAction).panelProminent().controlSize(.large)
             }
             if current != .defaultSignIn, method != nil {
                 Button("Sign in") { submit() }
-                    .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent).controlSize(.large)
+                    .keyboardShortcut(.defaultAction).panelProminent().controlSize(.large)
                     .disabled(!canSubmit)
             }
         }

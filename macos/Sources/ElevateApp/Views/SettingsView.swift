@@ -71,6 +71,7 @@ struct SettingsView: View {
             case .about: AboutSettings()
             }
         }
+        .panelFormBackground()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(PanelTheme.surface)
     }
@@ -104,12 +105,35 @@ struct SettingsSearchField: View {
             }
         }
         .padding(.horizontal, 9).padding(.vertical, 6)
-        .background(PanelTheme.raised, in: RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(PanelTheme.border))
+        .fieldChrome()
     }
 }
 
 // MARK: General
+
+/// Theme, and for Neumorphism its own Appearance. Applied at once, on this Mac only.
+private struct ThemeSection: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var settings = model.settings
+        let theme = settings.theme
+        Section("Appearance") {
+            Picker("Theme", selection: $settings.theme) {
+                ForEach(ElevateTheme.allCases) { Text($0.label).tag($0) }
+            }
+            .pickerStyle(.menu)
+            Text(theme.summary).font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if theme.isCustom {
+                LabeledContent("Appearance") {
+                    SegmentedChoice(title: "\(theme.label) appearance", selection: $settings.neumorphismAppearance,
+                                    options: ThemeAppearance.allCases.map { ($0, $0.label) })
+                }
+            }
+        }
+    }
+}
 
 private struct GeneralSettings: View {
     @Environment(AppModel.self) private var model
@@ -120,6 +144,7 @@ private struct GeneralSettings: View {
 
     var body: some View {
         Form {
+            ThemeSection()
             Section("Startup") {
                 // An explicit setter, not `$launchAtLogin`: mirroring the system state in
                 // `onAppear` must not look like the user flipping the switch.
@@ -239,7 +264,7 @@ private struct AccountSettings: View {
                 HStack(spacing: 8) {
                     SettingsSearchField(prompt: "Search accounts or tenants", text: $query)
                     Button("Add account…") { model.openAddAccount() }
-                    .buttonStyle(.borderedProminent)
+                    .panelProminent()
                 }
                 if !model.isOnline {
                     Label("Offline · showing what was last read", systemImage: "wifi.slash")
@@ -427,7 +452,7 @@ private struct RegistrationSettings: View {
                     draft = AppSettings.sharedClientId
                     model.reviewingSharedApp = false
                 }
-                .buttonStyle(.borderedProminent)
+                .panelProminent()
             }
             .padding(12)
         }
@@ -484,7 +509,7 @@ private struct RegistrationSettings: View {
                         Spacer()
                         Button("Cancel") { reset() }.disabled(!isChanged)
                         Button("Change registration") { apply(reviewed: affected) }
-                            .buttonStyle(.borderedProminent)
+                            .panelProminent()
                             .disabled(!isValid || !isChanged || model.isRequestInFlight)
                     }
                 }

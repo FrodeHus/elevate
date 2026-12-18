@@ -6,6 +6,10 @@ struct RouteWindow: View {
     let route: PanelRoute
 
     var body: some View {
+        page.elevateTheme(model.settings.themePolicy)
+    }
+
+    @ViewBuilder private var page: some View {
         // A form from before a reset must not act on anything: everything it shows is being removed.
         if model.resetPhase != nil {
             Text("Resetting Elevate…").padding(24)

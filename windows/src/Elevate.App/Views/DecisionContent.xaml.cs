@@ -146,7 +146,7 @@ public sealed partial class DecisionContent : UserControl
                 FontSize = 13,
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 6, 0, 0),
-                Foreground = (Brush)Application.Current.Resources["ElevateAttentionBrush"],
+                Foreground = (Brush)Shell.ThemeController.Resource("ElevateAttentionBrush"),
             });
             RefreshButton.Visibility = Visibility.Visible;
             RefreshButton.IsEnabled = !_refreshing && _model.IsOnline;
@@ -220,7 +220,7 @@ public sealed partial class DecisionContent : UserControl
         var grid = new Grid { ColumnSpacing = 12 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(96) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.Children.Add(new TextBlock { Text = label, FontSize = 13, Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"] });
+        grid.Children.Add(new TextBlock { Text = label, FontSize = 13, Foreground = (Brush)Shell.ThemeController.Resource("TextFillColorSecondaryBrush") });
         var text = new TextBlock { Text = value, FontSize = 13, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
         if (bold) text.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
         if (mono) text.FontFamily = new FontFamily("Cascadia Mono, Consolas");
@@ -339,7 +339,7 @@ public sealed partial class DecisionContent : UserControl
                 Text = "The requester has access only after every approval stage is complete and the service has provisioned it.",
                 FontSize = 13,
                 TextWrapping = TextWrapping.Wrap,
-                Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+                Foreground = (Brush)Shell.ThemeController.Resource("TextFillColorSecondaryBrush"),
             });
         }
 

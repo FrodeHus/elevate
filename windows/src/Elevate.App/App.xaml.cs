@@ -119,12 +119,14 @@ public partial class App : Application
         UpdateTray();
 
         _flyout = new FlyoutWindow(Model!);
+        ThemeController.Register(_flyout);
         _ = StartAsync(initial: true);
     }
 
     private void Attach(AppModel model)
     {
         Model = model;
+        ThemeController.Bind(model.Settings, Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread());
         model.Changed += (_, _) =>
         {
             // A model a reset replaced may still finish work; it no longer drives the shell.
@@ -172,6 +174,7 @@ public partial class App : Application
         Attach(Live(_notifier!, _hotKeys!));
         Model!.Notice = AppModel.LocalDataResetNotice;
         _flyout = new FlyoutWindow(Model);
+        ThemeController.Register(_flyout);
         _drawnStatus = new PanelStatus(-1, false, false);
         _drawnApprovals = 0;
         UpdateTray();
@@ -423,6 +426,7 @@ public partial class App : Application
         }
 
         var window = create();
+        ThemeController.Register(window);
         _windows[key] = window;
         window.Closed += (_, _) => _windows.Remove(key);
         window.Activate();

@@ -16,13 +16,13 @@ enum PanelTheme {
 
     static let canvas = color(.canvas)
     /// Opaque behind the lists: nothing shows through a pinned header.
-    static let surface = color(.surface)
+    static let surface = PanelSurface(role: .surface)
     /// Behind the navigation only.
-    static let sidebar = color(.sidebar)
+    static let sidebar = PanelSurface(role: .sidebar)
     /// A heading band, a field, an editor: one step above the surface.
-    static let raised = color(.raised)
-    static let hover = color(.hover)
-    static let selected = color(.selected)
+    static let raised = PanelSurface(role: .raised)
+    static let hover = PanelSurface(role: .hover)
+    static let selected = PanelSurface(role: .selected)
     /// Decorative lines; `border` is the one that marks a control's edge.
     static let divider = color(.divider)
     static let border = color(.border)

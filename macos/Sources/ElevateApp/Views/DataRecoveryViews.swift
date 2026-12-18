@@ -98,7 +98,7 @@ struct ResetReviewView: View {
             Button("Cancel") { model.cancelResetReview() }
                 .focused($focus, equals: .cancel)
             Button("Reset Elevate") { model.confirmReset(shown: review.inventory) }
-                .buttonStyle(.borderedProminent)
+                .panelProminent()
                 .tint(PanelTheme.critical)
                 .focused($focus, equals: .reset)
         }
@@ -171,7 +171,7 @@ struct ResetStatusView: View {
             Text("Elevate is paused. If you quit, you can finish the reset the next time you open the app.")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {
-                Button("Retry cleanup") { model.retryReset() }.buttonStyle(.borderedProminent)
+                Button("Retry cleanup") { model.retryReset() }.panelProminent()
                 Button("Quit") { NSApp.terminate(nil) }
             }
             .controlSize(.large)

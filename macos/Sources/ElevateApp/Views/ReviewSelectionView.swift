@@ -186,6 +186,6 @@ struct SelectionBar: View {
 private struct Prominence: ViewModifier {
     let on: Bool
     func body(content: Content) -> some View {
-        if on { content.buttonStyle(.borderedProminent) } else { content.buttonStyle(.bordered) }
+        if on { content.panelProminent() } else { content.panelBordered() }
     }
 }

@@ -203,7 +203,7 @@ public sealed partial class ActivationForm : UserControl
         var extending = model.ExtensionTarget(key);
         SubmitButton.Content = PolicyNotes.SubmitTitle(current, session.ScheduleStart, extending is not null);
         // Ending access is not styled as a routine activation.
-        SubmitButton.Style = (Style)Application.Current.Resources[extending is null ? "AccentButtonStyle" : "DefaultButtonStyle"];
+        SubmitButton.Style = (Style)Shell.ThemeController.Resource(extending is null ? "AccentButtonStyle" : "DefaultButtonStyle");
         DurationLabel.Text = extending is null ? "Duration" : "New duration";
         ExtendWarning.IsOpen = extending is not null;
         ExtendWarning.Message = extending is null ? string.Empty

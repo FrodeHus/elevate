@@ -21,7 +21,7 @@ public sealed partial class ResetProgressView : UserControl
     private readonly TextBlock _status = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap };
     private readonly StackPanel _report = new() { Spacing = 12 };
     private readonly StackPanel _actions = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
-    private readonly Button _retry = new() { Content = "Retry cleanup", Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
+    private readonly Button _retry = new() { Content = "Retry cleanup", Style = (Style)Shell.ThemeController.Resource("AccentButtonStyle") };
     private readonly Button _quit = new() { Content = "Quit", MinWidth = 80 };
     private ResetPhase _shown;
     private ResetReport? _shownReport;
@@ -56,7 +56,7 @@ public sealed partial class ResetProgressView : UserControl
         };
     }
 
-    private static Brush Brush(string key) => (Brush)Application.Current.Resources[key];
+    private static Brush Brush(string key) => (Brush)Shell.ThemeController.Resource(key);
 
     public void Update()
     {

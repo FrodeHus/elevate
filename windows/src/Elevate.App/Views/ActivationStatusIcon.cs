@@ -89,7 +89,7 @@ public sealed class ActivationStatusIcon : Grid
         if (_phase == ActivationIconPhase.Hidden) { _timer.Stop(); return; }
         var sample = _playback.Sample(Now, !_settings.AnimationsEnabled);
         if (!sample.Animating) _timer.Stop();
-        var resources = Application.Current.Resources;
+        var resources = Shell.ThemeController.Current;
         var accent = ((SolidColorBrush)resources["AccentFillColorDefaultBrush"]).Color;
         var success = ((SolidColorBrush)resources["SystemFillColorSuccessBrush"]).Color;
         if (Data.Value is not { } motion)

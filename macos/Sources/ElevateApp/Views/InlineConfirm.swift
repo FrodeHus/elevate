@@ -76,7 +76,7 @@ private struct InlineConfirmCard: View {
                 // replaces read; Return activates it, never the destructive action beside it.
                 Button(cancelTitle, action: cancel)
                     .keyboardShortcut(.cancelAction)
-                    .buttonStyle(.borderedProminent)
+                    .panelProminent()
                     .focused($cancelFocused)
                 // `.destructive` alone does not tint a `.bordered` button on macOS; without an
                 // explicit tint this read identically to Cancel, losing the "this is dangerous" cue

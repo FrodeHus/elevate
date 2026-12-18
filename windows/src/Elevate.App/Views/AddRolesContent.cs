@@ -31,7 +31,7 @@ internal sealed partial class AddRolesContent : UserControl
         _model = model;
         ProfileId = profile.Id;
         _inProfile = profile.Entries.Select(e => e.RoleKey).ToHashSet();
-        var resources = Application.Current.Resources;
+        var resources = Shell.ThemeController.Current;
 
         var root = new Grid();
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -92,7 +92,7 @@ internal sealed partial class AddRolesContent : UserControl
     private void Fill()
     {
         _groups.Children.Clear();
-        var resources = Application.Current.Resources;
+        var resources = Shell.ThemeController.Current;
         var secondary = (Brush)resources["TextFillColorSecondaryBrush"];
         var divider = (Brush)resources["DividerStrokeColorDefaultBrush"];
         var any = false;
@@ -158,7 +158,7 @@ internal sealed partial class AddRolesContent : UserControl
 
     private Grid Row(EligibleRole role)
     {
-        var resources = Application.Current.Resources;
+        var resources = Shell.ThemeController.Current;
         var key = role.Key;
         var already = _inProfile.Contains(key);
         var viewOnly = key.Scope.Kind == RoleScopeKind.EntraDirectory ? _model.EntraViewOnlyReason(key.TenantKey) : null;

@@ -56,10 +56,10 @@ struct RequestPackageView: View {
                         NSWorkspace.shared.open(AccessPackageProvider.myAccessURL(tenantId: tenantKey.tenantId, packageId: package.id))
                         model.endPackageRequest()
                     }
-                    .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
+                    .keyboardShortcut(.defaultAction).panelProminent()
                 } else {
                     Button("Submit Request") { Task { await submit() } }
-                        .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent).disabled(!canSubmit)
+                        .keyboardShortcut(.defaultAction).panelProminent().disabled(!canSubmit)
                 }
             }
         }

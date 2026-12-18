@@ -80,7 +80,7 @@ struct AddRolesPicker: View {
             RunFooterBar(text: "\(picked.count) selected") {
                 Button("Cancel") { onAdd([]) }.controlSize(.large)
                 Button(picked.isEmpty ? "Add roles" : "Add \(Plural.count(picked.count, "role"))") { onAdd(Array(picked)) }
-                    .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent).controlSize(.large)
+                    .keyboardShortcut(.defaultAction).panelProminent().controlSize(.large)
                     .disabled(picked.isEmpty)
             }
         }

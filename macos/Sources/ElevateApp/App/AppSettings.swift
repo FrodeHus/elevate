@@ -41,6 +41,8 @@ final class AppSettings {
     static let dismissedTokenHintAccountsKey = "dismissedTokenHintAccounts"
     static let managedProfilesFetchedAtKey = "managedProfilesFetchedAt"
     static let hideNotificationDetailsKey = "hideNotificationDetails"
+    static let themeKey = "theme"
+    static let neumorphismAppearanceKey = "neumorphismAppearance"
     /// Written by Reset Elevate and never removed, so the legacy client id is not imported back.
     static let legacyImportBlockedKey = "legacyImportBlocked"
     /// Every key this class writes, older ones included; Reset Elevate removes them all.
@@ -49,7 +51,9 @@ final class AppSettings {
                             collapsedActiveKey, sidebarProfilesCollapsedKey, sidebarTenantsCollapsedKey,
                             seenApprovalsKey, seenApprovalIdsKey, hotKeyKey, hotKeyProfileKey, lastUpdateCheckKey,
                             panelWidthKey, panelHeightKey, dismissedUpdateVersionKey, dismissedTokenHintAccountsKey,
-                            managedProfilesFetchedAtKey, hideNotificationDetailsKey, "lastApprovalJustification"]
+                            managedProfilesFetchedAtKey, hideNotificationDetailsKey, themeKey, neumorphismAppearanceKey,
+                            // Written only by a pre-release build that had Liquid Glass.
+                            "glassAppearance", "lastApprovalJustification"]
 
     let defaults: UserDefaults   // internal for tests
 
@@ -266,6 +270,20 @@ final class AppSettings {
         didSet { defaults.set(hideNotificationDetails, forKey: Self.hideNotificationDetailsKey) }
     }
 
+    /// Settings → General → Theme, for this Mac only: not in exports, kept by Clear cache and import.
+    var theme: ElevateTheme {
+        didSet { defaults.set(theme.rawValue, forKey: Self.themeKey) }
+    }
+
+    /// Neumorphism's own Appearance choice, kept while another theme is in use.
+    var neumorphismAppearance: ThemeAppearance {
+        didSet { defaults.set(neumorphismAppearance.rawValue, forKey: Self.neumorphismAppearanceKey) }
+    }
+
+    var themePolicy: ThemePolicy {
+        ThemePolicy(theme: theme, neumorphismAppearance: neumorphismAppearance)
+    }
+
     init(defaults: UserDefaults = .standard, managed: ManagedConfiguration? = nil) {
         self.defaults = defaults
         self.managed = managed ?? ManagedConfiguration.load(from: ManagedPreferences(defaults: defaults))
@@ -309,6 +327,9 @@ final class AppSettings {
         dismissedTokenHintAccounts = Set(defaults.stringArray(forKey: Self.dismissedTokenHintAccountsKey) ?? [])
         managedProfilesFetchedAt = defaults.object(forKey: Self.managedProfilesFetchedAtKey) as? Date
         hideNotificationDetails = defaults.object(forKey: Self.hideNotificationDetailsKey) as? Bool ?? !upgrading
+        // Read only: an unknown value means Follow system, and stays stored until the user picks again.
+        theme = defaults.string(forKey: Self.themeKey).flatMap(ElevateTheme.init(rawValue:)) ?? .system
+        neumorphismAppearance = defaults.string(forKey: Self.neumorphismAppearanceKey).flatMap(ThemeAppearance.init(rawValue:)) ?? .system
         // Stored at once, so configuring the app later cannot turn a fresh install into an "upgrade".
         defaults.set(hideNotificationDetails, forKey: Self.hideNotificationDetailsKey)
     }

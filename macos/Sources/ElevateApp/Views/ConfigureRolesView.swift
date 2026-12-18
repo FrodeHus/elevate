@@ -38,7 +38,7 @@ struct ConfigureRolesView: View {
                     // Escape already steps back through the panel; a second handler would fight it.
                     Button("Cancel") { model.closeKnownRoles() }.controlSize(.large)
                     Button("Save") { model.saveKnownRoles(catalogue: catalogue) }
-                        .buttonStyle(.borderedProminent).controlSize(.large)
+                        .panelProminent().controlSize(.large)
                 }
             }
         }

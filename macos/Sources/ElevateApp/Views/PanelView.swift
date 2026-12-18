@@ -43,6 +43,7 @@ struct PanelView: View {
             updateScreen()
         }
         .onDisappear { dragStart = nil; dragSize = nil }
+        .elevateTheme(model.settings.themePolicy)
     }
 
     private var panel: some View {
@@ -52,6 +53,8 @@ struct PanelView: View {
                 PanelSidebar().behindSettings(model.showingSettings)
                 if model.showingSettings { SettingsSidebar() }
             }
+            // One material for whichever navigation is showing.
+            .navigationChrome()
             .frame(width: sidebarWidth)
             mainColumn.frame(width: panelWidth - sidebarWidth)
         }
@@ -180,8 +183,7 @@ struct PanelView: View {
                         }
                     }
                     .padding(.horizontal, 9).padding(.vertical, 6)
-                    .background(PanelTheme.raised, in: RoundedRectangle(cornerRadius: 8))
-                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(PanelTheme.border))
+                    .fieldChrome()
                     .padding(.horizontal, 12).padding(.bottom, 8)
                     if model.panelContent == .home { AccessBar() } else { PanelFilterBar() }
                 }
@@ -258,8 +260,8 @@ struct PanelView: View {
             }
             VStack(spacing: 0) {
                 if model.selectMode && model.selectionStep == nil && (model.panelContent.isRoleView || model.panelContent == .reviewSelection) {
-                    Divider()
-                    SelectionBar()
+                    if model.settings.themePolicy.style == .standard { Divider() }
+                    SelectionBar().contextualBarChrome()
                 }
                 Divider()
                 footer

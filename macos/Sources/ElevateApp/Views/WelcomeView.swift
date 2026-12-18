@@ -64,15 +64,15 @@ struct WelcomeView: View {
             Button {
                 model.openAddAccount()
             } label: { Text("Add account…").frame(maxWidth: .infinity) }
-                .buttonStyle(.borderedProminent).controlSize(.large)
+                .panelProminent().controlSize(.large)
         case .needsSettings:
             Button { model.openSettings(.registration) } label: { Text("Open Settings").frame(maxWidth: .infinity) }
-                .buttonStyle(.borderedProminent).controlSize(.large)
+                .panelProminent().controlSize(.large)
         default:
             // Only the organization's own help; never a way around its policy.
             if let branding = model.branding, let url = branding.supportDestination {
                 Link(destination: url) { Text("Contact \(branding.supportLabel)").frame(maxWidth: .infinity) }
-                    .buttonStyle(.borderedProminent).controlSize(.large)
+                    .panelProminent().controlSize(.large)
             }
         }
     }

@@ -53,7 +53,7 @@ public sealed class PackageRow
     };
 
     /// <summary>Request is the one prominent control; the rest stay quiet.</summary>
-    public Style ButtonStyle => (Style)Application.Current.Resources[Action == PackageRowAction.Request ? "SmallAccentButtonStyle" : "SmallButtonStyle"];
+    public Style ButtonStyle => (Style)Shell.ThemeController.Resource(Action == PackageRowAction.Request ? "SmallAccentButtonStyle" : "SmallButtonStyle");
 
     // MARK: Text
 

@@ -204,13 +204,13 @@ public sealed partial class AddAccountContent : UserControl
             Text = subtitle,
             FontSize = 12,
             TextWrapping = TextWrapping.Wrap,
-            Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+            Foreground = (Brush)Shell.ThemeController.Resource("TextFillColorSecondaryBrush"),
         });
         var icon = new FontIcon
         {
             Glyph = glyph,
             FontSize = 22,
-            Foreground = (Brush)Application.Current.Resources["ElevateAccentBrush"],
+            Foreground = (Brush)Shell.ThemeController.Resource("ElevateAccentBrush"),
             VerticalAlignment = VerticalAlignment.Center,
         };
         var chevron = new FontIcon { Glyph = "", FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
