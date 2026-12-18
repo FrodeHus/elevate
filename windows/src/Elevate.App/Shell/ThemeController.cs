@@ -1,10 +1,12 @@
 using System.ComponentModel;
+using System.Numerics;
 using Elevate.App.Services;
 using Microsoft.UI;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 using Windows.UI.ViewManagement;
 
@@ -25,7 +27,29 @@ internal static class ThemeController
     private static AppSettings? _settings;
     private static bool _started;
 
-    private sealed record Entry(Window Window, SystemBackdrop? Backdrop, Brush? Background);
+    private sealed record Entry(Window Window, SystemBackdrop? Backdrop, Brush? Background)
+    {
+        public bool Pending { get; set; }
+
+        public void OnLayout(object? sender, object e)
+        {
+            if (Pending || Window.Content is not UIElement root)
+            {
+                return;
+            }
+
+            Pending = true;
+            Window.DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+            {
+                Pending = false;
+                Shadows(root, _neumorphismOn && !Accessibility.HighContrast);
+            });
+        }
+    }
+
+    // Neumorphism's dark lower shadow. ThemeShadow draws behind the element it is set on (Windows 11, SDK 22000+).
+    private static readonly ThemeShadow Depth = new();
+    private static readonly Vector3 Raised = new(0, 0, 10);
 
     /// <summary>The theme Elevate's windows are drawn in now, for what is picked by hand (tenant logos).</summary>
     public static bool IsDark { get; private set; } = SystemIsDark;
@@ -147,6 +171,51 @@ internal static class ThemeController
         Apply(entry);
     }
 
+    /// <summary>Sets or clears the raised shadow on every button, dropdown and card under <paramref name="element"/>.</summary>
+    private static void Shadows(DependencyObject element, bool on)
+    {
+        if (element is UIElement ui)
+        {
+            var raise = on && ShouldRaise(element);
+            if (raise && ui.Shadow is null)
+            {
+                ui.Shadow = Depth;
+                ui.Translation = Raised;
+            }
+            else if (!raise && ReferenceEquals(ui.Shadow, Depth))
+            {
+                ui.Shadow = null;
+                ui.Translation = Vector3.Zero;
+            }
+        }
+
+        for (var i = VisualTreeHelper.GetChildrenCount(element) - 1; i >= 0; i--)
+        {
+            Shadows(VisualTreeHelper.GetChild(element, i), on);
+        }
+    }
+
+    // Filled controls and cards stand out; flat ones (links, icon and sidebar buttons, transparent fills) do not.
+    private static bool ShouldRaise(DependencyObject element) => element switch
+    {
+        HyperlinkButton or RadioButton or CheckBox => false,
+        // A segment (a toggle among toggles) is raised when selected, flat in its track otherwise, as on macOS.
+        ToggleButton t => t.IsChecked == true
+            || !(VisualTreeHelper.GetParent(t) is Panel row && row.Children.OfType<ToggleButton>().Skip(1).Any()),
+        ButtonBase b => Opaque(b.Background),
+        ComboBox c => Opaque(c.Background),
+        StackPanel { CornerRadius.TopLeft: >= 6 } p => p.BorderThickness.Left > 0 && Opaque(p.Background),
+        Grid { CornerRadius.TopLeft: >= 6 } g => g.BorderThickness.Left > 0 && Opaque(g.Background),
+        _ => false,
+    };
+
+    private static bool Opaque(Brush? brush) => brush switch
+    {
+        null => false,
+        SolidColorBrush solid => solid.Color.A > 0 && solid.Opacity > 0,
+        _ => true,
+    };
+
     private static void OnSettingChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(AppSettings.Theme) or nameof(AppSettings.NeumorphismAppearance))
@@ -188,6 +257,14 @@ internal static class ThemeController
 
         // Neumorphism is opaque: no Mica behind it.
         entry.Window.SystemBackdrop = neumorphism ? null : entry.Backdrop;
+        // Rows are rebuilt all the time: raise what is there now, and again after each layout pass.
+        root.LayoutUpdated -= entry.OnLayout;
+        if (neumorphism)
+        {
+            root.LayoutUpdated += entry.OnLayout;
+        }
+
+        Shadows(root, neumorphism);
         if (root is Panel panel)
         {
             panel.Background = neumorphism
