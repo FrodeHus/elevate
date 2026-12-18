@@ -551,7 +551,7 @@
             <!-- No account yet: one action, Add account, into the same window the sidebar opens. -->
             <ScrollViewer x:Name="WelcomeView" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
                 <StackPanel Padding="22,24,22,24" Spacing="10" HorizontalAlignment="Stretch">
-                    <views:ChevronGlyph Width="48" Height="48" HorizontalAlignment="Center" />
+                    <Image Source="ms-appx:///Assets/elevate-icon.png" Width="48" Height="48" HorizontalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
                     <TextBlock x:Name="WelcomeTitle" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center"
                                AutomationProperties.HeadingLevel="Level1" />
                     <!-- First run is where a user forms their idea of whose software this is, so the

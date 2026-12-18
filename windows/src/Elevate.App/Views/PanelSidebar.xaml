@@ -12,7 +12,7 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <StackPanel Orientation="Horizontal" Spacing="6" Margin="8,2,0,12">
-            <views:ChevronGlyph Width="16" Height="16" VerticalAlignment="Center" />
+            <views:ChevronGlyph Width="18" Height="18" VerticalAlignment="Center" />
             <TextBlock Text="Elevate" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
         </StackPanel>
         <ScrollViewer Grid.Row="1" x:Name="TenantsScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">

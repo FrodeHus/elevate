@@ -529,28 +529,20 @@ public static class TenantGroupBox
     }
 }
 
-/// <summary>The app icon's double chevron, drawn as vector paths in the accent colour.</summary>
+/// <summary>Elevate's mark beside its name: the same image as the macOS sidebar, in the accent colour.</summary>
 public sealed partial class ChevronGlyph : ContentControl
 {
     public ChevronGlyph()
     {
-        var accent = (Brush)Shell.ThemeController.Resource("AccentFillColorDefaultBrush");
-        var canvas = new Canvas { Width = 24, Height = 24 };
-        canvas.Children.Add(Chevron(accent, 5, 12, 1.0));
-        canvas.Children.Add(Chevron(accent, 5, 19, 0.5));
-        var viewbox = new Viewbox { Child = canvas, Stretch = Stretch.Uniform };
-        Content = viewbox;
+        // The macOS menu bar mark: its alpha is the shape (the lower chevron at 45 %), tinted with the accent.
+        var mark = new BitmapIcon { UriSource = new Uri("ms-appx:///Assets/elevate-mark.png"), ShowAsMonochrome = true };
+        void Paint() => mark.Foreground = (Brush)Shell.ThemeController.Resource("AccentFillColorDefaultBrush");
+        Paint();
+        ActualThemeChanged += (_, _) => Paint();
+        Content = mark;
         IsTabStop = false;
+        HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        VerticalContentAlignment = VerticalAlignment.Stretch;
+        AutomationProperties.SetAccessibilityView(this, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
     }
-
-    private static Polyline Chevron(Brush brush, double x, double y, double opacity) => new()
-    {
-        Points = [new Windows.Foundation.Point(x, y), new Windows.Foundation.Point(x + 7, y - 7), new Windows.Foundation.Point(x + 14, y)],
-        Stroke = brush,
-        StrokeThickness = 2.4,
-        StrokeStartLineCap = PenLineCap.Round,
-        StrokeEndLineCap = PenLineCap.Round,
-        StrokeLineJoin = PenLineJoin.Round,
-        Opacity = opacity,
-    };
 }

@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Windows: the Elevate mark beside the name in the panel is the same as on macOS, and the welcome
+  screen shows the app icon.
 - Windows: the activation form's status line, a long app registration name in **Add account**, the
   **File saved** note before a reset, and the items in the reset report wrap instead of being cut off.
 - Windows: **Add account** and an account's **App registration** page cover Settings → Accounts.

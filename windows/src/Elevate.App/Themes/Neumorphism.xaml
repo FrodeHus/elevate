@@ -14,31 +14,49 @@
             <SolidColorBrush x:Key="ElevateHoverBrush" Color="#DCE4EE" />
             <SolidColorBrush x:Key="ElevateSelectedBrush" Color="#D2E3F6" />
             <LinearGradientBrush x:Key="NeumorphismRaisedEdge" StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Color="#E6FFFFFF" Offset="0" />
-                <GradientStop Color="#85869BB5" Offset="1" />
+                <GradientStop Color="#FFFFFFFF" Offset="0" />
+                <GradientStop Color="#B3869BB5" Offset="1" />
             </LinearGradientBrush>
             <LinearGradientBrush x:Key="NeumorphismInsetEdge" StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Color="#85869BB5" Offset="0" />
-                <GradientStop Color="#E6FFFFFF" Offset="1" />
+                <GradientStop Color="#B3869BB5" Offset="0" />
+                <GradientStop Color="#FFFFFFFF" Offset="1" />
+            </LinearGradientBrush>
+            <!-- Convex fill (lit from the upper left) for raised controls, concave for recessed ones. -->
+            <LinearGradientBrush x:Key="NeumorphismRaisedFill" StartPoint="0,0" EndPoint="0,1">
+                <GradientStop Color="#F3F6FA" Offset="0" />
+                <GradientStop Color="#D8E0EA" Offset="1" />
+            </LinearGradientBrush>
+            <LinearGradientBrush x:Key="NeumorphismInsetFill" StartPoint="0,0" EndPoint="0,1">
+                <GradientStop Color="#D3DCE7" Offset="0" />
+                <GradientStop Color="#E9EEF5" Offset="1" />
             </LinearGradientBrush>
             <SolidColorBrush x:Key="NeumorphismInput" Color="#E1E9F3" />
             <!-- Lightweight styling, per theme so a theme flip re-resolves it: the WinUI controls keep their templates, keyboard and focus behaviour. -->
             <StaticResource x:Key="ElevateBorderBrush" ResourceKey="NeumorphismRaisedEdge" />
-            <StaticResource x:Key="ButtonBackground" ResourceKey="ElevateSurfaceBrush" />
+            <StaticResource x:Key="ButtonBackground" ResourceKey="NeumorphismRaisedFill" />
             <StaticResource x:Key="ButtonBackgroundPointerOver" ResourceKey="ElevateHoverBrush" />
-            <StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="NeumorphismInput" />
+            <StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="NeumorphismInsetFill" />
             <StaticResource x:Key="ButtonBorderBrush" ResourceKey="NeumorphismRaisedEdge" />
             <StaticResource x:Key="ButtonBorderBrushPointerOver" ResourceKey="NeumorphismRaisedEdge" />
             <StaticResource x:Key="ButtonBorderBrushPressed" ResourceKey="NeumorphismInsetEdge" />
-            <StaticResource x:Key="ToggleButtonBackground" ResourceKey="ElevateSurfaceBrush" />
+            <StaticResource x:Key="ToggleButtonBackground" ResourceKey="NeumorphismRaisedFill" />
             <StaticResource x:Key="ToggleButtonBorderBrush" ResourceKey="NeumorphismRaisedEdge" />
-            <StaticResource x:Key="ComboBoxBackground" ResourceKey="ElevateSurfaceBrush" />
+            <StaticResource x:Key="ComboBoxBackground" ResourceKey="NeumorphismRaisedFill" />
             <StaticResource x:Key="ComboBoxBorderBrush" ResourceKey="NeumorphismRaisedEdge" />
-            <StaticResource x:Key="TextControlBackground" ResourceKey="NeumorphismInput" />
-            <StaticResource x:Key="TextControlBackgroundPointerOver" ResourceKey="NeumorphismInput" />
+            <StaticResource x:Key="TextControlBackground" ResourceKey="NeumorphismInsetFill" />
+            <StaticResource x:Key="TextControlBackgroundPointerOver" ResourceKey="NeumorphismInsetFill" />
             <StaticResource x:Key="TextControlBackgroundFocused" ResourceKey="NeumorphismInput" />
             <StaticResource x:Key="TextControlBorderBrush" ResourceKey="NeumorphismInsetEdge" />
             <StaticResource x:Key="TextControlBorderBrushPointerOver" ResourceKey="NeumorphismInsetEdge" />
+            <!-- Defined in full, not as aliases: code reads these two, and an alias read from code answers in the light theme. -->
+            <LinearGradientBrush x:Key="ControlFillColorDefaultBrush" StartPoint="0,0" EndPoint="0,1">
+                <GradientStop Color="#D3DCE7" Offset="0" />
+                <GradientStop Color="#E9EEF5" Offset="1" />
+            </LinearGradientBrush>
+            <LinearGradientBrush x:Key="ControlStrokeColorDefaultBrush" StartPoint="0,0" EndPoint="1,1">
+                <GradientStop Color="#B3869BB5" Offset="0" />
+                <GradientStop Color="#FFFFFFFF" Offset="1" />
+            </LinearGradientBrush>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
             <SolidColorBrush x:Key="ElevateCanvasBrush" Color="#29303D" />
@@ -48,31 +66,49 @@
             <SolidColorBrush x:Key="ElevateHoverBrush" Color="#303846" />
             <SolidColorBrush x:Key="ElevateSelectedBrush" Color="#202D42" />
             <LinearGradientBrush x:Key="NeumorphismRaisedEdge" StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Color="#61646F84" Offset="0" />
-                <GradientStop Color="#B3040912" Offset="1" />
+                <GradientStop Color="#80646F84" Offset="0" />
+                <GradientStop Color="#E6040912" Offset="1" />
             </LinearGradientBrush>
             <LinearGradientBrush x:Key="NeumorphismInsetEdge" StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Color="#B3040912" Offset="0" />
-                <GradientStop Color="#61646F84" Offset="1" />
+                <GradientStop Color="#E6040912" Offset="0" />
+                <GradientStop Color="#80646F84" Offset="1" />
+            </LinearGradientBrush>
+            <!-- Convex fill (lit from the upper left) for raised controls, concave for recessed ones. -->
+            <LinearGradientBrush x:Key="NeumorphismRaisedFill" StartPoint="0,0" EndPoint="0,1">
+                <GradientStop Color="#353D4C" Offset="0" />
+                <GradientStop Color="#212833" Offset="1" />
+            </LinearGradientBrush>
+            <LinearGradientBrush x:Key="NeumorphismInsetFill" StartPoint="0,0" EndPoint="0,1">
+                <GradientStop Color="#1C222C" Offset="0" />
+                <GradientStop Color="#2B3341" Offset="1" />
             </LinearGradientBrush>
             <SolidColorBrush x:Key="NeumorphismInput" Color="#242C38" />
             <!-- Lightweight styling, per theme so a theme flip re-resolves it: the WinUI controls keep their templates, keyboard and focus behaviour. -->
             <StaticResource x:Key="ElevateBorderBrush" ResourceKey="NeumorphismRaisedEdge" />
-            <StaticResource x:Key="ButtonBackground" ResourceKey="ElevateSurfaceBrush" />
+            <StaticResource x:Key="ButtonBackground" ResourceKey="NeumorphismRaisedFill" />
             <StaticResource x:Key="ButtonBackgroundPointerOver" ResourceKey="ElevateHoverBrush" />
-            <StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="NeumorphismInput" />
+            <StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="NeumorphismInsetFill" />
             <StaticResource x:Key="ButtonBorderBrush" ResourceKey="NeumorphismRaisedEdge" />
             <StaticResource x:Key="ButtonBorderBrushPointerOver" ResourceKey="NeumorphismRaisedEdge" />
             <StaticResource x:Key="ButtonBorderBrushPressed" ResourceKey="NeumorphismInsetEdge" />
-            <StaticResource x:Key="ToggleButtonBackground" ResourceKey="ElevateSurfaceBrush" />
+            <StaticResource x:Key="ToggleButtonBackground" ResourceKey="NeumorphismRaisedFill" />
             <StaticResource x:Key="ToggleButtonBorderBrush" ResourceKey="NeumorphismRaisedEdge" />
-            <StaticResource x:Key="ComboBoxBackground" ResourceKey="ElevateSurfaceBrush" />
+            <StaticResource x:Key="ComboBoxBackground" ResourceKey="NeumorphismRaisedFill" />
             <StaticResource x:Key="ComboBoxBorderBrush" ResourceKey="NeumorphismRaisedEdge" />
-            <StaticResource x:Key="TextControlBackground" ResourceKey="NeumorphismInput" />
-            <StaticResource x:Key="TextControlBackgroundPointerOver" ResourceKey="NeumorphismInput" />
+            <StaticResource x:Key="TextControlBackground" ResourceKey="NeumorphismInsetFill" />
+            <StaticResource x:Key="TextControlBackgroundPointerOver" ResourceKey="NeumorphismInsetFill" />
             <StaticResource x:Key="TextControlBackgroundFocused" ResourceKey="NeumorphismInput" />
             <StaticResource x:Key="TextControlBorderBrush" ResourceKey="NeumorphismInsetEdge" />
             <StaticResource x:Key="TextControlBorderBrushPointerOver" ResourceKey="NeumorphismInsetEdge" />
+            <!-- Defined in full, not as aliases: code reads these two, and an alias read from code answers in the light theme. -->
+            <LinearGradientBrush x:Key="ControlFillColorDefaultBrush" StartPoint="0,0" EndPoint="0,1">
+                <GradientStop Color="#1C222C" Offset="0" />
+                <GradientStop Color="#2B3341" Offset="1" />
+            </LinearGradientBrush>
+            <LinearGradientBrush x:Key="ControlStrokeColorDefaultBrush" StartPoint="0,0" EndPoint="1,1">
+                <GradientStop Color="#E6040912" Offset="0" />
+                <GradientStop Color="#80646F84" Offset="1" />
+            </LinearGradientBrush>
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
     <CornerRadius x:Key="ControlCornerRadius">10</CornerRadius>
