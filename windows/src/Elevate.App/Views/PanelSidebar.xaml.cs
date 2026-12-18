@@ -43,7 +43,7 @@ public sealed partial class PanelSidebar : UserControl
     public void Draw(AppModel model)
     {
         // The theme too: the rows read theme brushes when they are built.
-        var signature = Signature(model) + ActualTheme;
+        var signature = Signature(model) + Shell.ThemeController.IsDark;
         if (signature == _signature)
         {
             return;

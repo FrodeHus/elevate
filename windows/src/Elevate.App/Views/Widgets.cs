@@ -169,7 +169,6 @@ public sealed partial class SegmentedPivots : ContentControl
 
     public SegmentedPivots()
     {
-        var resources = Shell.ThemeController.Current;
         var grid = new Grid { ColumnSpacing = 2 };
         for (var i = 0; i < Tabs.Length; i++)
         {
@@ -204,15 +203,22 @@ public sealed partial class SegmentedPivots : ContentControl
             _buttons[i] = button;
         }
 
-        Content = new Border
+        var track = new Border
         {
             CornerRadius = new CornerRadius(8),
             Padding = new Thickness(3),
-            Background = (Brush)resources["ControlFillColorDefaultBrush"],
-            BorderBrush = (Brush)resources["ControlStrokeColorDefaultBrush"],
             BorderThickness = new Thickness(1),
             Child = grid,
         };
+        void Paint()
+        {
+            track.Background = (Brush)Shell.ThemeController.Resource("ControlFillColorDefaultBrush");
+            track.BorderBrush = (Brush)Shell.ThemeController.Resource("ControlStrokeColorDefaultBrush");
+        }
+
+        Paint();
+        ActualThemeChanged += (_, _) => Paint();
+        Content = track;
         Padding = new Thickness(0);
         IsTabStop = false;
         HorizontalContentAlignment = HorizontalAlignment.Stretch;

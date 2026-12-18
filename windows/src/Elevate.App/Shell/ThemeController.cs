@@ -31,7 +31,9 @@ internal static class ThemeController
     public static bool IsDark { get; private set; } = SystemIsDark;
 
     private static ResourceDictionary? _neumorphism;
+    private static ResourceDictionary? _controls;
     private static bool _neumorphismOn;
+    private static readonly Dictionary<(bool Dark, bool Neumorphism, string Key), object> Resolved = [];
 
     /// <summary>
     /// A resource for code that builds rows by hand, in the theme Elevate's windows are drawn in now.
@@ -40,37 +42,68 @@ internal static class ThemeController
     /// </summary>
     public static object Resource(string key)
     {
-        if (!Accessibility.HighContrast)
+        if (Accessibility.HighContrast)
         {
-            var theme = IsDark ? "Dark" : "Light";
-            if (_neumorphismOn && Find(_neumorphism ??= new ResourceDictionary { Source = NeumorphismSource }, theme, key) is { } neo)
-            {
-                return neo;
-            }
-
-            if (Find(Application.Current.Resources, theme, key) is { } found)
-            {
-                return found;
-            }
+            return Application.Current.Resources[key];
         }
 
-        return Application.Current.Resources[key];
+        var slot = (IsDark, _neumorphismOn, key);
+        if (!Resolved.TryGetValue(slot, out var value))
+        {
+            value = Themed(key) ?? Application.Current.Resources[key];
+            Resolved[slot] = value;
+        }
+
+        return value;
     }
 
     /// <summary>Indexer form of <see cref="Resource"/>, for code that holds the dictionary in a local.</summary>
     public static ThemedResources Current => default;
 
-    private static object? Find(ResourceDictionary dictionary, string theme, string key)
+    private static object? Themed(string key)
     {
-        if (dictionary.ThemeDictionaries.TryGetValue(theme, out var themed) && themed is ResourceDictionary t && t.TryGetValue(key, out var value))
+        var themes = IsDark ? new[] { "Dark", "Default" } : ["Light"];
+        if (_neumorphismOn && Find(_neumorphism ??= new ResourceDictionary { Source = NeumorphismSource }, themes, key) is { } neo)
         {
-            return value;
+            return Copy(neo);
+        }
+
+        if (Find(Application.Current.Resources, themes, key) is { } own)
+        {
+            return Copy(own);
+        }
+
+        // WinUI's own brushes come from a private copy: the live ones are shared with XAML, which
+        // recolours them for the application's theme.
+        return Find(_controls ??= new XamlControlsResources(), themes, key) is { } control ? Copy(control) : null;
+    }
+
+    private static object Copy(object value) =>
+        value is SolidColorBrush brush ? new SolidColorBrush(brush.Color) { Opacity = brush.Opacity } : value;
+
+    private static object? Find(ResourceDictionary dictionary, string[] themes, string key)
+    {
+        if (dictionary is XamlControlsResources && !ReferenceEquals(dictionary, _controls))
+        {
+            return null;
+        }
+
+        foreach (var theme in themes)
+        {
+            if (dictionary.ThemeDictionaries.TryGetValue(theme, out var themed) && themed is ResourceDictionary t && t.TryGetValue(key, out var value))
+            {
+                // A brush takes its colour by ThemeResource, which resolves in the application's theme:
+                // the theme's own colour entry (TextFillColorPrimaryBrush → TextFillColorPrimary) is right.
+                return value is SolidColorBrush brush && key.EndsWith("Brush", StringComparison.Ordinal) && t.TryGetValue(key[..^5], out var color) && color is Windows.UI.Color c
+                    ? new SolidColorBrush(c) { Opacity = brush.Opacity }
+                    : value;
+            }
         }
 
         // Later merged dictionaries win, as in XAML lookup.
         for (var i = dictionary.MergedDictionaries.Count - 1; i >= 0; i--)
         {
-            if (Find(dictionary.MergedDictionaries[i], theme, key) is { } merged)
+            if (Find(dictionary.MergedDictionaries[i], themes, key) is { } merged)
             {
                 return merged;
             }
@@ -88,7 +121,11 @@ internal static class ThemeController
         {
             _started = true;
             // Raised off the UI thread, for colour, accent and high-contrast changes alike.
-            Ui.ColorValuesChanged += (_, _) => queue.TryEnqueue(ApplyAll);
+            Ui.ColorValuesChanged += (_, _) => queue.TryEnqueue(() =>
+            {
+                Resolved.Clear();
+                ApplyAll();
+            });
         }
 
         if (_settings is not null)

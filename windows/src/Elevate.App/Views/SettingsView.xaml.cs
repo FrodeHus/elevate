@@ -91,6 +91,8 @@ public sealed partial class SettingsView : UserControl
             Sync();
         };
         Unloaded += (_, _) => _model.Changed -= OnModelChanged;
+        // Rows built in code pick their brushes when drawn: a theme change redraws them.
+        ActualThemeChanged += (_, _) => Sync();
     }
 
     private static Brush Res(string key) => (Brush)Shell.ThemeController.Resource(key);
@@ -544,7 +546,7 @@ public sealed partial class SettingsView : UserControl
     {
         var accounts = _model.SettingsAccounts(AccountSearch.Text);
         var sb = new StringBuilder();
-        sb.Append(_model.IsOnline).Append(ActualTheme).Append(_model.Identities.Count);
+        sb.Append(_model.IsOnline).Append(Shell.ThemeController.IsDark).Append(_model.Identities.Count);
         foreach (var (identity, tenants) in accounts)
         {
             var id = identity.Id;
@@ -805,7 +807,7 @@ public sealed partial class SettingsView : UserControl
         }
 
         var tracked = _model.TenantsFor(id).ToDictionary(t => t.TenantId);
-        var signature = string.Join(',', tracked.Keys.Order()) + ActualTheme;
+        var signature = string.Join(',', tracked.Keys.Order()) + Shell.ThemeController.IsDark;
         if (!force && signature == _discoverSignature)
         {
             return;
