@@ -296,7 +296,15 @@ view you came from, with its search, filters and selection as you left them.
   **Appearance** choice of its own (Follow system, Light or Dark) that Elevate remembers while you
   try other themes. The change applies at once, to the panel and every Elevate window, and only on
   this Mac or PC: exports, imports and **Clear cache** leave it alone, and **Reset Elevate** puts
-  it back to Follow system. Under high contrast, Neumorphism drops its shadows for outlines.
+  it back to Follow system. With **Increase contrast** on macOS, Neumorphism draws outlines
+  instead of shadows; under a Windows contrast theme, Elevate uses the contrast colours.
+
+  ![Settings, General: Theme set to Neumorphism, with its Appearance choice of Follow system, Light or Dark](images/tutorials/settings-theme.png)
+
+  ![The same setting on Windows, in the Theme card at the top of General](images/tutorials/windows-settings-theme.png)
+
+  ![The panel in Neumorphism: Contoso's Entra roles with raised buttons, a recessed search field and filter, on an opaque surface](images/tutorials/panel-neumorphism.png)
+
   General also has **Launch at login** (on Windows: **Start Elevate when I sign in**), which keeps
   Elevate in the menu bar or tray after a restart; macOS may ask you to approve it under System
   Settings, and Elevate says so under the toggle. **Check for updates** looks for a newer release;
