@@ -166,7 +166,7 @@ struct ActivationForm: View {
         let button = Button(PolicyNotes.submitTitle(for: session.role.policy, scheduled: session.scheduleStart, extending: extending != nil)) { submit() }
             .disabled(!session.canSubmit(extending: extending?.id) || !model.isOnline)
         // Ending access is not styled as a routine activation.
-        if extending != nil { button.buttonStyle(.bordered).tint(PanelTheme.critical) } else { button.buttonStyle(.borderedProminent) }
+        if extending != nil { button.buttonStyle(.bordered).tint(PanelTheme.critical) } else { button.panelProminent() }
     }
 
     private func note(_ text: String, _ symbol: String) -> some View {

@@ -51,7 +51,7 @@ public sealed partial class StatusDot : ContentControl
 
     private void Apply()
     {
-        var resources = Application.Current.Resources;
+        var resources = Shell.ThemeController.Current;
         var (fill, stroke) = Status switch
         {
             RowStatus.Active => ((Brush)resources["ElevateActiveBrush"], (Brush)resources["ElevateActiveBrush"]),
@@ -118,7 +118,7 @@ public sealed partial class Pill : ContentControl
     {
         _label.Text = Text;
         ToolTipService.SetToolTip(this, Tooltip);
-        var resources = Application.Current.Resources;
+        var resources = Shell.ThemeController.Current;
         switch (Tint)
         {
             case "Caution":
@@ -169,7 +169,7 @@ public sealed partial class SegmentedPivots : ContentControl
 
     public SegmentedPivots()
     {
-        var resources = Application.Current.Resources;
+        var resources = Shell.ThemeController.Current;
         var grid = new Grid { ColumnSpacing = 2 };
         for (var i = 0; i < Tabs.Length; i++)
         {
@@ -274,7 +274,7 @@ public sealed partial class ActivationButton : Button
 {
     public ActivationButton()
     {
-        var theme = Application.Current.Resources;
+        var theme = Shell.ThemeController.Current;
         Resources["ButtonBackgroundPointerOver"] = theme["AccentFillColorDefaultBrush"];
         Resources["ButtonForegroundPointerOver"] = theme["TextOnAccentFillColorPrimaryBrush"];
         Resources["ButtonBackgroundPressed"] = theme["AccentFillColorSecondaryBrush"];
@@ -293,7 +293,7 @@ public sealed partial class PrivilegedShield : ContentControl
         {
             Glyph = "\uEA18",
             FontSize = 13,
-            Foreground = (Brush)Application.Current.Resources["ElevateAttentionBrush"],
+            Foreground = (Brush)Shell.ThemeController.Resource("ElevateAttentionBrush"),
         };
         Padding = new Thickness(0);
         IsTabStop = false;
@@ -407,11 +407,10 @@ public static class TenantMonogram
 
     /// <summary>
     /// Most tenants draw their logo for the white sign-in page, so dark mode needs the dark one. Reads
-    /// the live system theme: the app's own RequestedTheme stays what it was at launch.
+    /// the theme Elevate's windows are drawn in (Settings → Theme), not the system's.
     /// </summary>
     public static Uri? Pick(Uri? logo, Uri? darkLogo) =>
-        new Windows.UI.ViewManagement.UISettings().GetColorValue(Windows.UI.ViewManagement.UIColorType.Background) == Colors.Black
-            ? darkLogo ?? logo : logo ?? darkLogo;
+        Shell.ThemeController.IsDark ? darkLogo ?? logo : logo ?? darkLogo;
 }
 
 public static class TenantGroupBox
@@ -420,7 +419,7 @@ public static class TenantGroupBox
     public static Border Create(AppModel model, TenantKey tenantKey, out StackPanel rows)
     {
         ArgumentNullException.ThrowIfNull(model);
-        var resources = Application.Current.Resources;
+        var resources = Shell.ThemeController.Current;
         var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Padding = new Thickness(10, 6, 10, 4) };
         header.Children.Add(TenantMonogram.Create(model.Tenant(tenantKey)?.DisplayName ?? tenantKey.TenantId, tenantKey.TenantId, 18, model.Tenant(tenantKey)?.LogoUrl, model.Tenant(tenantKey)?.DarkLogoUrl));
         header.Children.Add(new TextBlock
@@ -489,7 +488,7 @@ public static class TenantGroupBox
             {
                 Text = detail,
                 FontSize = 12,
-                Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+                Foreground = (Brush)Shell.ThemeController.Resource("TextFillColorSecondaryBrush"),
                 TextTrimming = TextTrimming.CharacterEllipsis,
             };
             ToolTipService.SetToolTip(caption, key.Scope is AzureResourceScope azure ? azure.Scope : detail);
@@ -529,7 +528,7 @@ public sealed partial class ChevronGlyph : ContentControl
 {
     public ChevronGlyph()
     {
-        var accent = (Brush)Application.Current.Resources["AccentFillColorDefaultBrush"];
+        var accent = (Brush)Shell.ThemeController.Resource("AccentFillColorDefaultBrush");
         var canvas = new Canvas { Width = 24, Height = 24 };
         canvas.Children.Add(Chevron(accent, 5, 12, 1.0));
         canvas.Children.Add(Chevron(accent, 5, 19, 0.5));

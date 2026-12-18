@@ -8,10 +8,8 @@ struct AccessBar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Picker("List", selection: Binding(get: { model.accessView }, set: { model.searchQuery = ""; model.accessView = $0 })) {
-                ForEach(AccessView.allCases, id: \.self) { Text("\($0.rawValue) \(model.accessCount($0))").tag($0) }
-            }
-            .pickerStyle(.segmented).labelsHidden()
+            SegmentedChoice(title: "List", selection: Binding(get: { model.accessView }, set: { model.searchQuery = ""; model.accessView = $0 }),
+                            options: AccessView.allCases.map { ($0, "\($0.rawValue) \(model.accessCount($0))") })
             if model.accessScopeChoices.count > 1 {
                 HStack(spacing: 8) {
                     Menu {

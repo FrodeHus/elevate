@@ -101,10 +101,10 @@ struct BulkActivationView: View {
                 Button(model.bulkRun.submitted.isEmpty ? "Cancel" : "Done") { close() }.controlSize(.large).disabled(model.bulkRun.running)
                 if changedSinceReview {
                     Button("Confirm changes") { model.bulkRun.reviewed = Set(sendable.map(\.id)) }
-                        .buttonStyle(.borderedProminent).controlSize(.large)
+                        .panelProminent().controlSize(.large)
                 } else if model.bulkRun.submitted.isEmpty || !sendable.isEmpty {
                     Button(submitTitle) { Task { await submit() } }
-                        .buttonStyle(.borderedProminent).controlSize(.large).disabled(!canSubmit)
+                        .panelProminent().controlSize(.large).disabled(!canSubmit)
                 }
             }
         }

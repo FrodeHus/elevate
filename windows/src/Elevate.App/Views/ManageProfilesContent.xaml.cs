@@ -44,13 +44,13 @@ public sealed class ProfileListItem(Guid id) : ObservableObject
         {
             Glyph = "";
             StarLabel = "Published by your organization";
-            StarBrush = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
+            StarBrush = (Brush)Shell.ThemeController.Resource("TextFillColorSecondaryBrush");
             return;
         }
 
         Glyph = profile.Pinned ? "" : "";
         StarLabel = profile.Pinned ? "Pinned" : "Not pinned";
-        StarBrush = (Brush)Application.Current.Resources[profile.Pinned ? "SystemFillColorCautionBrush" : "TextFillColorSecondaryBrush"];
+        StarBrush = (Brush)Shell.ThemeController.Resource(profile.Pinned ? "SystemFillColorCautionBrush" : "TextFillColorSecondaryBrush");
     }
 }
 
@@ -311,7 +311,7 @@ public sealed partial class ManageProfilesContent : UserControl
         var typing = Selected is { } p && !string.Equals(_model.ProfileNameDraft.Trim(), p.Name, StringComparison.Ordinal);
         SaveHint.Text = managed ? "Managed by your organization. Read-only here." : refused ? "Name not saved"
             : typing ? "Press Enter to save the name" : "✓ Changes saved";
-        SaveHint.Foreground = (Brush)Application.Current.Resources[refused && !managed ? "ElevateDangerBrush" : "TextFillColorSecondaryBrush"];
+        SaveHint.Foreground = (Brush)Shell.ThemeController.Resource(refused && !managed ? "ElevateDangerBrush" : "TextFillColorSecondaryBrush");
     }
 
     /// <summary>Why a published profile's entries are missing: never replaced by a similarly named role.</summary>
@@ -323,7 +323,7 @@ public sealed partial class ManageProfilesContent : UserControl
     {
         var managed = profile.Source == ProfileSource.Managed;
         RoleGroups.Children.Clear();
-        var resources = Application.Current.Resources;
+        var resources = Shell.ThemeController.Current;
         var secondary = (Brush)resources["TextFillColorSecondaryBrush"];
         if (profile.Entries.Count == 0)
         {

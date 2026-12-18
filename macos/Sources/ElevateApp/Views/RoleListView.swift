@@ -125,12 +125,9 @@ struct PanelFilterBar: View {
     }
 
     private var kinds: some View {
-        Picker("Kind", selection: Binding(get: { model.panelTab }, set: { model.panelTab = $0 })) {
-            // No counts in the segments: a number made them change width with every activation.
-            ForEach(PanelTab.allCases, id: \.self) { tab in Text(tab.title).tag(tab) }
-        }
-        .pickerStyle(.segmented)
-        .labelsHidden()
+        // No counts in the segments: a number made them change width with every activation.
+        SegmentedChoice(title: "Kind", selection: Binding(get: { model.panelTab }, set: { model.panelTab = $0 }),
+                        options: PanelTab.allCases.map { ($0, $0.title) })
     }
 
     private var status: some View {
@@ -142,6 +139,7 @@ struct PanelFilterBar: View {
         } label: {
             Text("Status: \(model.statusFilter.rawValue)")
         }
+        .panelMenu()
         .fixedSize()
         .accessibilityLabel("Status")
         .accessibilityValue(model.statusFilter.rawValue)

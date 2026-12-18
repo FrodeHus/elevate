@@ -66,7 +66,7 @@ public sealed partial class SaveProfileContent : UserControl
 
     private void Fill()
     {
-        var resources = Application.Current.Resources;
+        var resources = Shell.ThemeController.Current;
         foreach (var group in _keys.GroupBy(k => k.TenantKey))
         {
             var box = TenantGroupBox.Create(_model, group.Key, out var rows);

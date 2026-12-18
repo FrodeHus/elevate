@@ -41,6 +41,32 @@
 
                 <!-- General -->
                 <StackPanel x:Name="GeneralPage" Spacing="12" Visibility="Collapsed">
+                    <!-- Appearance: applied at once, on this PC only. Windows has no Liquid Glass option. -->
+                    <StackPanel Style="{StaticResource Card}">
+                        <Grid ColumnSpacing="14" RowSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="Theme" Style="{StaticResource Heading}" />
+                                <TextBlock x:Name="ThemeSummary" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <ComboBox Grid.Column="1" x:Name="ThemePicker" MinWidth="160" VerticalAlignment="Center"
+                                      SelectionChanged="OnThemeChanged" AutomationProperties.Name="Theme">
+                                <ComboBoxItem Content="Follow system" />
+                                <ComboBoxItem Content="Light" />
+                                <ComboBoxItem Content="Dark" />
+                                <ComboBoxItem Content="Neumorphism" />
+                            </ComboBox>
+                        </Grid>
+                        <RadioButtons x:Name="NeumorphismAppearance" Header="Appearance" MaxColumns="3" Visibility="Collapsed"
+                                      SelectionChanged="OnNeumorphismAppearanceChanged" AutomationProperties.Name="Neumorphism appearance">
+                            <x:String>Follow system</x:String>
+                            <x:String>Light</x:String>
+                            <x:String>Dark</x:String>
+                        </RadioButtons>
+                    </StackPanel>
                     <StackPanel Style="{StaticResource Card}">
                         <Grid ColumnSpacing="14">
                             <Grid.ColumnDefinitions>

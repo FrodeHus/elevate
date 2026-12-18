@@ -68,7 +68,7 @@ struct DeactivateProfileView: View {
                         running = true; attempted = true
                         Task { await model.deactivateProfileRun(id, only: targets.union(ended)); running = false }
                     }
-                    .buttonStyle(.borderedProminent).controlSize(.large).tint(targets.isEmpty ? PanelTheme.primary : PanelTheme.critical)
+                    .panelProminent().controlSize(.large).tint(targets.isEmpty ? PanelTheme.primary : PanelTheme.critical)
                     .disabled(running || !model.isOnline || (targets.isEmpty && ended.isEmpty))
                 }
             }

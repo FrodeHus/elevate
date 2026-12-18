@@ -26,7 +26,7 @@ internal static class ActivationProgressBar
             FrameworkElementAutomationPeer.FromElement(count)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
         }
 
-        var resources = Application.Current.Resources;
+        var resources = Shell.ThemeController.Current;
         segments.Children.Clear();
         segments.ColumnDefinitions.Clear();
         foreach (var result in results)

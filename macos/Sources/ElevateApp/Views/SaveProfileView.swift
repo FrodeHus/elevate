@@ -74,7 +74,7 @@ struct SaveProfileView: View {
                 // In the panel Escape already backs out of this page; a second handler would fight it.
                 Button("Cancel") { close() }
                 Button("Save profile", action: save)
-                    .buttonStyle(.borderedProminent)
+                    .panelProminent()
                     .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             .padding(12)

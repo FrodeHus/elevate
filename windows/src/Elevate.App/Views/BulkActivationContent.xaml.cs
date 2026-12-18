@@ -170,7 +170,7 @@ public sealed partial class BulkActivationContent : UserControl
     private void BuildBulkRows(IReadOnlyList<TenantKey> tenantKeys)
     {
         BulkRows.Children.Clear();
-        var divider = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["DividerStrokeColorDefaultBrush"];
+        var divider = (Microsoft.UI.Xaml.Media.Brush)Shell.ThemeController.Resource("DividerStrokeColorDefaultBrush");
         foreach (var tenantKey in tenantKeys)
         {
             var box = TenantGroupBox.Create(_model, tenantKey, out var boxRows);
@@ -244,7 +244,7 @@ public sealed partial class BulkActivationContent : UserControl
 
     private void UpdateStatusText(Item item, bool included)
     {
-        var resources = Application.Current.Resources;
+        var resources = Shell.ThemeController.Current;
         if (!included && !_submitted.Contains(item.Role.Key))
         {
             item.Ring.SetPhase(ActivationIconPhase.Hidden);

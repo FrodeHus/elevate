@@ -25,7 +25,7 @@ public sealed partial class DocsLinksRow : ContentControl
             Text = "·",
             FontSize = 12,
             VerticalAlignment = VerticalAlignment.Center,
-            Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorTertiaryBrush"],
+            Foreground = (Microsoft.UI.Xaml.Media.Brush)Shell.ThemeController.Resource("TextFillColorTertiaryBrush"),
         });
         row.Children.Add(Link("App registration guide", DocsLinks.AppRegistration));
         Content = row;

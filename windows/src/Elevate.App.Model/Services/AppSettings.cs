@@ -18,6 +18,23 @@ public enum PanelTab
     Apps,
 }
 
+/// <summary>Settings → General → Theme. Windows has no Liquid Glass; a stored "liquidGlass" reads as System.</summary>
+public enum AppTheme
+{
+    System,
+    Light,
+    Dark,
+    Neumorphism,
+}
+
+/// <summary>Neumorphism's own Appearance choice.</summary>
+public enum ThemeAppearance
+{
+    System,
+    Light,
+    Dark,
+}
+
 /// <summary>
 /// User-editable configuration, in <c>%LOCALAPPDATA%\Elevate\settings.json</c>. The client id is
 /// the only required value. Port of the macOS <c>AppSettings</c> (UserDefaults there).
@@ -66,6 +83,8 @@ public sealed class AppSettings : ObservableObject
     private double _panelHeight = DefaultPanelHeight;
     private HashSet<string> _collapsedCategories = new(StringComparer.Ordinal);
     private HashSet<string> _expandedRarelyUsed = new(StringComparer.Ordinal);
+    private AppTheme _theme;
+    private ThemeAppearance _neumorphismAppearance;
 
     /// <param name="managed">
     /// The organization's managed configuration; the platform default source (Windows policy) when
@@ -113,7 +132,10 @@ public sealed class AppSettings : ObservableObject
         string[]? ExpandedRarelyUsed = null,
         Dictionary<string, PanelTab>? TenantTabs = null,
         Dictionary<string, bool>? ScopeExpansion = null,
-        bool? HideNotificationDetails = null);
+        bool? HideNotificationDetails = null,
+        // Strings, not enums: a value from a newer version (or "liquidGlass" from a Mac) must not fail the whole read.
+        string? Theme = null,
+        string? NeumorphismAppearance = null);
 
     public string Directory { get; }
 
@@ -471,6 +493,61 @@ public sealed class AppSettings : ObservableObject
         }
     }
 
+    /// <summary>The theme, on this PC only: not exported, kept by Clear cache and import, removed by Reset.</summary>
+    public AppTheme Theme
+    {
+        get => _theme;
+        set
+        {
+            if (SetProperty(ref _theme, value))
+            {
+                Save();
+            }
+        }
+    }
+
+    /// <summary>Neumorphism's Appearance, kept while another theme is in use.</summary>
+    public ThemeAppearance NeumorphismAppearance
+    {
+        get => _neumorphismAppearance;
+        set
+        {
+            if (SetProperty(ref _neumorphismAppearance, value))
+            {
+                Save();
+            }
+        }
+    }
+
+    /// <summary>Light or Dark when the theme fixes one, System when the window should follow Windows.</summary>
+    public ThemeAppearance EffectiveAppearance => _theme switch
+    {
+        AppTheme.Light => ThemeAppearance.Light,
+        AppTheme.Dark => ThemeAppearance.Dark,
+        AppTheme.Neumorphism => _neumorphismAppearance,
+        _ => ThemeAppearance.System,
+    };
+
+    /// <summary>The stored literal to a theme; anything unknown is System.</summary>
+    public static AppTheme ParseTheme(string? value) => value switch
+    {
+        "light" => AppTheme.Light,
+        "dark" => AppTheme.Dark,
+        "neumorphism" => AppTheme.Neumorphism,
+        _ => AppTheme.System,
+    };
+
+    public static ThemeAppearance ParseAppearance(string? value) => value switch
+    {
+        "light" => ThemeAppearance.Light,
+        "dark" => ThemeAppearance.Dark,
+        _ => ThemeAppearance.System,
+    };
+
+    private static string? Literal(AppTheme theme) => theme == AppTheme.System ? null : JsonNamingPolicy.CamelCase.ConvertName(theme.ToString());
+
+    private static string? Literal(ThemeAppearance appearance) => appearance == ThemeAppearance.System ? null : JsonNamingPolicy.CamelCase.ConvertName(appearance.ToString());
+
     public bool IsConfigured => IsValidClientId(ClientId);
 
     /// <summary>
@@ -546,6 +623,8 @@ public sealed class AppSettings : ObservableObject
             _scopeExpansion = new Dictionary<string, bool>(model.ScopeExpansion ?? [], StringComparer.Ordinal);
             // A file from before the setting is an upgrade: it keeps detailed alerts until the user changes it.
             _hideNotificationDetails = model.HideNotificationDetails ?? false;
+            _theme = ParseTheme(model.Theme);
+            _neumorphismAppearance = ParseAppearance(model.NeumorphismAppearance);
         }
         catch (JsonException)
         {
@@ -583,7 +662,8 @@ public sealed class AppSettings : ObservableObject
             _expandedRarelyUsed.Count == 0 ? null : [.. _expandedRarelyUsed.Order(StringComparer.Ordinal)],
             _tenantTabs.Count == 0 ? null : _tenantTabs,
             _scopeExpansion.Count == 0 ? null : _scopeExpansion,
-            _hideNotificationDetails);
+            _hideNotificationDetails,
+            Literal(_theme), Literal(_neumorphismAppearance));
         var temp = _path + ".tmp";
         File.WriteAllBytes(temp, JsonSerializer.SerializeToUtf8Bytes(model, FileOptions));
         File.Move(temp, _path, overwrite: true);

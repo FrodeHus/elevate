@@ -92,15 +92,10 @@ struct AccessPackagesView: View {
                     .textFieldStyle(.plain).focused($searchFocused)
             }
             .padding(.horizontal, 9).padding(.vertical, 6)
-            .background(PanelTheme.raised, in: RoundedRectangle(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(PanelTheme.border))
-            Picker("", selection: Binding(get: { model.accessPackagesTab }, set: { model.accessPackagesTab = $0 })) {
-                let known = loadingPackages || packagesError != nil ? nil : packages
-                ForEach(AccessPackageTab.allCases) { tab in
-                    Text(Self.tabTitle(tab, count: Self.count(tab, packages: known, snapshot: model.accessPackageSnapshot(tenantKey)))).tag(tab)
-                }
-            }
-            .pickerStyle(.segmented).labelsHidden()
+            .fieldChrome()
+            let known = loadingPackages || packagesError != nil ? nil : packages
+            SegmentedChoice(title: "Access packages", selection: Binding(get: { model.accessPackagesTab }, set: { model.accessPackagesTab = $0 }),
+                            options: AccessPackageTab.allCases.map { ($0, Self.tabTitle($0, count: Self.count($0, packages: known, snapshot: model.accessPackageSnapshot(tenantKey)))) })
             if let consentError {
                 VStack(alignment: .leading, spacing: 6) {
                     Label("Access packages are not permitted in this tenant.", systemImage: "info.circle")
@@ -162,7 +157,7 @@ struct AccessPackagesView: View {
                     if let state = existingState(for: package.id) {
                         stateLabel(state.text, color: state.color)
                     } else {
-                        Button("Request") { model.beginPackageRequest(package) }.buttonStyle(.borderedProminent).controlSize(.small)
+                        Button("Request") { model.beginPackageRequest(package) }.panelProminent().controlSize(.small)
                     }
                 }
                 }

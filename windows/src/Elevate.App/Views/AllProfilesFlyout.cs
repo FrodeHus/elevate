@@ -27,7 +27,7 @@ internal sealed class AllProfilesFlyout
     private AllProfilesFlyout(AppModel model)
     {
         _model = model;
-        var resources = Application.Current.Resources;
+        var resources = Shell.ThemeController.Current;
         var content = new StackPanel { Width = 340, Spacing = 8 };
         _search.TextChanged += (_, _) => Fill();
         _search.KeyDown += OnSearchKey;
@@ -73,7 +73,7 @@ internal sealed class AllProfilesFlyout
     private void Fill()
     {
         _rows.Children.Clear();
-        var resources = Application.Current.Resources;
+        var resources = Shell.ThemeController.Current;
         var matching = Matching.ToList();
         if (matching.Count == 0)
         {
@@ -115,13 +115,13 @@ internal sealed class AllProfilesFlyout
         Text = text.ToUpperInvariant(),
         FontSize = 11,
         FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-        Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+        Foreground = (Brush)Shell.ThemeController.Resource("TextFillColorSecondaryBrush"),
         Margin = new Thickness(8, 6, 8, 2),
     };
 
     private Grid Row(ActivationProfile profile)
     {
-        var resources = Application.Current.Resources;
+        var resources = Shell.ThemeController.Current;
         var id = profile.Id;
         var row = new Grid { ColumnSpacing = 8, MinHeight = 36, Padding = new Thickness(6, 2, 4, 2), CornerRadius = new CornerRadius(4), Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });

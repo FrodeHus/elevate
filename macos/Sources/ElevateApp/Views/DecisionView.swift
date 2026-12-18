@@ -153,7 +153,7 @@ struct DecisionView: View {
                 Button("Close") { close() }
                 Spacer()
                 Button("Deny…") { begin(r, approve: false) }.disabled(blocked != nil)
-                Button("Approve…") { begin(r, approve: true) }.buttonStyle(.borderedProminent).disabled(blocked != nil)
+                Button("Approve…") { begin(r, approve: true) }.panelProminent().disabled(blocked != nil)
             }
         }
     }
@@ -182,7 +182,7 @@ struct DecisionView: View {
             Spacer()
             if running { ProgressView().controlSize(.small); Text("Sending…").foregroundStyle(.secondary) }
             Button(approve ? "Approve" : "Deny") { submit(approve: approve) }
-                .buttonStyle(.borderedProminent).tint(approve ? PanelTheme.primary : PanelTheme.critical)
+                .panelProminent().tint(approve ? PanelTheme.primary : PanelTheme.critical)
                 .disabled(running || blocked != nil || (!approve && blank))
                 .accessibilityLabel("\(approve ? "Approve" : "Deny") \(r.targetName) for \(r.requesterName)")
         }
@@ -230,6 +230,6 @@ struct DecisionView: View {
     }
 
     private var closeButton: some View {
-        HStack { Spacer(); Button("Back to To review") { close() }.buttonStyle(.borderedProminent) }
+        HStack { Spacer(); Button("Back to To review") { close() }.panelProminent() }
     }
 }

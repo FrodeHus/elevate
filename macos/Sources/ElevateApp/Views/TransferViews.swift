@@ -253,7 +253,7 @@ private struct ExportView: View {
                 guard let url = TransferPanels.chooseExportDestination(encrypted: draft.protect) else { return }
                 Task { await model.saveExport(to: url) }
             }
-            .buttonStyle(.borderedProminent)
+            .panelProminent()
             .disabled(!draft.canSave)
         }
         .onAppear { passwordFocused = true }
@@ -302,7 +302,7 @@ private struct UnlockView: View {
             if working { ProgressView().controlSize(.small); Text("Unlocking…").foregroundStyle(.secondary) }
             Button("Cancel") { model.closeImport() }.disabled(working)
             Button("Review import") { Task { await model.unlockImport() } }
-                .buttonStyle(.borderedProminent)
+                .panelProminent()
                 .disabled(working || session?.password.isEmpty != false)
         }
         .onAppear { focused = true }
@@ -321,7 +321,7 @@ private struct ImportFailedView: View {
             Text(error.page.text).foregroundStyle(.secondary)
         } footer: {
             Button("Cancel") { model.closeImport() }
-            Button("Choose another file") { TransferPanels.startImport(model) }.buttonStyle(.borderedProminent)
+            Button("Choose another file") { TransferPanels.startImport(model) }.panelProminent()
         }
         .onAppear { AccessibilityNotification.Announcement("Can't import this file. \(error.page.title)").post() }
     }
@@ -424,10 +424,10 @@ private struct ImportReviewView: View {
                 Button("Cancel") { model.closeImport() }.disabled(session.working)
                 if plan.hasChanges {
                     Button("Import configuration") { Task { await model.commitImport() } }
-                        .buttonStyle(.borderedProminent)
+                        .panelProminent()
                         .disabled(!pending.isEmpty || session.working)
                 } else {
-                    Button("Done") { model.closeImport() }.buttonStyle(.borderedProminent)
+                    Button("Done") { model.closeImport() }.panelProminent()
                 }
             }
         }
@@ -615,7 +615,7 @@ private struct ConflictView: View {
             } footer: {
                 Button("Cancel") { model.transferBack() }
                 Button("Continue") { model.confirmImportReview("conflict:\(fileId)") }
-                    .buttonStyle(.borderedProminent)
+                    .panelProminent()
                     .disabled(refusal != nil)
             }
             .onAppear { if name.isEmpty { name = { if case .saveAs(let n) = choice { n } else { conflict.suggestedName } }() } }
@@ -683,7 +683,7 @@ private struct RegistrationReviewView: View {
                 }
             } footer: {
                 Button("Cancel") { model.transferBack() }
-                Button("Return to review") { model.confirmImportReview("registration:\(accountId)") }.buttonStyle(.borderedProminent)
+                Button("Return to review") { model.confirmImportReview("registration:\(accountId)") }.panelProminent()
             }
         }
     }
@@ -726,7 +726,7 @@ private struct PinsView: View {
                     model.importSession?.decisions.pins = chosen
                     model.confirmImportReview("pins")
                 }
-                .buttonStyle(.borderedProminent)
+                .panelProminent()
             }
         }
     }
@@ -758,7 +758,7 @@ private struct ImportResultView: View {
                         .foregroundStyle(.secondary)
                 }
             } footer: {
-                Button("Done") { model.closeImport() }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                Button("Done") { model.closeImport() }.panelProminent().keyboardShortcut(.defaultAction)
             }
             .onAppear { AccessibilityNotification.Announcement("Configuration imported").post() }
         }

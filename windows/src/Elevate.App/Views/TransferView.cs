@@ -33,7 +33,7 @@ public sealed partial class TransferView : UserControl
         Title = "Anyone with this file can read it.",
         Message = "Account names, tenant IDs and privileged role assignments may reveal customer relationships. Choose a private location.",
     };
-    private readonly Button _primary = new() { Style = (Style)Application.Current.Resources["AccentButtonStyle"], MinWidth = 120 };
+    private readonly Button _primary = new() { Style = (Style)Shell.ThemeController.Resource("AccentButtonStyle"), MinWidth = 120 };
     private readonly Button _cancel = new() { Content = "Cancel", MinWidth = 80 };
     private readonly Button _retry = new() { Content = "Retry", MinWidth = 80, Visibility = Visibility.Collapsed };
     private object? _shownKey;
@@ -80,7 +80,7 @@ public sealed partial class TransferView : UserControl
         Unloaded += (_, _) => ClearPasswords();
     }
 
-    private static Brush Res(string key) => (Brush)Application.Current.Resources[key];
+    private static Brush Res(string key) => (Brush)Shell.ThemeController.Resource(key);
 
     private static TextBlock Text(string text, double size = 13, bool semibold = false) => new()
     {

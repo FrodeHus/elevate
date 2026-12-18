@@ -114,7 +114,7 @@ public sealed class RoleRow : PanelItem
     public string FavoriteGlyph => Favorite ? "\uE735" : "\uE734";
     /// <summary>Role, scope, tenant and account, so the label names the exact target; and why a full sidebar turns it off.</summary>
     public string FavoriteAction => $"{FavoriteVerb}, {FavoriteName}, {FavoriteContext}" + (FavoriteEnabled ? string.Empty : ". " + ProfileActions.PinRefusedHint);
-    public Brush FavoriteBrush => (Brush)Application.Current.Resources[Favorite ? "ElevateFavoriteBrush" : "TextFillColorSecondaryBrush"];
+    public Brush FavoriteBrush => (Brush)Shell.ThemeController.Resource(Favorite ? "ElevateFavoriteBrush" : "TextFillColorSecondaryBrush");
     public Visibility FavoriteVisibility => IsSummary || SelectMode || !FavoriteAllowed ? Visibility.Collapsed : Visibility.Visible;
     public string FavoriteName { get; private set; } = string.Empty;
     public string FavoriteContext { get; private set; } = string.Empty;
@@ -179,7 +179,7 @@ public sealed class RoleRow : PanelItem
 
     public Visibility TimeLeftVisibility => TimeLeft is null ? Visibility.Collapsed : Visibility.Visible;
 
-    public Brush TimeLeftBrush => (Brush)Application.Current.Resources[CountdownSoon ? "ElevateAttentionBrush" : "ElevateActiveBrush"];
+    public Brush TimeLeftBrush => (Brush)Shell.ThemeController.Resource(CountdownSoon ? "ElevateAttentionBrush" : "ElevateActiveBrush");
 
     /// <summary>"awaiting approval", "provisioning", "starts in 2 h", "propagating (~3 min)".</summary>
     public string? StatusText { get => _statusText; set => SetProperty(ref _statusText, value); }
@@ -319,7 +319,7 @@ public sealed class RoleRow : PanelItem
 
     public Visibility ViewOnlyVisibility => Status == RowStatus.None && ViewOnlyReason is not null && !SelectMode ? Visibility.Visible : Visibility.Collapsed;
 
-    public Brush CountdownBrush => (Brush)Application.Current.Resources[CountdownSoon ? "ElevateAttentionBrush" : "TextFillColorSecondaryBrush"];
+    public Brush CountdownBrush => (Brush)Shell.ThemeController.Resource(CountdownSoon ? "ElevateAttentionBrush" : "TextFillColorSecondaryBrush");
 
     public Windows.UI.Text.FontWeight CountdownWeight => CountdownSoon ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal;
 
@@ -330,7 +330,7 @@ public sealed class RoleRow : PanelItem
         ? new SolidColorBrush(Windows.UI.Color.FromArgb(0x1A, AccentColor.R, AccentColor.G, AccentColor.B))
         : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
 
-    private static Windows.UI.Color AccentColor => (Windows.UI.Color)Application.Current.Resources["SystemAccentColor"];
+    private static Windows.UI.Color AccentColor => (Windows.UI.Color)Shell.ThemeController.Resource("SystemAccentColor");
 
     public bool ActivateEnabled => Online;
 
@@ -802,8 +802,8 @@ public sealed class PanelGroup : ObservableCollection<PanelItem>
     /// <summary>A filled warning triangle for a failure or a pending sign-in, an info glyph for mere limitations.</summary>
     public string IssuesGlyph => HasError || AwaitingSignIn ? "" : "";
 
-    public Brush IssuesBrush => (Brush)Application.Current.Resources[
-        HasError ? "ElevateDangerBrush" : AwaitingSignIn ? "ElevateAttentionBrush" : "TextFillColorSecondaryBrush"];
+    public Brush IssuesBrush => (Brush)Shell.ThemeController.Resource(
+        HasError ? "ElevateDangerBrush" : AwaitingSignIn ? "ElevateAttentionBrush" : "TextFillColorSecondaryBrush");
 
     public string IssuesTooltip => string.Join("\n", Issues.Select(i => i.Title));
 
@@ -816,8 +816,8 @@ public sealed class PanelGroup : ObservableCollection<PanelItem>
 
     public string ChevronGlyph => Expanded ? "" : "";
 
-    public Brush HeaderBrush => (Brush)Application.Current.Resources[
-        Kind == GroupKind.Identity ? "ElevateRaisedBrush" : "ElevateSurfaceBrush"];
+    public Brush HeaderBrush => (Brush)Shell.ThemeController.Resource(
+        Kind == GroupKind.Identity ? "ElevateRaisedBrush" : "ElevateSurfaceBrush");
 
     public void CopyFrom(PanelGroup other)
     {

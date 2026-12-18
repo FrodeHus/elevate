@@ -91,6 +91,8 @@ public sealed partial class PanelView : UserControl
         _model = model;
         _window = window;
         model.Changed += (_, _) => Refresh();
+        // Rows built in code pick their brushes when drawn: a theme change redraws them.
+        ActualThemeChanged += (_, _) => Refresh();
         Sidebar.SignInVisibilityChanged += (_, _) => DrawNotice(model);
         window.Activated += (_, e) =>
         {
@@ -189,13 +191,13 @@ public sealed partial class PanelView : UserControl
             ? model.AccessPackagesSyncStatus(packages, DateTimeOffset.UtcNow)
             : model.SyncStatus(DateTimeOffset.UtcNow);
         if (FooterHint.Text != text) FooterHint.Text = text;
-        SyncDot.Fill = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources[state switch
+        SyncDot.Fill = (Microsoft.UI.Xaml.Media.Brush)Shell.ThemeController.Resource(state switch
         {
             SyncState.Synced => "ElevateActiveBrush",
             SyncState.Attention => "ElevateAttentionBrush",
             SyncState.Offline => "TextFillColorTertiaryBrush",
             _ => "TextFillColorSecondaryBrush",
-        }];
+        });
     }
 
     /// <summary>Active access: the three lists with their counts, and the account and tenant they show.</summary>
@@ -510,7 +512,7 @@ public sealed partial class PanelView : UserControl
             // A role that is no longer available holds both actions back until it is unchecked in review.
             BulkProfile.IsEnabled = summary.Selected > 0 && !model.SelectionBlocked;
             var saveFirst = summary.Selected > 0 && toActivate == 0;
-            var resources = Application.Current.Resources;
+            var resources = Shell.ThemeController.Current;
             BulkProfile.Style = (Style)resources[saveFirst ? "AccentButtonStyle" : "DefaultButtonStyle"];
             BulkActivate.Style = (Style)resources[saveFirst ? "DefaultButtonStyle" : "AccentButtonStyle"];
             if (model.ConfirmingDiscardSelection && !_askingDiscard)
@@ -722,7 +724,7 @@ public sealed partial class PanelView : UserControl
         AutomationProperties.SetName(TenantMenuButton, "Profile actions");
         // A published profile is the organization's: no pin of its own.
         PinButton.Visibility = profile.Source == ProfileSource.Managed ? Visibility.Collapsed : Visibility.Visible;
-        var resources = Application.Current.Resources;
+        var resources = Shell.ThemeController.Current;
         PinGlyph.Glyph = profile.Pinned ? "" : "";
         PinGlyph.Foreground = (Microsoft.UI.Xaml.Media.Brush)resources[profile.Pinned ? "AccentTextFillColorPrimaryBrush" : "TextFillColorSecondaryBrush"];
         var tip = favorite ? "Remove from favorites" : profile.Pinned ? "Unpin from flyout" : "Pin to flyout";
@@ -1278,7 +1280,7 @@ public sealed partial class PanelView : UserControl
             Text = scheduled ? "Only a schedule that has not started is canceled." : "The approvers no longer see it.",
             FontSize = 12,
             TextWrapping = TextWrapping.Wrap,
-            Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+            Foreground = (Microsoft.UI.Xaml.Media.Brush)Shell.ThemeController.Resource("TextFillColorSecondaryBrush"),
         });
         content.Children.Add(buttons);
         var flyout = new Flyout { Content = content };
@@ -1420,7 +1422,7 @@ public sealed partial class PanelView : UserControl
             return;
         }
 
-        var resources = Application.Current.Resources;
+        var resources = Shell.ThemeController.Current;
         var list = new StackPanel { Spacing = 10, Width = 320 };
         foreach (var issue in group.Issues)
         {
@@ -1563,14 +1565,14 @@ public sealed partial class PanelView : UserControl
         Text = text,
         TextWrapping = TextWrapping.Wrap,
         IsTextSelectionEnabled = true,
-        Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+        Foreground = (Microsoft.UI.Xaml.Media.Brush)Shell.ThemeController.Resource("TextFillColorSecondaryBrush"),
     };
 
     private static StackPanel StatusStep(string title, string detail)
     {
         var step = new StackPanel { Spacing = 1 };
         step.Children.Add(new TextBlock { Text = "✓ " + title });
-        step.Children.Add(new TextBlock { Text = detail, FontSize = 12, Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"] });
+        step.Children.Add(new TextBlock { Text = detail, FontSize = 12, Foreground = (Microsoft.UI.Xaml.Media.Brush)Shell.ThemeController.Resource("TextFillColorSecondaryBrush") });
         return step;
     }
 

@@ -115,10 +115,10 @@ struct PanelHeader: View {
         HStack(spacing: 8) {
             Text("\(model.selectionCount) selected").font(.callout).foregroundStyle(.secondary).fixedSize()
             Button("Clear") { model.selection.removeAll() }
-                .buttonStyle(.bordered).disabled(model.selection.isEmpty)
+                .panelBordered().disabled(model.selection.isEmpty)
                 .help("Uncheck every role, in every tenant")
             Button("Done") { model.leaveSelectMode() }
-                .buttonStyle(.borderedProminent)
+                .panelProminent()
                 .help("Leave select mode without saving or activating")
         }
     }
@@ -153,11 +153,12 @@ struct PanelHeader: View {
                     Label("Select", systemImage: "checkmark.square").labelStyle(.titleAndIcon)
                 }
                 .toggleStyle(.button)
-                .buttonStyle(.bordered)
+                .panelBordered()
                 .fixedSize()
                 .help("Select several roles to activate together")
                 .accessibilityLabel("Select roles")
             }
+            HStack(spacing: 8) {
             Button {
                 // On the packages page the one Refresh reloads the packages, not the roles; on a tenant view, only that tenant.
                 if showsAccessPackages { model.accessPackagesReload += 1 } else { Task { await model.refreshAll(userInitiated: true, only: tenantKey) } }
@@ -174,6 +175,8 @@ struct PanelHeader: View {
                 HeaderMenu(label: "Tenant actions") { TenantMenuItems(tenant: tenant, confirmRemove: $confirmRemove) }
                     .removeTenantConfirmation(tenant, isPresented: $confirmRemove)
             }
+            }
+            .utilityGroupChrome()
         }
     }
 
@@ -240,7 +243,7 @@ struct PanelHeader: View {
             Button { model.openAccessPackages(tenant.id) } label: {
                 Label("Packages", systemImage: "shippingbox").labelStyle(.titleAndIcon)
             }
-            .buttonStyle(.bordered)
+            .panelBordered()
             .fixedSize()
             .help("Access packages").accessibilityLabel("Access packages")
         }

@@ -37,7 +37,7 @@ public sealed partial class PanelSidebar : UserControl
         return top >= 0 && top + button.ActualHeight <= TenantsScroll.ViewportHeight;
     }
 
-    private static Brush Res(string key) => (Brush)Application.Current.Resources[key];
+    private static Brush Res(string key) => (Brush)Shell.ThemeController.Resource(key);
 
     /// <summary>Redraws from the model when anything the sidebar shows has changed.</summary>
     public void Draw(AppModel model)
@@ -297,7 +297,7 @@ public sealed partial class PanelSidebar : UserControl
     {
         var button = new Button
         {
-            Style = (Style)Application.Current.Resources["SubtleButtonStyle"],
+            Style = (Style)Shell.ThemeController.Resource("SubtleButtonStyle"),
             Width = 24,
             Height = 24,
             MinHeight = 24,
@@ -343,7 +343,7 @@ public sealed partial class PanelSidebar : UserControl
         {
             var all = new Button
             {
-                Style = (Style)Application.Current.Resources["SubtleButtonStyle"],
+                Style = (Style)Shell.ThemeController.Resource("SubtleButtonStyle"),
                 Height = 24,
                 MinHeight = 24,
                 Padding = new Thickness(7, 0, 7, 0),
@@ -452,7 +452,7 @@ public sealed partial class PanelSidebar : UserControl
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var toggle = new Button
         {
-            Style = (Style)Application.Current.Resources["SubtleButtonStyle"],
+            Style = (Style)Shell.ThemeController.Resource("SubtleButtonStyle"),
             Height = 24,
             MinHeight = 24,
             Padding = new Thickness(6, 0, 2, 0),
@@ -484,7 +484,7 @@ public sealed partial class PanelSidebar : UserControl
         var sole = tenants.Count == 1 ? tenants[0] : null;
         var menu = new Button
         {
-            Style = (Style)Application.Current.Resources["SubtleButtonStyle"],
+            Style = (Style)Shell.ThemeController.Resource("SubtleButtonStyle"),
             Width = 24,
             Height = 24,
             MinHeight = 24,
@@ -620,7 +620,7 @@ public sealed partial class PanelSidebar : UserControl
     {
         var button = new Button
         {
-            Style = (Style)Application.Current.Resources["SubtleButtonStyle"],
+            Style = (Style)Shell.ThemeController.Resource("SubtleButtonStyle"),
             Height = 24,
             MinHeight = 24,
             Padding = new Thickness(6, 0, 6, 0),
@@ -713,7 +713,7 @@ public sealed partial class PanelSidebar : UserControl
     {
         var button = new Button
         {
-            Style = (Style)Application.Current.Resources["SubtleButtonStyle"],
+            Style = (Style)Shell.ThemeController.Resource("SubtleButtonStyle"),
             Height = height,
             MinHeight = height,
             Padding = new Thickness(8, 0, 6, 0),

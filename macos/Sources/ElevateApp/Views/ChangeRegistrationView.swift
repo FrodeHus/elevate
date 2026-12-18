@@ -59,7 +59,7 @@ struct ChangeRegistrationView: View {
                 Spacer()
                 Button("Cancel") { model.closeAccountPage() }.controlSize(.large).disabled(working)
                 Button("Sign in and switch") { Task { await model.submitRegistrationChange(to: target) } }
-                    .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent).controlSize(.large)
+                    .keyboardShortcut(.defaultAction).panelProminent().controlSize(.large)
                     .disabled(!canContinue)
             }
             .padding(.horizontal, 12).padding(.vertical, 8)

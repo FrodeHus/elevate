@@ -185,7 +185,7 @@ struct AssignmentControls: View {
         let extend = Button("Extend") { model.expandActivation(key, in: place) }
             .controlSize(.small).disabled(!model.isOnline)
             .help("Review ending this access and requesting it again")
-        if hero { extend.buttonStyle(.borderedProminent) } else { extend }
+        if hero { extend.panelProminent() } else { extend }
     }
 }
 
@@ -198,9 +198,9 @@ private struct ActivationHighlight: ViewModifier {
     func body(content: Content) -> some View {
         HStack(spacing: 0) {
             if highlighted || (enabled && hovering) {
-                content.buttonStyle(.borderedProminent)
+                content.panelProminent()
             } else {
-                content.buttonStyle(.bordered)
+                content.panelBordered()
             }
         }
         .onHover { hovering = $0 }

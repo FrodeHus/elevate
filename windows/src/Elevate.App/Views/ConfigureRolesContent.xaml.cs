@@ -235,7 +235,7 @@ public sealed partial class ConfigureRolesContent : UserControl
         var button = new Button
         {
             Content = new FontIcon { Glyph = "\uE738", FontSize = 14 },
-            Style = (Style)Application.Current.Resources["SubtleButtonStyle"],
+            Style = (Style)Shell.ThemeController.Resource("SubtleButtonStyle"),
             Width = 32,
             Height = 32,
             VerticalAlignment = VerticalAlignment.Center,

@@ -47,7 +47,7 @@ struct ProfilesLibraryView: View {
             RunFooterBar(text: model.profilesSearch.isEmpty ? Plural.count(model.profiles.count, "profile")
                          : "\(mine.count + published.count) of \(model.profiles.count)") {
                 Button { model.startNewProfile() } label: { Label("New profile", systemImage: "plus") }
-                    .buttonStyle(.borderedProminent).controlSize(.large)
+                    .panelProminent().controlSize(.large)
             }
         }
     }
@@ -107,7 +107,7 @@ struct NewProfilePage: View {
             RunFooterBar(text: "") {
                 Button("Cancel") { model.profilesPageBack() }.controlSize(.large)
                 Button("Create profile") { model.createProfileFromDraft() }
-                    .buttonStyle(.borderedProminent).controlSize(.large)
+                    .panelProminent().controlSize(.large)
                     .disabled(model.profileNameDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
@@ -185,7 +185,7 @@ struct ProfileEditor: View {
                 Button("Run…") {
                     if commitName() { ProfileActions.run(profile.id, model: model, silentlyIfPossible: false) }
                 }
-                    .buttonStyle(.borderedProminent).disabled(profile.entries.isEmpty)
+                    .panelProminent().disabled(profile.entries.isEmpty)
                     .help(profile.entries.isEmpty ? "Add roles before running" : "Review and activate this profile's roles")
                 more
             }
